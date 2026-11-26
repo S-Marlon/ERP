@@ -56,7 +56,10 @@ export const gerarPdfOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpres
   doc.setFontSize(9).setTextColor(30).text('Cliente: ', M, y);
   doc.setFont('helvetica', 'bold').text(texto(m.cliente), M + doc.getTextWidth('Cliente: '), y);
   const extrasCli = [m.contato && `Contato: ${m.contato}`, m.atendente && `Atendente: ${m.atendente}`].filter(Boolean).join('  ·  ');
-  if (extrasCli) doc.setFont('helvetica', 'normal').setTextColor(90).text(texto(`  ·  ${extrasCli}`), M + doc.getTextWidth('Cliente: ') + doc.setFont('helvetica', 'bold').getTextWidth(texto(m.cliente)), y);
+  if (extrasCli) {
+    const xExtras = M + doc.setFont('helvetica', 'normal').getTextWidth('Cliente: ') + doc.setFont('helvetica', 'bold').getTextWidth(texto(m.cliente));
+    doc.setFont('helvetica', 'normal').setTextColor(90).text(texto(`  ·  ${extrasCli}`), xExtras, y);
+  }
   y += 5;
 
   // tabela única
@@ -85,7 +88,7 @@ export const gerarPdfOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpres
       const extras: string[] = l.extras.flatMap(x => doc.splitTextToSize(texto(x), larguraDesc));
       const altura = desc.length * 3.7 + extras.length * 3.1 + 1.6;
       if (novaPagina(altura)) cabecalho();
-      doc.setFontSize(8.8).setTextColor(100).text(String(l.n), col.n, y);
+      doc.setFont('helvetica', 'normal').setFontSize(8.8).setTextColor(100).text(String(l.n), col.n, y);
       doc.setTextColor(30).text(desc, col.desc, y);
       if (extras.length) doc.setFontSize(7.5).setTextColor(105).text(extras, col.desc, y + desc.length * 3.7);
       doc.setFontSize(8.8).setTextColor(30);
@@ -96,24 +99,38 @@ export const gerarPdfOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpres
     }
   }
 
-  // condições à esquerda e totais à direita, lado a lado
-  const xTot = 128;
-  doc.setFontSize(8.5);
+  // rodapé no pé da folha (parte financeira): condições à esquerda, totais à direita, o aceite do cliente e a linha da empresa
+  const xTot = 126;
+  doc.setFont('helvetica', 'normal').setFontSize(8.5);
   const linhasCond: string[] = m.condicoes.flatMap(c => doc.splitTextToSize(texto(`${c.rotulo}: ${c.valor}`), xTot - 8 - M));
-  const alturaFim = Math.max(5 + linhasCond.length * 3.6, 4 + m.totais.length * 4.8);
-  novaPagina(alturaFim + 4);
-  y += 2;
-  doc.setDrawColor(...azul).setLineWidth(0.4).line(xTot, y - 2.5, L, y - 2.5);
-  doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...azul).text('Condições', M, y + 1);
-  doc.setFont('helvetica', 'normal').setTextColor(40).text(linhasCond, M, y + 5);
-  let yT = y + 1.5;
+  const alturaTot = 3 + m.totais.reduce((a, t) => a + (t.destaque ? 5.6 : 4.4), 0);
+  const alturaFin = Math.max(6 + linhasCond.length * 3.6, alturaTot + 1);
+  const alturaRodape = 3 + alturaFin + 16 + 7;
+  if (y + alturaRodape + 4 > FIM) { doc.addPage(); y = 15; }
+  y = FIM - alturaRodape;
+  doc.setDrawColor(...azul).setLineWidth(0.4).line(M, y, L, y);
+  y += 3;
+  doc.setFillColor(244, 246, 249).rect(xTot - 2.5, y - 1, L - xTot + 2.5, alturaTot + 1, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...azul).text('Condições', M, y + 3);
+  doc.setFont('helvetica', 'normal').setTextColor(40).text(linhasCond, M, y + 7);
+  let yT = y + 3.5;
   for (const t of m.totais) {
     if (t.destaque) doc.setFont('helvetica', 'bold').setFontSize(11.5).setTextColor(...azul);
     else if (t.secundario) doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(105);
     else doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(30);
-    doc.text(texto(t.rotulo), xTot, yT).text(texto(t.valor), L, yT, { align: 'right' });
+    doc.text(texto(t.rotulo), xTot, yT).text(texto(t.valor), L - 2, yT, { align: 'right' });
     yT += t.destaque ? 5.6 : 4.4;
   }
+  y += alturaFin + 13;
+  // aceite: assinatura do cliente e data
+  doc.setDrawColor(136).setLineWidth(0.25).line(M, y, 150, y).line(158, y, L, y);
+  doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(85)
+    .text(texto(`De acordo - ${m.cliente}`), (M + 150) / 2, y + 3.4, { align: 'center' }).text('Data', (158 + L) / 2, y + 3.4, { align: 'center' });
+  y += 6.5;
+  doc.setDrawColor(213, 221, 230).setLineWidth(0.2).line(M, y, L, y);
+  doc.setFontSize(7.3).setTextColor(119)
+    .text(texto([m.empresa.nome, m.empresa.contato].filter(Boolean).join('  ·  ')), M, y + 3.2)
+    .text(texto(`Orçamento Nº ${m.numero}  ·  ${m.data}`), L, y + 3.2, { align: 'right' });
 
   return new Uint8Array(doc.output('arraybuffer'));
 };
