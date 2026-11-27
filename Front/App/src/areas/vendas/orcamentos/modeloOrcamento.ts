@@ -5,7 +5,7 @@
 import type { DadosEmpresa } from '../../../shared/core/configuracoes/configuracoes';
 import type { PedidoAbertoDetalhe } from '../pdv/services/pedidosAbertosApi';
 import { codigoCliente, secoesDaProposta } from '../negociacao/propostaNegociacao';
-import { pagamentosDaCondicao, totalComDesconto } from '../negociacao/condicaoPagamento';
+import { pagamentosDaCondicao, textoDaCondicao, totalComDesconto } from '../negociacao/condicaoPagamento';
 
 export const brlDoc = (v: number) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const dataBr = (iso?: string | null) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
@@ -53,8 +53,11 @@ export const modeloOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpresa>
   const c = o.condicao || null;
   const d = Number(c?.descontoPct) || 0;
   const aPagar = c ? totalComDesconto(c, o.total) : o.total;
-  const etapas = c && c.entrada > 0 ? pagamentosDaCondicao(c, aPagar).filter(p => p.valor > 0) : [];
   const aVista = c?.forma === 'PIX' || c?.forma === 'DINHEIRO';
+  // já pago (sinais registrados): vale o que o cliente pagou de fato, não o antecipado planejado na condição
+  const recebido = Math.min(r2(Number(o.recebido) || 0), aPagar);
+  const etapas = recebido > 0 ? [] : c && c.entrada > 0 ? pagamentosDaCondicao(c, aPagar).filter(p => p.valor > 0) : [];
+  const antecipadoPago = recebido > 0 && aVista && !!c && c.entrada > 0;
   const totais: Array<{ rotulo: string; valor: string; destaque?: boolean; secundario?: boolean }> = [
     ...(o.totalDesconto > 0 ? [{ rotulo: 'Subtotal', valor: brlDoc(o.totalBruto) }, { rotulo: 'Desconto', valor: `- ${brlDoc(o.totalDesconto)}` }] : []),
     { rotulo: 'TOTAL GERAL', valor: brlDoc(o.total), destaque: d === 0 },
@@ -65,10 +68,17 @@ export const modeloOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpresa>
     ...etapas.map((p, i) => ({
       rotulo: i === 0 ? (aVista ? 'Antecipado' : 'Entrada') : aVista ? 'Na conclusão e entrega' : 'Restante', valor: brlDoc(p.valor), secundario: true,
     })),
+    ...(recebido > 0 ? [
+      { rotulo: antecipadoPago ? 'Antecipado (já pago)' : 'Já pago', valor: `- ${brlDoc(recebido)}`, secundario: true },
+      { rotulo: antecipadoPago ? 'Na conclusão e entrega' : 'Falta pagar', valor: brlDoc(r2(aPagar - recebido)) },
+    ] : []),
   ];
+  const textoCondicao = recebido > 0 && c && aVista
+    ? `${textoDaCondicao({ ...c, entrada: recebido }, o.total)}${antecipadoPago ? ' (antecipado já pago)' : ''}`
+    : `${o.condicaoPagamento || 'a combinar'}${recebido > 0 ? ` · já pago ${brlDoc(recebido)}` : ''}`;
 
   const condicoes = [
-    { rotulo: 'Forma de pagamento', valor: o.condicaoPagamento || 'a combinar' },
+    { rotulo: 'Forma de pagamento', valor: textoCondicao },
     { rotulo: 'Prazo de entrega', valor: o.prazoEntrega?.trim() || 'a combinar' },
     { rotulo: 'Validade', valor: o.validade ? `até ${dataBr(o.validade)}, sujeita à disponibilidade de estoque` : 'sujeita à disponibilidade de estoque' },
     ...(o.observacao ? [{ rotulo: 'Observações', valor: o.observacao }] : []),

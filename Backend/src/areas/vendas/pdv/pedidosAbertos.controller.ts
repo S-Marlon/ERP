@@ -250,11 +250,15 @@ const carregarDetalhe = async (conn: any, tenant: number, id: number, trava = fa
   );
   // Kit configurável: as escolhas voltam com a linha (o carrinho remonta o kit igual)
   const escolhas = await escolhasDasLinhas(conn, tenant, id);
+  // pagamentos já recebidos deste orçamento (sinais); devolvido não conta
+  const [[rec]]: any = await conn.execute(
+    `SELECT COALESCE(SUM(valor), 0) AS total FROM vendas_adiantamentos WHERE tenant_id = ? AND origem = 'ORCAMENTO' AND id_origem = ? AND status <> 'DEVOLVIDO'`,
+    [tenant, id]);
   return {
     id: Number(p.id_venda), tipo: p.status === 'SUSPENSA' ? 'SUSPENSA' : 'ORCAMENTO', situacao: situacao(p.status, p.valido),
     cliente: p.cliente_nome, idCliente: p.id_cliente ? Number(p.id_cliente) : null, contato: p.contato, operador: p.operador,
     observacao: p.observacao, validade: p.validade_txt, criadoEm: p.created_at,
-    prazoEntrega: p.prazo_entrega || null, descricoesSecoes: descricoesDoBanco(p.descricoes_secoes),
+    prazoEntrega: p.prazo_entrega || null, descricoesSecoes: descricoesDoBanco(p.descricoes_secoes), recebido: Number(rec?.total) || 0,
     // negociação (null = orçamento comum)
     margemAlvo: p.margem_alvo === null || p.margem_alvo === undefined ? null : Number(p.margem_alvo), condicaoPagamento: p.condicao_pagamento || null,
     condicao: condicaoDaLinha(p),

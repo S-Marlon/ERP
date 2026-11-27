@@ -55,3 +55,19 @@ teste('modelo do orçamento: prazo de entrega e descrição da seção', () => {
   assert.deepStrictEqual(m.secoes.map(s => s.descricao), [null, 'Montadas e testadas na prensa']);
   assert.strictEqual(m.condicoes[1].valor, '5 dias úteis após a confirmação');
 });
+
+teste('modelo do orçamento: sinal já pago vale no lugar do antecipado planejado', () => {
+  // condição 2/3 antecipado (1.032,57) mas o cliente já pagou 1.201,27 (sinal de quando o orçamento era maior)
+  const m = modeloOrcamento(orc({
+    margemAlvo: 0.3, recebido: 1201.27, condicaoPagamento: 'No PIX com 10% de desconto: R$ 1.548,86 — 2/3 antecipado (R$ 1.032,57) + 1/3 na conclusão e entrega (R$ 516,29)',
+    condicao: { forma: 'PIX', parcelas: 1, intervaloDias: null, entrada: 1032.57, descontoPct: 0.1 },
+  }), empresa);
+  assert.deepStrictEqual(m.totais.map(t => [t.rotulo, sp(t.valor)]), [
+    ['TOTAL GERAL', 'R$ 1.720,95'], ['Desconto no PIX (10%)', '- R$ 172,09'], ['TOTAL NO PIX', 'R$ 1.548,86'],
+    ['Antecipado (já pago)', '- R$ 1.201,27'], ['Na conclusão e entrega', 'R$ 347,59'],
+  ]);
+  assert.ok(sp(m.condicoes[0].valor).includes('R$ 1.201,27') && !m.condicoes[0].valor.includes('1.032,57'), m.condicoes[0].valor);
+  // sem condição: já pago e o que falta
+  const s = modeloOrcamento(orc({ recebido: 500 }), empresa);
+  assert.deepStrictEqual(s.totais.map(t => [t.rotulo, sp(t.valor)]).slice(1), [['Já pago', '- R$ 500,00'], ['Falta pagar', 'R$ 1.220,95']]);
+});

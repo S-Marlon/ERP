@@ -509,6 +509,11 @@ export const NegociacaoDrawer: React.FC<{
               {conclusao.texto && (
                 <Alert type="info" showIcon style={{ marginTop: 10 }} message={<span>Na proposta: <b>{conclusao.texto}</b></span>} />
               )}
+              {totalRecebido(recebidos) > 0 && (cond.forma === 'PIX' || cond.forma === 'DINHEIRO') && Math.abs(cond.entrada - totalRecebido(recebidos)) >= 0.01 && (
+                <Alert type="warning" showIcon style={{ marginTop: 8 }}
+                  message={`Já recebido ${brl(totalRecebido(recebidos))}, mas a condição ${cond.entrada > 0 ? `prevê antecipado de ${brl(cond.entrada)}` : 'está como tudo à vista'}. No documento vale o que foi recebido.`}
+                  action={<Button size="small" onClick={() => setCond({ ...cond, entrada: totalRecebido(recebidos) })}>Usar o recebido como antecipado</Button>} />
+              )}
             </Card>
           )}
 
