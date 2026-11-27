@@ -12,6 +12,7 @@ import { carregarMargensNegociacao, carregarRegras } from '../regras/regrasVenda
 import { conferirSenha } from '../regras/regrasVenda';
 import { abaixoDaMinima, normalizarFaixas } from '../negociacao/negociacao';
 import { condicaoDaLinha, lerCondicao, textoDaCondicao } from '../negociacao/condicaoPagamento';
+import { descricoesDoBanco, lerDescricoesSecoes, lerPrazoEntrega } from './textosOrcamento';
 
 const TIPOS = ['ORCAMENTO', 'SUSPENSA'] as const;
 type TipoAberto = typeof TIPOS[number];
@@ -144,6 +145,13 @@ export const salvarPedidoAberto = async (req: Request, res: Response) => {
       );
       id = Number(cab.insertId);
     }
+    // Textos do documento (orçamento): só quando vierem no pedido, para quem salva sem eles (PDV) não apagar o que existe
+    if (tipo === 'ORCAMENTO' && req.body?.prazoEntrega !== undefined) {
+      await connection.execute(`UPDATE vendas_pedidos SET prazo_entrega = ? WHERE id_venda = ?`, [lerPrazoEntrega(req.body.prazoEntrega), id]);
+    }
+    if (tipo === 'ORCAMENTO' && req.body?.descricoesSecoes !== undefined) {
+      await connection.execute(`UPDATE vendas_pedidos SET descricoes_secoes = ? WHERE id_venda = ?`, [lerDescricoesSecoes(req.body.descricoesSecoes), id]);
+    }
     for (const [indice, l] of venda.linhas.entries()) {
       const item = itensBanco.get(l.idItem);
       const custo = custoDaLinha(l);
@@ -246,6 +254,7 @@ const carregarDetalhe = async (conn: any, tenant: number, id: number, trava = fa
     id: Number(p.id_venda), tipo: p.status === 'SUSPENSA' ? 'SUSPENSA' : 'ORCAMENTO', situacao: situacao(p.status, p.valido),
     cliente: p.cliente_nome, idCliente: p.id_cliente ? Number(p.id_cliente) : null, contato: p.contato, operador: p.operador,
     observacao: p.observacao, validade: p.validade_txt, criadoEm: p.created_at,
+    prazoEntrega: p.prazo_entrega || null, descricoesSecoes: descricoesDoBanco(p.descricoes_secoes),
     // negociação (null = orçamento comum)
     margemAlvo: p.margem_alvo === null || p.margem_alvo === undefined ? null : Number(p.margem_alvo), condicaoPagamento: p.condicao_pagamento || null,
     condicao: condicaoDaLinha(p),

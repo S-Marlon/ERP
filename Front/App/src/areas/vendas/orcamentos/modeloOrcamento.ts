@@ -1,6 +1,6 @@
 // O documento do orçamento (impressão e PDF), no modelo da empresa: cabeçalho (nome, razão social, CNPJ | IE, endereço
 // com CEP), "ORÇAMENTO" com data e validade, cliente, seções numeradas por categoria (# corrido, descrição, qtd, un,
-// valor unit., total e subtotal da seção), TOTAL GERAL (com o desconto da forma de pagamento e as etapas, quando houver)
+// valor unit., total, subtotal e a descrição da seção, quando houver), TOTAL GERAL (com o desconto da forma de pagamento e as etapas, quando houver)
 // e as condições. Puro: a impressão (HTML) e o PDF (jsPDF) desenham estas mesmas linhas. Com teste.
 import type { DadosEmpresa } from '../../../shared/core/configuracoes/configuracoes';
 import type { PedidoAbertoDetalhe } from '../pdv/services/pedidosAbertosApi';
@@ -18,7 +18,7 @@ const fone = (v: string) => { const d = digitos(v); return d.length === 11 ? d.r
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export interface LinhaDoc { n: number; descricao: string; extras: string[]; qtd: string; un: string; unitario: string; total: string }
-export interface SecaoDoc { numero: number; titulo: string; linhas: LinhaDoc[]; subtotal: string }
+export interface SecaoDoc { numero: number; titulo: string; descricao: string | null; linhas: LinhaDoc[]; subtotal: string }
 
 export const modeloOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpresa>) => {
   const negociacao = o.margemAlvo !== null && o.margemAlvo !== undefined;
@@ -43,7 +43,10 @@ export const modeloOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpresa>
       };
     });
     const subtotal = r2(sec.itens.reduce((s, p) => s + o.itens[p.indice].total, 0));
-    return { numero: k + 1, titulo: secoesBrutas.length === 1 && sec.titulo === 'Outros itens' ? 'Itens' : sec.titulo, linhas, subtotal: brlDoc(subtotal) };
+    return {
+      numero: k + 1, titulo: secoesBrutas.length === 1 && sec.titulo === 'Outros itens' ? 'Itens' : sec.titulo,
+      descricao: o.descricoesSecoes?.[sec.titulo]?.trim() || null, linhas, subtotal: brlDoc(subtotal),
+    };
   });
 
   // totais: desconto nos itens (se houver), total geral e, com a condição, o desconto da forma e as etapas
@@ -66,7 +69,7 @@ export const modeloOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpresa>
 
   const condicoes = [
     { rotulo: 'Forma de pagamento', valor: o.condicaoPagamento || 'a combinar' },
-    { rotulo: 'Prazo de entrega', valor: 'a combinar' },
+    { rotulo: 'Prazo de entrega', valor: o.prazoEntrega?.trim() || 'a combinar' },
     { rotulo: 'Validade', valor: o.validade ? `até ${dataBr(o.validade)}, sujeita à disponibilidade de estoque` : 'sujeita à disponibilidade de estoque' },
     ...(o.observacao ? [{ rotulo: 'Observações', valor: o.observacao }] : []),
   ];

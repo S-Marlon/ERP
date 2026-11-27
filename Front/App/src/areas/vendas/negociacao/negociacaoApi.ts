@@ -19,6 +19,8 @@ export interface ItemNegociacao {
 }
 export interface SalvarNegociacao {
   idPedido?: number | null; idCliente?: number | null; clienteNome?: string; contato?: string; observacao?: string; validadeDias: number;
+  /** Textos do documento: prazo de entrega e a descrição de cada seção (pelo título da seção). */
+  prazoEntrega?: string; descricoesSecoes?: Record<string, string>;
   margemAlvo: number; condicaoPagamento?: string;
   /** Condição em campos; com ela o texto da proposta é montado no servidor. */
   condicao?: CondicaoPagamento | null;
@@ -44,7 +46,7 @@ export const negociacaoApi = {
     pedir<{ config: ConfigNegociacao; linhas: LinhaPreparada[] }>(`${API_URL}/api/vendas/negociacao/preparar`, { itens, idCliente }, 'Erro ao preparar a negociação.'),
   salvar: (d: SalvarNegociacao) => pedir<{ id: number; totalLiquido: number }>(`${API_URL}/api/vendas/pdv/pedidos-abertos`, {
     tipo: 'ORCAMENTO', idPedido: d.idPedido || undefined, idCliente: d.idCliente, clienteNome: d.clienteNome, contato: d.contato,
-    observacao: d.observacao, validadeDias: d.validadeDias, itens: d.itens, autorizacao: d.autorizacao, operador: operadorAtual(),
+    observacao: d.observacao, validadeDias: d.validadeDias, prazoEntrega: d.prazoEntrega ?? '', descricoesSecoes: d.descricoesSecoes ?? {}, itens: d.itens, autorizacao: d.autorizacao, operador: operadorAtual(),
     negociacao: { margemAlvo: d.margemAlvo, condicaoPagamento: d.condicaoPagamento, condicao: d.condicao ?? null },
   }, 'Erro ao salvar a negociação.'),
 };
@@ -63,5 +65,6 @@ export const aberturaDoOrcamento = (d: PedidoAbertoDetalhe) => ({
   inicial: {
     precos: d.itens.map(i => i.precoUnitario), travados: d.itens.map(i => !!i.travado), faixas: d.itens.map(i => i.faixas || []),
     margemAlvo: d.margemAlvo ?? null, condicaoPagamento: d.condicaoPagamento ?? null, condicao: d.condicao ?? null, contato: d.contato, observacao: d.observacao,
+    prazoEntrega: d.prazoEntrega ?? null, descricoesSecoes: d.descricoesSecoes ?? {},
   },
 });

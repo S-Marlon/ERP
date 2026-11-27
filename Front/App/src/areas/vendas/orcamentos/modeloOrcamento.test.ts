@@ -49,3 +49,9 @@ teste('modelo do orçamento: PIX com 10% e 1/3 antecipado, sem categoria vira "I
   const semCat = modeloOrcamento(orc({ itens: [item({})] }), empresa);
   assert.strictEqual(semCat.secoes[0].titulo, 'Itens');
 });
+
+teste('modelo do orçamento: prazo de entrega e descrição da seção', () => {
+  const m = modeloOrcamento(orc({ prazoEntrega: '5 dias úteis após a confirmação', descricoesSecoes: { 'Mangueiras montadas': 'Montadas e testadas na prensa' } }), empresa);
+  assert.deepStrictEqual(m.secoes.map(s => s.descricao), [null, 'Montadas e testadas na prensa']);
+  assert.strictEqual(m.condicoes[1].valor, '5 dias úteis após a confirmação');
+});

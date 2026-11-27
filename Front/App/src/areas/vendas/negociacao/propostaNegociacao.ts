@@ -24,10 +24,13 @@ export const precoPorBase = (preco: number, fator: number | undefined, siglaBase
   (fator && fator !== 1 && siglaBase ? `${brl(preco / fator)}/${siglaBase}` : null);
 
 /** Itens agrupados por categoria, na ordem em que aparecem (sem categoria fica por último). */
+/** Título da seção de uma categoria (sem símbolos no começo; sem categoria = "Outros itens"). É a chave da descrição da seção. */
+export const tituloSecao = (categoria?: string | null) => (categoria || '').replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'Outros itens';
+
 export const secoesDaProposta = (o: Pick<PedidoAbertoDetalhe, 'itens'>): SecaoProposta[] => {
   const mapa = new Map<string, SecaoProposta>();
   for (const [indice, i] of o.itens.entries()) {
-    const titulo = (i.categoria || '').replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'Outros itens';
+    const titulo = tituloSecao(i.categoria);
     if (!mapa.has(titulo)) mapa.set(titulo, { titulo, itens: [] });
     mapa.get(titulo)!.itens.push({
       indice, codigo: i.sku, descricao: i.nome, embalagem: embalagem(i.unidade, i.fator, i.siglaBase), quantidade: qtd(i.quantidade),

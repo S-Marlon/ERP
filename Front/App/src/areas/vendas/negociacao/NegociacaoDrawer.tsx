@@ -14,6 +14,7 @@ import { taxaPara, useTaxasVenda } from '../taxas/taxasVenda';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { AdicionarItemNegociacao, ItemBuscado } from './AdicionarItemNegociacao';
 import { conclusaoDaProposta } from './conclusaoProposta';
+import { tituloSecao } from './propostaNegociacao';
 import { PagamentosRecebidos, totalRecebido } from './PagamentosRecebidos';
 import type { Adiantamento } from '../pdv/services/adiantamentosApi';
 
@@ -30,6 +31,7 @@ export interface AberturaNegociacao {
   inicial?: {
     precos: Array<number | null>; travados: boolean[]; faixas: FaixaQuantidade[][];
     margemAlvo?: number | null; condicaoPagamento?: string | null; condicao?: CondicaoPagamento | null; contato?: string | null; observacao?: string | null;
+    prazoEntrega?: string | null; descricoesSecoes?: Record<string, string>;
   };
 }
 
@@ -52,6 +54,9 @@ export const NegociacaoDrawer: React.FC<{
   const [validade, setValidade] = useState(7);
   const [contato, setContato] = useState('');
   const [observacao, setObservacao] = useState('');
+  const [prazoEntrega, setPrazoEntrega] = useState('');
+  // descrição de cada seção no documento, pelo título da seção (tituloSecao da categoria)
+  const [descricoes, setDescricoes] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [autorizar, setAutorizar] = useState<{ motivos: string[] } | null>(null);
@@ -68,6 +73,7 @@ export const NegociacaoDrawer: React.FC<{
       setCond(ini?.condicao
         ? { forma: ini.condicao.forma, parcelas: ini.condicao.parcelas, intervaloDias: ini.condicao.intervaloDias || 30, entrada: ini.condicao.entrada || 0, descontoPct: ini.condicao.descontoPct || 0 }
         : { forma: '', parcelas: 1, intervaloDias: 30, entrada: 0, descontoPct: 0 }); setObservacao(ini?.observacao || ''); setValidade(7);
+      setPrazoEntrega(ini?.prazoEntrega || ''); setDescricoes(ini?.descricoesSecoes || {});
       setLinhas(r.linhas.map((l, i) => ({
         ...l, preco: ini?.precos[i] ?? l.precoTabela, travado: ini?.travados[i] ?? false, faixas: ini?.faixas[i] ?? [],
         componentes: abrir.itens[i]?.componentes,
@@ -78,10 +84,10 @@ export const NegociacaoDrawer: React.FC<{
   const resumo = useMemo(() => resumoNegociacao(linhas.map(l => ({ quantidade: l.quantidade, preco: l.preco, custoUnitario: l.custoUnitario }))), [linhas]);
   // seções por categoria, na ordem em que aparecem
   const secoes = useMemo(() => {
-    const m = new Map<string, { nome: string; sugerida: number | null; indices: number[] }>();
+    const m = new Map<string, { nome: string; chave: string; sugerida: number | null; indices: number[] }>();
     linhas.forEach((l, i) => {
       const k = l.categoria ? String(l.categoria.id) : 'sem';
-      if (!m.has(k)) m.set(k, { nome: l.categoria?.nome || 'Sem categoria', sugerida: l.categoria?.margemSugerida ?? null, indices: [] });
+      if (!m.has(k)) m.set(k, { nome: l.categoria?.nome || 'Sem categoria', chave: tituloSecao(l.categoria?.nome), sugerida: l.categoria?.margemSugerida ?? null, indices: [] });
       m.get(k)!.indices.push(i);
     });
     return [...m.values()];
@@ -119,6 +125,7 @@ export const NegociacaoDrawer: React.FC<{
     try {
       const r = await negociacaoApi.salvar({
         idPedido: abrir.idPedido, idCliente: abrir.cliente?.id ?? null, clienteNome: abrir.cliente?.nome, contato, observacao, validadeDias: validade,
+        prazoEntrega, descricoesSecoes: Object.fromEntries(secoes.map(s => [s.chave, descricoes[s.chave] || ''])),
         margemAlvo: alvo, condicaoPagamento: condicao, condicao: condicaoAtual,
         itens: linhas.map(l => ({ idItem: l.idItem, quantidade: l.quantidade, idUnidade: l.idUnidade, componentes: l.componentes, precoUnitario: l.preco, travado: l.travado, faixas: l.faixas })),
         autorizacao,
@@ -358,6 +365,10 @@ export const NegociacaoDrawer: React.FC<{
                       </Tooltip>
                     ),
                   }} />
+                <Input.TextArea style={{ marginTop: 6 }} autoSize={{ minRows: 1, maxRows: 3 }} maxLength={400}
+                  placeholder="Descrição da seção no documento (opcional): ex.: mangueiras montadas e testadas, com terminais prensados"
+                  value={descricoes[sec.chave] || ''}
+                  onChange={e => setDescricoes(d => ({ ...d, [sec.chave]: e.target.value }))} />
               </Card>
             );
           })}
@@ -425,7 +436,12 @@ export const NegociacaoDrawer: React.FC<{
                 <Text style={{ fontSize: 12 }}>Contato</Text>
                 <Input value={contato} onChange={e => setContato(e.target.value)} maxLength={100} placeholder="Telefone ou pessoa" />
               </Col>
-              <Col xs={24} md={6}>
+              <Col xs={24} md={8}>
+                <Text style={{ fontSize: 12 }}>Prazo de entrega</Text>
+                <AutoComplete style={{ width: '100%' }} value={prazoEntrega} onChange={setPrazoEntrega} maxLength={100} allowClear placeholder="a combinar"
+                  options={['Pronta entrega', '2 dias úteis após a confirmação', '5 dias úteis após a confirmação', '10 dias úteis após a confirmação'].map(value => ({ value }))} />
+              </Col>
+              <Col xs={24} md={16}>
                 <Text style={{ fontSize: 12 }}>Observação</Text>
                 <Input value={observacao} onChange={e => setObservacao(e.target.value)} maxLength={255} />
               </Col>

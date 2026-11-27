@@ -25,8 +25,9 @@ export const htmlOrcamento = (m: ModeloOrcamento) => `<!doctype html><html lang=
   table.itens .r { text-align: right; white-space: nowrap; } table.itens td.c { color: #666; }
   table.itens tr.cat td { background: #eef2f6; color: #1f3a5f; font-weight: bold; font-size: 8.3pt; padding: 2.2pt 5pt; border-bottom: 1px solid #d5dde6; }
   .extra { font-size: 7.5pt; color: #666; }
+  table.itens tr.desc td { font-size: 7.8pt; color: #555; font-style: italic; padding: 1.6pt 5pt 2.4pt; border-bottom: 1px solid #e8ebef; }
   tr { break-inside: avoid; }
-  .fim { display: flex; justify-content: space-between; gap: 16pt; border-top: 1.2pt solid #1f3a5f; padding-top: 5pt; }
+  .fim { display: flex; justify-content: space-between; align-items: flex-start; gap: 16pt; border-top: 1.2pt solid #1f3a5f; padding-top: 5pt; }
   .cond { font-size: 8.5pt; line-height: 1.4; flex: 1; } .cond b.t { display: block; color: #1f3a5f; }
   .totais { min-width: 200pt; background: #f4f6f9; padding: 4pt 7pt; }
   .totais div { display: flex; justify-content: space-between; gap: 14pt; padding: 1pt 0; font-size: 9pt; }
@@ -53,6 +54,7 @@ export const htmlOrcamento = (m: ModeloOrcamento) => `<!doctype html><html lang=
     <tbody>
       ${m.secoes.map(s => `
         ${m.secoes.length > 1 ? `<tr class="cat"><td colspan="5">${s.numero}. ${esc(s.titulo)}</td><td class="r">${esc(s.subtotal)}</td></tr>` : ''}
+        ${s.descricao ? `<tr class="desc"><td></td><td colspan="5">${esc(s.descricao)}</td></tr>` : ''}
         ${s.linhas.map(l => `<tr><td class="c">${l.n}</td><td>${esc(l.descricao)}${l.extras.map(x => `<div class="extra">${esc(x)}</div>`).join('')}</td>
           <td class="r">${esc(l.qtd)}</td><td>${esc(l.un)}</td><td class="r">${esc(l.unitario)}</td><td class="r">${esc(l.total)}</td></tr>`).join('')}`).join('')}
     </tbody>

@@ -32,6 +32,8 @@ export interface ItemPedidoAberto {
 export interface PedidoAbertoDetalhe {
   id: number; tipo: TipoPedidoAberto; situacao: SituacaoPedido; cliente: string; idCliente: number | null; contato: string | null;
   operador: string | null; observacao: string | null; validade: string | null; criadoEm: string;
+  /** Prazo de entrega (texto livre) e a descrição de cada seção do documento, pelo título da seção. */
+  prazoEntrega?: string | null; descricoesSecoes?: Record<string, string>;
   totalBruto: number; totalDesconto: number; total: number; itens: ItemPedidoAberto[];
   /** Orçamento de negociação (null = orçamento comum). */
   margemAlvo?: number | null; condicaoPagamento?: string | null; autorizadoPor?: string | null;

@@ -81,6 +81,15 @@ export const gerarPdfOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpres
         .text(texto(`${s.numero}. ${s.titulo}`), col.n, y).text(texto(s.subtotal), col.total, y, { align: 'right' });
       y += 5;
     }
+    if (s.descricao) {
+      // descrição da seção: logo abaixo da faixa, em itálico
+      doc.setFont('helvetica', 'italic').setFontSize(7.8);
+      const linhasDesc: string[] = doc.splitTextToSize(texto(s.descricao), L - 2 - col.desc);
+      if (novaPagina(linhasDesc.length * 3.2 + 1.5)) cabecalho();
+      doc.setFont('helvetica', 'italic').setFontSize(7.8).setTextColor(85).text(linhasDesc, col.desc, y - 0.4);
+      y += linhasDesc.length * 3.2 + 1.5;
+      doc.setDrawColor(232, 235, 239).setLineWidth(0.15).line(M, y - 3.3, L, y - 3.3);
+    }
     for (const l of s.linhas) {
       doc.setFont('helvetica', 'normal').setFontSize(8.8);
       const desc: string[] = doc.splitTextToSize(texto(l.descricao), larguraDesc);
