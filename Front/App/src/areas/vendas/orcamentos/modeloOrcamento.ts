@@ -58,7 +58,7 @@ export const modeloOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpresa>
   const recebido = Math.min(r2(Number(o.recebido) || 0), aPagar);
   const etapas = recebido > 0 ? [] : c && c.entrada > 0 ? pagamentosDaCondicao(c, aPagar).filter(p => p.valor > 0) : [];
   const antecipadoPago = recebido > 0 && aVista && !!c && c.entrada > 0;
-  const totais: Array<{ rotulo: string; valor: string; destaque?: boolean; secundario?: boolean }> = [
+  const totais: Array<{ rotulo: string; valor: string; destaque?: boolean; secundario?: boolean; pago?: boolean; saldo?: boolean }> = [
     ...(o.totalDesconto > 0 ? [{ rotulo: 'Subtotal', valor: brlDoc(o.totalBruto) }, { rotulo: 'Desconto', valor: `- ${brlDoc(o.totalDesconto)}` }] : []),
     { rotulo: 'TOTAL GERAL', valor: brlDoc(o.total), destaque: d === 0 },
     ...(d > 0 ? [
@@ -69,17 +69,17 @@ export const modeloOrcamento = (o: PedidoAbertoDetalhe, e: Partial<DadosEmpresa>
       rotulo: i === 0 ? (aVista ? 'Antecipado' : 'Entrada') : aVista ? 'Na conclusão e entrega' : 'Restante', valor: brlDoc(p.valor), secundario: true,
     })),
     ...(recebido > 0 ? [
-      { rotulo: antecipadoPago ? 'Antecipado (já pago)' : 'Já pago', valor: `- ${brlDoc(recebido)}`, secundario: true },
-      { rotulo: antecipadoPago ? 'Na conclusão e entrega' : 'Falta pagar', valor: brlDoc(r2(aPagar - recebido)) },
+      { rotulo: antecipadoPago ? 'Antecipado (já pago)' : 'Já pago', valor: `- ${brlDoc(recebido)}`, secundario: true, pago: true },
+      { rotulo: antecipadoPago ? 'Na conclusão e entrega' : 'Falta pagar', valor: brlDoc(r2(aPagar - recebido)), saldo: true },
     ] : []),
   ];
   const textoCondicao = recebido > 0 && c && aVista
-    ? `${textoDaCondicao({ ...c, entrada: recebido }, o.total)}${antecipadoPago ? ' (antecipado já pago)' : ''}`
+    ? `${textoDaCondicao({ ...c, entrada: 0 }, o.total)} — ${brlDoc(recebido)} já pago${r2(aPagar - recebido) > 0 ? ` + ${brlDoc(r2(aPagar - recebido))} na conclusão e entrega` : ''}`
     : `${o.condicaoPagamento || 'a combinar'}${recebido > 0 ? ` · já pago ${brlDoc(recebido)}` : ''}`;
 
   const condicoes = [
-    { rotulo: 'Forma de pagamento', valor: textoCondicao },
-    { rotulo: 'Prazo de entrega', valor: o.prazoEntrega?.trim() || 'a combinar' },
+    { rotulo: 'Pagamento', valor: textoCondicao },
+    { rotulo: 'Entrega', valor: o.prazoEntrega?.trim() || 'a combinar' },
     { rotulo: 'Validade', valor: o.validade ? `até ${dataBr(o.validade)}, sujeita à disponibilidade de estoque` : 'sujeita à disponibilidade de estoque' },
     ...(o.observacao ? [{ rotulo: 'Observações', valor: o.observacao }] : []),
   ];

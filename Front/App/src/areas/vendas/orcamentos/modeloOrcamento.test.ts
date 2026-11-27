@@ -33,7 +33,7 @@ teste('modelo do orçamento: cabeçalho, seções com subtotal e total geral', (
   assert.deepStrictEqual(m.secoes.map(s => [s.numero, s.titulo, s.linhas.map(l => l.n).join(','), sp(s.subtotal)]),
     [[1, 'Conexões e abraçadeiras', '1,2', 'R$ 1.261,40'], [2, 'Mangueiras montadas', '3,4,5', 'R$ 459,55']]);
   assert.deepStrictEqual(m.totais.map(t => [t.rotulo, sp(t.valor), !!t.destaque]), [['TOTAL GERAL', 'R$ 1.720,95', true]]);
-  assert.deepStrictEqual(m.condicoes.slice(0, 2).map(c => `${c.rotulo}: ${c.valor}`), ['Forma de pagamento: a combinar', 'Prazo de entrega: a combinar']);
+  assert.deepStrictEqual(m.condicoes.slice(0, 2).map(c => `${c.rotulo}: ${c.valor}`), ['Pagamento: a combinar', 'Entrega: a combinar']);
 });
 
 teste('modelo do orçamento: PIX com 10% e 1/3 antecipado, sem categoria vira "Itens"', () => {
@@ -66,7 +66,7 @@ teste('modelo do orçamento: sinal já pago vale no lugar do antecipado planejad
     ['TOTAL GERAL', 'R$ 1.720,95'], ['Desconto no PIX (10%)', '- R$ 172,09'], ['TOTAL NO PIX', 'R$ 1.548,86'],
     ['Antecipado (já pago)', '- R$ 1.201,27'], ['Na conclusão e entrega', 'R$ 347,59'],
   ]);
-  assert.ok(sp(m.condicoes[0].valor).includes('R$ 1.201,27') && !m.condicoes[0].valor.includes('1.032,57'), m.condicoes[0].valor);
+  assert.strictEqual(sp(m.condicoes[0].valor), 'No PIX com 10% de desconto: R$ 1.548,86 — R$ 1.201,27 já pago + R$ 347,59 na conclusão e entrega');
   // sem condição: já pago e o que falta
   const s = modeloOrcamento(orc({ recebido: 500 }), empresa);
   assert.deepStrictEqual(s.totais.map(t => [t.rotulo, sp(t.valor)]).slice(1), [['Já pago', '- R$ 500,00'], ['Falta pagar', 'R$ 1.220,95']]);

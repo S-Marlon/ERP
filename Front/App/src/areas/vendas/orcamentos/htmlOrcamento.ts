@@ -27,15 +27,29 @@ export const htmlOrcamento = (m: ModeloOrcamento) => `<!doctype html><html lang=
   .extra { font-size: 7.5pt; color: #666; }
   table.itens tr.desc td { font-size: 7.8pt; color: #555; font-style: italic; padding: 1.6pt 5pt 2.4pt; border-bottom: 1px solid #e8ebef; }
   tr { break-inside: avoid; }
-  .fim { display: flex; justify-content: space-between; align-items: flex-start; gap: 16pt; border-top: 1.2pt solid #1f3a5f; padding-top: 5pt; }
-  .cond { font-size: 8.5pt; line-height: 1.4; flex: 1; } .cond b.t { display: block; color: #1f3a5f; }
-  .totais { min-width: 200pt; background: #f4f6f9; padding: 4pt 7pt; }
-  .totais div { display: flex; justify-content: space-between; gap: 14pt; padding: 1pt 0; font-size: 9pt; }
-  .totais .destaque { color: #1f3a5f; font-size: 11.5pt; font-weight: bold; }
-  .totais .secundario { color: #666; font-size: 8pt; }
-  .aceite { display: flex; gap: 24pt; margin-top: 18pt; font-size: 8pt; color: #555; }
-  .aceite div { flex: 1; border-top: 0.8pt solid #888; padding-top: 2pt; text-align: center; } .aceite div.data { flex: 0 0 110pt; }
-  .base { margin-top: 6pt; border-top: 0.6pt solid #d5dde6; padding-top: 3pt; font-size: 7.3pt; color: #777; display: flex; justify-content: space-between; }
+  /* rodapé: condições comerciais (rótulo e valor), quadro dos totais, aceite e a faixa da empresa */
+  .fim { display: flex; justify-content: space-between; align-items: stretch; gap: 14pt; }
+  .tit { color: #1f3a5f; font-size: 7.6pt; font-weight: bold; letter-spacing: 0.8pt; text-transform: uppercase;
+    border-bottom: 1.2pt solid #1f3a5f; padding-bottom: 2pt; margin-bottom: 4pt; }
+  .cond { flex: 1; font-size: 8.4pt; }
+  .cond table { border-collapse: collapse; width: 100%; }
+  .cond td { padding: 1.6pt 0; vertical-align: top; border-bottom: 0.6pt dotted #d5dde6; }
+  .cond td.rot { color: #6b7785; font-size: 7.4pt; text-transform: uppercase; letter-spacing: 0.3pt; width: 62pt; padding-right: 6pt; padding-top: 2.2pt; }
+  .totais { width: 215pt; border: 0.8pt solid #d5dde6; border-radius: 4pt; overflow: hidden; align-self: flex-start; }
+  .totais .tit { margin: 0; padding: 4pt 8pt 3pt; border-bottom: 0.8pt solid #d5dde6; background: #f4f6f9; }
+  .totais .l { display: flex; justify-content: space-between; gap: 12pt; padding: 2.2pt 8pt; font-size: 8.8pt; }
+  .totais .l.destaque { background: #1f3a5f; color: #fff; font-size: 11.5pt; font-weight: bold; padding: 4.5pt 8pt; }
+  .totais .l.secundario { color: #6b7785; font-size: 8pt; }
+  .totais .l.pago { color: #2e7d32; font-weight: bold; }
+  .totais .l.saldo { color: #1f3a5f; font-weight: bold; font-size: 10pt; border-top: 0.8pt dashed #b8c4d1; padding-top: 3.5pt; padding-bottom: 3.5pt; }
+  .aceite { display: flex; gap: 22pt; margin-top: 22pt; font-size: 7.8pt; color: #555; align-items: flex-end; }
+  .aceite .ass { flex: 1; border-top: 0.8pt solid #555; padding-top: 2.5pt; text-align: center; }
+  .aceite .ass small { display: block; color: #8a949f; font-size: 7pt; }
+  .aceite .data { flex: 0 0 120pt; text-align: center; font-size: 9pt; color: #333; letter-spacing: 1pt; }
+  .aceite .data small { display: block; border-top: 0.8pt solid #555; padding-top: 2.5pt; margin-top: 1pt; color: #555; font-size: 7.8pt; letter-spacing: 0; }
+  .base { margin-top: 8pt; background: #1f3a5f; color: #fff; border-radius: 3pt; padding: 3.5pt 8pt; font-size: 7.3pt;
+    display: flex; justify-content: space-between; gap: 10pt; }
+  .base .obg { font-style: italic; color: #d6e0ec; }
 </style></head><body><div class="pagina">
   <div class="topo">
     <div>
@@ -60,13 +74,18 @@ export const htmlOrcamento = (m: ModeloOrcamento) => `<!doctype html><html lang=
     </tbody>
   </table>
   <div class="rodape">
-  <div class="fim">
-    <div class="cond"><b class="t">Condições</b>${m.condicoes.map(c => `${esc(c.rotulo)}: ${esc(c.valor)}`).join('<br>')}</div>
-    <div class="totais">
-      ${m.totais.map(t => `<div class="${t.destaque ? 'destaque' : t.secundario ? 'secundario' : ''}"><span>${esc(t.rotulo)}</span><span>${esc(t.valor)}</span></div>`).join('')}
+    <div class="fim">
+      <div class="cond"><div class="tit">Condições comerciais</div>
+        <table>${m.condicoes.map(c => `<tr><td class="rot">${esc(c.rotulo)}</td><td>${esc(c.valor)}</td></tr>`).join('')}</table>
+      </div>
+      <div class="totais"><div class="tit">Resumo financeiro</div>
+        ${m.totais.map(t => `<div class="l ${[t.destaque && 'destaque', t.secundario && 'secundario', t.pago && 'pago', t.saldo && 'saldo'].filter(Boolean).join(' ')}"><span>${esc(t.rotulo)}</span><span>${esc(t.valor)}</span></div>`).join('')}
+      </div>
     </div>
-  </div>
-  <div class="aceite"><div>De acordo — ${esc(m.cliente)}</div><div class="data">Data</div></div>
-  <div class="base"><span>${esc([m.empresa.nome, m.empresa.contato].filter(Boolean).join(' · '))}</span><span>Orçamento Nº ${m.numero} · ${esc(m.data)}</span></div>
+    <div class="aceite">
+      <div class="ass">${esc(m.cliente)}<small>Aceite do cliente (assinatura)</small></div>
+      <div class="data">____/____/______<small>Data</small></div>
+    </div>
+    <div class="base"><span>${esc([m.empresa.nome, m.empresa.contato].filter(Boolean).join(' · '))}</span><span class="obg">Obrigado pela preferência!</span><span>Orçamento Nº ${m.numero} · ${esc(m.data)}</span></div>
   </div>
 </div></body></html>`;
