@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  atualizarParceiro, buscarItens, compensacao, criarParceiro, definirDonoLinha, devolverAoParceiro, estoqueDoParceiro, listarLinhas,
+  atualizarParceiro, buscarItens, contaDoParceiro, criarParceiro, estornarAcerto, posicaoPorDono, registrarAcerto, definirDonoLinha, devolverAoParceiro, estoqueDoParceiro, listarLinhas,
   listarParceiros, listarTrocas, receberMercadoria, registrarTroca, trocaSugerida,
 } from './consignacao.controller';
 
@@ -19,6 +19,9 @@ router.post('/parceiros/:id/retornos', devolverAoParceiro);
 router.get('/parceiros/:id/troca-sugerida', trocaSugerida);
 router.get('/parceiros/:id/trocas', listarTrocas);
 router.post('/parceiros/:id/trocas', registrarTroca);
-router.get('/parceiros/:id/compensacao', compensacao);
+router.get('/parceiros/:id/conta', contaDoParceiro);
+router.post('/parceiros/:id/acertos', registrarAcerto);
+router.put('/acertos/:idAcerto/estornar', estornarAcerto);
+router.get('/posicao', posicaoPorDono);
 
 export default router;

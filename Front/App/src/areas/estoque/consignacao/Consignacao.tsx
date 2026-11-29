@@ -3,20 +3,21 @@
 // (com a compensação). O total físico continua o mesmo; o que é do parceiro fica separado. Ver docs/plano-consignacao.md.
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Button, Card, Col, Empty, Flex, Form, Input, Modal, Radio, Row, Select, Space, Statistic, Switch, Table, Tabs, Tag, Tooltip, Typography, message,
+  Alert, Button, Card, Col, Empty, Flex, Form, Input, Modal, Popconfirm, Radio, Row, Select, Space, Statistic, Switch, Table, Tabs, Tag, Tooltip, Typography, message,
 } from 'antd';
-import { EditOutlined, ExportOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
+import { DollarOutlined, EditOutlined, ExportOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { CampoCpfCnpj } from '../../../shared/formularios/Campos';
-import { CampoPercentual } from '../../../shared/formularios/CamposNumero';
+import { CampoData, CampoDinheiro, CampoPercentual } from '../../../shared/formularios/CamposNumero';
 import { formatarDocumento } from '../../../shared/formularios/documentos';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import {
-  Compensacao, consignacaoApi, DadosParceiro, DirecaoTroca, ItemConsignacao, ItemTroca, LinhaCategoria, Parceiro, ROTULO_DIRECAO, ROTULO_FREQUENCIA, Troca,
+  ContaParceiro, consignacaoApi, DadosParceiro, DirecaoAcerto, DirecaoTroca, FORMAS_ACERTO, ItemConsignacao, ItemTroca, LinhaCategoria, LinhaConta,
+  Parceiro, PosicaoDono, ROTULO_FREQUENCIA, TipoTroca,
 } from './consignacaoApi';
 import { brl, BuscaItem, LinhaItem, qtdBr, TabelaItens } from './ItensConsignacao';
-import { htmlCompensacao } from './relatorioCompensacao';
+import { conclusaoDaConta, dataHoraBr, descricaoLinha, htmlConta, htmlPosicao } from './relatorioConta';
 
 const { Text, Title } = Typography;
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`);
@@ -246,19 +247,29 @@ const EstoqueAba: React.FC<{ parceiro: Parceiro; versao: number; onMudou: () => 
   );
 };
 
-// ------------------------------------------------------------------ troca de dono
+// ------------------------------------------------------------------ movimento entre as lojas
 
-const TrocaModal: React.FC<{ abrir: boolean; parceiro: Parceiro; linhasCat: LinhaCategoria[]; onFechar: () => void; onFeito: () => void }> = ({ abrir, parceiro, linhasCat, onFechar, onFeito }) => {
-  const [direcao, setDirecao] = useState<DirecaoTroca>('PARA_PARCEIRO');
+const TIPOS: Array<{ value: TipoTroca; label: string; ajuda: string }> = [
+  { value: 'TROCA', label: 'Só trocar o dono', ajuda: 'A mercadoria fica na nossa prateleira e só muda de dono. Vale o custo de quem entrega.' },
+  { value: 'ENTREGA', label: 'Entregar a ele (sai daqui)', ajuda: 'Mercadoria nossa que vai para a loja dele: sai do nosso estoque pelo nosso custo e entra na conta como "passamos".' },
+  { value: 'COMPRA', label: 'Comprar dele (entra como nosso)', ajuda: 'Mercadoria dele que chega já como nossa: entra no nosso estoque pelo custo dele e entra na conta como "recebemos".' },
+];
+
+const MovimentoParceiroModal: React.FC<{ abrir: boolean; parceiro: Parceiro; linhasCat: LinhaCategoria[]; onFechar: () => void; onFeito: () => void }> = ({ abrir, parceiro, linhasCat, onFechar, onFeito }) => {
+  const [tipo, setTipo] = useState<TipoTroca>('TROCA');
+  const [direcaoTroca, setDirecaoTroca] = useState<DirecaoTroca>('PARA_PARCEIRO');
   const [categoria, setCategoria] = useState<number | null>(null);
   const [linhas, setLinhas] = useState<LinhaItem[]>([]);
   const [obs, setObs] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  useEffect(() => { if (abrir) { setLinhas([]); setObs(''); setCategoria(null); setDirecao('PARA_PARCEIRO'); } }, [abrir]);
-  const custoDe = (l: ItemConsignacao) => (direcao === 'PARA_PARCEIRO' ? l.custoNosso : l.custoParceiro);
+  useEffect(() => { if (abrir) { setLinhas([]); setObs(''); setCategoria(null); setTipo('TROCA'); setDirecaoTroca('PARA_PARCEIRO'); } }, [abrir]);
+  const direcao: DirecaoTroca = tipo === 'ENTREGA' ? 'PARA_PARCEIRO' : tipo === 'COMPRA' ? 'DO_PARCEIRO' : direcaoTroca;
+  const compra = tipo === 'COMPRA';
+  const custoDe = (l: LinhaItem) => (compra ? l.custoUnitario || 0 : direcao === 'PARA_PARCEIRO' ? l.custoNosso : l.custoParceiro);
   const disponivel = (l: ItemConsignacao) => (direcao === 'PARA_PARCEIRO' ? l.nosso : l.doParceiro);
   const valor = linhas.reduce((a, l) => a + (l.quantidade || 0) * custoDe(l), 0);
+  const mudarTipo = (t: TipoTroca) => { setTipo(t); setLinhas([]); };
   const carregarCategoria = async () => {
     if (!categoria) return;
     setCarregando(true);
@@ -271,63 +282,121 @@ const TrocaModal: React.FC<{ abrir: boolean; parceiro: Parceiro; linhasCat: Linh
   const confirmar = async () => {
     const validas = linhas.filter(l => (l.quantidade || 0) > 0);
     if (!validas.length) { message.warning('Informe as quantidades.'); return; }
+    if (compra && validas.some(l => !(l.custoUnitario! > 0))) { message.warning('Informe o custo (o que o parceiro pagou) de cada item.'); return; }
     setSalvando(true);
     try {
-      const r = await consignacaoApi.registrarTroca(parceiro.id, direcao, validas.map(l => ({ idItem: l.idItem, quantidade: l.quantidade! })), obs);
-      message.success(`Troca ${r.id} registrada: ${r.itens} ${r.itens === 1 ? 'item' : 'itens'}, ${brl(r.valor)}.`);
+      const r = await consignacaoApi.registrarTroca(parceiro.id, direcao, tipo,
+        validas.map(l => ({ idItem: l.idItem, quantidade: l.quantidade!, ...(compra ? { custoUnitario: l.custoUnitario! } : {}) })), obs);
+      message.success(`Movimento M${r.id} registrado: ${r.itens} ${r.itens === 1 ? 'item' : 'itens'}, ${brl(r.valor)}.`);
       onFeito();
     } catch (e) { erro(e, 'Erro ao registrar.'); } finally { setSalvando(false); }
   };
   return (
-    <Modal open={abrir} width={960} destroyOnHidden onCancel={onFechar} onOk={confirmar} confirmLoading={salvando} okText="Registrar troca"
-      title={`Troca de dono com ${parceiro.nome}`}>
-      <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
-        A mercadoria não sai da prateleira: só muda de dono. Vale o custo de entrada de quem entrega e entra no relatório de compensação.
-      </Text>
+    <Modal open={abrir} width={980} destroyOnHidden onCancel={onFechar} onOk={confirmar} confirmLoading={salvando} okText="Registrar"
+      title={`Mercadoria entre nós e ${parceiro.nome}`}>
+      <Radio.Group value={tipo} optionType="button" buttonStyle="solid" onChange={e => mudarTipo(e.target.value)}
+        options={TIPOS.map(t => ({ value: t.value, label: t.label }))} />
+      <Text type="secondary" style={{ display: 'block', margin: '6px 0 8px', fontSize: 12 }}>{TIPOS.find(t => t.value === tipo)!.ajuda}</Text>
       <Flex gap={8} wrap align="center" style={{ marginBottom: 8 }}>
-        <Radio.Group value={direcao} optionType="button" buttonStyle="solid" onChange={e => { setDirecao(e.target.value); setLinhas([]); }}
-          options={[{ value: 'PARA_PARCEIRO', label: `Nosso → ${parceiro.nome}` }, { value: 'DO_PARCEIRO', label: `${parceiro.nome} → nosso` }]} />
-        <Select showSearch allowClear style={{ width: 320 }} placeholder="Categoria (traz os itens com saldo)" value={categoria ?? undefined} onChange={v => setCategoria(v ?? null)}
-          optionFilterProp="label" options={linhasCat.map(l => ({ value: l.idCategoria, label: l.caminho }))} />
-        <Button onClick={carregarCategoria} loading={carregando} disabled={!categoria}>Trazer itens da categoria</Button>
+        {tipo === 'TROCA' && (
+          <Radio.Group value={direcaoTroca} onChange={e => { setDirecaoTroca(e.target.value); setLinhas([]); }}
+            options={[{ value: 'PARA_PARCEIRO', label: `Nosso → ${parceiro.nome}` }, { value: 'DO_PARCEIRO', label: `${parceiro.nome} → nosso` }]} />
+        )}
+        {!compra && (
+          <>
+            <Select showSearch allowClear style={{ width: 320 }} placeholder="Categoria (traz os itens com saldo)" value={categoria ?? undefined} onChange={v => setCategoria(v ?? null)}
+              optionFilterProp="label" options={linhasCat.map(l => ({ value: l.idCategoria, label: l.caminho }))} />
+            <Button onClick={carregarCategoria} loading={carregando} disabled={!categoria}>Trazer itens da categoria</Button>
+          </>
+        )}
       </Flex>
-      <BuscaItem idParceiro={parceiro.id} onEscolher={i => setLinhas(ls => (ls.some(l => l.idItem === i.idItem) ? ls : [...ls, paraLinha(i, null, null)]))} />
-      <div style={{ marginTop: 8 }}><TabelaItens linhas={linhas} onMudar={setLinhas} limite={disponivel} /></div>
+      <BuscaItem idParceiro={parceiro.id} onEscolher={i => setLinhas(ls => (ls.some(l => l.idItem === i.idItem) ? ls
+        : [...ls, paraLinha(i, null, compra ? (i.custoParceiro || i.custoNosso || null) : null)]))} />
+      <div style={{ marginTop: 8 }}>
+        <TabelaItens linhas={linhas} onMudar={setLinhas} comCusto={compra} rotuloCusto="Custo dele" limite={compra ? undefined : disponivel} />
+      </div>
       <Flex justify="space-between" align="center" style={{ marginTop: 8 }} gap={12}>
         <Input placeholder="Observação (ex.: divisão das linhas: bombas)" value={obs} onChange={e => setObs(e.target.value)} maxLength={255} style={{ maxWidth: 420 }} />
-        <Text strong>Valor pelo custo de {direcao === 'PARA_PARCEIRO' ? 'nosso' : 'do parceiro'}: {brl(valor)}</Text>
+        <Text strong>Valor {compra ? 'pelo custo dele' : direcao === 'PARA_PARCEIRO' ? 'pelo nosso custo' : 'pelo custo dele'}: {brl(valor)}</Text>
       </Flex>
     </Modal>
   );
 };
 
-const TrocasAba: React.FC<{ parceiro: Parceiro; linhasCat: LinhaCategoria[]; versao: number; onMudou: () => void }> = ({ parceiro, linhasCat, versao, onMudou }) => {
-  const [comp, setComp] = useState<Compensacao | null>(null);
-  const [abrir, setAbrir] = useState(false);
-  const carregar = () => consignacaoApi.compensacao(parceiro.id).then(setComp).catch(e => erro(e, 'Erro ao carregar.'));
+const PagamentoModal: React.FC<{ abrir: boolean; parceiro: Parceiro; saldo: number; onFechar: () => void; onFeito: () => void }> = ({ abrir, parceiro, saldo, onFechar, onFeito }) => {
+  const [data, setData] = useState(dayjs());
+  const [direcao, setDirecao] = useState<DirecaoAcerto>('RECEBEMOS');
+  const [valor, setValor] = useState<number | null>(null);
+  const [forma, setForma] = useState('PIX');
+  const [obs, setObs] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    if (!abrir) return;
+    setData(dayjs()); setForma('PIX'); setObs('');
+    // sugere zerar a conta: se ele nos deve, ele paga; se devemos, nós pagamos
+    setDirecao(saldo < 0 ? 'PAGAMOS' : 'RECEBEMOS'); setValor(Math.abs(saldo) > 0.004 ? Math.round(Math.abs(saldo) * 100) / 100 : null);
+  }, [abrir, saldo]);
+  const confirmar = async () => {
+    if (!(valor && valor > 0)) { message.warning('Informe o valor.'); return; }
+    setSalvando(true);
+    try {
+      await consignacaoApi.registrarAcerto(parceiro.id, { data: data.format('YYYY-MM-DD'), direcao, valor, forma, observacao: obs });
+      message.success('Pagamento registrado.');
+      onFeito();
+    } catch (e) { erro(e, 'Erro ao registrar.'); } finally { setSalvando(false); }
+  };
+  return (
+    <Modal open={abrir} destroyOnHidden onCancel={onFechar} onOk={confirmar} confirmLoading={salvando} okText="Registrar" title={`Pagamento com ${parceiro.nome}`}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Radio.Group value={direcao} optionType="button" buttonStyle="solid" onChange={e => setDirecao(e.target.value)}
+          options={[{ value: 'RECEBEMOS', label: `${parceiro.nome} nos pagou` }, { value: 'PAGAMOS', label: `Pagamos a ${parceiro.nome}` }]} />
+        <Flex gap={8}>
+          <CampoData value={data} onChange={d => { if (d && !Array.isArray(d)) setData(d); }} allowClear={false} style={{ width: 150 }} />
+          <CampoDinheiro style={{ width: 170 }} min={0} value={valor} onChange={v => setValor(v ?? null)} />
+          <Select style={{ width: 160 }} value={forma} onChange={setForma} options={FORMAS_ACERTO} />
+        </Flex>
+        <Input placeholder="Observação" value={obs} onChange={e => setObs(e.target.value)} maxLength={255} />
+        <Text type="secondary" style={{ fontSize: 12 }}>Fica só na conta com o parceiro: não entra no caixa nem no financeiro (isso vem com as etapas 4 e 5).</Text>
+      </Space>
+    </Modal>
+  );
+};
+
+const ContaAba: React.FC<{ parceiro: Parceiro; linhasCat: LinhaCategoria[]; versao: number; onMudou: () => void }> = ({ parceiro, linhasCat, versao, onMudou }) => {
+  const [conta, setConta] = useState<ContaParceiro | null>(null);
+  const [movimento, setMovimento] = useState(false);
+  const [pagamento, setPagamento] = useState(false);
+  const carregar = () => consignacaoApi.conta(parceiro.id).then(setConta).catch(e => erro(e, 'Erro ao carregar.'));
   useEffect(() => { carregar(); }, [parceiro.id, versao]); // eslint-disable-line react-hooks/exhaustive-deps
-  const imprimir = () => comp && imprimirHtml(htmlCompensacao(comp, lerConfiguracoes().empresa, dayjs().format('DD/MM/YYYY')));
+  const nossa = lerConfiguracoes().empresa.nomeFantasia || lerConfiguracoes().empresa.razaoSocial || 'Nossa loja';
+  const imprimir = () => conta && imprimirHtml(htmlConta(conta, lerConfiguracoes().empresa, dayjs().format('DD/MM/YYYY')));
+  const estornar = async (id: number) => { try { await consignacaoApi.estornarAcerto(id); message.success('Pagamento estornado.'); carregar(); } catch (e) { erro(e, 'Erro ao estornar.'); } };
+  const corSaldo = conta?.aFavorDe === 'NOS' ? '#389e0d' : conta?.aFavorDe === 'PARCEIRO' ? '#cf1322' : undefined;
   return (
     <>
       <Row gutter={12} style={{ marginBottom: 12 }}>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Passamos ao parceiro" value={brl(comp?.passamos ?? 0)} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Recebemos do parceiro" value={brl(comp?.recebemos ?? 0)} /></Card></Col>
-        <Col xs={24} md={12}>
+        <Col xs={12} md={5}><Card size="small"><Statistic title="Mercadoria que passamos" value={brl(conta?.passamos ?? 0)} /></Card></Col>
+        <Col xs={12} md={5}><Card size="small"><Statistic title="Mercadoria que recebemos" value={brl(conta?.recebemos ?? 0)} /></Card></Col>
+        <Col xs={12} md={5}><Card size="small"><Statistic title="Ele pagou / pagamos" value={`${brl(conta?.recebidoDele ?? 0)} / ${brl(conta?.pagamos ?? 0)}`} valueStyle={{ fontSize: 16 }} /></Card></Col>
+        <Col xs={12} md={9}>
           <Card size="small">
-            <Statistic title="Diferença a compensar" value={brl(Math.abs(comp?.diferenca ?? 0))}
-              valueStyle={{ color: comp?.aFavorDe === 'NOS' ? '#389e0d' : comp?.aFavorDe === 'PARCEIRO' ? '#cf1322' : undefined }}
-              suffix={<Text type="secondary" style={{ fontSize: 13 }}>{comp?.aFavorDe === 'NOS' ? `${parceiro.nome} nos deve` : comp?.aFavorDe === 'PARCEIRO' ? `devemos a ${parceiro.nome}` : 'equilibrado'}</Text>} />
+            <Statistic title="Saldo" value={brl(Math.abs(conta?.saldo ?? 0))} valueStyle={{ color: corSaldo }}
+              suffix={<Text type="secondary" style={{ fontSize: 13 }}>{conta ? conclusaoDaConta(conta, nossa, parceiro.nome) : ''}</Text>} />
           </Card>
         </Col>
       </Row>
-      <Flex gap={8} style={{ marginBottom: 8 }}>
-        <Button type="primary" icon={<SwapOutlined />} onClick={() => setAbrir(true)} disabled={!parceiro.ativo}>Nova troca de dono</Button>
-        <Button icon={<PrinterOutlined />} onClick={imprimir} disabled={!comp?.trocas.length}>Imprimir compensação</Button>
+      <Flex gap={8} style={{ marginBottom: 8 }} wrap>
+        <Button type="primary" icon={<SwapOutlined />} onClick={() => setMovimento(true)} disabled={!parceiro.ativo}>Movimentar mercadoria</Button>
+        <Button icon={<DollarOutlined />} onClick={() => setPagamento(true)}>Registrar pagamento</Button>
+        <Button icon={<PrinterOutlined />} onClick={imprimir} disabled={!conta?.linhas.length}>Imprimir conta</Button>
+        <Button icon={<ReloadOutlined />} onClick={carregar} />
       </Flex>
-      <Table<Troca> size="small" rowKey="id" dataSource={comp?.trocas || []} pagination={false} locale={{ emptyText: 'Nenhuma troca ainda.' }}
+      <Table<LinhaConta> size="small" rowKey="chave" dataSource={conta?.linhas || []} pagination={false} locale={{ emptyText: 'Nada lançado ainda.' }}
+        rowClassName={l => (l.valido ? '' : 'linha-estornada')}
         expandable={{
-          expandedRowRender: t => (
-            <Table<ItemTroca> size="small" rowKey="idItem" pagination={false} dataSource={t.itens || []}
+          rowExpandable: l => !!l.itens?.length,
+          expandedRowRender: l => (
+            <Table<ItemTroca> size="small" rowKey="idItem" pagination={false} dataSource={l.itens || []}
               columns={[
                 { title: 'Código', dataIndex: 'sku', width: 140 }, { title: 'Item', dataIndex: 'nome' },
                 { title: 'Qtd', align: 'right', render: (_, i) => `${qtdBr(i.quantidade)} ${i.unidade}` },
@@ -337,15 +406,91 @@ const TrocasAba: React.FC<{ parceiro: Parceiro; linhasCat: LinhaCategoria[]; ver
           ),
         }}
         columns={[
-          { title: 'Nº', dataIndex: 'id', width: 60 },
-          { title: 'Data', width: 140, render: (_, t) => dayjs(t.criada).format('DD/MM/YYYY HH:mm') },
-          { title: 'Direção', render: (_, t) => <Tag color={t.direcao === 'PARA_PARCEIRO' ? 'orange' : 'blue'}>{ROTULO_DIRECAO[t.direcao]}</Tag> },
-          { title: 'Itens', align: 'right', render: (_, t) => t.itens?.length ?? '—' },
-          { title: 'Valor', align: 'right', render: (_, t) => brl(t.valorTotal) },
+          { title: 'Data', width: 130, render: (_, l) => dataHoraBr(l.data) },
+          { title: 'Nº', width: 60, render: (_, l) => `${l.origem === 'ACERTO' ? 'P' : 'M'}${l.id}` },
+          {
+            title: 'O que foi', render: (_, l) => (
+              <span style={{ textDecoration: l.valido ? undefined : 'line-through', color: l.valido ? undefined : '#999' }}>
+                <Tag color={l.tipo === 'ACERTO' ? 'gold' : l.tipo === 'ENTREGA' ? 'orange' : l.tipo === 'COMPRA' ? 'blue' : 'purple'}>
+                  {l.tipo === 'ACERTO' ? 'Pagamento' : l.tipo === 'ENTREGA' ? 'Entrega' : l.tipo === 'COMPRA' ? 'Compra' : 'Troca'}
+                </Tag>
+                {descricaoLinha(l, parceiro.nome)}{l.valido ? '' : ' (estornado)'}
+              </span>
+            ),
+          },
           { title: 'Observação', dataIndex: 'observacao' },
-          { title: 'Operador', dataIndex: 'operador', width: 100 },
+          {
+            title: 'Valor', align: 'right', width: 130, render: (_, l) => (
+              <Text style={{ color: !l.valido ? '#999' : l.efeito < 0 ? '#cf1322' : '#389e0d' }}>{l.efeito < 0 ? '− ' : '+ '}{brl(Math.abs(l.valido ? l.efeito : l.valor))}</Text>
+            ),
+          },
+          { title: 'Saldo', align: 'right', width: 130, render: (_, l) => <Text strong>{brl(l.saldo)}</Text> },
+          {
+            title: '', width: 50, render: (_, l) => (l.origem === 'ACERTO' && l.valido
+              ? <Popconfirm title="Estornar este pagamento?" onConfirm={() => estornar(l.id)}><Button size="small" type="link" danger>estornar</Button></Popconfirm>
+              : null),
+          },
         ]} />
-      <TrocaModal abrir={abrir} parceiro={parceiro} linhasCat={linhasCat} onFechar={() => setAbrir(false)} onFeito={() => { setAbrir(false); carregar(); onMudou(); }} />
+      <Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 12 }}>
+        Saldo positivo: {parceiro.nome} nos deve. Mercadoria pelo custo de entrada de quem entregou. Mercadoria dele que só foi recebida (continua dele) não entra na conta.
+      </Text>
+      <MovimentoParceiroModal abrir={movimento} parceiro={parceiro} linhasCat={linhasCat} onFechar={() => setMovimento(false)}
+        onFeito={() => { setMovimento(false); carregar(); onMudou(); }} />
+      <PagamentoModal abrir={pagamento} parceiro={parceiro} saldo={conta?.saldo ?? 0} onFechar={() => setPagamento(false)}
+        onFeito={() => { setPagamento(false); carregar(); }} />
+    </>
+  );
+};
+
+// ------------------------------------------------------------------ posição por dono
+
+const PosicaoAba: React.FC<{ parceiro: Parceiro; versao: number }> = ({ parceiro, versao }) => {
+  const [pos, setPos] = useState<PosicaoDono | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const carregar = () => {
+    setCarregando(true);
+    consignacaoApi.posicao(parceiro.id).then(setPos).catch(e => erro(e, 'Erro ao carregar.')).finally(() => setCarregando(false));
+  };
+  useEffect(carregar, [parceiro.id, versao]); // eslint-disable-line react-hooks/exhaustive-deps
+  const imprimir = () => pos && imprimirHtml(htmlPosicao(pos, lerConfiguracoes().empresa, dayjs().format('DD/MM/YYYY')));
+  return (
+    <>
+      <Row gutter={12} style={{ marginBottom: 12 }}>
+        <Col xs={12} md={6}><Card size="small"><Statistic title="Nosso na prateleira (nosso custo)" value={brl(pos?.valorNosso ?? 0)} /></Card></Col>
+        <Col xs={12} md={6}><Card size="small"><Statistic title={`De ${parceiro.nome} (custo dele)`} value={brl(pos?.valorParceiro ?? 0)} valueStyle={{ color: '#722ed1' }} /></Card></Col>
+        <Col xs={24} md={12}>
+          <Flex gap={8} justify="flex-end" style={{ height: '100%' }} align="center">
+            <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando}>Atualizar</Button>
+            <Button icon={<PrinterOutlined />} onClick={imprimir} disabled={!pos}>Imprimir posição</Button>
+          </Flex>
+        </Col>
+      </Row>
+      <Table size="small" rowKey="categoria" loading={carregando} dataSource={pos?.categorias || []} pagination={false}
+        expandable={{
+          expandedRowRender: g => (
+            <Table<PosicaoDono['itens'][number]> size="small" rowKey="idItem" pagination={false}
+              dataSource={(pos?.itens || []).filter(i => (i.categoria || 'Sem categoria') === g.categoria)}
+              columns={[
+                { title: 'Código', dataIndex: 'sku', width: 140 },
+                { title: 'Item', render: (_, i) => <span>{i.nome}{i.inconsistente && <Tag color="red" style={{ marginLeft: 4 }}>parceiro acima do físico</Tag>}</span> },
+                { title: 'Físico', align: 'right', render: (_, i) => qtdBr(i.total) },
+                { title: 'Nosso', align: 'right', render: (_, i) => qtdBr(i.nosso) },
+                { title: 'Nosso custo', align: 'right', render: (_, i) => brl(i.custoNosso) },
+                { title: 'Valor nosso', align: 'right', render: (_, i) => brl(i.valorNosso) },
+                { title: 'Dele', align: 'right', render: (_, i) => (i.doParceiro ? <Text strong style={{ color: '#722ed1' }}>{qtdBr(i.doParceiro)}</Text> : '—') },
+                { title: 'Custo dele', align: 'right', render: (_, i) => (i.doParceiro ? brl(i.custoParceiro) : '—') },
+                { title: 'Valor dele', align: 'right', render: (_, i) => (i.doParceiro ? brl(i.valorParceiro) : '—') },
+              ]} />
+          ),
+        }}
+        columns={[
+          { title: 'Categoria', dataIndex: 'categoria' },
+          { title: 'Itens', dataIndex: 'itens', align: 'right' },
+          { title: 'Qtd nossa', align: 'right', render: (_, g) => qtdBr(g.qtdNosso) },
+          { title: 'Valor nosso', align: 'right', render: (_, g) => brl(g.valorNosso) },
+          { title: 'Qtd dele', align: 'right', render: (_, g) => (g.qtdParceiro ? <Text style={{ color: '#722ed1' }}>{qtdBr(g.qtdParceiro)}</Text> : '—') },
+          { title: 'Valor dele', align: 'right', render: (_, g) => (g.valorParceiro ? <Text strong style={{ color: '#722ed1' }}>{brl(g.valorParceiro)}</Text> : '—') },
+        ]} />
     </>
   );
 };
@@ -386,12 +531,13 @@ const Consignacao: React.FC = () => {
         )}
       </Flex>
       <Alert type="info" showIcon style={{ marginBottom: 12 }}
-        message="Por enquanto: cadastro, dono das categorias, estoque do parceiro e troca de dono. A venda ainda não separa a comissão nem baixa da parte do parceiro (etapas 4 e 5 do plano); até lá, anote à parte as vendas de itens dele." />
+        message="Por enquanto: cadastro, dono das categorias, estoque do parceiro, mercadoria entre as lojas (troca, entrega e compra), a conta com o parceiro e a posição por dono. A venda ainda não separa a comissão nem baixa da parte do parceiro (etapas 4 e 5 do plano); até lá, anote à parte as vendas de itens dele." />
       <Tabs activeKey={aba} onChange={setAba} items={[
         { key: 'parceiros', label: 'Parceiros e acordo', children: <ParceirosAba parceiros={parceiros} onMudou={mudou} /> },
         { key: 'linhas', label: 'Dono das categorias', children: <LinhasAba parceiros={parceiros} linhas={linhas} onMudou={mudou} /> },
         { key: 'estoque', label: 'Estoque do parceiro', children: parceiro ? <EstoqueAba parceiro={parceiro} versao={versao} onMudou={mudou} /> : semParceiro },
-        { key: 'trocas', label: 'Troca de dono', children: parceiro ? <TrocasAba parceiro={parceiro} linhasCat={linhas} versao={versao} onMudou={mudou} /> : semParceiro },
+        { key: 'conta', label: 'Conta com o parceiro', children: parceiro ? <ContaAba parceiro={parceiro} linhasCat={linhas} versao={versao} onMudou={mudou} /> : semParceiro },
+        { key: 'posicao', label: 'Posição por dono', children: parceiro ? <PosicaoAba parceiro={parceiro} versao={versao} /> : semParceiro },
       ]} />
     </div>
   );

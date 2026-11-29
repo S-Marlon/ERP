@@ -7,6 +7,9 @@ const API = `${API_URL}/api/estoque/consignacao`;
 
 export type FrequenciaAcerto = 'SEMANAL' | 'QUINZENAL' | 'MENSAL';
 export type DirecaoTroca = 'PARA_PARCEIRO' | 'DO_PARCEIRO';
+/** TROCA só muda o dono (fica na prateleira); ENTREGA: o nosso sai daqui para a loja dele; COMPRA: o dele chega já como nosso. */
+export type TipoTroca = 'TROCA' | 'ENTREGA' | 'COMPRA';
+export type DirecaoAcerto = 'PAGAMOS' | 'RECEBEMOS';
 
 export interface Parceiro {
   id: number; nome: string; cnpj: string | null; contato: string | null; chavePix: string | null;
@@ -31,11 +34,23 @@ export interface ItemConsignacao {
 
 export interface ItemTroca { idItem: number; sku: string; nome: string; unidade: string; quantidade: number; custoUnitario: number; valorTotal: number }
 export interface Troca {
-  id: number; direcao: DirecaoTroca; valorTotal: number; observacao: string | null; status: string; operador: string; criada: string;
+  id: number; direcao: DirecaoTroca; tipo: TipoTroca; valorTotal: number; observacao: string | null; status: string; operador: string; criada: string;
   itens?: ItemTroca[];
 }
-export interface Compensacao {
-  parceiro: Parceiro; passamos: number; recebemos: number; diferenca: number; aFavorDe: 'NOS' | 'PARCEIRO' | null; trocas: Troca[];
+/** Linha do extrato da conta com o parceiro: movimento de mercadoria ou pagamento, com o efeito e o saldo acumulado. */
+export interface LinhaConta {
+  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO'; tipo: TipoTroca | 'ACERTO'; direcao: DirecaoTroca | DirecaoAcerto;
+  valor: number; valido: boolean; efeito: number; saldo: number; id: number; observacao: string | null; operador: string;
+  itens?: ItemTroca[]; forma?: string;
+}
+/** Conta corrente com o parceiro. Saldo positivo = o parceiro nos deve. */
+export interface ContaParceiro {
+  parceiro: Parceiro; linhas: LinhaConta[]; passamos: number; recebemos: number; pagamos: number; recebidoDele: number;
+  saldo: number; aFavorDe: 'NOS' | 'PARCEIRO' | null;
+}
+export interface CategoriaPosicao { categoria: string; itens: number; qtdNosso: number; valorNosso: number; qtdParceiro: number; valorParceiro: number }
+export interface PosicaoDono {
+  parceiro: Parceiro; itens: Array<ItemConsignacao & { valorNosso: number }>; categorias: CategoriaPosicao[]; valorNosso: number; valorParceiro: number;
 }
 
 const ler = async <T,>(r: Response, erro: string): Promise<T> => {
@@ -65,11 +80,19 @@ export const consignacaoApi = {
     ler<{ itens: number; valor: number }>(await enviar(`${API}/parceiros/${idParceiro}/retornos`, 'POST', { itens, observacao }), 'Erro ao devolver ao parceiro.'),
   trocaSugerida: async (idParceiro: number, direcao: DirecaoTroca, idCategoria: number) =>
     ler<ItemConsignacao[]>(await fetch(`${API}/parceiros/${idParceiro}/troca-sugerida?direcao=${direcao}&idCategoria=${idCategoria}`), 'Erro ao montar a troca.'),
-  registrarTroca: async (idParceiro: number, direcao: DirecaoTroca, itens: Array<{ idItem: number; quantidade: number }>, observacao: string) =>
-    ler<{ id: number; itens: number; valor: number }>(await enviar(`${API}/parceiros/${idParceiro}/trocas`, 'POST', { direcao, itens, observacao }), 'Erro ao registrar a troca.'),
+  registrarTroca: async (idParceiro: number, direcao: DirecaoTroca, tipo: TipoTroca, itens: Array<{ idItem: number; quantidade: number; custoUnitario?: number }>, observacao: string) =>
+    ler<{ id: number; itens: number; valor: number }>(await enviar(`${API}/parceiros/${idParceiro}/trocas`, 'POST', { direcao, tipo, itens, observacao }), 'Erro ao registrar o movimento.'),
   trocas: async (idParceiro: number) => ler<Troca[]>(await fetch(`${API}/parceiros/${idParceiro}/trocas`), 'Erro ao listar as trocas.'),
-  compensacao: async (idParceiro: number) => ler<Compensacao>(await fetch(`${API}/parceiros/${idParceiro}/compensacao`), 'Erro ao calcular a compensação.'),
+  conta: async (idParceiro: number) => ler<ContaParceiro>(await fetch(`${API}/parceiros/${idParceiro}/conta`), 'Erro ao carregar a conta do parceiro.'),
+  registrarAcerto: async (idParceiro: number, d: { data: string; direcao: DirecaoAcerto; valor: number; forma: string; observacao: string }) =>
+    ler<{ id: number }>(await enviar(`${API}/parceiros/${idParceiro}/acertos`, 'POST', d), 'Erro ao registrar o pagamento.'),
+  estornarAcerto: async (idAcerto: number) => ler(await enviar(`${API}/acertos/${idAcerto}/estornar`, 'PUT', {}), 'Erro ao estornar o pagamento.'),
+  posicao: async (idParceiro: number) => ler<PosicaoDono>(await fetch(`${API}/posicao?idParceiro=${idParceiro}`), 'Erro ao montar a posição por dono.'),
 };
 
 export const ROTULO_FREQUENCIA: Record<FrequenciaAcerto, string> = { SEMANAL: 'Semanal', QUINZENAL: 'Quinzenal', MENSAL: 'Mensal' };
 export const ROTULO_DIRECAO: Record<DirecaoTroca, string> = { PARA_PARCEIRO: 'Nosso → parceiro', DO_PARCEIRO: 'Parceiro → nosso' };
+export const FORMAS_ACERTO = [
+  { value: 'PIX', label: 'PIX' }, { value: 'DINHEIRO', label: 'Dinheiro' }, { value: 'TRANSFERENCIA', label: 'Transferência' },
+  { value: 'MERCADORIA', label: 'Mercadoria' }, { value: 'OUTRO', label: 'Outro' },
+];

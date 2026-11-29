@@ -1,6 +1,7 @@
 import assert from 'assert';
 import {
-  compensacaoDasTrocas, custoMedioAposEntrada, donoDaCategoria, ErroConsignacao, juntarLinhas, lerParceiro, linhasDaTroca, partesDoItem,
+  conferirTipoTroca, custoMedioAposEntrada, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
+  partesDoItem, posicaoPorCategoria,
 } from './consignacao';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -54,10 +55,49 @@ teste('troca de dono: pelo custo de quem entrega, sem passar do disponível', ()
   erro(() => linhasDaTroca('PARA_PARCEIRO', [{ idItem: 2, quantidade: 1 }], disp), 'só há 0');
 });
 
-teste('compensação: passamos − recebemos', () => {
-  assert.deepStrictEqual(compensacaoDasTrocas([
-    { direcao: 'PARA_PARCEIRO', valorTotal: 5000 }, { direcao: 'DO_PARCEIRO', valorTotal: 3200.5 }, { direcao: 'DO_PARCEIRO', valorTotal: 999, status: 'ESTORNADA' },
-  ]), { passamos: 5000, recebemos: 3200.5, diferenca: 1799.5, aFavorDe: 'NOS' });
-  assert.strictEqual(compensacaoDasTrocas([{ direcao: 'DO_PARCEIRO', valorTotal: 10 }]).aFavorDe, 'PARCEIRO');
-  assert.strictEqual(compensacaoDasTrocas([]).aFavorDe, null);
+teste('tipo do movimento: troca, entrega (nosso → ele) e compra (dele → nosso, com o custo dele)', () => {
+  assert.strictEqual(conferirTipoTroca(undefined, 'PARA_PARCEIRO'), 'TROCA');
+  assert.strictEqual(conferirTipoTroca('entrega', 'PARA_PARCEIRO'), 'ENTREGA');
+  erro(() => conferirTipoTroca('ENTREGA', 'DO_PARCEIRO'), 'entrega');
+  erro(() => conferirTipoTroca('COMPRA', 'PARA_PARCEIRO'), 'compra');
+  erro(() => conferirTipoTroca('DOACAO', 'PARA_PARCEIRO'), 'Tipo');
+  const disp = new Map([[1, { nosso: 0, doParceiro: 0, custoNosso: 0, custoParceiro: 0, nome: 'Óleo 68' }]]);
+  assert.strictEqual(linhasDaTroca('DO_PARCEIRO', [{ idItem: 1, quantidade: 20, custoUnitario: 30 }], disp, 'COMPRA').valorTotal, 600);
+  erro(() => linhasDaTroca('DO_PARCEIRO', [{ idItem: 1, quantidade: 20 }], disp, 'COMPRA'), 'Óleo 68: informe o custo');
+  erro(() => linhasDaTroca('PARA_PARCEIRO', [{ idItem: 1, quantidade: 1 }], disp, 'ENTREGA'), 'só há 0');
+});
+
+teste('pagamento entre as lojas', () => {
+  assert.deepStrictEqual(lerAcerto({ data: '2026-11-30', direcao: 'recebemos', valor: '150.456', forma: 'pix' }),
+    { data: '2026-11-30', direcao: 'RECEBEMOS', valor: 150.46, forma: 'PIX', observacao: null });
+  erro(() => lerAcerto({ data: '30/11/2026', direcao: 'PAGAMOS', valor: 1 }), 'data');
+  erro(() => lerAcerto({ data: '2026-11-30', direcao: 'X', valor: 1 }), 'quem pagou');
+  erro(() => lerAcerto({ data: '2026-11-30', direcao: 'PAGAMOS', valor: 0 }), 'valor');
+});
+
+teste('conta com o parceiro: extrato em ordem de data e saldo (positivo = ele nos deve)', () => {
+  const l = (chave: string, data: string, origem: 'MOVIMENTO' | 'ACERTO', direcao: string, valor: number, valido = true) =>
+    ({ chave, data, origem, tipo: origem === 'ACERTO' ? 'ACERTO' : 'TROCA', direcao, valor, valido });
+  const e = extratoDaConta([
+    l('m2', '2026-11-29 10:00', 'MOVIMENTO', 'DO_PARCEIRO', 3200.5),
+    l('m1', '2026-11-28 09:00', 'MOVIMENTO', 'PARA_PARCEIRO', 5000),
+    l('a1', '2026-11-30', 'ACERTO', 'RECEBEMOS', 1000),
+    l('a2', '2026-11-30', 'ACERTO', 'PAGAMOS', 999, false),
+  ]);
+  assert.deepStrictEqual(e.linhas.map(x => [x.chave, x.efeito, x.saldo]), [['m1', 5000, 5000], ['m2', -3200.5, 1799.5], ['a1', -1000, 799.5], ['a2', 0, 799.5]]);
+  assert.deepStrictEqual([e.passamos, e.recebemos, e.pagamos, e.recebidoDele, e.saldo, e.aFavorDe], [5000, 3200.5, 0, 1000, 799.5, 'NOS']);
+  assert.strictEqual(extratoDaConta([l('a', '2026-11-30', 'ACERTO', 'RECEBEMOS', 10)]).aFavorDe, 'PARCEIRO');
+  assert.strictEqual(extratoDaConta([]).aFavorDe, null);
+});
+
+teste('posição por dono, por categoria', () => {
+  const p = posicaoPorCategoria([
+    { categoria: 'Bombas', nosso: 0, doParceiro: 5, custoNosso: 900, custoParceiro: 1000 },
+    { categoria: 'Óleos', nosso: 10, doParceiro: 0, custoNosso: 30, custoParceiro: 0 },
+    { categoria: 'Óleos', nosso: -2, doParceiro: 1, custoNosso: 30, custoParceiro: 28 },
+    { categoria: null, nosso: 1, doParceiro: 0, custoNosso: 5, custoParceiro: 0 },
+  ]);
+  assert.deepStrictEqual(p.categorias.map(g => [g.categoria, g.itens, g.qtdNosso, g.valorNosso, g.qtdParceiro, g.valorParceiro]),
+    [['Bombas', 1, 0, 0, 5, 5000], ['Óleos', 2, 10, 300, 1, 28], ['Sem categoria', 1, 1, 5, 0, 0]]);
+  assert.deepStrictEqual([p.valorNosso, p.valorParceiro], [305, 5028]);
 });

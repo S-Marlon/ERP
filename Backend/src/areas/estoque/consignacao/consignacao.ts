@@ -15,6 +15,23 @@ export type DirecaoTroca = typeof DIRECOES_TROCA[number];
 export const ORIGEM_RECEBIMENTO = 'CONSIGNACAO_RECEBIMENTO';
 export const ORIGEM_RETORNO = 'CONSIGNACAO_RETORNO';
 export const ORIGEM_TROCA = 'CONSIGNACAO_TROCA';
+export const ORIGEM_ENTREGA = 'CONSIGNACAO_ENTREGA';
+export const ORIGEM_COMPRA = 'CONSIGNACAO_COMPRA';
+
+/**
+ * Movimento entre as lojas: TROCA só muda o dono (fica na prateleira); ENTREGA é o nosso que sai da prateleira para a
+ * loja dele (sempre PARA_PARCEIRO); COMPRA é o dele que chega já como nosso (sempre DO_PARCEIRO).
+ */
+export const TIPOS_TROCA = ['TROCA', 'ENTREGA', 'COMPRA'] as const;
+export type TipoTroca = typeof TIPOS_TROCA[number];
+export const conferirTipoTroca = (tipo: unknown, direcao: unknown): TipoTroca => {
+  const t = String(tipo || 'TROCA').toUpperCase() as TipoTroca;
+  if (!TIPOS_TROCA.includes(t)) throw new ErroConsignacao('Tipo de movimento inválido.');
+  if (!DIRECOES_TROCA.includes(direcao as DirecaoTroca)) throw new ErroConsignacao('Direção da troca inválida.');
+  if (t === 'ENTREGA' && direcao !== 'PARA_PARCEIRO') throw new ErroConsignacao('A entrega é sempre do nosso para o parceiro.');
+  if (t === 'COMPRA' && direcao !== 'DO_PARCEIRO') throw new ErroConsignacao('A compra é sempre do parceiro para nós.');
+  return t;
+};
 
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -108,10 +125,15 @@ export interface DisponivelTroca { nosso: number; doParceiro: number; custoNosso
  * Troca de dono (sem sair da prateleira): PARA_PARCEIRO tira do nosso e passa ao parceiro; DO_PARCEIRO o contrário.
  * Vale o custo de quem entrega (o nosso custo médio ou o custo médio do parceiro). Recusa quantidade acima do disponível.
  */
-export const linhasDaTroca = (direcao: DirecaoTroca, itens: any, disponiveis: Map<number, DisponivelTroca>) => {
+export const linhasDaTroca = (direcao: DirecaoTroca, itens: any, disponiveis: Map<number, DisponivelTroca>, tipo: TipoTroca = 'TROCA') => {
   if (!DIRECOES_TROCA.includes(direcao)) throw new ErroConsignacao('Direção da troca inválida.');
   const linhas = juntarLinhas(itens).map(l => {
     const d = disponiveis.get(l.idItem);
+    // compra: a mercadoria chega agora (não precisa ter saldo); vale o custo dele, informado na linha
+    if (tipo === 'COMPRA') {
+      if (!(l.custoUnitario > 0)) throw new ErroConsignacao(`${d?.nome || `Item ${l.idItem}`}: informe o custo (o que o parceiro pagou).`);
+      return { idItem: l.idItem, quantidade: l.quantidade, custoUnitario: l.custoUnitario, valorTotal: r2(l.custoUnitario * l.quantidade) };
+    }
     const tem = d ? (direcao === 'PARA_PARCEIRO' ? d.nosso : d.doParceiro) : 0;
     if (l.quantidade > tem + 0.0001) {
       throw new ErroConsignacao(`${d?.nome || `Item ${l.idItem}`}: só há ${tem} ${direcao === 'PARA_PARCEIRO' ? 'nosso' : 'do parceiro'} para trocar.`, 409);
@@ -122,14 +144,70 @@ export const linhasDaTroca = (direcao: DirecaoTroca, itens: any, disponiveis: Ma
   return { linhas, valorTotal: r2(linhas.reduce((a, l) => a + l.valorTotal, 0)) };
 };
 
+export const DIRECOES_ACERTO = ['PAGAMOS', 'RECEBEMOS'] as const;
+export const FORMAS_ACERTO = ['PIX', 'DINHEIRO', 'TRANSFERENCIA', 'MERCADORIA', 'OUTRO'] as const;
+
+/** Pagamento ou acerto entre as lojas: data (AAAA-MM-DD), quem pagou, valor, forma e observação. */
+export const lerAcerto = (b: any) => {
+  const data = String(b?.data || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || Number.isNaN(new Date(`${data}T12:00:00`).getTime())) throw new ErroConsignacao('Informe a data.');
+  const direcao = String(b?.direcao || '').toUpperCase();
+  if (!DIRECOES_ACERTO.includes(direcao as any)) throw new ErroConsignacao('Informe quem pagou.');
+  const valor = r2(Number(b?.valor) || 0);
+  if (!(valor > 0)) throw new ErroConsignacao('Informe o valor.');
+  const forma = String(b?.forma || 'PIX').toUpperCase();
+  if (!FORMAS_ACERTO.includes(forma as any)) throw new ErroConsignacao('Forma inválida.');
+  return { data, direcao: direcao as typeof DIRECOES_ACERTO[number], valor, forma, observacao: String(b?.observacao ?? '').trim().slice(0, 255) || null };
+};
+
+export interface LancamentoConta {
+  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO'; tipo: string; direcao: string; valor: number; valido: boolean;
+}
+
 /**
- * Compensação das trocas: o que passamos ao parceiro (ele nos deve) menos o que recebemos dele (nós devemos).
- * Diferença positiva = a nosso favor.
+ * Conta corrente com o parceiro, em ordem de data. Saldo positivo = o parceiro nos deve.
+ * Mercadoria que passamos a ele (troca ou entrega) soma; a que recebemos dele (troca ou compra) diminui;
+ * pagamento que ele nos fez diminui; pagamento que fizemos a ele soma. Estornados não contam.
  */
-export const compensacaoDasTrocas = (trocas: Array<{ direcao: string; valorTotal: number; status?: string }>) => {
-  const validas = trocas.filter(t => (t.status || 'CONCLUIDA') === 'CONCLUIDA');
-  const passamos = r2(validas.filter(t => t.direcao === 'PARA_PARCEIRO').reduce((a, t) => a + Number(t.valorTotal || 0), 0));
-  const recebemos = r2(validas.filter(t => t.direcao === 'DO_PARCEIRO').reduce((a, t) => a + Number(t.valorTotal || 0), 0));
-  const diferenca = r2(passamos - recebemos);
-  return { passamos, recebemos, diferenca, aFavorDe: diferenca > 0.004 ? 'NOS' as const : diferenca < -0.004 ? 'PARCEIRO' as const : null };
+export const extratoDaConta = <T extends LancamentoConta>(lancamentos: T[]) => {
+  const sinal = (l: LancamentoConta) => (l.origem === 'ACERTO'
+    ? (l.direcao === 'PAGAMOS' ? 1 : -1)
+    : (l.direcao === 'PARA_PARCEIRO' ? 1 : -1));
+  let saldo = 0;
+  const linhas = [...lancamentos].sort((a, b) => a.data.localeCompare(b.data) || a.chave.localeCompare(b.chave)).map(l => {
+    const efeito = l.valido ? r2(sinal(l) * l.valor) : 0;
+    saldo = r2(saldo + efeito);
+    return { ...l, efeito, saldo };
+  });
+  const soma = (f: (l: LancamentoConta) => boolean) => r2(lancamentos.filter(l => l.valido && f(l)).reduce((a, l) => a + l.valor, 0));
+  return {
+    linhas,
+    passamos: soma(l => l.origem === 'MOVIMENTO' && l.direcao === 'PARA_PARCEIRO'),
+    recebemos: soma(l => l.origem === 'MOVIMENTO' && l.direcao === 'DO_PARCEIRO'),
+    pagamos: soma(l => l.origem === 'ACERTO' && l.direcao === 'PAGAMOS'),
+    recebidoDele: soma(l => l.origem === 'ACERTO' && l.direcao === 'RECEBEMOS'),
+    saldo,
+    aFavorDe: saldo > 0.004 ? 'NOS' as const : saldo < -0.004 ? 'PARCEIRO' as const : null,
+  };
+};
+
+/** Posição por dono: o que é nosso e o que é do parceiro na prateleira, por categoria, com o custo e os totais. */
+export const posicaoPorCategoria = (itens: Array<{ categoria: string | null; nosso: number; doParceiro: number; custoNosso: number; custoParceiro: number }>) => {
+  const grupos = new Map<string, { categoria: string; itens: number; qtdNosso: number; valorNosso: number; qtdParceiro: number; valorParceiro: number }>();
+  for (const i of itens) {
+    const k = i.categoria || 'Sem categoria';
+    if (!grupos.has(k)) grupos.set(k, { categoria: k, itens: 0, qtdNosso: 0, valorNosso: 0, qtdParceiro: 0, valorParceiro: 0 });
+    const g = grupos.get(k)!;
+    g.itens += 1;
+    g.qtdNosso = r4(g.qtdNosso + Math.max(0, i.nosso));
+    g.valorNosso = r2(g.valorNosso + r2(Math.max(0, i.nosso) * i.custoNosso));
+    g.qtdParceiro = r4(g.qtdParceiro + Math.max(0, i.doParceiro));
+    g.valorParceiro = r2(g.valorParceiro + r2(Math.max(0, i.doParceiro) * i.custoParceiro));
+  }
+  const lista = [...grupos.values()].sort((a, b) => a.categoria.localeCompare(b.categoria, 'pt-BR'));
+  return {
+    categorias: lista,
+    valorNosso: r2(lista.reduce((a, g) => a + g.valorNosso, 0)),
+    valorParceiro: r2(lista.reduce((a, g) => a + g.valorParceiro, 0)),
+  };
 };

@@ -6,8 +6,9 @@ import pool from '../../../infra/db';
 import { carregarArvore } from '../../catalogo/categorias/herancaCategorias';
 import { lancarMovimentoEstoque } from '../depositos';
 import {
-  compensacaoDasTrocas, custoMedioAposEntrada, DirecaoTroca, DisponivelTroca, donoDaCategoria, ErroConsignacao, juntarLinhas,
-  lerParceiro, linhasDaTroca, ORIGEM_RECEBIMENTO, ORIGEM_RETORNO, ORIGEM_TROCA, partesDoItem,
+  conferirTipoTroca, custoMedioAposEntrada, DirecaoTroca, DisponivelTroca, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas,
+  lerAcerto, lerParceiro, linhasDaTroca, ORIGEM_COMPRA, ORIGEM_ENTREGA, ORIGEM_RECEBIMENTO, ORIGEM_RETORNO, ORIGEM_TROCA, partesDoItem,
+  posicaoPorCategoria,
 } from './consignacao';
 
 const DEPOSITO = 'VENDA' as const;
@@ -358,15 +359,18 @@ export const trocaSugerida = async (req: Request, res: Response) => {
 };
 
 /**
- * POST /api/estoque/consignacao/parceiros/:id/trocas { direcao, itens: [{ idItem, quantidade }], observacao? }
- * Troca de dono sem sair da prateleira: o físico não muda; a parte do parceiro sobe (PARA_PARCEIRO) ou desce (DO_PARCEIRO).
- * Vale o custo de quem entrega. No extrato ficam duas linhas por item: a saída de um dono e a entrada no outro.
+ * POST /api/estoque/consignacao/parceiros/:id/trocas { direcao, tipo?, itens: [{ idItem, quantidade, custoUnitario? }], observacao? }
+ * Movimento entre as lojas, que entra na conta com o parceiro:
+ * - TROCA: só muda o dono, fica na prateleira (o físico não muda; a parte do parceiro sobe ou desce). Vale o custo de quem entrega.
+ * - ENTREGA: o nosso sai da prateleira para a loja dele (pelo nosso custo).
+ * - COMPRA: o dele chega já como nosso (entra no nosso estoque pelo custo dele, informado na linha).
  */
 export const registrarTroca = async (req: Request, res: Response) => {
   try {
     const tenant = tenantDe(req);
     const id = Number(req.params.id);
     const direcao = String(req.body?.direcao || '').toUpperCase() as DirecaoTroca;
+    const tipo = conferirTipoTroca(req.body?.tipo, direcao);
     const obs = String(req.body?.observacao || '').trim().slice(0, 255) || null;
     const r = await comTransacao(async conn => {
       const p = await carregarParceiro(conn, tenant, id);
@@ -376,26 +380,38 @@ export const registrarTroca = async (req: Request, res: Response) => {
       const disponiveis = new Map<number, DisponivelTroca>([...itens.values()].map(i => [i.idItem, {
         nosso: i.nosso, doParceiro: i.doParceiro, custoNosso: i.custoNosso, custoParceiro: i.custoParceiro, nome: i.nome,
       }]));
-      const troca = linhasDaTroca(direcao, pedidas, disponiveis);
+      const troca = linhasDaTroca(direcao, pedidas, disponiveis, tipo);
       const [cab]: any = await conn.execute(
-        `INSERT INTO estoque_consignacao_trocas (tenant_id, id_parceiro, direcao, valor_total, observacao, operador) VALUES (?, ?, ?, ?, ?, ?)`,
-        [tenant, id, direcao, f4(troca.valorTotal), obs, operadorDe(req)]);
+        `INSERT INTO estoque_consignacao_trocas (tenant_id, id_parceiro, direcao, tipo, valor_total, observacao, operador) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [tenant, id, direcao, tipo, f4(troca.valorTotal), obs, operadorDe(req)]);
       const idTroca = Number(cab.insertId);
       for (const l of troca.linhas) {
         const item = itens.get(l.idItem)!;
         const [lin]: any = await conn.execute(
           `INSERT INTO estoque_consignacao_trocas_itens (tenant_id, id_troca, id_item, deposito, quantidade, custo_unitario, valor_total)
            VALUES (?, ?, ?, ?, ?, ?, ?)`, [tenant, idTroca, l.idItem, DEPOSITO, f4(l.quantidade), f4(l.custoUnitario), f4(l.valorTotal)]);
-        // extrato: sai de um dono e entra no outro; o físico (saldo) fica igual
+        const idLinha = Number(lin.insertId);
+        if (tipo === 'ENTREGA' || tipo === 'COMPRA') {
+          // a mercadoria sai (entrega) ou entra (compra) da prateleira, como nossa
+          await lancarMovimentoEstoque(conn, {
+            tenant, idItem: l.idItem, deposito: DEPOSITO, tipo: tipo === 'ENTREGA' ? 'SAIDA' : 'ENTRADA',
+            origem: tipo === 'ENTREGA' ? ORIGEM_ENTREGA : ORIGEM_COMPRA, idOrigem: idTroca, idOrigemItem: idLinha,
+            documento: `${tipo} ${idTroca} ${p.nome}`.slice(0, 60), tipoRecurso: item.tipoRecurso,
+            quantidade: l.quantidade, custoUnitario: l.custoUnitario, registrarUltimoCusto: tipo === 'COMPRA',
+            observacao: tipo === 'ENTREGA' ? `Entregue a ${p.nome} (passou a ser dele)` : `Comprado de ${p.nome} (passou a ser nosso)`,
+          });
+          continue;
+        }
+        // troca: sai de um dono e entra no outro; o físico (saldo) fica igual
         const de = direcao === 'PARA_PARCEIRO' ? null : id;
         const para = direcao === 'PARA_PARCEIRO' ? id : null;
-        for (const [tipo, dono] of [['SAIDA', de], ['ENTRADA', para]] as const) {
+        for (const [tipoMov, dono] of [['SAIDA', de], ['ENTRADA', para]] as const) {
           await conn.execute(
             `INSERT INTO estoque_movimentos
                (tenant_id, id_item, deposito, id_parceiro, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
                 quantidade, custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [tenant, l.idItem, DEPOSITO, dono, tipo, ORIGEM_TROCA, idTroca, Number(lin.insertId), `TROCA ${idTroca}`, item.tipoRecurso || 'PRODUTO',
+            [tenant, l.idItem, DEPOSITO, dono, tipoMov, ORIGEM_TROCA, idTroca, idLinha, `TROCA ${idTroca}`, item.tipoRecurso || 'PRODUTO',
               f4(l.quantidade), f4(l.custoUnitario), f4(l.valorTotal), f4(item.total), f4(item.total),
               `Troca de dono: ${direcao === 'PARA_PARCEIRO' ? `nosso → ${p.nome}` : `${p.nome} → nosso`}`.slice(0, 255)]);
         }
@@ -404,12 +420,12 @@ export const registrarTroca = async (req: Request, res: Response) => {
       return { id: idTroca, itens: troca.linhas.length, valor: troca.valorTotal };
     });
     return res.status(201).json({ success: true, ...r });
-  } catch (e) { return responderErro(res, e, 'Erro ao registrar a troca.'); }
+  } catch (e) { return responderErro(res, e, 'Erro ao registrar o movimento.'); }
 };
 
 const carregarTrocas = async (tenant: number, idParceiro: number, comItens: boolean) => {
   const [trocas]: any = await pool.execute(
-    `SELECT id_troca, direcao, valor_total, observacao, status, operador, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS criada
+    `SELECT id_troca, direcao, tipo, valor_total, observacao, status, operador, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS criada
      FROM estoque_consignacao_trocas WHERE tenant_id = ? AND id_parceiro = ? ORDER BY id_troca DESC`, [tenant, idParceiro]);
   const itensDe = new Map<number, any[]>();
   if (comItens && trocas.length) {
@@ -430,7 +446,7 @@ const carregarTrocas = async (tenant: number, idParceiro: number, comItens: bool
     }
   }
   return trocas.map((t: any) => ({
-    id: Number(t.id_troca), direcao: t.direcao, valorTotal: n(t.valor_total), observacao: t.observacao, status: t.status,
+    id: Number(t.id_troca), direcao: t.direcao, tipo: t.tipo || 'TROCA', valorTotal: n(t.valor_total), observacao: t.observacao, status: t.status,
     operador: t.operador, criada: t.criada, ...(comItens ? { itens: itensDe.get(Number(t.id_troca)) || [] } : {}),
   }));
 };
@@ -444,12 +460,77 @@ export const listarTrocas = async (req: Request, res: Response) => {
   } catch (e) { return responderErro(res, e, 'Erro ao listar as trocas.'); }
 };
 
-/** GET /api/estoque/consignacao/parceiros/:id/compensacao : o que passamos, o que recebemos e a diferença, com os itens. */
-export const compensacao = async (req: Request, res: Response) => {
+const carregarAcertos = async (tenant: number, idParceiro: number) => {
+  const [rows]: any = await pool.execute(
+    `SELECT id_acerto, DATE_FORMAT(data, '%Y-%m-%d') AS data, DATE_FORMAT(created_at, '%H:%i') AS hora, direcao, valor, forma, observacao, status, operador
+     FROM estoque_consignacao_acertos WHERE tenant_id = ? AND id_parceiro = ? ORDER BY data DESC, id_acerto DESC`, [tenant, idParceiro]);
+  return rows.map((a: any) => ({
+    id: Number(a.id_acerto), data: a.data, hora: a.hora, direcao: a.direcao, valor: n(a.valor), forma: a.forma, observacao: a.observacao,
+    status: a.status, operador: a.operador,
+  }));
+};
+
+/**
+ * GET /api/estoque/consignacao/parceiros/:id/conta : conta corrente com o parceiro. Extrato em ordem de data (movimentos de
+ * mercadoria e pagamentos) com o saldo acumulado; saldo positivo = ele nos deve.
+ */
+export const contaDoParceiro = async (req: Request, res: Response) => {
   try {
     const tenant = tenantDe(req);
     const p = await carregarParceiro(pool, tenant, Number(req.params.id));
-    const trocas = await carregarTrocas(tenant, Number(req.params.id), true);
-    return res.json({ parceiro: parceiroDaLinha(p), ...compensacaoDasTrocas(trocas), trocas });
-  } catch (e) { return responderErro(res, e, 'Erro ao calcular a compensação.'); }
+    const [trocas, acertos] = await Promise.all([carregarTrocas(tenant, Number(req.params.id), true), carregarAcertos(tenant, Number(req.params.id))]);
+    const conta = extratoDaConta([
+      ...trocas.map((t: any) => ({
+        chave: `m${String(t.id).padStart(8, '0')}`, data: t.criada, origem: 'MOVIMENTO' as const, tipo: t.tipo, direcao: t.direcao,
+        valor: t.valorTotal, valido: t.status === 'CONCLUIDA', id: t.id, observacao: t.observacao, operador: t.operador, itens: t.itens,
+      })),
+      ...acertos.map((a: any) => ({
+        chave: `a${String(a.id).padStart(8, '0')}`, data: `${a.data} ${a.hora}`, origem: 'ACERTO' as const, tipo: 'ACERTO', direcao: a.direcao,
+        valor: a.valor, valido: a.status === 'VALIDO', id: a.id, observacao: a.observacao, operador: a.operador, forma: a.forma,
+      })),
+    ]);
+    return res.json({ parceiro: parceiroDaLinha(p), ...conta });
+  } catch (e) { return responderErro(res, e, 'Erro ao carregar a conta do parceiro.'); }
+};
+
+/** POST /api/estoque/consignacao/parceiros/:id/acertos { data, direcao: PAGAMOS | RECEBEMOS, valor, forma, observacao? } */
+export const registrarAcerto = async (req: Request, res: Response) => {
+  try {
+    const tenant = tenantDe(req);
+    const id = Number(req.params.id);
+    await carregarParceiro(pool, tenant, id);
+    const a = lerAcerto(req.body);
+    const [r]: any = await pool.execute(
+      `INSERT INTO estoque_consignacao_acertos (tenant_id, id_parceiro, data, direcao, valor, forma, observacao, operador) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [tenant, id, a.data, a.direcao, f4(a.valor), a.forma, a.observacao, operadorDe(req)]);
+    return res.status(201).json({ success: true, id: Number(r.insertId) });
+  } catch (e) { return responderErro(res, e, 'Erro ao registrar o pagamento.'); }
+};
+
+/** PUT /api/estoque/consignacao/acertos/:idAcerto/estornar : pagamento lançado errado (fica no extrato, sem valer). */
+export const estornarAcerto = async (req: Request, res: Response) => {
+  try {
+    const [r]: any = await pool.execute(
+      `UPDATE estoque_consignacao_acertos SET status = 'ESTORNADO', operador = ? WHERE id_acerto = ? AND tenant_id = ? AND status = 'VALIDO'`,
+      [operadorDe(req), Number(req.params.idAcerto), tenantDe(req)]);
+    if (!r.affectedRows) throw new ErroConsignacao('Pagamento não encontrado ou já estornado.', 404);
+    return res.json({ success: true });
+  } catch (e) { return responderErro(res, e, 'Erro ao estornar o pagamento.'); }
+};
+
+/**
+ * GET /api/estoque/consignacao/posicao?idParceiro= : o que é nosso e o que é do parceiro na prateleira, por categoria e item,
+ * com o custo (nosso custo médio; o custo dele) e os totais.
+ */
+export const posicaoPorDono = async (req: Request, res: Response) => {
+  try {
+    const tenant = tenantDe(req);
+    const id = Number(req.query.idParceiro);
+    const p = await carregarParceiro(pool, tenant, id);
+    const [rows]: any = await pool.execute(
+      `${SELECT_ITENS} WHERE ic.tenant_id = ? AND ic.tipo_recurso <> 'SERVICO' AND (COALESCE(es.quantidade_atual, 0) > 0 OR COALESCE(cs.quantidade, 0) > 0)
+       ORDER BY categoria, nome`, [id, tenant]);
+    const itens = rows.map(itemDaLinha).map((i: any) => ({ ...i, valorNosso: r2(Math.max(0, i.nosso) * i.custoNosso) }));
+    return res.json({ parceiro: parceiroDaLinha(p), itens, ...posicaoPorCategoria(itens) });
+  } catch (e) { return responderErro(res, e, 'Erro ao montar a posição por dono.'); }
 };
