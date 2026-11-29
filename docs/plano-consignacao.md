@@ -29,6 +29,42 @@ Assim continua **um produto só**, com o saldo aberto em "nosso: 3 · Loja X: 5"
 
 ---
 
+## 1.1 O que já foi combinado (2026-11-29)
+
+### Ganho e preço
+- **Comissão:** **8% do valor bruto vendido.** A cada R$ 10.000 vendidos do parceiro, R$ 800 são nossos e R$ 9.200 vão para ele.
+  - Por ser sobre o bruto, desconto e taxa não mudam o percentual.
+  - O que protege o parceiro é um **preço mínimo de venda**.
+- **Preço dos itens do parceiro:**
+  - É feito **pelo nosso sistema**: a nota entra aqui, e o preço sai do custo dele com a margem que ele quer (por volta de 30%).
+  - A margem é definida para o parceiro inteiro (um agrupador: "tudo do parceiro com 30%"), com a possibilidade de exceção por categoria.
+  - O preço mínimo vem da margem mínima do parceiro.
+
+### Perdas e acerto
+- **Perda ou diferença:** não há regra combinada. O sistema **só registra e mostra no relatório** (itens e valores). O acerto é feito fora do sistema.
+- **Acerto:** **mensal**, por enquanto. A frequência fica configurável.
+
+### Divisão das linhas entre as lojas
+- **Ainda em discussão.** A ideia é cada loja ficar com algumas linhas:
+  - os **óleos** ficam conosco, e os óleos dele passam para nós;
+  - as **bombas** passam a ser dele, e nós só ganhamos a comissão.
+- **O dono passa a ser definido pela linha (categoria).**
+- **Mercadoria que muda de dono:** é feita uma **transferência de titularidade**, com um **relatório de compensação**. Esse relatório mostra quanto foi para cada lado e a diferença a ser compensada em dinheiro ou de outro modo.
+
+### Mercado Livre
+- **Fica para depois.** Provavelmente com o mesmo modelo.
+
+### Ainda em aberto
+1. **"Bruto":** é o valor cobrado do cliente na linha (já com desconto) ou o preço de tabela?
+   - **Sugestão:** o valor cobrado. Assim, numa venda com desconto, o parceiro recebe 92% do que entrou.
+2. **Taxa do cartão:** sai dos nossos 8%.
+   - Exemplo: um crédito em 10x com 6% de taxa deixa só 2% para nós.
+   - Vale prever uma regra, como acréscimo no parcelado ou trava de forma de pagamento, ou aceitar.
+3. **Valor da troca de titularidade:** a mercadoria que muda de dono é valorizada pelo custo de entrada (o da NF) ou pelo preço de venda?
+   - **Sugestão:** o custo, que é o que cada um pagou.
+4. **Dono por categoria é suficiente,** ou haverá exceções item a item?
+5. **Modelo fiscal:** continua pendente com o contador (seção 2, item 1).
+
 ## 2. Decisões que precisam ser tomadas antes (com o parceiro e o contador)
 
 1. **Modelo jurídico e fiscal.** É a decisão mais importante, porque muda a nota fiscal e o faturamento. Ver a seção 4.
@@ -67,13 +103,12 @@ Assim continua **um produto só**, com o saldo aberto em "nosso: 3 · Loja X: 5"
 Cada etapa pode ser usada sozinha antes da próxima. Cada uma terá o seu script de banco, que será enviado para aprovação.
 
 ### Etapa 1: Parceiros e acordo
-- **Cadastro do parceiro** (a outra loja): CNPJ, contato, chave PIX para o acerto e se está ativo.
+- **Cadastro do parceiro** (a outra loja): nome, CNPJ, contato, chave PIX para o acerto e se está ativo.
 - **Acordo:**
-  - comissão padrão em %;
-  - comissão por categoria, quando houver;
-  - repasse fixo por item, quando houver;
-  - quem paga desconto, taxa e perda;
-  - frequência do acerto.
+  - **comissão de 8%** (configurável);
+  - **margem padrão de 30%** para formar o preço;
+  - **margem mínima**, que define o preço mínimo;
+  - **acerto mensal** (configurável).
 - Tela em **Configurações › Parceiros de consignação**.
 
 ### Etapa 2: Estoque por dono
@@ -87,6 +122,25 @@ Cada etapa pode ser usada sozinha antes da próxima. Cada uma terá o seu script
   - um selo **"Loja X"** na busca do PDV e no catálogo.
 - **Valor do estoque:** o painel separa o **estoque nosso (R$)** do **estoque em consignação (R$)**. O que é do parceiro não entra no nosso patrimônio.
 - **Devolução ao parceiro:** saída "retorno ao parceiro", com um documento para ele assinar.
+
+### Etapa 2b: Divisão das linhas e troca de dono
+- **Dono por linha:** cada categoria pode ter um dono ("Bombas → Parceiro X").
+  - Categoria sem dono é nossa.
+  - É o dono padrão da entrada de NF e da carga inicial.
+- **Transferência de titularidade:**
+  - **Escolha:** uma categoria ou uma lista de itens.
+  - **Movimento:** cada item vira um movimento "troca de dono".
+    - A quantidade sai de um dono e entra no outro.
+    - A mercadoria **não sai da prateleira**.
+    - O movimento guarda o valor (custo de entrada).
+  - **Direção:**
+    - nossas bombas passam a ser do parceiro;
+    - os óleos dele passam a ser nossos.
+- **Relatório de compensação:**
+  - **O que lista:** o que foi transferido em cada direção, item a item, com quantidade e valor.
+  - **O saldo:** "passamos R$ X, recebemos R$ Y, diferença R$ Z a favor de ...".
+  - **Formato:** tela e PDF, no nosso modelo de documento.
+- **Daí em diante:** o que entra da linha do parceiro (pela NF dele) já entra como dele.
 
 ### Etapa 3: Entrada de NF com dono
 - Na conferência da nota (staging), uma escolha **"Esta nota é de: Loja própria / Parceiro X"**:
