@@ -33,7 +33,10 @@ export const SELECT_ITENS = `
          COALESCE(es.quantidade_atual, 0) AS estoque_base, COALESCE(es.custo_medio, 0) AS custo_medio, es.localizacao,
          (SELECT a.url_anexo FROM itens_anexos a
            WHERE a.id_item = ic.id_item AND a.tenant_id = ic.tenant_id AND a.tipo_anexo = 'IMAGEM_PRINCIPAL'
-           ORDER BY a.ordem LIMIT 1) AS imagem_url
+           ORDER BY a.ordem LIMIT 1) AS imagem_url,
+         (SELECT GROUP_CONCAT(DISTINCT cp.nome SEPARATOR ', ') FROM estoque_consignacao_saldos cs
+           JOIN estoque_consignacao_parceiros cp ON cp.id_parceiro = cs.id_parceiro
+           WHERE cs.tenant_id = ic.tenant_id AND cs.id_item = ic.id_item AND cs.deposito = 'VENDA' AND cs.quantidade > 0) AS consignado_de
   FROM itens_core ic
   LEFT JOIN itens_unidades_medida um ON um.id_unidade = ic.id_unidade
   LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
@@ -142,6 +145,8 @@ const montarProduto = (
     isStockLow: estoqueBase <= 0,
     pictureUrl: item.imagem_url || null,
     location: item.localizacao || '',
+    // Consignação: parceiro(s) dono(s) de parte do saldo (selo no PDV)
+    consignadoDe: item.consignado_de || null,
     // Modelo novo
     idUnidadeVenda: preco.unidade?.idUnidade ?? null,
     fatorConversao: fator,

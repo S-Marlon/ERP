@@ -20,6 +20,7 @@ import SaldoEstoque from '../areas/estoque/saldo/SaldoEstoque';
 import Movimentacoes from '../areas/estoque/movimentacoes/Movimentacoes';
 import Etiquetagem from '../areas/estoque/etiquetagem/Etiquetagem';
 import InventarioRotativo from '../areas/estoque/inventario/InventarioRotativo';
+import Consignacao from '../areas/estoque/consignacao/Consignacao';
 import CurvaAbc from '../areas/estoque/curvaAbc/CurvaAbcPagina';
 import OndeFocar from '../areas/estoque/curvaAbc/OndeFocarPagina';
 import Equivalencias from '../areas/estoque/curvaAbc/EquivalenciasPagina';
@@ -181,6 +182,7 @@ export default function AppLayout() {
             <Route path="/estoque" element={<Estoque />} />
             <Route path="/estoque/consulta" element={<SaldoEstoque />} />
             <Route path="/estoque/inventario" element={<InventarioRotativo />} />
+            <Route path="/estoque/consignacao" element={<Consignacao />} />
             <Route path="/estoque/curva-abc" element={<CurvaAbc />} />
             <Route path="/estoque/onde-focar" element={<OndeFocar />} />
             <Route path="/estoque/equivalentes" element={<Equivalencias />} />

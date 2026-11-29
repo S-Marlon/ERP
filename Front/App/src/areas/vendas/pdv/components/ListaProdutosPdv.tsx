@@ -92,6 +92,7 @@ export const ListaProdutosPdv: React.FC<Props> = ({
         {qtd(p.currentStock)} <Typography.Text type="secondary" style={{ fontWeight: 400 }}>{p.unitOfMeasure}</Typography.Text>
       </Typography.Text>
       {p.location && <Tag icon={<EnvironmentOutlined />} style={{ margin: 0, fontSize: 10 }}>{p.location}</Tag>}
+      {p.consignadoDe && <Tag color="purple" style={{ margin: 0, fontSize: 10 }} title="Consignação: parte do estoque é desta loja parceira">{p.consignadoDe}</Tag>}
       {Number(p.currentStock) <= 0 && !p.podeVenderSemEstoque && onEquivalentes && (
         <Tooltip title="Sem estoque: ver itens que servem para a mesma coisa">
           <Button size="small" type="link" icon={<SwapOutlined />} style={{ padding: 0, height: 'auto', fontSize: 11 }} onClick={() => onEquivalentes(p)}>equivalentes</Button>

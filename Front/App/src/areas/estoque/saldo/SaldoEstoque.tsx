@@ -306,6 +306,11 @@ const SaldoEstoque: React.FC = () => {
                   </Tag>
                 </Tooltip>
               ))}
+              {(i.parceiros || []).map(p => (
+                <Tooltip key={`p${p.idParceiro}`} title={`Consignação: ${qtd(p.quantidade)} do saldo são de ${p.nome} (não são nossos)`}>
+                  <Tag color="purple" style={{ marginLeft: 4, fontSize: 10, lineHeight: '14px' }}>{qtd(p.quantidade)} de {p.nome}</Tag>
+                </Tooltip>
+              ))}
             </div>
           </div>
         ),
@@ -439,7 +444,7 @@ const SaldoEstoque: React.FC = () => {
         {resumo && (
           <Row gutter={[12, 12]}>
             {[
-              { titulo: `Valor · ${DEPOSITOS_ESTOQUE[deposito].label}`, valor: money(resumo.valorTotal), situacao: '' },
+              { titulo: `Valor · ${DEPOSITOS_ESTOQUE[deposito].label}${resumo.valorParceiros ? ` (+ ${money(resumo.valorParceiros)} de parceiros)` : ''}`, valor: money(resumo.valorTotal), situacao: '' },
               { titulo: 'Itens com saldo', valor: `${resumo.comSaldo} de ${resumo.itens}`, situacao: 'COM_SALDO' },
               { titulo: 'Zerados', valor: String(resumo.zerados), situacao: 'ZERADO' },
               { titulo: 'Negativos', valor: String(resumo.negativos), situacao: 'NEGATIVO' },

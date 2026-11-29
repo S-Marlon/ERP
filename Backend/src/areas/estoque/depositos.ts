@@ -42,6 +42,8 @@ export interface LancamentoEstoque {
   tenant: number;
   idItem: number;
   deposito: Deposito;
+  /** Dono da mercadoria (consignação): null/ausente = loja própria. */
+  idParceiro?: number | null;
   tipo: 'ENTRADA' | 'SAIDA';
   origem: string;
   idOrigem?: number | null;
@@ -79,12 +81,12 @@ export const lancarMovimentoEstoque = async (conn: Conn, l: LancamentoEstoque) =
 
   const [mov] = await conn.execute(
     `INSERT INTO estoque_movimentos
-       (tenant_id, id_item, deposito, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
+       (tenant_id, id_item, deposito, id_parceiro, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
         quantidade, quantidade_documento, unidade_documento, fator_conversao,
         custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      l.tenant, l.idItem, l.deposito, l.tipo, l.origem, l.idOrigem ?? null, l.idOrigemItem ?? null, l.documento ?? null,
+      l.tenant, l.idItem, l.deposito, l.idParceiro ?? null, l.tipo, l.origem, l.idOrigem ?? null, l.idOrigemItem ?? null, l.documento ?? null,
       l.tipoRecurso || 'PRODUTO', f4(quantidade),
       l.quantidadeDocumento !== undefined && l.quantidadeDocumento !== null ? f4(l.quantidadeDocumento) : null,
       l.unidadeDocumento ?? null, Number(l.fatorConversao || 1).toFixed(6),

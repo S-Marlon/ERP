@@ -36,6 +36,10 @@ export interface SaldoItem {
   ultimoMovimento: string | null;
   deposito: Deposito;
   outrosDepositos: Array<{ deposito: Deposito; rotulo: string; quantidade: number }>;
+  /** Consignação: parte de cada parceiro (não é nossa) e o que é nosso. */
+  parceiros?: Array<{ idParceiro: number; nome: string; quantidade: number; custoMedio: number }>;
+  nosso?: number;
+  valorParceiro?: number;
 }
 
 export interface ResumoSaldos {
@@ -45,6 +49,8 @@ export interface ResumoSaldos {
   negativos: number;
   abaixoMinimo: number;
   valorTotal: number;
+  /** Mercadoria de parceiros na prateleira (consignação): fora do valor total. */
+  valorParceiros?: number;
 }
 
 export interface Movimento {

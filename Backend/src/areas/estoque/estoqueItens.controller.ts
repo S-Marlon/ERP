@@ -88,7 +88,10 @@ export const listarSaldos = async (req: Request, res: Response) => {
               es.ultimo_custo, es.updated_at, es.estoque_minimo, es.estoque_maximo, es.localizacao,
               (SELECT MAX(m.created_at) FROM estoque_movimentos m WHERE m.tenant_id = ic.tenant_id AND m.id_item = ic.id_item AND m.deposito = ?) AS ultimo_movimento,
               (SELECT GROUP_CONCAT(CONCAT(o.deposito, ':', o.quantidade_atual)) FROM estoque_saldos_itens o
-                WHERE o.tenant_id = ic.tenant_id AND o.id_item = ic.id_item AND o.deposito <> ? AND o.quantidade_atual <> 0) AS outros_depositos
+                WHERE o.tenant_id = ic.tenant_id AND o.id_item = ic.id_item AND o.deposito <> ? AND o.quantidade_atual <> 0) AS outros_depositos,
+              (SELECT GROUP_CONCAT(CONCAT(cs.id_parceiro, '|', cs.quantidade, '|', cs.custo_medio, '|', REPLACE(cp.nome, '|', ' ')) SEPARATOR ';;')
+                 FROM estoque_consignacao_saldos cs JOIN estoque_consignacao_parceiros cp ON cp.id_parceiro = cs.id_parceiro
+                WHERE cs.tenant_id = ic.tenant_id AND cs.id_item = ic.id_item AND cs.deposito = ? AND cs.quantidade <> 0) AS parceiros
        FROM itens_core ic
        LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
        LEFT JOIN comercial_familias f ON f.id = cpd.familia_id AND f.tenant_id = ic.tenant_id
@@ -97,13 +100,20 @@ export const listarSaldos = async (req: Request, res: Response) => {
        LEFT JOIN estoque_saldos_itens es ON es.id_item = ic.id_item AND es.tenant_id = ic.tenant_id AND es.deposito = ?
        WHERE ${where.join(' AND ')}
        ORDER BY COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item)`,
-      [deposito, deposito, deposito, ...params]
+      [deposito, deposito, deposito, deposito, ...params]
     );
 
     const todos = (rows as any[]).map(r => {
       const quantidade = n(r.quantidade);
       const custoMedio = n(r.custo_medio);
       const custo = custoMedio > 0 ? custoMedio : n(r.custo_gerencial);
+      // Consignação: parte de cada parceiro (não é nossa; fica fora do valor do nosso estoque)
+      const parceiros = String(r.parceiros || '').split(';;').filter(Boolean).map(x => {
+        const [id, q, c, nome] = x.split('|');
+        return { idParceiro: Number(id), nome, quantidade: n(q), custoMedio: n(c) };
+      });
+      const doParceiro = parceiros.reduce((a, p) => a + p.quantidade, 0);
+      const nosso = quantidade - doParceiro;
       // Mínimo do item; sem ele, o da família
       const minimoItem = r.estoque_minimo !== null ? n(r.estoque_minimo) : null;
       // O mínimo da família vale para o estoque de venda
@@ -122,7 +132,10 @@ export const listarSaldos = async (req: Request, res: Response) => {
         custoMedio,
         custoReferencia: n(r.custo_gerencial),
         ultimoCusto: r.ultimo_custo !== null ? n(r.ultimo_custo) : null,
-        valorEstoque: Number((Math.max(quantidade, 0) * custo).toFixed(2)),
+        valorEstoque: Number((Math.max(nosso, 0) * custo).toFixed(2)),
+        parceiros,
+        nosso: Number(nosso.toFixed(4)),
+        valorParceiro: Number(parceiros.reduce((a, p) => a + Math.max(p.quantidade, 0) * p.custoMedio, 0).toFixed(2)),
         minimo,
         minimoItem,
         minimoFamilia,
@@ -150,6 +163,8 @@ export const listarSaldos = async (req: Request, res: Response) => {
       negativos: todos.filter(i => i.situacao === 'NEGATIVO').length,
       abaixoMinimo: todos.filter(i => i.situacao === 'ABAIXO_MINIMO').length,
       valorTotal: Number(todos.reduce((a, i) => a + i.valorEstoque, 0).toFixed(2)),
+      // mercadoria de parceiros na prateleira (consignação): não entra no valor total
+      valorParceiros: Number(todos.reduce((a, i) => a + i.valorParceiro, 0).toFixed(2)),
     };
 
     const filtrados = !situacao ? todos

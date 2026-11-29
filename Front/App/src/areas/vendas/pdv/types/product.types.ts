@@ -31,6 +31,8 @@ export interface Product {
   motivosPublicacao?: string[];
   atacado?: { quantidadeMinima: number; preco: number } | null;
   location?: string;
+  /** Consignação: loja parceira dona de parte do saldo (vendemos por comissão). */
+  consignadoDe?: string | null;
   categoryId?: number | null;
 }
 

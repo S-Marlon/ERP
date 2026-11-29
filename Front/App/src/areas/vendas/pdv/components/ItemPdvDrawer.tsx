@@ -45,6 +45,7 @@ export const ItemPdvDrawer: React.FC<Props> = ({ idItem, onClose, onAdicionar })
               <Descriptions.Item label="Estoque">
                 {qtd(produto.estoqueBase)} {produto.unidadeBase}
                 {produto.location && <Tag icon={<EnvironmentOutlined />} style={{ marginLeft: 8 }}>{produto.location}</Tag>}
+                {produto.consignadoDe && <Tag color="purple" style={{ marginLeft: 8 }}>Consignado · {produto.consignadoDe}</Tag>}
               </Descriptions.Item>
               {produto.publicavel === false && (
                 <Descriptions.Item label="Publicação">

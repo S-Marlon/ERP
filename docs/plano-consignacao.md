@@ -5,7 +5,7 @@
 - **Nós operamos:** entrada de NF, inventário, preço na prateleira e venda no PDV.
 - **Precisamos separar sempre o que é nosso e o que é do parceiro**, para fechar o dia com clareza e prestar contas.
 
-Este documento é o plano. Nada aqui foi implementado ainda. As decisões em aberto estão na seção 2.
+Este documento é o plano. **Feito (2026-11-29):** etapas 1, 2 e 2b (Estoque › Consignação). As demais ainda não. As decisões em aberto estão na seção 2.
 
 ---
 
