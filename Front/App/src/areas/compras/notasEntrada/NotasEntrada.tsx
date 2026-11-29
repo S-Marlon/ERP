@@ -540,6 +540,7 @@ const NotasEntrada: React.FC = () => {
                   <div>
                     <div style={{ fontWeight: 600 }}>{n.fantasia || n.fornecedor}</div>
                     <div style={{ fontSize: 11, color: '#64748b' }}>{formatarCnpj(n.cnpj)}</div>
+                    {n.parceiro && <Tag color="purple" style={{ marginTop: 2, fontSize: 10, lineHeight: '14px' }}>do parceiro: {n.parceiro}</Tag>}
                   </div>
                 ),
               },

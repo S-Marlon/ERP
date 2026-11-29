@@ -188,7 +188,7 @@ const MovimentoModal: React.FC<{ modo: 'RECEBER' | 'DEVOLVER' | null; parceiro: 
       okText={receber ? 'Dar entrada' : 'Devolver'} title={receber ? `Receber mercadoria de ${parceiro.nome}` : `Devolver mercadoria a ${parceiro.nome}`}>
       <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
         {receber
-          ? 'Mercadoria do parceiro que chegou (ou a carga inicial, por contagem): entra na prateleira como dele, com o custo dele. Nota fiscal do parceiro: use a entrada de NF quando a etapa 3 estiver pronta.'
+          ? 'Mercadoria do parceiro que chegou (ou a carga inicial, por contagem): entra na prateleira como dele, com o custo dele. Veio com nota fiscal? Use a Entrada de NF e marque a nota como do parceiro (Dono da mercadoria).'
           : 'Sai da prateleira e da parte do parceiro, pelo custo dele.'}
       </Text>
       <BuscaItem idParceiro={parceiro.id} onEscolher={i => setLinhas(ls => (ls.some(l => l.idItem === i.idItem) ? ls
@@ -531,7 +531,7 @@ const Consignacao: React.FC = () => {
         )}
       </Flex>
       <Alert type="info" showIcon style={{ marginBottom: 12 }}
-        message="Por enquanto: cadastro, dono das categorias, estoque do parceiro, mercadoria entre as lojas (troca, entrega e compra), a conta com o parceiro e a posição por dono. A venda ainda não separa a comissão nem baixa da parte do parceiro (etapas 4 e 5 do plano); até lá, anote à parte as vendas de itens dele." />
+        message="Por enquanto: cadastro, dono das categorias, estoque do parceiro (com a entrada de NF do parceiro), mercadoria entre as lojas (troca, entrega e compra), a conta com o parceiro e a posição por dono. A venda ainda não separa a comissão nem baixa da parte do parceiro (etapas 4 e 5 do plano); até lá, anote à parte as vendas de itens dele." />
       <Tabs activeKey={aba} onChange={setAba} items={[
         { key: 'parceiros', label: 'Parceiros e acordo', children: <ParceirosAba parceiros={parceiros} onMudou={mudou} /> },
         { key: 'linhas', label: 'Dono das categorias', children: <LinhasAba parceiros={parceiros} linhas={linhas} onMudou={mudou} /> },

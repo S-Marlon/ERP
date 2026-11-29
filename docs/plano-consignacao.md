@@ -155,7 +155,7 @@ Cada etapa pode ser usada sozinha antes da próxima. Cada uma terá o seu script
   - **Formato:** tela e PDF, no nosso modelo de documento.
 - **Daí em diante:** o que entra da linha do parceiro (pela NF dele) já entra como dele.
 
-### Etapa 3: Entrada de NF com dono
+### Etapa 3: Entrada de NF com dono (feita em 2026-11-29: o dono vale para a nota inteira)
 - Na conferência da nota (staging), uma escolha **"Esta nota é de: Loja própria / Parceiro X"**:
   - valendo para a nota inteira;
   - ou linha a linha, se uma nota misturar os dois donos.

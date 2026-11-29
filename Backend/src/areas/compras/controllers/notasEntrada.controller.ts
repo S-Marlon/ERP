@@ -70,7 +70,8 @@ export const listarNotasEntrada = async (req: Request, res: Response) => {
               COALESCE(SUM(p.is_confirmed = 1), 0) AS conferidos,
               COALESCE(SUM(p.produto_id_sistema IS NULL AND COALESCE(TRIM(p.sku_sugerido), '') = ''), 0) AS sem_vinculo,
               (SELECT COALESCE(SUM(m.custo_total), 0) FROM estoque_movimentos m
-                WHERE m.tenant_id = l.tenant_id AND m.origem = 'ENTRADA_NFE' AND m.id_origem = l.id) AS custo_entrada
+                WHERE m.tenant_id = l.tenant_id AND m.origem = 'ENTRADA_NFE' AND m.id_origem = l.id) AS custo_entrada,
+              (SELECT cp.nome FROM estoque_consignacao_parceiros cp WHERE cp.id_parceiro = l.id_parceiro) AS parceiro
        FROM importacoes_lotes l
        LEFT JOIN importacao_produtos_staging p ON p.lote_importacao_id = l.id AND p.tenant_id = l.tenant_id
        WHERE ${where.join(' AND ')}
@@ -103,6 +104,8 @@ export const listarNotasEntrada = async (req: Request, res: Response) => {
         semVinculo,
         situacao: situacao(r.status, total, conferidos, semVinculo),
         duplicatas: duplicatasDoXml(r.cobr_xml),
+        // consignação: nota com mercadoria do parceiro (não é nossa)
+        parceiro: r.parceiro || null,
       };
     }).filter(nota => (!filtro || nota.situacao === filtro) && passaFiltroDuplicatas(req.query.duplicatas, nota.duplicatas.length));
 

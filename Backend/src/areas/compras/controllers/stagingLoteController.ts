@@ -4,6 +4,7 @@ import { obterOuCriarUnidade, gravarConfigVendas, FaixaPayload, UnidadePayload }
 import { recalcularFaixas } from '../../catalogo/precos/precificacao';
 import { validarGtin } from '../staging/gtin';
 import { lancarMovimentoEstoque } from '../../estoque/depositos';
+import { moverParteParceiro, partesNoBanco } from '../../estoque/consignacao/consignacaoBanco';
 import { gravarAtributosItemNovo } from '../../catalogo/produtos/produtoDetalhe.controller';
 import { situacaoCobrancaDoLote } from '../../financeiro/pagar/cobrancaLote';
 import { chaveItemNovo, destinosDoItem, prefixoSkuSequencial, skuCustomizadoPlanejado, skuSequencial } from '../staging/penteFino';
@@ -238,6 +239,8 @@ export const aprovarLote = async (req: Request, res: Response): Promise<Response
     const itensCriadosPorSku = new Map<string, number>();
     const itensVinculados = new Set<number>();
     let movimentos = 0;
+    // Nota do parceiro (consignação): a mercadoria entra na prateleira como dele
+    const idParceiro = lote.id_parceiro ? Number(lote.id_parceiro) : null;
 
     for (const item of itens) {
       const mapeamento = lerMapeamento(item);
@@ -416,17 +419,26 @@ export const aprovarLote = async (req: Request, res: Response): Promise<Response
       // 2. Movimento + saldo por depósito de destino (ex.: 20 VENDA + 10 ALMOXARIFADO), na unidade base,
       //    todos pelo custo da nota (frete e IPI já rateados)
       if (quantidade > 0) {
-        for (const destino of destinosDoItem(item, tipoDoItem)) {
+        const destinos = destinosDoItem(item, tipoDoItem);
+        if (idParceiro && destinos.some(d => d.deposito !== 'VENDA')) {
+          const erro: any = new Error(`Item "${String(item.nome_item_sugerido || '').trim()}": nota do parceiro entra só no depósito de venda (a mercadoria é dele).`);
+          erro.negocio = true;
+          throw erro;
+        }
+        // o custo médio do físico é o nosso: só pega o custo do parceiro quando não temos nada próprio do item
+        const nossoAntes = idParceiro ? (await partesNoBanco(connection, tenant, idItem, idParceiro)).nosso : 0;
+        for (const destino of destinos) {
           await lancarMovimentoEstoque(connection, {
-            tenant, idItem, deposito: destino.deposito, tipo: 'ENTRADA', origem: ORIGEM_NFE,
+            tenant, idItem, deposito: destino.deposito, idParceiro, tipo: 'ENTRADA', origem: ORIGEM_NFE,
             idOrigem: loteId, idOrigemItem: item.id, documento: lote.chave_acesso, tipoRecurso: tipoDoItem,
             quantidade: destino.quantidade * conversao.fator,
             quantidadeDocumento: destino.quantidade, unidadeDocumento: conversao.unidadeCompra, fatorConversao: conversao.fator,
             custoUnitario,
-            observacao: `NF ${lote.numero_nf || ''} item ${item.item_nfe_seq || ''}`.trim(),
-            recalcularCustoMedio: true,
-            registrarUltimoCusto: true,
+            observacao: `NF ${lote.numero_nf || ''} item ${item.item_nfe_seq || ''}${idParceiro ? ' (do parceiro)' : ''}`.trim(),
+            recalcularCustoMedio: idParceiro ? nossoAntes <= 0 : true,
+            registrarUltimoCusto: !idParceiro || nossoAntes <= 0,
           });
+          if (idParceiro) await moverParteParceiro(connection, tenant, idParceiro, idItem, destino.quantidade * conversao.fator, custoUnitario);
           movimentos++;
         }
       }
@@ -483,7 +495,7 @@ export const aprovarLote = async (req: Request, res: Response): Promise<Response
     await connection.commit();
     return res.json({
       success: true,
-      message: `Lote #${loteId} aprovado: ${movimentos} movimento(s) de estoque, ${itensCriadosPorSku.size} item(ns) novo(s) no catálogo.`
+      message: `Lote #${loteId} aprovado${idParceiro ? ' (mercadoria do parceiro)' : ''}: ${movimentos} movimento(s) de estoque, ${itensCriadosPorSku.size} item(ns) novo(s) no catálogo.`
         + (custosDefasados > 0 ? ` ${custosDefasados} item(ns) com custo desatualizado para revisão de preço.` : ''),
       custosDefasados,
       analise,

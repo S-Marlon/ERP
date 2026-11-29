@@ -17,6 +17,7 @@ import {
   margemAbaixoDoAlvo, mudarStatusPedido, registrarCotacao, resumoFornecedores, salvarCondicoes,
 } from './inteligente/compraInteligente.controller';
 
+import { definirDonoDaNota, donoDaNota } from './controllers/donoNota.controller';
 const router = Router();
 
 // Rota raiz do módulo
@@ -50,6 +51,9 @@ router.get('/lotes/:loteId/analise', analisarLote);
 router.get('/lotes/chave/:chave/estado', getEstadoLote);
 router.get('/lotes/:loteId/estado', getEstadoLote);
 router.post('/lotes/:loteId/aprovar', aprovarLote);
+// Dono da mercadoria da nota (consignação): nossa ou do parceiro
+router.get('/lotes/:loteId/dono', donoDaNota);
+router.put('/lotes/:loteId/dono', definirDonoDaNota);
 router.get('/lotes/:loteId', getCabecalhoLote);
 router.delete('/lotes/:loteId', descartarLote);
 

@@ -25,6 +25,8 @@ export interface NotaEntrada {
   semVinculo: number;
   situacao: SituacaoNota;
   duplicatas: DuplicataNota[];
+  /** Consignação: nota com mercadoria do parceiro (nome dele). */
+  parceiro?: string | null;
 }
 
 export interface ResumoNotas {

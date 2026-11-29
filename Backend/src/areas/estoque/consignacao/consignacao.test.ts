@@ -1,6 +1,6 @@
 import assert from 'assert';
 import {
-  conferirTipoTroca, custoMedioAposEntrada, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
+  conferirTipoTroca, custoMedioAposEntrada, dadosDoXmlParaDono, sugerirDonoDaNota, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
   partesDoItem, posicaoPorCategoria,
 } from './consignacao';
 
@@ -100,4 +100,19 @@ teste('posição por dono, por categoria', () => {
   assert.deepStrictEqual(p.categorias.map(g => [g.categoria, g.itens, g.qtdNosso, g.valorNosso, g.qtdParceiro, g.valorParceiro]),
     [['Bombas', 1, 0, 0, 5, 5000], ['Óleos', 2, 10, 300, 1, 28], ['Sem categoria', 1, 1, 5, 0, 0]]);
   assert.deepStrictEqual([p.valorNosso, p.valorParceiro], [305, 5028]);
+});
+
+teste('dono da nota de entrada: XML e sugestão', () => {
+  const xml = '<NFe><emit><CNPJ>11111111000111</CNPJ></emit><dest><CNPJ>11222333000181</CNPJ><xNome>Loja</xNome></dest>'
+    + '<det><prod><CFOP>5917</CFOP></prod></det><det><prod><CFOP>5102</CFOP></prod></det><det><prod><CFOP>5917</CFOP></prod></det></NFe>';
+  assert.deepStrictEqual(dadosDoXmlParaDono(xml), { cnpjDestinatario: '11222333000181', cfops: ['5917', '5102'] });
+  assert.deepStrictEqual(dadosDoXmlParaDono(null), { cnpjDestinatario: null, cfops: [] });
+  const parceiros = [{ id: 7, nome: 'Loja do Poço', cnpj: '11222333000181', ativo: true }];
+  const base = { cnpjDestinatario: null, cfops: [] as string[], donosDasLinhas: [] as Array<number | null>, parceiros };
+  assert.strictEqual(sugerirDonoDaNota({ ...base, cnpjDestinatario: '11222333000181' })?.motivo, 'A nota foi emitida para o CNPJ de Loja do Poço.');
+  assert.strictEqual(sugerirDonoDaNota({ ...base, cfops: ['5917'] })?.idParceiro, 7);
+  assert.strictEqual(sugerirDonoDaNota({ ...base, cfops: ['5917'], parceiros: [...parceiros, { id: 8, nome: 'B', cnpj: null, ativo: true }] }), null);
+  assert.strictEqual(sugerirDonoDaNota({ ...base, donosDasLinhas: [7, 7] })?.motivo, 'Todos os itens são de categorias de Loja do Poço.');
+  assert.strictEqual(sugerirDonoDaNota({ ...base, donosDasLinhas: [7, null] }), null);
+  assert.strictEqual(sugerirDonoDaNota({ ...base, cnpjDestinatario: '11222333000181', parceiros: [{ ...parceiros[0], ativo: false }] }), null);
 });

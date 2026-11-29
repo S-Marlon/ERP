@@ -211,3 +211,37 @@ export const posicaoPorCategoria = (itens: Array<{ categoria: string | null; nos
     valorParceiro: r2(lista.reduce((a, g) => a + g.valorParceiro, 0)),
   };
 };
+
+/** Do XML da NF de entrada: o CNPJ do destinatário e os CFOPs das linhas (para sugerir o dono da nota). */
+export const dadosDoXmlParaDono = (xml: string | null | undefined) => {
+  const x = String(xml || '');
+  const dest = x.match(/<dest>([\s\S]*?)<\/dest>/i)?.[1] || '';
+  const cnpjDestinatario = dest.match(/<CNPJ>(\d{14})<\/CNPJ>/i)?.[1] || null;
+  const cfops = [...new Set([...x.matchAll(/<CFOP>(\d{4})<\/CFOP>/gi)].map(m => m[1]))];
+  return { cnpjDestinatario, cfops };
+};
+
+/** CFOP de remessa em consignação (saída do fornecedor/parceiro). */
+export const CFOPS_CONSIGNACAO = ['5917', '6917'];
+
+/**
+ * Sugestão do dono da nota (o operador confirma): emitida para o CNPJ do parceiro; CFOP de consignação com um só parceiro
+ * ativo; ou todos os itens vinculados em categorias de um mesmo parceiro. Sem sinal claro: nenhuma sugestão.
+ */
+export const sugerirDonoDaNota = (p: {
+  cnpjDestinatario: string | null; cfops: string[]; donosDasLinhas: Array<number | null>;
+  parceiros: Array<{ id: number; nome: string; cnpj: string | null; ativo: boolean }>;
+}): { idParceiro: number; motivo: string } | null => {
+  const ativos = p.parceiros.filter(x => x.ativo);
+  const porCnpj = p.cnpjDestinatario ? ativos.find(x => x.cnpj && x.cnpj === p.cnpjDestinatario) : null;
+  if (porCnpj) return { idParceiro: porCnpj.id, motivo: `A nota foi emitida para o CNPJ de ${porCnpj.nome}.` };
+  if (p.cfops.some(c => CFOPS_CONSIGNACAO.includes(c)) && ativos.length === 1) {
+    return { idParceiro: ativos[0].id, motivo: `A nota tem CFOP de remessa em consignação (${p.cfops.filter(c => CFOPS_CONSIGNACAO.includes(c)).join(', ')}).` };
+  }
+  const donos = p.donosDasLinhas;
+  if (donos.length && donos.every(d => d !== null && d === donos[0])) {
+    const dono = ativos.find(x => x.id === donos[0]);
+    if (dono) return { idParceiro: dono.id, motivo: `Todos os itens são de categorias de ${dono.nome}.` };
+  }
+  return null;
+};

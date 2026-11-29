@@ -5,8 +5,9 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { carregarArvore } from '../../catalogo/categorias/herancaCategorias';
 import { lancarMovimentoEstoque } from '../depositos';
+import { moverParteParceiro } from './consignacaoBanco';
 import {
-  conferirTipoTroca, custoMedioAposEntrada, DirecaoTroca, DisponivelTroca, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas,
+  conferirTipoTroca, DirecaoTroca, DisponivelTroca, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas,
   lerAcerto, lerParceiro, linhasDaTroca, ORIGEM_COMPRA, ORIGEM_ENTREGA, ORIGEM_RECEBIMENTO, ORIGEM_RETORNO, ORIGEM_TROCA, partesDoItem,
   posicaoPorCategoria,
 } from './consignacao';
@@ -232,20 +233,6 @@ export const buscarItens = async (req: Request, res: Response) => {
       [Number(req.query.idParceiro) || 0, tenant, termo, termo, termo, termo, busca]);
     return res.json(rows.map(itemDaLinha));
   } catch (e) { return responderErro(res, e, 'Erro ao buscar itens.'); }
-};
-
-// Parte do parceiro: trava, soma (entrada com custo médio) ou tira (saída)
-const moverParteParceiro = async (conn: any, tenant: number, idParceiro: number, idItem: number, delta: number, custoEntrada = 0) => {
-  const [[s]]: any = await conn.execute(
-    `SELECT quantidade, custo_medio FROM estoque_consignacao_saldos
-     WHERE tenant_id = ? AND id_item = ? AND deposito = ? AND id_parceiro = ? FOR UPDATE`, [tenant, idItem, DEPOSITO, idParceiro]);
-  const antes = n(s?.quantidade);
-  const custo = delta > 0 && custoEntrada > 0 ? custoMedioAposEntrada(antes, n(s?.custo_medio), delta, custoEntrada) : n(s?.custo_medio) || custoEntrada;
-  await conn.execute(
-    `INSERT INTO estoque_consignacao_saldos (tenant_id, id_item, deposito, id_parceiro, quantidade, custo_medio) VALUES (?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE quantidade = VALUES(quantidade), custo_medio = VALUES(custo_medio)`,
-    [tenant, idItem, DEPOSITO, idParceiro, f4(antes + delta), f4(custo)]);
-  return { antes, depois: antes + delta };
 };
 
 const itensDoBanco = async (conn: any, tenant: number, idParceiro: number, ids: number[], trava = false) => {

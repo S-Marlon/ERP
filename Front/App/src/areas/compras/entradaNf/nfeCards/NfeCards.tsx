@@ -15,6 +15,7 @@ import {
 } from '@ant-design/icons';
 import { NfeDataFromXML } from '../xml/utils/nfeParser';
 import { CobrancaNota } from '../cobranca/CobrancaNota';
+import { DonoDaNota } from '../donoNota/DonoDaNota';
 import { CobrancaDaNota, pagarApi } from '../../../financeiro/pagar/pagarApi';
 import { ehEntradaSemNota } from '../semNota/entradaSemNota';
 import { situacaoDoProtocolo, traduzirAmbiente, traduzirModelo, traduzirProcessoEmissao, traduzirTipoEmissao } from '../xml/utils/10-protocoloParser';
@@ -323,6 +324,9 @@ const [valorFreteAdicional, setValorFreteAdicional] = useState(freteAdicionalDat
           </Card>
         </Col>
       </Row>
+
+      {/* Consignação: nota com mercadoria do parceiro (muda a cobrança) */}
+      {loteId ? <DonoDaNota loteId={loteId} readOnly={readOnly} onMudou={carregarCobranca} /> : null}
 
       {/* Outros blocos da NF-e */}
       <Space size={4} wrap style={{ marginTop: 6 }}>

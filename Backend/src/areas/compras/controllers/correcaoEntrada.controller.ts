@@ -4,6 +4,7 @@
 import { Request, Response } from 'express';
 import db from '../../../infra/db';
 import { lancarMovimentoEstoque } from '../../estoque/depositos';
+import { moverParteParceiro, partesNoBanco } from '../../estoque/consignacao/consignacaoBanco';
 import { obterOuCriarUnidade } from '../../catalogo/precos/configVendas.controller';
 import { buscarFornecedorId } from './stagingLoteController';
 import { gtinDoItem, lerConversaoCompra, lerMapeamento, siglaDaNota } from '../staging/penteFino';
@@ -65,7 +66,7 @@ export const corrigirLinhaNota = async (req: Request, res: Response) => {
       throw new ErroNegocio('Só dá para corrigir linhas de nota já aprovada. Antes da aprovação, ajuste pela conferência.', 409);
     }
     const [[lote]]: any = await conn.execute(
-      `SELECT id, numero_nf, chave_acesso, cnpj_fornecedor FROM importacoes_lotes WHERE id = ? AND tenant_id = ?`,
+      `SELECT id, numero_nf, chave_acesso, cnpj_fornecedor, id_parceiro FROM importacoes_lotes WHERE id = ? AND tenant_id = ?`,
       [loteId, tenant]
     );
 
@@ -133,10 +134,14 @@ export const corrigirLinhaNota = async (req: Request, res: Response) => {
     const observacao = `Correção NF ${lote?.numero_nf || ''} item ${linha.item_nfe_seq || ''}: ${motivo}`.slice(0, 255);
     const movimentos: any[] = [];
 
+    // Nota do parceiro (consignação): a correção mexe também na parte dele
+    const idParceiro = lote?.id_parceiro ? Number(lote.id_parceiro) : null;
+
     // 1. Entra no item certo (antes do estorno: corrigir só o fator do mesmo item nunca deixa o saldo negativo no meio)
     for (const e of plano.entradas) {
+      if (idParceiro) await moverParteParceiro(conn, tenant, idParceiro, e.idItem, e.quantidade, e.custoUnitario);
       const r = await lancarMovimentoEstoque(conn, {
-        tenant, idItem: e.idItem, deposito: e.deposito, tipo: 'ENTRADA', origem: ORIGEM_CORRECAO_ENTRADA,
+        tenant, idItem: e.idItem, deposito: e.deposito, idParceiro, tipo: 'ENTRADA', origem: ORIGEM_CORRECAO_ENTRADA,
         idOrigem: loteId, idOrigemItem: correcaoId, documento: lote?.chave_acesso, tipoRecurso: novo.tipo_recurso,
         quantidade: e.quantidade, quantidadeDocumento: e.quantidadeDocumento, unidadeDocumento: unidadeNf, fatorConversao: fator,
         custoUnitario: e.custoUnitario, observacao, recalcularCustoMedio: true, registrarUltimoCusto: true,
@@ -151,13 +156,14 @@ export const corrigirLinhaNota = async (req: Request, res: Response) => {
         `SELECT quantidade_atual FROM estoque_saldos_itens WHERE tenant_id = ? AND id_item = ? AND deposito = ? FOR UPDATE`,
         [tenant, s.idItem, s.deposito]
       );
-      const disponivel = n(saldo?.quantidade_atual);
+      const disponivel = idParceiro ? Math.min(n(saldo?.quantidade_atual), (await partesNoBanco(conn, tenant, s.idItem, idParceiro)).doParceiro) : n(saldo?.quantidade_atual);
       if (disponivel + 0.000001 < s.quantidade) {
         semSaldo.push(`${skuDe.get(s.idItem)?.sku || s.idItem} em ${s.deposito}: precisa estornar ${s.quantidade}, saldo ${disponivel}`);
         continue;
       }
+      if (idParceiro) await moverParteParceiro(conn, tenant, idParceiro, s.idItem, -s.quantidade);
       const r = await lancarMovimentoEstoque(conn, {
-        tenant, idItem: s.idItem, deposito: s.deposito, tipo: 'SAIDA', origem: ORIGEM_CORRECAO_ESTORNO,
+        tenant, idItem: s.idItem, deposito: s.deposito, idParceiro, tipo: 'SAIDA', origem: ORIGEM_CORRECAO_ESTORNO,
         idOrigem: loteId, idOrigemItem: correcaoId, documento: lote?.chave_acesso, tipoRecurso: novo.tipo_recurso,
         quantidade: s.quantidade, quantidadeDocumento: s.quantidadeDocumento, unidadeDocumento: unidadeAnterior,
         fatorConversao: s.quantidadeDocumento > 0 ? s.quantidade / s.quantidadeDocumento : 1,
