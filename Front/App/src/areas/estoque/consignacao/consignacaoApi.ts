@@ -39,14 +39,35 @@ export interface Troca {
 }
 /** Linha do extrato da conta com o parceiro: movimento de mercadoria ou pagamento, com o efeito e o saldo acumulado. */
 export interface LinhaConta {
-  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO'; tipo: TipoTroca | 'ACERTO'; direcao: DirecaoTroca | DirecaoAcerto;
+  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO' | 'VENDA'; tipo: TipoTroca | 'ACERTO' | 'REPASSE'; direcao: DirecaoTroca | DirecaoAcerto | 'REPASSE';
   valor: number; valido: boolean; efeito: number; saldo: number; id: number; observacao: string | null; operador: string;
   itens?: ItemTroca[]; forma?: string;
+  /** Repasse das vendas do dia: cada venda e o valor (à vista no dia; a prazo quando o cliente pagou). */
+  vendas?: Array<{ idVenda: number; valor: number; aPrazo: boolean }>;
 }
 /** Conta corrente com o parceiro. Saldo positivo = o parceiro nos deve. */
 export interface ContaParceiro {
   parceiro: Parceiro; linhas: LinhaConta[]; passamos: number; recebemos: number; pagamos: number; recebidoDele: number;
+  /** Repasse das vendas dele que já entrou (devemos a ele) e o que ainda depende de o cliente pagar (a prazo). */
+  repasses: number; repassePendente: number;
   saldo: number; aFavorDe: 'NOS' | 'PARCEIRO' | null;
+}
+
+export interface LinhaVendaParceiro {
+  idVenda: number; tipo: 'VENDA' | 'DEVOLUCAO' | 'CANCELAMENTO'; quando: string; cliente: string; sku: string; nome: string; unidade: string;
+  quantidade: number; valorVenda: number; frete: number; taxa: number; base: number; comissao: number; repasse: number; custoParceiro: number;
+}
+export interface LinhaMercadoria { sku: string; nome: string; quantidade: number; valor: number }
+/** Prestação de contas do mês com o parceiro. */
+export interface PrestacaoContas {
+  parceiro: Parceiro; mes: string; inicio: string; fim: string;
+  vendas: { linhas: LinhaVendaParceiro[]; totais: { valorVenda: number; frete: number; taxa: number; base: number; comissao: number; repasse: number } };
+  repasse: { entrouNoMes: number; pendenteAPrazo: number };
+  mercadoria: { recebida: LinhaMercadoria[]; devolvida: LinhaMercadoria[] };
+  trocas: Troca[];
+  pagamentos: Array<{ id: number; data: string; direcao: DirecaoAcerto; valor: number; forma: string; observacao: string | null }>;
+  conta: { saldoFimDoMes: number; saldoHoje: number; aFavorDeHoje: 'NOS' | 'PARCEIRO' | null };
+  estoqueHoje: { itens: number; quantidade: number; valor: number };
 }
 export interface CategoriaPosicao { categoria: string; itens: number; qtdNosso: number; valorNosso: number; qtdParceiro: number; valorParceiro: number }
 export interface PosicaoDono {
@@ -87,6 +108,8 @@ export const consignacaoApi = {
   registrarAcerto: async (idParceiro: number, d: { data: string; direcao: DirecaoAcerto; valor: number; forma: string; observacao: string }) =>
     ler<{ id: number }>(await enviar(`${API}/parceiros/${idParceiro}/acertos`, 'POST', d), 'Erro ao registrar o pagamento.'),
   estornarAcerto: async (idAcerto: number) => ler(await enviar(`${API}/acertos/${idAcerto}/estornar`, 'PUT', {}), 'Erro ao estornar o pagamento.'),
+  prestacao: async (idParceiro: number, mes: string) =>
+    ler<PrestacaoContas>(await fetch(`${API}/parceiros/${idParceiro}/prestacao?mes=${mes}`), 'Erro ao montar a prestação de contas.'),
   posicao: async (idParceiro: number) => ler<PosicaoDono>(await fetch(`${API}/posicao?idParceiro=${idParceiro}`), 'Erro ao montar a posição por dono.'),
 };
 

@@ -9,7 +9,7 @@ import { moverParteParceiro } from './consignacaoBanco';
 import {
   conferirTipoTroca, DirecaoTroca, DisponivelTroca, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas,
   lerAcerto, lerParceiro, linhasDaTroca, ORIGEM_COMPRA, ORIGEM_ENTREGA, ORIGEM_RECEBIMENTO, ORIGEM_RETORNO, ORIGEM_TROCA, partesDoItem,
-  posicaoPorCategoria,
+  posicaoPorCategoria, repassesDasVendas,
 } from './consignacao';
 
 const DEPOSITO = 'VENDA' as const;
@@ -465,8 +465,16 @@ export const contaDoParceiro = async (req: Request, res: Response) => {
   try {
     const tenant = tenantDe(req);
     const p = await carregarParceiro(pool, tenant, Number(req.params.id));
-    const [trocas, acertos] = await Promise.all([carregarTrocas(tenant, Number(req.params.id), true), carregarAcertos(tenant, Number(req.params.id))]);
+    const [trocas, acertos, repasses] = await Promise.all([
+      carregarTrocas(tenant, Number(req.params.id), true), carregarAcertos(tenant, Number(req.params.id)), carregarRepasses(tenant, Number(req.params.id)),
+    ]);
     const conta = extratoDaConta([
+      // repasse das vendas dele: o que é dele do que entrou no dia (à vista na venda; a prazo quando o cliente paga)
+      ...repasses.lancamentos.map(l => ({
+        chave: `v${l.dia}`, data: `${l.dia} 23:59`, origem: 'VENDA' as const, tipo: 'REPASSE', direcao: 'REPASSE', valor: l.valor, valido: true,
+        id: 0, observacao: `${l.vendas.length} ${l.vendas.length === 1 ? 'venda' : 'vendas'}: ${l.vendas.map(v => `${v.idVenda}${v.aPrazo ? ' (recebimento a prazo)' : ''}`).join(', ')}`.slice(0, 250),
+        operador: '', vendas: l.vendas,
+      })),
       ...trocas.map((t: any) => ({
         chave: `m${String(t.id).padStart(8, '0')}`, data: t.criada, origem: 'MOVIMENTO' as const, tipo: t.tipo, direcao: t.direcao,
         valor: t.valorTotal, valido: t.status === 'CONCLUIDA', id: t.id, observacao: t.observacao, operador: t.operador, itens: t.itens,
@@ -476,7 +484,7 @@ export const contaDoParceiro = async (req: Request, res: Response) => {
         valor: a.valor, valido: a.status === 'VALIDO', id: a.id, observacao: a.observacao, operador: a.operador, forma: a.forma,
       })),
     ]);
-    return res.json({ parceiro: parceiroDaLinha(p), ...conta });
+    return res.json({ parceiro: parceiroDaLinha(p), ...conta, repassePendente: repasses.pendente });
   } catch (e) { return responderErro(res, e, 'Erro ao carregar a conta do parceiro.'); }
 };
 
@@ -520,4 +528,110 @@ export const posicaoPorDono = async (req: Request, res: Response) => {
     const itens = rows.map(itemDaLinha).map((i: any) => ({ ...i, valorNosso: r2(Math.max(0, i.nosso) * i.custoNosso) }));
     return res.json({ parceiro: parceiroDaLinha(p), itens, ...posicaoPorCategoria(itens) });
   } catch (e) { return responderErro(res, e, 'Erro ao montar a posição por dono.'); }
+};
+
+/**
+ * Vendas com mercadoria do parceiro e o que já entrou de cada uma: o total da venda (menos o devolvido), as parcelas a
+ * prazo ativas e os recebimentos delas. O repasse conta quando o dinheiro entra (repassesDasVendas).
+ */
+export const carregarRepasses = async (tenant: number, idParceiro: number) => {
+  const [vendas]: any = await pool.execute(
+    `SELECT ci.id_venda, DATE_FORMAT(MIN(ci.created_at), '%Y-%m-%d %H:%i') AS data, SUM(ci.repasse) AS repasse,
+            v.total_liquido, v.total_devolvido
+     FROM vendas_consignacao_itens ci JOIN vendas_pedidos v ON v.id_venda = ci.id_venda
+     WHERE ci.tenant_id = ? AND ci.id_parceiro = ? GROUP BY ci.id_venda, v.total_liquido, v.total_devolvido`, [tenant, idParceiro]);
+  if (!vendas.length) return repassesDasVendas([]);
+  const ids = vendas.map((v: any) => Number(v.id_venda));
+  const marcas = ids.map(() => '?').join(',');
+  const [prazos]: any = await pool.execute(
+    `SELECT id_venda, SUM(valor) AS valor FROM financeiro_contas_receber
+     WHERE tenant_id = ? AND id_venda IN (${marcas}) AND status <> 'CANCELADO' GROUP BY id_venda`, [tenant, ...ids]);
+  const [baixas]: any = await pool.execute(
+    `SELECT t.id_venda, DATE_FORMAT(b.created_at, '%Y-%m-%d') AS dia, SUM(b.valor) AS valor
+     FROM financeiro_contas_receber_baixas b JOIN financeiro_contas_receber t ON t.id_titulo = b.id_titulo
+     WHERE t.tenant_id = ? AND t.id_venda IN (${marcas}) AND t.status <> 'CANCELADO' AND b.estornado_em IS NULL
+     GROUP BY t.id_venda, DATE_FORMAT(b.created_at, '%Y-%m-%d') ORDER BY dia`, [tenant, ...ids]);
+  const prazoDe = new Map<number, number>(prazos.map((x: any) => [Number(x.id_venda), n(x.valor)]));
+  return repassesDasVendas(vendas.map((v: any) => ({
+    idVenda: Number(v.id_venda), data: v.data, repasse: n(v.repasse), total: r2(n(v.total_liquido) - n(v.total_devolvido)),
+    prazo: prazoDe.get(Number(v.id_venda)) || 0,
+    recebimentos: baixas.filter((b: any) => Number(b.id_venda) === Number(v.id_venda)).map((b: any) => ({ data: b.dia, valor: n(b.valor) })),
+  })));
+};
+
+/**
+ * GET /api/estoque/consignacao/parceiros/:id/prestacao?mes=AAAA-MM : prestação de contas do mês. As vendas dele (com
+ * devoluções e cancelamentos), comissão e repasse; o repasse que entrou no mês (quando o dinheiro entrou) e o pendente a
+ * prazo; a mercadoria recebida e devolvida, as trocas, os pagamentos; o saldo da conta e o estoque dele hoje.
+ */
+export const prestacaoDeContas = async (req: Request, res: Response) => {
+  try {
+    const tenant = tenantDe(req);
+    const id = Number(req.params.id);
+    const p = await carregarParceiro(pool, tenant, id);
+    const mes = /^\d{4}-\d{2}$/.test(String(req.query.mes || '')) ? String(req.query.mes) : new Date().toISOString().slice(0, 7);
+    const inicio = `${mes}-01`;
+    const [[{ fim }]]: any = await pool.execute(`SELECT DATE_FORMAT(LAST_DAY(?), '%Y-%m-%d') AS fim`, [inicio]);
+
+    const [vendas]: any = await pool.execute(
+      `SELECT ci.id_venda, ci.tipo, ci.quantidade, ci.valor_venda, ci.frete, ci.taxa, ci.base_comissao, ci.comissao, ci.repasse, ci.custo_parceiro,
+              DATE_FORMAT(ci.created_at, '%Y-%m-%d %H:%i') AS quando, v.cliente_nome, um.sigla AS unidade,
+              COALESCE(NULLIF(TRIM(cpd.sku_customizado), ''), ic.sku) AS sku, COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome
+       FROM vendas_consignacao_itens ci
+       JOIN vendas_pedidos v ON v.id_venda = ci.id_venda
+       JOIN itens_core ic ON ic.id_item = ci.id_item
+       LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ci.id_item AND cpd.tenant_id = ci.tenant_id
+       LEFT JOIN itens_unidades_medida um ON um.id_unidade = ic.id_unidade
+       WHERE ci.tenant_id = ? AND ci.id_parceiro = ? AND ci.competencia BETWEEN ? AND ?
+       ORDER BY ci.created_at, ci.id_consignacao_item`, [tenant, id, inicio, fim]);
+    const linhasVendas = vendas.map((v: any) => ({
+      idVenda: Number(v.id_venda), tipo: v.tipo, quando: v.quando, cliente: v.cliente_nome, sku: v.sku, nome: v.nome, unidade: v.unidade || 'un',
+      quantidade: n(v.quantidade), valorVenda: n(v.valor_venda), frete: n(v.frete), taxa: n(v.taxa), base: n(v.base_comissao),
+      comissao: n(v.comissao), repasse: n(v.repasse), custoParceiro: n(v.custo_parceiro),
+    }));
+    const soma = (k: string) => r2(linhasVendas.reduce((a: number, l: any) => a + l[k], 0));
+
+    const [mercadoria]: any = await pool.execute(
+      `SELECT m.origem, m.tipo_movimento, m.id_item, SUM(m.quantidade) AS quantidade, SUM(m.custo_total) AS valor,
+              COALESCE(NULLIF(TRIM(cpd.sku_customizado), ''), ic.sku) AS sku, COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome
+       FROM estoque_movimentos m JOIN itens_core ic ON ic.id_item = m.id_item
+       LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = m.id_item AND cpd.tenant_id = m.tenant_id
+       WHERE m.tenant_id = ? AND m.id_parceiro = ? AND m.created_at BETWEEN ? AND ?
+         AND m.origem IN ('CONSIGNACAO_RECEBIMENTO', 'ENTRADA_NFE', 'CORRECAO_NFE_ENTRADA', 'CORRECAO_NFE_ESTORNO', 'CONSIGNACAO_RETORNO')
+       GROUP BY m.origem, m.tipo_movimento, m.id_item, sku, nome ORDER BY nome`, [tenant, id, `${inicio} 00:00:00`, `${fim} 23:59:59`]);
+    const linhaMerc = (m: any) => ({ sku: m.sku, nome: m.nome, quantidade: n(m.quantidade), valor: r2(n(m.valor)) });
+    const recebida = mercadoria.filter((m: any) => m.tipo_movimento === 'ENTRADA').map(linhaMerc);
+    const devolvida = mercadoria.filter((m: any) => m.tipo_movimento === 'SAIDA').map(linhaMerc);
+
+    const [trocas, acertos, repasses] = await Promise.all([carregarTrocas(tenant, id, false), carregarAcertos(tenant, id), carregarRepasses(tenant, id)]);
+    const noMes = (d: string) => d.slice(0, 10) >= inicio && d.slice(0, 10) <= fim;
+    const repasseNoMes = r2(repasses.lancamentos.filter(l => noMes(l.dia)).reduce((a, l) => a + l.valor, 0));
+
+    // saldo da conta no fim do mês e hoje (o mesmo extrato da aba Conta)
+    const conta = extratoDaConta([
+      ...repasses.lancamentos.map(l => ({ chave: `v${l.dia}`, data: `${l.dia} 23:59`, origem: 'VENDA' as const, tipo: 'REPASSE', direcao: 'REPASSE', valor: l.valor, valido: true })),
+      ...trocas.map((t: any) => ({ chave: `m${String(t.id).padStart(8, '0')}`, data: t.criada, origem: 'MOVIMENTO' as const, tipo: t.tipo, direcao: t.direcao, valor: t.valorTotal, valido: t.status === 'CONCLUIDA' })),
+      ...acertos.map((a: any) => ({ chave: `a${String(a.id).padStart(8, '0')}`, data: `${a.data} ${a.hora}`, origem: 'ACERTO' as const, tipo: 'ACERTO', direcao: a.direcao, valor: a.valor, valido: a.status === 'VALIDO' })),
+    ]);
+    const ateFim = conta.linhas.filter(l => l.data.slice(0, 10) <= fim);
+    const [[est]]: any = await pool.execute(
+      `SELECT COUNT(*) AS itens, COALESCE(SUM(quantidade), 0) AS quantidade, COALESCE(SUM(quantidade * custo_medio), 0) AS valor
+       FROM estoque_consignacao_saldos WHERE tenant_id = ? AND id_parceiro = ? AND quantidade > 0`, [tenant, id]);
+
+    return res.json({
+      parceiro: parceiroDaLinha(p), mes, inicio, fim,
+      vendas: {
+        linhas: linhasVendas,
+        totais: { valorVenda: soma('valorVenda'), frete: soma('frete'), taxa: soma('taxa'), base: soma('base'), comissao: soma('comissao'), repasse: soma('repasse') },
+      },
+      repasse: { entrouNoMes: repasseNoMes, pendenteAPrazo: repasses.pendente },
+      mercadoria: { recebida, devolvida },
+      trocas: trocas.filter((t: any) => noMes(t.criada) && t.status === 'CONCLUIDA'),
+      pagamentos: acertos.filter((a: any) => noMes(a.data) && a.status === 'VALIDO'),
+      conta: {
+        saldoFimDoMes: ateFim.length ? ateFim[ateFim.length - 1].saldo : 0, saldoHoje: conta.saldo, aFavorDeHoje: conta.aFavorDe,
+      },
+      estoqueHoje: { itens: Number(est.itens), quantidade: n(est.quantidade), valor: r2(n(est.valor)) },
+    });
+  } catch (e) { return responderErro(res, e, 'Erro ao montar a prestação de contas.'); }
 };

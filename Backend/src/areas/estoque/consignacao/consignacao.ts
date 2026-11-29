@@ -161,18 +161,19 @@ export const lerAcerto = (b: any) => {
 };
 
 export interface LancamentoConta {
-  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO'; tipo: string; direcao: string; valor: number; valido: boolean;
+  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO' | 'VENDA'; tipo: string; direcao: string; valor: number; valido: boolean;
 }
 
 /**
  * Conta corrente com o parceiro, em ordem de data. Saldo positivo = o parceiro nos deve.
  * Mercadoria que passamos a ele (troca ou entrega) soma; a que recebemos dele (troca ou compra) diminui;
- * pagamento que ele nos fez diminui; pagamento que fizemos a ele soma. Estornados não contam.
+ * pagamento que ele nos fez diminui; pagamento que fizemos a ele soma; o repasse das vendas dele (o que é dele do que
+ * entrou) diminui (devemos a ele). Estornados não contam.
  */
 export const extratoDaConta = <T extends LancamentoConta>(lancamentos: T[]) => {
-  const sinal = (l: LancamentoConta) => (l.origem === 'ACERTO'
-    ? (l.direcao === 'PAGAMOS' ? 1 : -1)
-    : (l.direcao === 'PARA_PARCEIRO' ? 1 : -1));
+  const sinal = (l: LancamentoConta) => (l.origem === 'VENDA' ? -1
+    : l.origem === 'ACERTO' ? (l.direcao === 'PAGAMOS' ? 1 : -1)
+      : (l.direcao === 'PARA_PARCEIRO' ? 1 : -1));
   let saldo = 0;
   const linhas = [...lancamentos].sort((a, b) => a.data.localeCompare(b.data) || a.chave.localeCompare(b.chave)).map(l => {
     const efeito = l.valido ? r2(sinal(l) * l.valor) : 0;
@@ -186,6 +187,7 @@ export const extratoDaConta = <T extends LancamentoConta>(lancamentos: T[]) => {
     recebemos: soma(l => l.origem === 'MOVIMENTO' && l.direcao === 'DO_PARCEIRO'),
     pagamos: soma(l => l.origem === 'ACERTO' && l.direcao === 'PAGAMOS'),
     recebidoDele: soma(l => l.origem === 'ACERTO' && l.direcao === 'RECEBEMOS'),
+    repasses: soma(l => l.origem === 'VENDA'),
     saldo,
     aFavorDe: saldo > 0.004 ? 'NOS' as const : saldo < -0.004 ? 'PARCEIRO' as const : null,
   };
@@ -244,4 +246,47 @@ export const sugerirDonoDaNota = (p: {
     if (dono) return { idParceiro: dono.id, motivo: `Todos os itens são de categorias de ${dono.nome}.` };
   }
   return null;
+};
+
+export interface VendaComRepasse {
+  idVenda: number; data: string; repasse: number;
+  /** O que a venda vale hoje (total − devolvido). */
+  total: number;
+  /** Parcelas a prazo ativas (valor atual) e os recebimentos delas (data AAAA-MM-DD e valor). */
+  prazo: number; recebimentos: Array<{ data: string; valor: number }>;
+}
+
+/**
+ * Repasse das vendas ao parceiro quando o dinheiro entra: a parte à vista (dinheiro, PIX, cartão) conta no dia da venda;
+ * a parte a prazo, no dia de cada recebimento, na proporção do valor recebido. O que falta receber fica pendente.
+ * Lançamentos agrupados por dia (com as vendas de cada um).
+ */
+export const repassesDasVendas = (vendas: VendaComRepasse[]) => {
+  const porDia = new Map<string, { valor: number; vendas: Array<{ idVenda: number; valor: number; aPrazo: boolean }> }>();
+  let pendente = 0;
+  const lancar = (dia: string, idVenda: number, valor: number, aPrazo: boolean) => {
+    if (Math.abs(valor) < 0.005) return;
+    if (!porDia.has(dia)) porDia.set(dia, { valor: 0, vendas: [] });
+    const d = porDia.get(dia)!;
+    d.valor = r2(d.valor + valor);
+    d.vendas.push({ idVenda, valor, aPrazo });
+  };
+  for (const v of vendas) {
+    if (!(v.total > 0) || Math.abs(v.repasse) < 0.005) continue;
+    const prazo = Math.min(Math.max(0, v.prazo), v.total);
+    const aVista = v.total - prazo;
+    lancar(v.data.slice(0, 10), v.idVenda, r2((v.repasse * aVista) / v.total), false);
+    let recebido = 0;
+    for (const b of v.recebimentos) {
+      const valor = Math.min(b.valor, prazo - recebido);
+      if (!(valor > 0)) continue;
+      recebido += valor;
+      lancar(b.data.slice(0, 10), v.idVenda, r2((v.repasse * valor) / v.total), true);
+    }
+    pendente = r2(pendente + (v.repasse * (prazo - recebido)) / v.total);
+  }
+  return {
+    lancamentos: [...porDia.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([dia, d]) => ({ dia, valor: d.valor, vendas: d.vendas })),
+    pendente: r2(pendente),
+  };
 };

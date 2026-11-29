@@ -1,6 +1,6 @@
 import assert from 'assert';
-import { conclusaoDaConta, descricaoLinha, htmlConta, htmlPosicao } from './relatorioConta';
-import type { ContaParceiro, PosicaoDono } from './consignacaoApi';
+import { conclusaoDaConta, descricaoLinha, htmlConta, htmlPosicao, htmlPrestacao, nomeDoMes } from './relatorioConta';
+import type { ContaParceiro, PosicaoDono, PrestacaoContas } from './consignacaoApi';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 const sp = (s: string) => s.replace(/\s/g, ' ');
@@ -24,7 +24,7 @@ teste('quem deve a quem', () => {
 
 teste('impressões da conta e da posição', () => {
   const conta: ContaParceiro = {
-    parceiro, passamos: 5000, recebemos: 3200.5, pagamos: 0, recebidoDele: 1000, saldo: 799.5, aFavorDe: 'NOS',
+    parceiro, passamos: 5000, recebemos: 3200.5, pagamos: 0, recebidoDele: 1000, repasses: 0, repassePendente: 0, saldo: 799.5, aFavorDe: 'NOS',
     linhas: [
       { chave: 'm1', data: '2026-11-28 09:00', origem: 'MOVIMENTO', tipo: 'ENTREGA', direcao: 'PARA_PARCEIRO', valor: 5000, valido: true, efeito: 5000, saldo: 5000,
         id: 1, observacao: 'bombas', operador: 'ADM', itens: [{ idItem: 3, sku: 'BB-1', nome: 'Bomba 1cv', unidade: 'PC', quantidade: 5, custoUnitario: 1000, valorTotal: 5000 }] },
@@ -42,4 +42,26 @@ teste('impressões da conta e da posição', () => {
   };
   const hp = htmlPosicao(pos, { nomeFantasia: 'ATIMANG' }, '30/11/2026');
   assert.ok(hp.includes('Bomba 1cv') && sp(hp).includes('R$ 5.000,00'));
+});
+
+teste('repasse na conta e prestação de contas do mês', () => {
+  assert.strictEqual(descricaoLinha({ tipo: 'REPASSE', direcao: 'REPASSE' }, 'X'), 'Repasse das vendas de X (o que é dele do que entrou)');
+  assert.strictEqual(nomeDoMes('2026-11'), 'novembro de 2026');
+  const p: PrestacaoContas = {
+    parceiro, mes: '2026-11', inicio: '2026-11-01', fim: '2026-11-30',
+    vendas: {
+      linhas: [
+        { idVenda: 136, tipo: 'VENDA', quando: '2026-11-29 10:00', cliente: 'C', sku: 'BB-1', nome: 'Bomba 1cv', unidade: 'PC', quantidade: 1, valorVenda: 5000, frete: 0, taxa: 300, base: 4700, comissao: 376, repasse: 4324, custoParceiro: 3000 },
+        { idVenda: 136, tipo: 'DEVOLUCAO', quando: '2026-11-30 10:00', cliente: 'C', sku: 'BB-1', nome: 'Bomba 1cv', unidade: 'PC', quantidade: -1, valorVenda: -5000, frete: 0, taxa: -300, base: -4700, comissao: -376, repasse: -4324, custoParceiro: -3000 },
+      ],
+      totais: { valorVenda: 0, frete: 0, taxa: 0, base: 0, comissao: 0, repasse: 0 },
+    },
+    repasse: { entrouNoMes: 0, pendenteAPrazo: 25.3 },
+    mercadoria: { recebida: [{ sku: 'BB-1', nome: 'Bomba 1cv', quantidade: 5, valor: 15000 }], devolvida: [] },
+    trocas: [], pagamentos: [], conta: { saldoFimDoMes: -75.9, saldoHoje: -75.9, aFavorDeHoje: 'PARCEIRO' },
+    estoqueHoje: { itens: 1, quantidade: 4, valor: 12000 },
+  };
+  const h = sp(htmlPrestacao(p, { nomeFantasia: 'ATIMANG' }, '30/11/2026'));
+  assert.ok(h.includes('PRESTAÇÃO DE CONTAS · NOVEMBRO DE 2026') && h.includes('(Devolução)') && h.includes('ATIMANG deve R$ 75,90 a Loja do Poço')
+    && h.includes('R$ 25,30') && h.includes('Mercadoria dele que chegou'));
 });

@@ -104,6 +104,8 @@ export const imprimirFechamento = (caixa: Caixa, resumo: ResumoCaixa, conferenci
     <table>${linha('Abertura', `${hora(caixa.abertoEm)} · ${caixa.operador}`)}${linha('Fechamento', `${hora(new Date().toISOString())} · ${operadorAtual()}`)}
     ${linha('Troco inicial', brl(caixa.valorAbertura))}${linha('Vendas', `${resumo.vendas.concluidas} · ${brl(resumo.vendas.total)}`)}
     ${resumo.vendas.canceladas ? linha('Canceladas', String(resumo.vendas.canceladas)) : ''}</table><hr/>
+    ${(resumo.consignacao || []).length ? `<table>${(resumo.consignacao || []).map(c => linha(`Parceiro ${c.parceiro}`, `vendido ${c.vendido.toFixed(2)}`)
+      + linha('&nbsp;&nbsp;comissão / repasse', `${c.comissao.toFixed(2)} / ${c.repasse.toFixed(2)}`)).join('')}</table><hr/>` : ''}
     <table><tr><td><b>Forma</b></td><td style="text-align:right"><b>Esperado</b></td><td style="text-align:right"><b>Contado</b></td><td style="text-align:right"><b>Dif.</b></td></tr>
     ${conferencia.map(c => `<tr><td>${ROTULO_FORMA[c.forma] || c.forma}</td><td style="text-align:right">${c.esperado.toFixed(2)}</td><td style="text-align:right">${c.informado.toFixed(2)}</td><td style="text-align:right">${c.diferenca.toFixed(2)}</td></tr>`).join('')}
     </table><hr/>
@@ -339,6 +341,16 @@ const DrawerResumo: React.FC = () => {
                 : '—',
             },
           ]} />
+          {!!resumo.consignacao?.length && (
+            <Alert type="info" showIcon style={{ borderColor: '#d3adf7', background: '#f9f0ff' }}
+              message={<Text strong>Vendido de parceiros neste caixa (consignação)</Text>}
+              description={resumo.consignacao.map(c => (
+                <div key={c.idParceiro}>
+                  <b>{c.parceiro}</b>: vendido {brl(c.vendido)} · nossa comissão {brl(c.comissao)} · <b>repasse a ele {brl(c.repasse)}</b>
+                  {c.repasseAPrazo > 0.004 ? ` (${brl(c.repasseAPrazo)} a prazo: só quando o cliente pagar)` : ''}
+                </div>
+              ))} />
+          )}
           <div>
             <Text strong>Por forma de pagamento</Text>
             <TabelaResumoCaixa resumo={resumo} />

@@ -3,7 +3,7 @@
 // (com a compensação). O total físico continua o mesmo; o que é do parceiro fica separado. Ver docs/plano-consignacao.md.
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Button, Card, Col, Empty, Flex, Form, Input, Modal, Popconfirm, Radio, Row, Select, Space, Statistic, Switch, Table, Tabs, Tag, Tooltip, Typography, message,
+  Alert, Button, Card, Col, DatePicker, Empty, Flex, Form, Input, Modal, Popconfirm, Radio, Row, Select, Space, Statistic, Switch, Table, Tabs, Tag, Tooltip, Typography, message,
 } from 'antd';
 import { DollarOutlined, EditOutlined, ExportOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -14,10 +14,10 @@ import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import {
   ContaParceiro, consignacaoApi, DadosParceiro, DirecaoAcerto, DirecaoTroca, FORMAS_ACERTO, ItemConsignacao, ItemTroca, LinhaCategoria, LinhaConta,
-  Parceiro, PosicaoDono, ROTULO_FREQUENCIA, TipoTroca,
+  LinhaVendaParceiro, Parceiro, PosicaoDono, PrestacaoContas, ROTULO_FREQUENCIA, TipoTroca,
 } from './consignacaoApi';
 import { brl, BuscaItem, LinhaItem, qtdBr, TabelaItens } from './ItensConsignacao';
-import { conclusaoDaConta, dataHoraBr, descricaoLinha, htmlConta, htmlPosicao } from './relatorioConta';
+import { conclusaoDaConta, dataHoraBr, descricaoLinha, htmlConta, htmlPosicao, htmlPrestacao, nomeDoMes } from './relatorioConta';
 
 const { Text, Title } = Typography;
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`);
@@ -222,7 +222,7 @@ const EstoqueAba: React.FC<{ parceiro: Parceiro; versao: number; onMudou: () => 
       </Row>
       {!!dados?.resumo.inconsistentes && (
         <Alert type="warning" showIcon style={{ marginBottom: 8 }}
-          message="Há item em que a parte do parceiro é maior que o físico: provavelmente foi vendido pelo PDV, que ainda não baixa do parceiro (etapa 4). Confira na prateleira." />
+          message="Há item em que a parte do parceiro é maior que o físico: provavelmente saiu por um caminho que ainda não baixa do parceiro (Mercado Livre, ajuste manual ou inventário). Confira na prateleira." />
       )}
       <Flex gap={8} style={{ marginBottom: 8 }} wrap>
         <Input.Search allowClear placeholder="Buscar item" style={{ width: 280 }} value={busca} onChange={e => setBusca(e.target.value)} onSearch={carregar} />
@@ -375,10 +375,18 @@ const ContaAba: React.FC<{ parceiro: Parceiro; linhasCat: LinhaCategoria[]; vers
   return (
     <>
       <Row gutter={12} style={{ marginBottom: 12 }}>
-        <Col xs={12} md={5}><Card size="small"><Statistic title="Mercadoria que passamos" value={brl(conta?.passamos ?? 0)} /></Card></Col>
-        <Col xs={12} md={5}><Card size="small"><Statistic title="Mercadoria que recebemos" value={brl(conta?.recebemos ?? 0)} /></Card></Col>
-        <Col xs={12} md={5}><Card size="small"><Statistic title="Ele pagou / pagamos" value={`${brl(conta?.recebidoDele ?? 0)} / ${brl(conta?.pagamos ?? 0)}`} valueStyle={{ fontSize: 16 }} /></Card></Col>
-        <Col xs={12} md={9}>
+        <Col xs={12} md={4}><Card size="small"><Statistic title="Mercadoria que passamos" value={brl(conta?.passamos ?? 0)} valueStyle={{ fontSize: 17 }} /></Card></Col>
+        <Col xs={12} md={4}><Card size="small"><Statistic title="Mercadoria que recebemos" value={brl(conta?.recebemos ?? 0)} valueStyle={{ fontSize: 17 }} /></Card></Col>
+        <Col xs={12} md={4}>
+          <Card size="small">
+            <Tooltip title="O que é dele do que entrou das vendas dos itens dele (sem a nossa comissão). Venda a prazo entra quando o cliente paga.">
+              <Statistic title="Repasse das vendas dele" value={brl(conta?.repasses ?? 0)} valueStyle={{ fontSize: 17 }} />
+            </Tooltip>
+            {!!conta?.repassePendente && <Text type="secondary" style={{ fontSize: 11 }}>+ {brl(conta.repassePendente)} a prazo, quando o cliente pagar</Text>}
+          </Card>
+        </Col>
+        <Col xs={12} md={4}><Card size="small"><Statistic title="Ele pagou / pagamos" value={`${brl(conta?.recebidoDele ?? 0)} / ${brl(conta?.pagamos ?? 0)}`} valueStyle={{ fontSize: 15 }} /></Card></Col>
+        <Col xs={24} md={8}>
           <Card size="small">
             <Statistic title="Saldo" value={brl(Math.abs(conta?.saldo ?? 0))} valueStyle={{ color: corSaldo }}
               suffix={<Text type="secondary" style={{ fontSize: 13 }}>{conta ? conclusaoDaConta(conta, nossa, parceiro.nome) : ''}</Text>} />
@@ -394,8 +402,12 @@ const ContaAba: React.FC<{ parceiro: Parceiro; linhasCat: LinhaCategoria[]; vers
       <Table<LinhaConta> size="small" rowKey="chave" dataSource={conta?.linhas || []} pagination={false} locale={{ emptyText: 'Nada lançado ainda.' }}
         rowClassName={l => (l.valido ? '' : 'linha-estornada')}
         expandable={{
-          rowExpandable: l => !!l.itens?.length,
-          expandedRowRender: l => (
+          rowExpandable: l => !!l.itens?.length || !!l.vendas?.length,
+          expandedRowRender: l => (l.vendas?.length ? (
+            <Space wrap size={4}>
+              {l.vendas.map((v, k) => <Tag key={k}>Venda {v.idVenda}{v.aPrazo ? ' (recebimento a prazo)' : ''}: {brl(v.valor)}</Tag>)}
+            </Space>
+          ) : (
             <Table<ItemTroca> size="small" rowKey="idItem" pagination={false} dataSource={l.itens || []}
               columns={[
                 { title: 'Código', dataIndex: 'sku', width: 140 }, { title: 'Item', dataIndex: 'nome' },
@@ -403,16 +415,16 @@ const ContaAba: React.FC<{ parceiro: Parceiro; linhasCat: LinhaCategoria[]; vers
                 { title: 'Custo un.', align: 'right', render: (_, i) => brl(i.custoUnitario) },
                 { title: 'Total', align: 'right', render: (_, i) => brl(i.valorTotal) },
               ]} />
-          ),
+          )),
         }}
         columns={[
-          { title: 'Data', width: 130, render: (_, l) => dataHoraBr(l.data) },
-          { title: 'Nº', width: 60, render: (_, l) => `${l.origem === 'ACERTO' ? 'P' : 'M'}${l.id}` },
+          { title: 'Data', width: 130, render: (_, l) => (l.origem === 'VENDA' ? dataHoraBr(l.data.slice(0, 10)) : dataHoraBr(l.data)) },
+          { title: 'Nº', width: 60, render: (_, l) => (l.origem === 'VENDA' ? '—' : `${l.origem === 'ACERTO' ? 'P' : 'M'}${l.id}`) },
           {
             title: 'O que foi', render: (_, l) => (
               <span style={{ textDecoration: l.valido ? undefined : 'line-through', color: l.valido ? undefined : '#999' }}>
-                <Tag color={l.tipo === 'ACERTO' ? 'gold' : l.tipo === 'ENTREGA' ? 'orange' : l.tipo === 'COMPRA' ? 'blue' : 'purple'}>
-                  {l.tipo === 'ACERTO' ? 'Pagamento' : l.tipo === 'ENTREGA' ? 'Entrega' : l.tipo === 'COMPRA' ? 'Compra' : 'Troca'}
+                <Tag color={l.tipo === 'REPASSE' ? 'cyan' : l.tipo === 'ACERTO' ? 'gold' : l.tipo === 'ENTREGA' ? 'orange' : l.tipo === 'COMPRA' ? 'blue' : 'purple'}>
+                  {l.tipo === 'REPASSE' ? 'Vendas' : l.tipo === 'ACERTO' ? 'Pagamento' : l.tipo === 'ENTREGA' ? 'Entrega' : l.tipo === 'COMPRA' ? 'Compra' : 'Troca'}
                 </Tag>
                 {descricaoLinha(l, parceiro.nome)}{l.valido ? '' : ' (estornado)'}
               </span>
@@ -433,11 +445,98 @@ const ContaAba: React.FC<{ parceiro: Parceiro; linhasCat: LinhaCategoria[]; vers
         ]} />
       <Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 12 }}>
         Saldo positivo: {parceiro.nome} nos deve. Mercadoria pelo custo de entrada de quem entregou. Mercadoria dele que só foi recebida (continua dele) não entra na conta.
+        As vendas dos itens dele entram como repasse (o que é dele do que entrou): à vista no dia da venda, a prazo quando o cliente paga.
       </Text>
       <MovimentoParceiroModal abrir={movimento} parceiro={parceiro} linhasCat={linhasCat} onFechar={() => setMovimento(false)}
         onFeito={() => { setMovimento(false); carregar(); onMudou(); }} />
       <PagamentoModal abrir={pagamento} parceiro={parceiro} saldo={conta?.saldo ?? 0} onFechar={() => setPagamento(false)}
         onFeito={() => { setPagamento(false); carregar(); }} />
+    </>
+  );
+};
+
+// ------------------------------------------------------------------ prestação de contas do mês
+
+const ROTULO_TIPO_VENDA: Record<string, { rotulo: string; cor: string }> = {
+  VENDA: { rotulo: 'Venda', cor: 'green' }, DEVOLUCAO: { rotulo: 'Devolução', cor: 'orange' }, CANCELAMENTO: { rotulo: 'Cancelamento', cor: 'red' },
+};
+
+const PrestacaoAba: React.FC<{ parceiro: Parceiro; versao: number }> = ({ parceiro, versao }) => {
+  const [mes, setMes] = useState(dayjs().format('YYYY-MM'));
+  const [p, setP] = useState<PrestacaoContas | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const carregar = () => {
+    setCarregando(true);
+    consignacaoApi.prestacao(parceiro.id, mes).then(setP).catch(e => erro(e, 'Erro ao carregar.')).finally(() => setCarregando(false));
+  };
+  useEffect(carregar, [parceiro.id, mes, versao]); // eslint-disable-line react-hooks/exhaustive-deps
+  const imprimir = () => p && imprimirHtml(htmlPrestacao(p, lerConfiguracoes().empresa, dayjs().format('DD/MM/YYYY')));
+  const t = p?.vendas.totais;
+  const nossa = lerConfiguracoes().empresa.nomeFantasia || lerConfiguracoes().empresa.razaoSocial || 'Nossa loja';
+  const saldoTxt = (v: number) => (v > 0.004 ? `${parceiro.nome} deve ${brl(v)}` : v < -0.004 ? `${nossa} deve ${brl(-v)}` : 'zerado');
+  return (
+    <>
+      <Flex gap={8} align="center" wrap style={{ marginBottom: 12 }}>
+        <Text>Mês:</Text>
+        <DatePicker picker="month" allowClear={false} format="MM/YYYY" value={dayjs(`${mes}-01`)} onChange={d => d && setMes(d.format('YYYY-MM'))} />
+        <Text strong style={{ textTransform: 'capitalize' }}>{nomeDoMes(mes)}</Text>
+        <div style={{ flex: 1 }} />
+        <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} />
+        <Button type="primary" icon={<PrinterOutlined />} onClick={imprimir} disabled={!p}>Imprimir prestação de contas</Button>
+      </Flex>
+      <Row gutter={12} style={{ marginBottom: 12 }}>
+        <Col xs={12} md={5}><Card size="small"><Statistic title="Vendido dele" value={brl(t?.valorVenda ?? 0)} valueStyle={{ fontSize: 17 }} /></Card></Col>
+        <Col xs={12} md={5}><Card size="small"><Statistic title="Base (+ frete − taxas)" value={brl(t?.base ?? 0)} valueStyle={{ fontSize: 17 }} /></Card></Col>
+        <Col xs={12} md={4}><Card size="small"><Statistic title={`Nossa comissão (${pct(parceiro.comissaoPct)})`} value={brl(t?.comissao ?? 0)} valueStyle={{ fontSize: 17, color: '#389e0d' }} /></Card></Col>
+        <Col xs={12} md={5}><Card size="small"><Statistic title="Repasse a ele" value={brl(t?.repasse ?? 0)} valueStyle={{ fontSize: 17, color: '#722ed1' }} /></Card></Col>
+        <Col xs={24} md={5}>
+          <Card size="small">
+            <Statistic title="Repasse que entrou no mês" value={brl(p?.repasse.entrouNoMes ?? 0)} valueStyle={{ fontSize: 17 }} />
+            {!!p?.repasse.pendenteAPrazo && <Text type="secondary" style={{ fontSize: 11 }}>+ {brl(p.repasse.pendenteAPrazo)} a prazo, quando o cliente pagar</Text>}
+          </Card>
+        </Col>
+      </Row>
+      <Card size="small" title="Vendas dos itens dele" style={{ marginBottom: 12 }} styles={{ body: { padding: 0 } }}>
+        <Table<LinhaVendaParceiro> size="small" rowKey={(l, k) => `${l.idVenda}-${k}`} loading={carregando} dataSource={p?.vendas.linhas || []} pagination={false}
+          locale={{ emptyText: 'Nenhuma venda de item dele no mês.' }} scroll={{ x: 900 }}
+          columns={[
+            { title: 'Data', width: 120, render: (_, l) => dataHoraBr(l.quando) },
+            { title: 'Venda', width: 120, render: (_, l) => <span>{l.idVenda} <Tag color={ROTULO_TIPO_VENDA[l.tipo].cor} style={{ marginLeft: 4 }}>{ROTULO_TIPO_VENDA[l.tipo].rotulo}</Tag></span> },
+            { title: 'Item', render: (_, l) => <span><Text strong style={{ fontSize: 12 }}>{l.sku}</Text> {l.nome}</span> },
+            { title: 'Qtd', align: 'right', width: 80, render: (_, l) => `${qtdBr(l.quantidade)} ${l.unidade}` },
+            { title: 'Valor', align: 'right', width: 100, render: (_, l) => brl(l.valorVenda) },
+            { title: 'Frete', align: 'right', width: 80, render: (_, l) => brl(l.frete) },
+            { title: 'Taxa', align: 'right', width: 80, render: (_, l) => brl(l.taxa) },
+            { title: 'Base', align: 'right', width: 100, render: (_, l) => brl(l.base) },
+            { title: 'Comissão', align: 'right', width: 100, render: (_, l) => <Text style={{ color: '#389e0d' }}>{brl(l.comissao)}</Text> },
+            { title: 'Repasse', align: 'right', width: 100, render: (_, l) => <Text strong style={{ color: '#722ed1' }}>{brl(l.repasse)}</Text> },
+          ]} />
+      </Card>
+      <Row gutter={12}>
+        <Col xs={24} md={12}>
+          <Card size="small" title="Mercadoria dele que chegou / foi devolvida" style={{ marginBottom: 12 }}>
+            {!p?.mercadoria.recebida.length && !p?.mercadoria.devolvida.length ? <Text type="secondary">Nada no mês.</Text> : (
+              <Space direction="vertical" style={{ width: '100%' }} size={4}>
+                {p.mercadoria.recebida.map((m, k) => <div key={`r${k}`}><Tag color="green">chegou</Tag>{m.sku} · {m.nome}: {qtdBr(m.quantidade)} · {brl(m.valor)}</div>)}
+                {p.mercadoria.devolvida.map((m, k) => <div key={`d${k}`}><Tag color="orange">devolvida</Tag>{m.sku} · {m.nome}: {qtdBr(m.quantidade)} · {brl(m.valor)}</div>)}
+              </Space>
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} md={12}>
+          <Card size="small" title="Conta e estoque" style={{ marginBottom: 12 }}>
+            <Space direction="vertical" size={2}>
+              <Text>Saldo da conta no fim do mês: <b>{saldoTxt(p?.conta.saldoFimDoMes ?? 0)}</b></Text>
+              <Text>Saldo hoje: <b>{saldoTxt(p?.conta.saldoHoje ?? 0)}</b></Text>
+              <Text>Estoque dele na prateleira hoje: <b>{p?.estoqueHoje.itens ?? 0} itens · {brl(p?.estoqueHoje.valor ?? 0)}</b></Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {p?.trocas.length ? `${p.trocas.length} movimento(s) de mercadoria entre as lojas` : 'Sem movimento de mercadoria entre as lojas'} ·{' '}
+                {p?.pagamentos.length ? `${p.pagamentos.length} pagamento(s) no mês` : 'sem pagamentos no mês'}. Detalhes na aba Conta com o parceiro.
+              </Text>
+            </Space>
+          </Card>
+        </Col>
+      </Row>
     </>
   );
 };
@@ -531,12 +630,13 @@ const Consignacao: React.FC = () => {
         )}
       </Flex>
       <Alert type="info" showIcon style={{ marginBottom: 12 }}
-        message="Por enquanto: cadastro, dono das categorias, estoque do parceiro (com a entrada de NF do parceiro), mercadoria entre as lojas (troca, entrega e compra), a conta com o parceiro e a posição por dono. A venda ainda não separa a comissão nem baixa da parte do parceiro (etapas 4 e 5 do plano); até lá, anote à parte as vendas de itens dele." />
+        message="A venda (PDV e entrega de pedido faturado) já baixa da parte dele e separa a nossa comissão do repasse. Venda pelo Mercado Livre ainda não: não anuncie itens dele lá por enquanto." />
       <Tabs activeKey={aba} onChange={setAba} items={[
         { key: 'parceiros', label: 'Parceiros e acordo', children: <ParceirosAba parceiros={parceiros} onMudou={mudou} /> },
         { key: 'linhas', label: 'Dono das categorias', children: <LinhasAba parceiros={parceiros} linhas={linhas} onMudou={mudou} /> },
         { key: 'estoque', label: 'Estoque do parceiro', children: parceiro ? <EstoqueAba parceiro={parceiro} versao={versao} onMudou={mudou} /> : semParceiro },
         { key: 'conta', label: 'Conta com o parceiro', children: parceiro ? <ContaAba parceiro={parceiro} linhasCat={linhas} versao={versao} onMudou={mudou} /> : semParceiro },
+        { key: 'prestacao', label: 'Prestação de contas', children: parceiro ? <PrestacaoAba parceiro={parceiro} versao={versao} /> : semParceiro },
         { key: 'posicao', label: 'Posição por dono', children: parceiro ? <PosicaoAba parceiro={parceiro} versao={versao} /> : semParceiro },
       ]} />
     </div>

@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   conferirTipoTroca, custoMedioAposEntrada, dadosDoXmlParaDono, sugerirDonoDaNota, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
-  partesDoItem, posicaoPorCategoria,
+  partesDoItem, posicaoPorCategoria, repassesDasVendas,
 } from './consignacao';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -115,4 +115,25 @@ teste('dono da nota de entrada: XML e sugestão', () => {
   assert.strictEqual(sugerirDonoDaNota({ ...base, donosDasLinhas: [7, 7] })?.motivo, 'Todos os itens são de categorias de Loja do Poço.');
   assert.strictEqual(sugerirDonoDaNota({ ...base, donosDasLinhas: [7, null] }), null);
   assert.strictEqual(sugerirDonoDaNota({ ...base, cnpjDestinatario: '11222333000181', parceiros: [{ ...parceiros[0], ativo: false }] }), null);
+});
+
+teste('repasse das vendas: à vista no dia da venda, a prazo quando o cliente paga', () => {
+  const r = repassesDasVendas([
+    // à vista: repasse inteiro no dia
+    { idVenda: 1, data: '2026-11-10 09:00', repasse: 92, total: 100, prazo: 0, recebimentos: [] },
+    // metade a prazo: 46 no dia, 23 quando pagou a 1ª parcela (25 de 50), 23 pendentes
+    { idVenda: 2, data: '2026-11-10 15:00', repasse: 92, total: 100, prazo: 50, recebimentos: [{ data: '2026-12-10', valor: 25 }] },
+    // cancelada (repasse líquido zero): nada
+    { idVenda: 3, data: '2026-11-11', repasse: 0, total: 100, prazo: 0, recebimentos: [] },
+  ]);
+  assert.deepStrictEqual(r.lancamentos.map(l => [l.dia, l.valor, l.vendas.length]), [['2026-11-10', 138, 2], ['2026-12-10', 23, 1]]);
+  assert.strictEqual(r.pendente, 23);
+});
+
+teste('conta com as vendas: o repasse é dívida nossa com ele', () => {
+  const e = extratoDaConta([
+    { chave: 'm1', data: '2026-11-01 10:00', origem: 'MOVIMENTO', tipo: 'ENTREGA', direcao: 'PARA_PARCEIRO', valor: 500, valido: true },
+    { chave: 'v1', data: '2026-11-10 23:59', origem: 'VENDA', tipo: 'REPASSE', direcao: 'REPASSE', valor: 138, valido: true },
+  ]);
+  assert.deepStrictEqual([e.repasses, e.saldo, e.aFavorDe], [138, 362, 'NOS']);
 });

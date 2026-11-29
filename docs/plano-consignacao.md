@@ -181,7 +181,7 @@ Cada etapa pode ser usada sozinha antes da próxima. Cada uma terá o seu script
   - a comissão e o repasse daquela linha são estornados.
 - **Orçamentos e pedidos faturados:** seguem a mesma regra quando viram venda.
 
-### Etapa 5: Fechamento do dia e prestação de contas
+### Etapa 5: Fechamento do dia e prestação de contas (feita em 2026-11-29: quadro no caixa; repasse na conta quando o dinheiro entra, a prazo quando o cliente paga; prestação de contas do mês com impressão)
 - **No fechamento do caixa**, um quadro novo: **"Vendido do parceiro hoje"**, com o total vendido, a nossa comissão e o repasse devido.
   - O dinheiro na gaveta continua um só. O quadro mostra **quanto dele não é nosso**.
 - **Conta a pagar ao parceiro:**

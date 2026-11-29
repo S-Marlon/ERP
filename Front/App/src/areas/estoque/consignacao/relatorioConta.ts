@@ -1,7 +1,7 @@
 // Impressões da consignação (A4): a conta com o parceiro (extrato com o saldo, os itens de cada movimento e as assinaturas)
 // e a posição por dono (o que é nosso e o que é dele na prateleira, por categoria). Puro (textos e HTML), com teste.
 import type { DadosEmpresa } from '../../../shared/core/configuracoes/configuracoes';
-import type { ContaParceiro, LinhaConta, PosicaoDono } from './consignacaoApi';
+import type { ContaParceiro, LinhaConta, PosicaoDono, PrestacaoContas } from './consignacaoApi';
 
 export const brlDoc = (v: number) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -12,6 +12,7 @@ const ROTULO_FORMA: Record<string, string> = { PIX: 'PIX', DINHEIRO: 'dinheiro',
 /** O que aconteceu, em palavras: "Entregue a Loja X", "Troca de dono: nosso → Loja X", "Loja X nos pagou (PIX)"... */
 export const descricaoLinha = (l: Pick<LinhaConta, 'tipo' | 'direcao' | 'forma'>, parceiro: string) => {
   const forma = l.forma ? ` (${ROTULO_FORMA[l.forma] || l.forma})` : '';
+  if (l.tipo === 'REPASSE') return `Repasse das vendas de ${parceiro} (o que é dele do que entrou)`;
   if (l.tipo === 'ACERTO') return l.direcao === 'PAGAMOS' ? `Pagamos a ${parceiro}${forma}` : `${parceiro} nos pagou${forma}`;
   if (l.tipo === 'ENTREGA') return `Entregue a ${parceiro} (saiu da nossa prateleira)`;
   if (l.tipo === 'COMPRA') return `Comprado de ${parceiro} (entrou como nosso)`;
@@ -54,9 +55,11 @@ export const htmlConta = (c: ContaParceiro, e: Partial<DadosEmpresa>, hoje: stri
   const movimentos = c.linhas.filter(l => l.origem === 'MOVIMENTO' && l.valido && (l.itens || []).length);
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conta ${esc(parc)}</title><style>${ESTILO}</style></head><body>
   ${topo(nossa, 'CONTA COM O PARCEIRO', parc, hoje)}
+  ${c.repassePendente > 0.004 ? `<div class="meta">A receber de vendas a prazo: ${brlDoc(c.repassePendente)} de repasse, que entra na conta quando o cliente pagar.</div>` : ''}
   <div class="resumo">
     <div><small>Mercadoria que passamos</small><b>${brlDoc(c.passamos)}</b></div>
     <div><small>Mercadoria que recebemos</small><b>${brlDoc(c.recebemos)}</b></div>
+    <div><small>Repasse das vendas dele</small><b>${brlDoc(c.repasses)}</b></div>
     <div><small>Ele nos pagou / pagamos</small><b>${brlDoc(c.recebidoDele)} / ${brlDoc(c.pagamos)}</b></div>
     <div class="fim"><small>Saldo</small><b>${brlDoc(Math.abs(c.saldo))}</b></div>
   </div>
@@ -64,7 +67,7 @@ export const htmlConta = (c: ContaParceiro, e: Partial<DadosEmpresa>, hoje: stri
   <div class="meta">Mercadoria pelo custo de entrada de quem entregou. Saldo positivo = o parceiro nos deve.</div>
   <h2>Extrato</h2>
   <table><thead><tr><th>Data</th><th>Nº</th><th>O que foi</th><th>Observação</th><th class="r">Valor</th><th class="r">Saldo</th></tr></thead><tbody>
-    ${c.linhas.map(l => `<tr class="${l.valido ? '' : 'estornado'}"><td>${dataHoraBr(l.data)}</td><td>${l.origem === 'ACERTO' ? 'P' : 'M'}${l.id}</td>
+    ${c.linhas.map(l => `<tr class="${l.valido ? '' : 'estornado'}"><td>${l.origem === 'VENDA' ? dataHoraBr(l.data.slice(0, 10)) : dataHoraBr(l.data)}</td><td>${l.origem === 'ACERTO' ? `P${l.id}` : l.origem === 'VENDA' ? 'V' : `M${l.id}`}</td>
       <td>${esc(descricaoLinha(l, parc))}${l.valido ? '' : ' (estornado)'}</td><td>${esc(l.observacao || '')}</td>
       <td class="r ${l.efeito < 0 ? 'neg' : 'pos'}">${l.efeito < 0 ? '− ' : '+ '}${brlDoc(Math.abs(l.valido ? l.efeito : l.valor))}</td><td class="r">${brlDoc(l.saldo)}</td></tr>`).join('')}
   </tbody></table>
@@ -98,5 +101,54 @@ export const htmlPosicao = (p: PosicaoDono, e: Partial<DadosEmpresa>, hoje: stri
       <td class="r">${brlDoc(i.custoParceiro)}</td><td class="r">${brlDoc(i.valorParceiro)}</td><td class="r">${i.nosso > 0 ? qtd(i.nosso) : '—'}</td></tr>`).join('')}
   </tbody></table>` : ''}
   <div class="ass"><div>${esc(nossa)}</div><div>${esc(p.parceiro.nome)}</div></div>
+</body></html>`;
+};
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+export const nomeDoMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1] || ''} de ${mes.slice(0, 4)}`;
+const ROTULO_TIPO_VENDA: Record<string, string> = { VENDA: 'Venda', DEVOLUCAO: 'Devolução', CANCELAMENTO: 'Cancelamento' };
+
+/** Prestação de contas do mês (A4): resumo, vendas dele com comissão e repasse, mercadoria, trocas, pagamentos e a conta. */
+export const htmlPrestacao = (p: PrestacaoContas, e: Partial<DadosEmpresa>, hoje: string) => {
+  const nossa = e.nomeFantasia || e.razaoSocial || 'Nossa loja';
+  const parc = p.parceiro.nome;
+  const t = p.vendas.totais;
+  const pct = `${(p.parceiro.comissaoPct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+  const merc = (titulo: string, linhas: PrestacaoContas['mercadoria']['recebida']) => (linhas.length ? `<h2>${titulo}</h2>
+    <table><thead><tr><th>Código</th><th>Item</th><th class="r">Qtd</th><th class="r">Valor (custo dele)</th></tr></thead><tbody>
+    ${linhas.map(l => `<tr><td>${esc(l.sku)}</td><td>${esc(l.nome)}</td><td class="r">${qtd(l.quantidade)}</td><td class="r">${brlDoc(l.valor)}</td></tr>`).join('')}
+    </tbody></table>` : '');
+  const saldoTxt = (v: number) => (v > 0.004 ? `${parc} deve ${brlDoc(v)} a ${nossa}` : v < -0.004 ? `${nossa} deve ${brlDoc(-v)} a ${parc}` : 'zerado');
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Prestação de contas ${esc(parc)} ${p.mes}</title><style>${ESTILO}</style></head><body>
+  ${topo(nossa, `PRESTAÇÃO DE CONTAS · ${nomeDoMes(p.mes).toUpperCase()}`, parc, hoje)}
+  <div class="resumo">
+    <div><small>Vendido dele (com descontos)</small><b>${brlDoc(t.valorVenda)}</b></div>
+    <div><small>Base (+ frete − taxas)</small><b>${brlDoc(t.base)}</b></div>
+    <div><small>Nossa comissão (${pct})</small><b>${brlDoc(t.comissao)}</b></div>
+    <div class="fim"><small>Repasse a ele</small><b>${brlDoc(t.repasse)}</b></div>
+  </div>
+  <div class="meta">Repasse que entrou no mês (à vista e parcelas recebidas): <b>${brlDoc(p.repasse.entrouNoMes)}</b>${p.repasse.pendenteAPrazo > 0.004 ? ` · a receber de vendas a prazo (entra quando o cliente pagar): <b>${brlDoc(p.repasse.pendenteAPrazo)}</b>` : ''}.</div>
+  <h2>Vendas dos itens dele</h2>
+  ${p.vendas.linhas.length ? `<table><thead><tr><th>Data</th><th>Venda</th><th>Item</th><th class="r">Qtd</th><th class="r">Valor</th><th class="r">Frete</th><th class="r">Taxa</th><th class="r">Base</th><th class="r">Comissão</th><th class="r">Repasse</th></tr></thead><tbody>
+    ${p.vendas.linhas.map(l => `<tr><td>${dataHoraBr(l.quando)}</td><td>${l.idVenda}${l.tipo !== 'VENDA' ? ` <i>(${ROTULO_TIPO_VENDA[l.tipo]})</i>` : ''}</td><td>${esc(l.sku)} · ${esc(l.nome)}</td>
+      <td class="r">${qtd(l.quantidade)} ${esc(l.unidade)}</td><td class="r">${brlDoc(l.valorVenda)}</td><td class="r">${brlDoc(l.frete)}</td><td class="r">${brlDoc(l.taxa)}</td>
+      <td class="r">${brlDoc(l.base)}</td><td class="r">${brlDoc(l.comissao)}</td><td class="r">${brlDoc(l.repasse)}</td></tr>`).join('')}
+  </tbody><tfoot><tr><td colspan="4">Total</td><td class="r">${brlDoc(t.valorVenda)}</td><td class="r">${brlDoc(t.frete)}</td><td class="r">${brlDoc(t.taxa)}</td>
+    <td class="r">${brlDoc(t.base)}</td><td class="r">${brlDoc(t.comissao)}</td><td class="r">${brlDoc(t.repasse)}</td></tr></tfoot></table>` : '<div class="meta">Nenhuma venda de item dele no mês.</div>'}
+  ${merc('Mercadoria dele que chegou', p.mercadoria.recebida)}
+  ${merc('Mercadoria devolvida a ele', p.mercadoria.devolvida)}
+  ${p.trocas.length ? `<h2>Mercadoria entre as lojas</h2><table><thead><tr><th>Data</th><th>Nº</th><th>O que foi</th><th class="r">Valor</th></tr></thead><tbody>
+    ${p.trocas.map(x => `<tr><td>${dataHoraBr(x.criada)}</td><td>M${x.id}</td><td>${esc(descricaoLinha({ tipo: x.tipo, direcao: x.direcao }, parc))}</td><td class="r">${brlDoc(x.valorTotal)}</td></tr>`).join('')}
+    </tbody></table>` : ''}
+  ${p.pagamentos.length ? `<h2>Pagamentos no mês</h2><table><thead><tr><th>Data</th><th>O que foi</th><th>Observação</th><th class="r">Valor</th></tr></thead><tbody>
+    ${p.pagamentos.map(x => `<tr><td>${dataHoraBr(x.data)}</td><td>${esc(descricaoLinha({ tipo: 'ACERTO', direcao: x.direcao, forma: x.forma }, parc))}</td><td>${esc(x.observacao || '')}</td><td class="r">${brlDoc(x.valor)}</td></tr>`).join('')}
+    </tbody></table>` : ''}
+  <h2>Conta e estoque</h2>
+  <div class="resumo">
+    <div><small>Saldo da conta no fim do mês</small><b>${esc(saldoTxt(p.conta.saldoFimDoMes))}</b></div>
+    <div><small>Saldo hoje</small><b>${esc(saldoTxt(p.conta.saldoHoje))}</b></div>
+    <div><small>Estoque dele na prateleira hoje</small><b>${p.estoqueHoje.itens} itens · ${brlDoc(p.estoqueHoje.valor)}</b></div>
+  </div>
+  <div class="ass"><div>${esc(nossa)}</div><div>${esc(parc)}</div></div>
 </body></html>`;
 };

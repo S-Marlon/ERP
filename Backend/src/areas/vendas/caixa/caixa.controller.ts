@@ -60,6 +60,19 @@ export const montarResumo = async (conn: Conn, tenant: number, caixa: any) => {
      FROM vendas_pedidos WHERE tenant_id = ? AND id_caixa = ?`,
     [tenant, idCaixa]
   );
+  // Consignação: o que foi vendido do parceiro neste caixa (o dinheiro passa pela gaveta, mas o repasse é dele).
+  // A parte a prazo só é devida quando o cliente pagar.
+  const [consig]: any = await conn.execute(
+    `SELECT ci.id_parceiro, p.nome, SUM(ci.valor_venda) AS vendido, SUM(ci.comissao) AS comissao, SUM(ci.repasse) AS repasse,
+            SUM(ci.repasse * LEAST(1, COALESCE((SELECT SUM(t.valor) FROM financeiro_contas_receber t WHERE t.id_venda = v.id_venda AND t.status <> 'CANCELADO'), 0)
+              / NULLIF(v.total_liquido - v.total_devolvido, 0))) AS repasse_prazo
+     FROM vendas_consignacao_itens ci
+     JOIN vendas_pedidos v ON v.id_venda = ci.id_venda
+     JOIN estoque_consignacao_parceiros p ON p.id_parceiro = ci.id_parceiro
+     WHERE ci.tenant_id = ? AND v.id_caixa = ?
+     GROUP BY ci.id_parceiro, p.nome ORDER BY p.nome`,
+    [tenant, idCaixa]
+  );
   const resumo = calcularResumoCaixa(
     Number(caixa.valor_abertura),
     pagamentos.map((p: any) => ({ forma: p.forma, valor: Number(p.valor), troco: Number(p.troco) })),
@@ -74,6 +87,10 @@ export const montarResumo = async (conn: Conn, tenant: number, caixa: any) => {
       custo: Number(vendas?.custo) || 0,
       taxas: Number(vendas?.taxas) || 0,
     },
+    consignacao: consig.map((c: any) => ({
+      idParceiro: Number(c.id_parceiro), parceiro: c.nome, vendido: Number(c.vendido) || 0, comissao: Number(c.comissao) || 0,
+      repasse: Number(c.repasse) || 0, repasseAPrazo: Math.round((Number(c.repasse_prazo) || 0) * 100) / 100,
+    })).filter((c: any) => Math.abs(c.vendido) > 0.004 || Math.abs(c.repasse) > 0.004),
     movimentos: movimentos.map((m: any) => ({
       idMovimento: Number(m.id_movimento), tipo: m.tipo, forma: m.forma, valor: Number(m.valor),
       idOrigem: m.id_origem ? Number(m.id_origem) : null, motivo: m.motivo, operador: m.operador, criadoEm: m.created_at,

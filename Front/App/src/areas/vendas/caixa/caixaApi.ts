@@ -48,6 +48,8 @@ export interface ResumoCaixa {
   totalVendas: number;
   dinheiroEsperado: number;
   vendas: { concluidas: number; canceladas: number; total: number; custo: number; taxas?: number };
+  /** Consignação: o vendido de cada parceiro neste caixa, a nossa comissão e o repasse a ele (a parte a prazo vale quando o cliente pagar). */
+  consignacao?: Array<{ idParceiro: number; parceiro: string; vendido: number; comissao: number; repasse: number; repasseAPrazo: number }>;
   movimentos: MovimentoCaixa[];
 }
 
