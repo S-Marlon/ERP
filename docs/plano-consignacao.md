@@ -32,8 +32,7 @@ Assim continua **um produto só**, com o saldo aberto em "nosso: 3 · Loja X: 5"
 ## 1.1 O que já foi combinado (2026-11-29)
 
 ### Ganho e preço
-- **Comissão:** **8% do valor bruto vendido.** A cada R$ 10.000 vendidos do parceiro, R$ 800 são nossos e R$ 9.200 vão para ele.
-  - Por ser sobre o bruto, desconto e taxa não mudam o percentual.
+- **Comissão:** **8% do que entra de fato** (ver "Base da comissão" abaixo). A cada R$ 10.000 recebidos de itens do parceiro, R$ 800 são nossos e R$ 9.200 vão para ele.
   - O que protege o parceiro é um **preço mínimo de venda**.
 - **Preço dos itens do parceiro:**
   - É feito **pelo nosso sistema**: a nota entra aqui, e o preço sai do custo dele com a margem que ele quer (por volta de 30%).
@@ -54,16 +53,30 @@ Assim continua **um produto só**, com o saldo aberto em "nosso: 3 · Loja X: 5"
 ### Mercado Livre
 - **Fica para depois.** Provavelmente com o mesmo modelo.
 
+### Base da comissão (combinado em 2026-11-29)
+- **É o que entra de fato:** o valor recebido, **já sem a taxa do cartão** e **com o frete**, quando houver.
+  - Venda de R$ 11 mil que fecha em R$ 10 mil com desconto: a comissão é sobre R$ 10 mil.
+  - Venda de R$ 10 mil que vai a R$ 11 mil com frete: a comissão é sobre R$ 11 mil.
+  - Venda de R$ 5 mil no cartão que cai R$ 4.700 na conta: a comissão é sobre R$ 4.700. Nós ficamos com R$ 376 e o parceiro com R$ 4.324.
+  - Assim, **a taxa é dividida na mesma proporção**: o parceiro paga 92% dela e nós 8%.
+- **Venda com itens dos dois donos:** o desconto, o frete e a taxa são rateados pelas linhas, proporcionalmente ao valor de cada uma. Só a parte do parceiro entra na base.
+- **Venda a prazo:** a comissão e o repasse são calculados sobre o que o cliente **efetivamente pagou**. Entram no acerto do mês em que o dinheiro entrou. *(a confirmar)*
+
+### Troca de dono e preço
+- **Valor da troca de dono:** o **custo de entrada** (o da nota).
+- **Preço:** o parceiro tem independência para definir o preço de venda dos itens dele.
+  - O preço pode ser item a item ou pela margem padrão dele.
+  - Os 30% são só o atalho.
+
+### Dono das linhas
+- **O dono é definido pela categoria.**
+  - Provavelmente as **partes de poços** ficam com o parceiro.
+  - **Mecânica hidráulica, ferramentas etc.** ficam conosco.
+- **Subcategorias:** uma subcategoria herda o dono da categoria de cima, a menos que tenha um dono próprio.
+- **Atenção:** essas "partes de poços" são produtos da loja. Não têm relação com o módulo Obras de poços, que é um sistema à parte.
+
 ### Ainda em aberto
-1. **"Bruto":** é o valor cobrado do cliente na linha (já com desconto) ou o preço de tabela?
-   - **Sugestão:** o valor cobrado. Assim, numa venda com desconto, o parceiro recebe 92% do que entrou.
-2. **Taxa do cartão:** sai dos nossos 8%.
-   - Exemplo: um crédito em 10x com 6% de taxa deixa só 2% para nós.
-   - Vale prever uma regra, como acréscimo no parcelado ou trava de forma de pagamento, ou aceitar.
-3. **Valor da troca de titularidade:** a mercadoria que muda de dono é valorizada pelo custo de entrada (o da NF) ou pelo preço de venda?
-   - **Sugestão:** o custo, que é o que cada um pagou.
-4. **Dono por categoria é suficiente,** ou haverá exceções item a item?
-5. **Modelo fiscal:** continua pendente com o contador (seção 2, item 1).
+- **Modelo fiscal:** pendente com o contador (seção 2, item 1).
 
 ## 2. Decisões que precisam ser tomadas antes (com o parceiro e o contador)
 
