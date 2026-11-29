@@ -5,6 +5,9 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { operadorDe } from '../caixa/caixa.controller';
 import { lancarMovimentoEstoque } from '../../estoque/depositos';
+import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
+import { carregarConsignacaoDaVenda, dividirSaida, gravarParteVenda } from '../consignacao/consignacaoVendaBanco';
+import { parteDoParceiro, ratear, valorDosComponentes } from '../consignacao/consignacaoVenda';
 import { cancelarTitulosDaVenda } from '../../financeiro/receber/receber.controller';
 import { ErroReceber } from '../../financeiro/receber/receber';
 import { condicaoDaLinha } from '../negociacao/condicaoPagamento';
@@ -418,21 +421,45 @@ export const entregarPedido = async (req: Request, res: Response) => {
     }
     // Custo de agora (custo médio) por item; a linha do pedido guarda o custo da saída
     const custoDe = (idItem: number) => saldos.get(idItem)?.custo || 0;
+    // Consignação: de quem sai (nosso ou do parceiro) e a parte do parceiro (valor da linha, frete e taxa rateados)
+    const consig = await carregarConsignacaoDaVenda(conn, tenant, [...saidas.keys()]);
+    const fretesLinha = ratear(itens.map((i: any) => n(i.total_item)), n(p.total_frete));
+    const taxasLinha = ratear(itens.map((i: any) => n(i.total_item)), n(p.total_taxas));
     let totalCusto = 0;
-    for (const i of itens) {
-      const partes = i.componentes.length
+    for (const [indice, i] of itens.entries()) {
+      const partes = (i.componentes.length
         ? i.componentes.filter((c: any) => c.tipo_recurso !== 'SERVICO').map((c: any) => ({ idItem: Number(c.id_item), q: n(c.quantidade) * n(i.quantidade_base), doKit: true }))
-        : i.tipo_recurso === 'SERVICO' ? [] : [{ idItem: Number(i.id_item), q: n(i.quantidade_base), doKit: false }];
+        : i.tipo_recurso === 'SERVICO' ? [] : [{ idItem: Number(i.id_item), q: n(i.quantidade_base), doKit: false }]).filter((s: any) => s.q > 0);
+      const valores = i.componentes.length
+        ? valorDosComponentes(n(i.total_item), partes.map((s: any) => ({ quantidade: s.q, custo: custoDe(s.idItem) })))
+        : partes.map(() => n(i.total_item));
+      const fretesS = ratear(valores, fretesLinha[indice]);
+      const taxasS = ratear(valores, taxasLinha[indice]);
       let custoLinha = 0;
-      for (const s of partes) {
-        if (!(s.q > 0)) continue;
-        await lancarMovimentoEstoque(conn, {
-          tenant, idItem: s.idItem, deposito: 'VENDA', tipo: 'SAIDA', origem: ORIGEM_ENTREGA, idOrigem: id, idOrigemItem: Number(i.id_venda_item),
-          documento: `PEDIDO ${id}`, tipoRecurso: 'PRODUTO', quantidade: s.q,
-          quantidadeDocumento: s.doKit ? s.q : n(i.quantidade), unidadeDocumento: s.doKit ? null : i.unidade_sigla, fatorConversao: s.doKit ? 1 : n(i.fator_conversao) || 1,
-          custoUnitario: custoDe(s.idItem), observacao: `Entrega do pedido ${id}${recebidoPor ? ` (recebido por ${recebidoPor})` : ''}`,
-        });
-        custoLinha += Math.round(custoDe(s.idItem) * s.q * 10000) / 10000;
+      for (const [k, s] of partes.entries()) {
+        for (const d of dividirSaida(consig, s.idItem, s.q)) {
+          const custoSaida = d.idParceiro !== null ? consig!.custos.get(`${s.idItem}:${d.idParceiro}`) || 0 : custoDe(s.idItem);
+          await lancarMovimentoEstoque(conn, {
+            tenant, idItem: s.idItem, deposito: 'VENDA', idParceiro: d.idParceiro, tipo: 'SAIDA', origem: ORIGEM_ENTREGA, idOrigem: id, idOrigemItem: Number(i.id_venda_item),
+            documento: `PEDIDO ${id}`, tipoRecurso: 'PRODUTO', quantidade: d.quantidade,
+            quantidadeDocumento: s.doKit ? d.quantidade : n(i.quantidade) * (d.quantidade / s.q), unidadeDocumento: s.doKit ? null : i.unidade_sigla,
+            fatorConversao: s.doKit ? 1 : n(i.fator_conversao) || 1, custoUnitario: custoSaida,
+            observacao: `Entrega do pedido ${id}${recebidoPor ? ` (recebido por ${recebidoPor})` : ''}${d.idParceiro !== null ? ` · de ${consig!.parceiros.get(d.idParceiro)?.nome}` : ''}`,
+          });
+          if (d.idParceiro === null) { custoLinha += Math.round(custoDe(s.idItem) * d.quantidade * 10000) / 10000; continue; }
+          // parte do parceiro: baixa a parte dele, grava a comissão e o repasse; o custo da linha é o repasse
+          const par = consig!.parceiros.get(d.idParceiro)!;
+          const parte = parteDoParceiro({
+            valor: valores[k], frete: fretesS[k], taxa: taxasS[k], quantidadeSaida: s.q, quantidadeParceiro: d.quantidade,
+            comissaoPct: par.comissaoPct, custoUnitarioParceiro: custoSaida,
+          });
+          await moverParteParceiro(conn, tenant, d.idParceiro, s.idItem, -d.quantidade);
+          await gravarParteVenda(conn, tenant, {
+            idParceiro: d.idParceiro, idVenda: id, idVendaItem: Number(i.id_venda_item), idItem: s.idItem, tipo: 'VENDA', origem: ORIGEM_ENTREGA,
+            idOrigem: id, parte, operador: operadorDe(req),
+          });
+          custoLinha += parte.repasse;
+        }
       }
       totalCusto += custoLinha;
       const qb = n(i.quantidade_base);

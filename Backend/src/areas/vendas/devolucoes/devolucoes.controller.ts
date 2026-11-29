@@ -7,6 +7,7 @@ import { carregarCaixaAberto, operadorDe } from '../caixa/caixa.controller';
 import { registrarCreditoLoja } from '../adiantamentos/adiantamentos.controller';
 import { saidasDoKitNaVenda } from '../../catalogo/kits/kitsBanco';
 import { voltaDaDevolucao } from '../../catalogo/kits/kits';
+import { custoProprioNaSaida, estornarParteDaLinha } from '../consignacao/consignacaoVendaBanco';
 import { abaterParcelas, calcularDevolucao, ErroDevolucao, LinhaVendida, Reembolso, REEMBOLSOS, REEMBOLSOS_CAIXA } from './devolucoes';
 
 export const ORIGEM_DEVOLUCAO = 'DEVOLUCAO_VENDA';
@@ -24,7 +25,7 @@ const responderErro = (res: Response, error: any, padrao: string) => {
 /** Linhas da venda com o que já foi devolvido. */
 const carregarLinhas = async (conn: any, tenant: number, idVenda: number, trava = false) => {
   const [rows]: any = await conn.execute(
-    `SELECT vi.id_venda_item, vi.id_item, vi.nome_snapshot, vi.sku_snapshot, vi.unidade_sigla, vi.quantidade, vi.fator_conversao,
+    `SELECT vi.id_venda_item, vi.id_item, vi.nome_snapshot, vi.sku_snapshot, vi.unidade_sigla, vi.quantidade, vi.quantidade_base, vi.fator_conversao,
             vi.total_item, vi.custo_unitario_base, ic.tipo_recurso,
             COALESCE((SELECT SUM(di.quantidade) FROM vendas_devolucoes_itens di WHERE di.id_venda_item = vi.id_venda_item), 0) AS dev_qtd,
             COALESCE((SELECT SUM(di.valor) FROM vendas_devolucoes_itens di WHERE di.id_venda_item = vi.id_venda_item), 0) AS dev_valor
@@ -159,7 +160,7 @@ export const registrarDevolucao = async (req: Request, res: Response) => {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [tenant, idDevolucao, l.idVendaItem, banco.id_item, f4(l.quantidade), f4(l.quantidadeBase), f4(l.valor), f4(custo), voltaEstoque ? 1 : 0]
       );
-      if (!voltaEstoque) continue;
+      if (servico) continue;
       // Referência do movimento: a linha da devolução (a mesma linha da venda pode ter várias devoluções)
       const idDevolucaoItem = Number(insItem.insertId);
       // Kit: voltam os componentes, na proporção do que saiu deles na venda
@@ -167,13 +168,32 @@ export const registrarDevolucao = async (req: Request, res: Response) => {
       const entradas = doKit
         ? voltaDaDevolucao(doKit, Number(banco.quantidade), l.quantidade).map(v => {
           const s = doKit.find(x => x.idItem === v.idItem)!;
-          return { idItem: v.idItem, tipoRecurso: s.tipoRecurso, qtd: v.quantidade, qtdDocumento: v.quantidade, sigla: s.sigla, fator: 1, custo: v.custo };
+          return { idItem: v.idItem, tipoRecurso: s.tipoRecurso, qtd: v.quantidade, qtdDocumento: v.quantidade, sigla: s.sigla, fator: 1, custo: v.custo, original: s.quantidade };
         })
         : [{
           idItem: Number(banco.id_item), tipoRecurso: banco.tipo_recurso || 'PRODUTO', qtd: l.quantidadeBase, qtdDocumento: l.quantidade,
-          sigla: banco.unidade_sigla, fator: Number(banco.fator_conversao), custo,
+          sigla: banco.unidade_sigla, fator: Number(banco.fator_conversao), custo, original: Number(banco.quantidade_base) || l.quantidadeBase,
         }];
+      // Consignação: a parte do parceiro é estornada (comissão e repasse) proporcional ao que volta; voltando para a
+      // prateleira, volta para ele. O defeituoso não volta: o estorno vale, a mercadoria fica fora (perda no relatório).
+      const pedacos: Array<{ idItem: number; tipoRecurso: string; qtd: number; qtdDocumento: number; sigla: string | null; fator: number; custo: number; idParceiro: number | null }> = [];
       for (const e of entradas) {
+        const doParceiro = await estornarParteDaLinha(connection, tenant, {
+          idVenda, idVendaItem: l.idVendaItem, idItem: e.idItem, quantidadeVolta: e.qtd, voltaEstoque,
+          tipo: 'DEVOLUCAO', origem: ORIGEM_DEVOLUCAO, idOrigem: idDevolucao, operador,
+        });
+        const qParceiros = doParceiro.reduce((a, p) => a + p.quantidade, 0);
+        const custoNosso = qParceiros > 0
+          ? (await custoProprioNaSaida(connection, tenant, ['VENDA_PDV', 'PEDIDO_ENTREGA'], idVenda, l.idVendaItem, e.idItem)) ?? e.custo
+          : e.custo;
+        for (const p of doParceiro) {
+          pedacos.push({ ...e, qtd: p.quantidade, qtdDocumento: e.qtd > 0 ? e.qtdDocumento * (p.quantidade / e.qtd) : p.quantidade, custo: p.custoUnitario, idParceiro: p.idParceiro });
+        }
+        const resto = Math.round((e.qtd - qParceiros) * 10000) / 10000;
+        if (resto > 0.00005) pedacos.push({ ...e, qtd: resto, qtdDocumento: e.qtd > 0 ? e.qtdDocumento * (resto / e.qtd) : resto, custo: custoNosso, idParceiro: null });
+      }
+      if (!voltaEstoque) continue;
+      for (const e of pedacos) {
         const [[saldo]]: any = await connection.execute(
           `SELECT quantidade_atual, custo_medio FROM estoque_saldos_itens WHERE tenant_id = ? AND id_item = ? AND deposito = 'VENDA' FOR UPDATE`,
           [tenant, e.idItem]
@@ -181,14 +201,15 @@ export const registrarDevolucao = async (req: Request, res: Response) => {
         const anterior = Number(saldo?.quantidade_atual) || 0;
         const medioAnterior = Number(saldo?.custo_medio) || 0;
         const posterior = anterior + e.qtd;
-        const medio = e.custo > 0 ? calcularCustoMedio(anterior, medioAnterior, e.qtd, e.custo) : medioAnterior;
+        // a parte do parceiro não mexe no nosso custo médio
+        const medio = e.idParceiro === null && e.custo > 0 ? calcularCustoMedio(anterior, medioAnterior, e.qtd, e.custo) : medioAnterior;
         await connection.execute(
           `INSERT INTO estoque_movimentos
-             (tenant_id, id_item, deposito, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
+             (tenant_id, id_item, deposito, id_parceiro, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
               quantidade, quantidade_documento, unidade_documento, fator_conversao, custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
-           VALUES (?, ?, 'VENDA', 'ENTRADA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, 'VENDA', ?, 'ENTRADA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            tenant, e.idItem, ORIGEM_DEVOLUCAO, idDevolucao, idDevolucaoItem, `VENDA ${idVenda}`, e.tipoRecurso,
+            tenant, e.idItem, e.idParceiro, ORIGEM_DEVOLUCAO, idDevolucao, idDevolucaoItem, `VENDA ${idVenda}`, e.tipoRecurso,
             f4(e.qtd), f4(e.qtdDocumento), e.sigla, Number(e.fator).toFixed(6),
             f4(e.custo), f4(e.custo * e.qtd), f4(anterior), f4(posterior), `Devolução ${idDevolucao}: ${motivo}`.slice(0, 255),
           ]

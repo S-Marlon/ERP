@@ -132,7 +132,7 @@ export const saidasDoKitNaVenda = async (
   conn: Conn, tenant: number, idVenda: number, idVendaItem: number, idItemLinha: number
 ): Promise<SaidaDeKit[] | null> => {
   const [rows] = await conn.execute(
-    `SELECT id_item, tipo_recurso, quantidade, custo_unitario, unidade_documento
+    `SELECT id_item, id_parceiro, tipo_recurso, quantidade, custo_unitario, unidade_documento
      FROM estoque_movimentos
      WHERE tenant_id = ? AND origem = ? AND id_origem = ? AND id_origem_item = ? AND tipo_movimento = 'SAIDA'
      ORDER BY id_item`,
@@ -144,11 +144,18 @@ export const saidasDoKitNaVenda = async (
     if (todas.length > 0) return null;
     return (await carregarComposicoes(conn, tenant, [idItemLinha])).has(Number(idItemLinha)) ? [] : null;
   }
-  return componentes.map(r => ({
-    idItem: Number(r.id_item),
-    tipoRecurso: r.tipo_recurso || 'PRODUTO',
-    quantidade: Number(r.quantidade) || 0,
-    custo: Number(r.custo_unitario) || 0,
-    sigla: r.unidade_documento || null,
-  }));
+  // Consignação: o mesmo componente pode ter saído em duas linhas (a nossa e a do parceiro); soma, com o nosso custo
+  const porItem = new Map<number, SaidaDeKit>();
+  for (const r of componentes) {
+    const id = Number(r.id_item);
+    const atual = porItem.get(id);
+    const custo = Number(r.custo_unitario) || 0;
+    if (!atual) {
+      porItem.set(id, { idItem: id, tipoRecurso: r.tipo_recurso || 'PRODUTO', quantidade: Number(r.quantidade) || 0, custo, sigla: r.unidade_documento || null });
+      continue;
+    }
+    atual.quantidade = Math.round((atual.quantidade + (Number(r.quantidade) || 0)) * 10000) / 10000;
+    if (r.id_parceiro === null || r.id_parceiro === undefined) atual.custo = custo;
+  }
+  return [...porItem.values()];
 };

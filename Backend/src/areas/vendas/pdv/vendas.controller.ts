@@ -20,6 +20,10 @@ import { carregarDadosComponentes, saidasDoKitNaVenda } from '../../catalogo/kit
 import { ErroKit, nomeComTrocas, saidaDosComponentes } from '../../catalogo/kits/kits';
 import { escolhasDasLinhas, gravarEscolhasKit, resolverKitsDoPedido } from '../../catalogo/kits/kitsVenda';
 
+import { carregarConsignacaoDaVenda, custoProprioNaSaida, dividirSaida, estornarParteDaLinha, gravarParteVenda } from '../consignacao/consignacaoVendaBanco';
+import { parteDoParceiro, precoMinimoParceiro, ratear, valorDosComponentes } from '../consignacao/consignacaoVenda';
+import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
+
 const ORIGEM_VENDA = 'VENDA_PDV';
 const ORIGEM_CANCELAMENTO = 'CANCELAMENTO_VENDA';
 
@@ -214,6 +218,9 @@ export const registrarVenda = async (req: Request, res: Response) => {
       );
     }
 
+    // Consignação: parte de cada parceiro nos itens (trava); sem parceiro nos itens, nada muda
+    const consig = await carregarConsignacaoDaVenda(connection as any, tenant, idsEstoque);
+
     // A prazo: exige cliente, respeita o crédito e planeja as parcelas (gravadas depois da venda)
     const prazos: PrazoDaVenda[] = (Array.isArray(pagamentos) ? pagamentos : [])
       .filter((p: any) => String(p?.forma || '').toUpperCase() === 'PRAZO')
@@ -246,7 +253,6 @@ export const registrarVenda = async (req: Request, res: Response) => {
     const custoDaLinha = (l: { idItem: number; kit?: { componentes: Array<{ idItem: number; quantidade: number }> } | null }) => (l.kit
       ? l.kit.componentes.reduce((a, c) => a + Math.round(custoItem(c.idItem) * c.quantidade * 10000) / 10000, 0)
       : custoItem(l.idItem));
-    const totalCusto = venda.linhas.reduce((a, l) => a + custoDaLinha(l) * l.quantidadeBase, 0);
 
     // Taxas dos meios de pagamento: gravadas em cada pagamento (margem líquida) e, com o desconto da forma
     // automático, o desconto que a forma permite (PIX/débito) não conta para o limite
@@ -255,6 +261,42 @@ export const registrarVenda = async (req: Request, res: Response) => {
     const percentualEfetivo = cfgTaxas.descontoFormaAutomatico
       ? descontoEfetivoPct(cfgTaxas, venda.totalBruto, liquidoParaRegra(cfgTaxas, pagamentosOk.map(p => ({ forma: p.forma, valor: p.valor, parcelas: p.parcelas, troco: p.troco }))) - frete)
       : undefined;
+
+    // Consignação: de quem sai cada saída (nosso ou do parceiro) e a parte do parceiro: o valor já com desconto, o frete e a
+    // taxa rateados pelas linhas, a base (o que entrou de fato), a nossa comissão e o repasse. O custo da parte dele é o repasse.
+    const fretesLinha = ratear(venda.linhas.map(l => l.totalItem), frete);
+    const taxasLinha = ratear(venda.linhas.map(l => l.totalItem), taxas.totalTaxas);
+    const planoSaidas = venda.linhas.map((l, i) => {
+      const saidas = saidasDaLinha(l);
+      const valores = l.kit
+        ? valorDosComponentes(l.totalItem, saidas.map(s => ({ quantidade: s.quantidadeBase, custo: custoItem(s.idItem) })))
+        : saidas.map(() => l.totalItem);
+      const fretesS = ratear(valores, fretesLinha[i]);
+      const taxasS = ratear(valores, taxasLinha[i]);
+      return saidas.map((s, k) => {
+        const divisao = dividirSaida(consig, s.idItem, s.quantidadeBase);
+        const partesParceiro = divisao.filter(d => d.idParceiro !== null).map(d => {
+          const par = consig!.parceiros.get(d.idParceiro!)!;
+          const custoUnitario = consig!.custos.get(`${s.idItem}:${d.idParceiro}`) || 0;
+          return {
+            idParceiro: d.idParceiro!, nomeParceiro: par.nome, margemMinima: par.margemMinima, custoUnitario,
+            parte: parteDoParceiro({
+              valor: valores[k], frete: fretesS[k], taxa: taxasS[k], quantidadeSaida: s.quantidadeBase, quantidadeParceiro: d.quantidade,
+              comissaoPct: par.comissaoPct, custoUnitarioParceiro: custoUnitario,
+            }),
+          };
+        });
+        return { ...s, divisao, partesParceiro };
+      });
+    });
+    const custoTotalLinha = (i: number) => {
+      const plano = planoSaidas[i];
+      if (!plano.some(s => s.partesParceiro.length)) return custoDaLinha(venda.linhas[i]) * venda.linhas[i].quantidadeBase;
+      return plano.reduce((a, s) => a
+        + s.divisao.reduce((b, d) => b + (d.idParceiro === null ? custoItem(s.idItem) * d.quantidade : 0), 0)
+        + s.partesParceiro.reduce((b, p) => b + p.parte.repasse, 0), 0);
+    };
+    const totalCustoVenda = venda.linhas.reduce((a, _l, i) => a + custoTotalLinha(i), 0);
 
     // Regras de desconto e margem (servidor): acima do limite ou abaixo do custo exige autorização
     const regras = await carregarRegras(connection as any, tenant);
@@ -267,11 +309,11 @@ export const registrarVenda = async (req: Request, res: Response) => {
     const percentualParaRegra = descontoCombinadoPct > 0
       ? Math.max(0, Number(((percentualEfetivo ?? nominalPct) - descontoCombinadoPct).toFixed(2)))
       : percentualEfetivo;
-    const avaliacao = avaliarRegras(venda.totalBruto, venda.totalDesconto, venda.linhas.map(l => ({
+    const avaliacao = avaliarRegras(venda.totalBruto, venda.totalDesconto, venda.linhas.map((l, i) => ({
       idItem: l.idItem,
       nome: itensBanco.get(l.idItem).nome_comercial || itensBanco.get(l.idItem).nome_item,
       totalItem: l.totalItem,
-      custoTotal: custoDaLinha(l) * l.quantidadeBase,
+      custoTotal: custoTotalLinha(i),
     })), regras, percentualParaRegra);
     if (avaliacao.bloqueio) throw new ErroVenda(avaliacao.bloqueio, 409, { codigo: 'ABAIXO_DO_CUSTO' });
     // Proposta negociada: pagamento mais caro para a loja que o combinado (mais taxa ou mais prazo) também pede a senha
@@ -282,6 +324,15 @@ export const registrarVenda = async (req: Request, res: Response) => {
       })))
       : null;
     if (motivoCondicao) { avaliacao.motivos.push(motivoCondicao); avaliacao.exigeAutorizacao = true; }
+    // Consignação: abaixo do preço mínimo do parceiro (custo dele com a margem mínima) também pede a senha
+    for (const plano of planoSaidas) for (const s of plano) for (const p of s.partesParceiro) {
+      const minimo = precoMinimoParceiro(p.custoUnitario, p.margemMinima);
+      const precoBase = p.parte.quantidade > 0 ? p.parte.valorVenda / p.parte.quantidade : 0;
+      if (minimo !== null && precoBase + 0.0001 < minimo) {
+        avaliacao.motivos.push(`${nomeDe(s.idItem)}: abaixo do preço mínimo de ${p.nomeParceiro} (R$ ${minimo.toFixed(2).replace('.', ',')} por unidade).`);
+        avaliacao.exigeAutorizacao = true;
+      }
+    }
     let autorizadoPor: string | null = null;
     let motivoAutorizacao: string | null = null;
     if (avaliacao.exigeAutorizacao) {
@@ -303,7 +354,7 @@ export const registrarVenda = async (req: Request, res: Response) => {
        VALUES (?, 'PDV', 'CONCLUIDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         tenant, caixa.id_caixa, operadorDe(req), autorizadoPor, motivoAutorizacao, idCliente ? Number(idCliente) : null, String(clienteNome || '').trim().slice(0, 150) || 'CONSUMIDOR',
-        f4(venda.totalBruto), f4(venda.totalDesconto), f4(totalComFrete), f4(totalCusto), f4(taxas.totalTaxas),
+        f4(venda.totalBruto), f4(venda.totalDesconto), f4(totalComFrete), f4(totalCustoVenda), f4(taxas.totalTaxas),
         String(observacao || '').trim().slice(0, 255) || null,
       ]
     );
@@ -316,9 +367,10 @@ export const registrarVenda = async (req: Request, res: Response) => {
       await connection.execute(`UPDATE vendas_pedidos SET status = 'CONVERTIDO' WHERE id_venda = ? AND tenant_id = ?`, [idOrcamento, tenant]);
     }
 
-    for (const l of venda.linhas) {
+    for (const [i, l] of venda.linhas.entries()) {
       const item = itensBanco.get(l.idItem);
-      const custo = custoDaLinha(l);
+      const custoLinha = custoTotalLinha(i);
+      const custo = l.quantidadeBase > 0 ? custoLinha / l.quantidadeBase : 0;
       const [ins] = await connection.execute(
         `INSERT INTO vendas_pedidos_itens
            (tenant_id, id_venda, id_item, sku_snapshot, nome_snapshot, id_unidade, unidade_sigla, fator_conversao,
@@ -328,34 +380,44 @@ export const registrarVenda = async (req: Request, res: Response) => {
           tenant, idVenda, l.idItem, item.sku_customizado || item.sku_core, nomeComTrocas(item.nome_comercial || item.nome_item, l.kit),
           l.idUnidade, l.sigla, Number(l.fator).toFixed(6), f4(l.quantidade), f4(l.quantidadeBase),
           f4(l.precoTabela), f4(l.precoUnitarioFinal), f4(l.descontoValor), f4(l.totalItem),
-          f4(custo), f4(custo * l.quantidadeBase),
+          f4(custo), f4(custoLinha),
         ]
       );
       const idVendaItem = Number((ins as any).insertId);
       await gravarEscolhasKit(connection as any, tenant, idVenda, idVendaItem, l.kit ?? null);
 
-      // Item comum: sai ele mesmo; kit: sai cada componente, ligado a esta linha (id_origem_item)
-      for (const s of saidasDaLinha(l)) {
+      // Item comum: sai ele mesmo; kit: sai cada componente, ligado a esta linha (id_origem_item).
+      // Consignação: um movimento por dono (nosso e/ou do parceiro); a parte do parceiro baixa e a comissão fica gravada.
+      for (const s of planoSaidas[i]) {
         const doKit = s.idItem !== l.idItem;
-        const custoSaida = custoItem(s.idItem);
-        const saldoAnterior = saldos.get(s.idItem) || 0;
-        const saldoPosterior = saldoAnterior - s.quantidadeBase;
-        saldos.set(s.idItem, saldoPosterior);
-
-        await connection.execute(
-          `INSERT INTO estoque_movimentos
-             (tenant_id, id_item, deposito, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
-              quantidade, quantidade_documento, unidade_documento, fator_conversao,
-              custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
-           VALUES (?, ?, 'VENDA', 'SAIDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            tenant, s.idItem, ORIGEM_VENDA, idVenda, idVendaItem, `VENDA ${idVenda}`, tipoDe(s.idItem),
-            f4(s.quantidadeBase), f4(doKit ? s.quantidadeBase : l.quantidade), doKit ? componentes.get(s.idItem)?.sigla || null : l.sigla,
-            doKit ? '1.000000' : Number(l.fator).toFixed(6),
-            f4(custoSaida), f4(custoSaida * s.quantidadeBase), f4(saldoAnterior), f4(saldoPosterior),
-            doKit ? `Venda PDV ${idVenda} (kit ${item.sku_customizado || item.sku_core})`.slice(0, 255) : `Venda PDV ${idVenda}`,
-          ]
-        );
+        for (const d of s.divisao) {
+          const custoSaida = d.idParceiro !== null ? consig!.custos.get(`${s.idItem}:${d.idParceiro}`) || 0 : custoItem(s.idItem);
+          const saldoAnterior = saldos.get(s.idItem) || 0;
+          const saldoPosterior = saldoAnterior - d.quantidade;
+          saldos.set(s.idItem, saldoPosterior);
+          const fracao = s.quantidadeBase > 0 ? d.quantidade / s.quantidadeBase : 1;
+          await connection.execute(
+            `INSERT INTO estoque_movimentos
+               (tenant_id, id_item, deposito, id_parceiro, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
+                quantidade, quantidade_documento, unidade_documento, fator_conversao,
+                custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
+             VALUES (?, ?, 'VENDA', ?, 'SAIDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              tenant, s.idItem, d.idParceiro, ORIGEM_VENDA, idVenda, idVendaItem, `VENDA ${idVenda}`, tipoDe(s.idItem),
+              f4(d.quantidade), f4(doKit ? d.quantidade : l.quantidade * fracao), doKit ? componentes.get(s.idItem)?.sigla || null : l.sigla,
+              doKit ? '1.000000' : Number(l.fator).toFixed(6),
+              f4(custoSaida), f4(custoSaida * d.quantidade), f4(saldoAnterior), f4(saldoPosterior),
+              (doKit ? `Venda PDV ${idVenda} (kit ${item.sku_customizado || item.sku_core})` : `Venda PDV ${idVenda}`)
+                + (d.idParceiro !== null ? ` · de ${consig!.parceiros.get(d.idParceiro)?.nome}` : ''),
+            ]
+          );
+          if (d.idParceiro !== null) await moverParteParceiro(connection as any, tenant, d.idParceiro, s.idItem, -d.quantidade);
+        }
+        for (const p of s.partesParceiro) {
+          await gravarParteVenda(connection as any, tenant, {
+            idParceiro: p.idParceiro, idVenda, idVendaItem, idItem: s.idItem, tipo: 'VENDA', origem: ORIGEM_VENDA, parte: p.parte, operador: operadorDe(req),
+          });
+        }
       }
     }
 
@@ -509,36 +571,53 @@ export const cancelarVenda = async (req: Request, res: Response) => {
     entradas.sort((a, b) => a.idItem - b.idItem);
 
     for (const e of entradas) {
-      const qtd = e.qtd;
-      const custo = e.custo;
-      const [[saldo]]: any = await connection.execute(
-        `SELECT quantidade_atual, custo_medio FROM estoque_saldos_itens WHERE tenant_id = ? AND id_item = ? AND deposito = 'VENDA' FOR UPDATE`,
-        [tenant, e.idItem]
-      );
-      const saldoAnterior = Number(saldo?.quantidade_atual) || 0;
-      const custoMedioAnterior = Number(saldo?.custo_medio) || 0;
-      const saldoPosterior = saldoAnterior + qtd;
-      const custoMedio = custo > 0 ? calcularCustoMedio(saldoAnterior, custoMedioAnterior, qtd, custo) : custoMedioAnterior;
+      // Consignação: o que era do parceiro volta para ele (comissão e repasse estornados); o resto volta como nosso,
+      // pelo custo que a nossa parte teve na saída
+      const doParceiro = await estornarParteDaLinha(connection as any, tenant, {
+        idVenda, idVendaItem: e.idVendaItem, idItem: e.idItem, quantidadeVolta: e.qtd, voltaEstoque: true,
+        tipo: 'CANCELAMENTO', origem: ORIGEM_CANCELAMENTO, idOrigem: idVenda, operador: operadorDe(req),
+      });
+      const qParceiros = doParceiro.reduce((a, p) => a + p.quantidade, 0);
+      const custoNosso = qParceiros > 0
+        ? (await custoProprioNaSaida(connection as any, tenant, [ORIGEM_VENDA], idVenda, e.idVendaItem, e.idItem)) ?? e.custo
+        : e.custo;
+      const pedacos = [
+        ...doParceiro.map(p => ({ idParceiro: p.idParceiro as number | null, qtd: p.quantidade, custo: p.custoUnitario })),
+        ...(e.qtd - qParceiros > 0.00005 ? [{ idParceiro: null as number | null, qtd: Math.round((e.qtd - qParceiros) * 10000) / 10000, custo: custoNosso }] : []),
+      ];
+      for (const pd of pedacos) {
+        const qtd = pd.qtd;
+        const custo = pd.custo;
+        const [[saldo]]: any = await connection.execute(
+          `SELECT quantidade_atual, custo_medio FROM estoque_saldos_itens WHERE tenant_id = ? AND id_item = ? AND deposito = 'VENDA' FOR UPDATE`,
+          [tenant, e.idItem]
+        );
+        const saldoAnterior = Number(saldo?.quantidade_atual) || 0;
+        const custoMedioAnterior = Number(saldo?.custo_medio) || 0;
+        const saldoPosterior = saldoAnterior + qtd;
+        // a parte do parceiro não mexe no nosso custo médio
+        const custoMedio = pd.idParceiro === null && custo > 0 ? calcularCustoMedio(saldoAnterior, custoMedioAnterior, qtd, custo) : custoMedioAnterior;
 
-      await connection.execute(
-        `INSERT INTO estoque_movimentos
-           (tenant_id, id_item, deposito, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
-            quantidade, quantidade_documento, unidade_documento, fator_conversao,
-            custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
-         VALUES (?, ?, 'VENDA', 'ENTRADA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          tenant, e.idItem, ORIGEM_CANCELAMENTO, idVenda, e.idVendaItem, `VENDA ${idVenda}`, e.tipoRecurso,
-          f4(qtd), f4(e.qtdDocumento), e.sigla, Number(e.fator).toFixed(6),
-          f4(custo), f4(custo * qtd), f4(saldoAnterior), f4(saldoPosterior),
-          `Cancelamento da venda ${idVenda}: ${motivo}`.slice(0, 255),
-        ]
-      );
-      await connection.execute(
-        `INSERT INTO estoque_saldos_itens (tenant_id, id_item, deposito, quantidade_atual, custo_medio)
-         VALUES (?, ?, 'VENDA', ?, ?)
-         ON DUPLICATE KEY UPDATE quantidade_atual = VALUES(quantidade_atual), custo_medio = VALUES(custo_medio)`,
-        [tenant, e.idItem, f4(saldoPosterior), f4(custoMedio)]
-      );
+        await connection.execute(
+          `INSERT INTO estoque_movimentos
+             (tenant_id, id_item, deposito, id_parceiro, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
+              quantidade, quantidade_documento, unidade_documento, fator_conversao,
+              custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
+           VALUES (?, ?, 'VENDA', ?, 'ENTRADA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            tenant, e.idItem, pd.idParceiro, ORIGEM_CANCELAMENTO, idVenda, e.idVendaItem, `VENDA ${idVenda}`, e.tipoRecurso,
+            f4(qtd), f4(e.qtd > 0 ? e.qtdDocumento * (qtd / e.qtd) : qtd), e.sigla, Number(e.fator).toFixed(6),
+            f4(custo), f4(custo * qtd), f4(saldoAnterior), f4(saldoPosterior),
+            `Cancelamento da venda ${idVenda}: ${motivo}`.slice(0, 255),
+          ]
+        );
+        await connection.execute(
+          `INSERT INTO estoque_saldos_itens (tenant_id, id_item, deposito, quantidade_atual, custo_medio)
+           VALUES (?, ?, 'VENDA', ?, ?)
+           ON DUPLICATE KEY UPDATE quantidade_atual = VALUES(quantidade_atual), custo_medio = VALUES(custo_medio)`,
+          [tenant, e.idItem, f4(saldoPosterior), f4(custoMedio)]
+        );
+      }
     }
 
     await connection.execute(

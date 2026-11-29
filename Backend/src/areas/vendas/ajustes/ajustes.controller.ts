@@ -117,6 +117,14 @@ const moverEstoque = async (conn: any, tenant: number, idVenda: number, idAjuste
   const antes = n(saldo?.quantidade_atual), medio = n(saldo?.custo_medio);
   const saida = l.deltaBase > 0, qtd = Math.abs(l.deltaBase);
   if (saida && qtd > antes + 1e-9 && !l.podeSem) throw new ErroAjuste(`Estoque insuficiente de "${l.nome}" (saldo ${antes}, o ajuste tira ${qtd}).`, 409);
+  // Consignação: o ajuste só tira do que é nosso (a parte do parceiro sai pela venda, com a comissão)
+  if (saida) {
+    const [[cs]]: any = await conn.execute(
+      `SELECT COALESCE(SUM(quantidade), 0) AS q FROM estoque_consignacao_saldos WHERE tenant_id = ? AND id_item = ? AND deposito = 'VENDA'`, [tenant, l.idItem]);
+    if (n(cs?.q) > 0 && qtd > antes - n(cs.q) + 1e-9) {
+      throw new ErroAjuste(`"${l.nome}" tem mercadoria do parceiro e o nosso saldo não cobre o ajuste: venda a diferença numa venda nova.`, 409);
+    }
+  }
   const depois = saida ? antes - qtd : antes + qtd;
   const novoMedio = !saida && l.custo > 0 ? calcularCustoMedio(antes, medio, qtd, l.custo) : medio;
   await conn.execute(
@@ -153,6 +161,9 @@ export const ajustarVenda = async (req: Request, res: Response) => {
     const prazo = pagamentos.filter((p: any) => p.forma === 'PRAZO').pop();
     const trava = travaDoAjuste(venda, !!prazo, await notaDaVenda(conn, idVenda));
     if (trava) throw new ErroAjuste(trava, 409);
+    // Consignação: venda com mercadoria do parceiro tem comissão e repasse gravados por linha; o ajuste não refaz isso
+    const [[consig]]: any = await conn.execute(`SELECT COUNT(*) AS n FROM vendas_consignacao_itens WHERE id_venda = ? AND tenant_id = ?`, [idVenda, tenant]);
+    if (Number(consig?.n) > 0) throw new ErroAjuste('Esta venda tem mercadoria do parceiro (consignação): para mudar, faça a devolução do que sai e uma venda nova do que entra.', 409);
 
     const linhas = await carregarLinhas(conn, tenant, idVenda, true);
     const atuais: LinhaAtual[] = linhas.map(l => ({
