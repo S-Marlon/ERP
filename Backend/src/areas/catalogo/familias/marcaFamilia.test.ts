@@ -1,4 +1,4 @@
-import { marcaEfetiva, marcaReal, papelMarca, pendenciaMarca, resolverMarcaInformada } from './marcaFamilia';
+import { marcaEfetiva, marcaReal, papelMarca, pendenciaMarca, pendenciaSiglaMarca, resolverMarcaInformada, siglaDaMarca, usaSiglaDaMarca } from './marcaFamilia';
 import { avaliarSaudeFamilia } from './saudeFamilia';
 
 const assert = (condition: boolean, message: string): void => {
@@ -38,4 +38,13 @@ export const runMarcaFamiliaTests = (): void => {
   assert(g.saudavel && g.avisos.some(a => a.codigo === 'MARCA_FORA_DO_CODIGO'), 'Marca grade fora do SKU gera aviso.');
   const g2 = avaliarSaudeFamilia({ status: 'ATIVO', comportamentoMarca: 'grade', templateSku: '{Potência}-{MARCA}' }, grade);
   assert(!g2.avisos.some(a => a.codigo === 'MARCA_FORA_DO_CODIGO'), 'Com {MARCA} no SKU, sem aviso.');
+  const g3 = avaliarSaudeFamilia({ status: 'ATIVO', comportamentoMarca: 'grade', templateSku: '{Potência}-{MARCA:cod}' }, grade);
+  assert(!g3.avisos.some(a => a.codigo === 'MARCA_FORA_DO_CODIGO'), 'Com {MARCA:cod} no SKU, sem aviso.');
+
+  // Sigla da marca: {MARCA:cod} usa comercial_marcas.codigo; sem sigla fica pendente
+  const comSigla = [{ id: 1, nome: 'Brasfort', codigo: 'BRF' }, { id: 2, nome: 'Docol', codigo: null }];
+  assert(usaSiglaDaMarca('{SIGLA}-{MARCA:cod}') && usaSiglaDaMarca('x', '[marca:codigo]') && !usaSiglaDaMarca('{SIGLA}-{MARCA}'), 'Detecta {MARCA:cod}.');
+  assert(siglaDaMarca(comSigla, 'BRASFORT') === 'BRF' && siglaDaMarca(comSigla, 'Docol') === '', 'Sigla pelo nome.');
+  assert(pendenciaSiglaMarca(['{MARCA:cod}'], 'Docol', comSigla)?.motivo.includes('não tem sigla') === true, 'Marca sem sigla fica pendente.');
+  assert(pendenciaSiglaMarca(['{MARCA:cod}'], 'Brasfort', comSigla) === null && pendenciaSiglaMarca(['{MARCA}'], 'Docol', comSigla) === null, 'Com sigla ou sem {MARCA:cod}: sem pendência.');
 };

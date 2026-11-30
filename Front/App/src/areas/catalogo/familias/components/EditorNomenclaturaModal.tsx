@@ -5,13 +5,16 @@ import {
   Alert, Button, Card, Col, Divider, Empty, Flex, Input, Modal, Row, Segmented, Select, Space, Spin, Switch, Table, Tag, Tooltip, Typography, message, theme,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { CheckCircleOutlined, ExclamationCircleOutlined, MergeCellsOutlined, PlusOutlined, SearchOutlined, SettingOutlined, UndoOutlined } from '@ant-design/icons';
-import type { AtributoConfig, Familia } from '../CatalogManager.types';
-import { adicionarOpcaoAtributo, formalizarItensDaFamilia, getDiagnosticoFormalizacao } from '../FamilyManager.api';
 import {
-  atributosNosTemplates, AvaliacaoVariacao, avaliarVariacao, CHAVE_MARCA, conferirGradeParaJuntar, FamiliaNomenclatura, manterEdicoes, opcoesDoAtributo,
-  PapelMarca, skusRepetidos, valoresMudaram, VariacaoEditavel,
+  CheckCircleOutlined, EditOutlined, ExclamationCircleOutlined, MergeCellsOutlined, PlusOutlined, SearchOutlined, SettingOutlined, UndoOutlined,
+} from '@ant-design/icons';
+import type { AtributoConfig, Familia } from '../CatalogManager.types';
+import { adicionarOpcaoAtributo, definirSiglaMarca, formalizarItensDaFamilia, getDiagnosticoFormalizacao } from '../FamilyManager.api';
+import {
+  atributosNosTemplates, AvaliacaoVariacao, avaliarVariacao, CHAVE_MARCA, conferirGradeParaJuntar, FamiliaNomenclatura, manterEdicoes, marcaEfetiva,
+  baseDoToken, normalizarToken, opcoesDoAtributo, PapelMarca, siglaDaMarca, skusRepetidos, SUFIXO_CODIGO, usaSiglaDaMarca, valoresMudaram, VariacaoEditavel,
 } from '../nomenclaturaVariacoes';
+import { CodigosAtributoModal } from './CodigosAtributoModal';
 import { JuntarItensModal } from '../../duplicados/juntarItens';
 
 const { Text } = Typography;
@@ -41,7 +44,12 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
 }) => {
   const { token } = theme.useToken();
   const [linhas, setLinhas] = useState<Linha[]>([]);
-  const [marcas, setMarcas] = useState<string[]>([]);
+  const [marcasCadastro, setMarcasCadastro] = useState<Array<{ id: number; nome: string; codigo?: string | null }>>([]);
+  const marcas = marcasCadastro.map(m => m.nome);
+  // Sigla da marca criada aqui ({MARCA:cod}) e códigos das opções de um atributo
+  const [novaSigla, setNovaSigla] = useState<{ id: number; nome: string; codigo: string } | null>(null);
+  const [salvandoSigla, setSalvandoSigla] = useState(false);
+  const [codigosDe, setCodigosDe] = useState<{ id: string; nome: string } | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>('TODAS');
@@ -65,7 +73,7 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
     setCarregando(true);
     try {
       const d = await getDiagnosticoFormalizacao(String(familia.id));
-      setMarcas((d.marcas || []).map((m: { nome: string }) => m.nome));
+      setMarcasCadastro((d.marcas || []).map((m: { id: number; nome: string; codigo?: string | null }) => ({ id: Number(m.id), nome: m.nome, codigo: m.codigo || null })));
       // Inativos (ex.: já juntados em outro item) ficam fora da grade
       const todos = d.itens || [];
       setInativos(todos.filter((i: any) => String(i.status || '').toUpperCase() === 'INATIVO').length);
@@ -99,13 +107,27 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
   const fam: FamiliaNomenclatura = {
     nome: familia?.nome || '', siglaSku: familia?.siglaSku, separadorSku: familia?.separadorSku ?? '-',
     templateSku: familia?.templateSku, templateNomeComercial: familia?.templateNomeComercial,
-    papelMarca: (familia?.marcaComportamento as PapelMarca) || 'ficha', marca: familia?.nomeMarca || '',
+    papelMarca: (familia?.marcaComportamento as PapelMarca) || 'ficha', marca: familia?.nomeMarca || '', marcas: marcasCadastro,
   };
   const usados = atributosNosTemplates(fam, atributos);
   const colunasAtributos = atributos
     .filter(a => comFicha || usados.has(a.id) || a.classificacao === 'dna' || a.classificacao === 'grade' || a.obrigatorio)
     .sort((a, b) => Number(usados.has(b.id)) - Number(usados.has(a.id)) || (a.classificacao === 'grade' ? -1 : 1));
-  const usaMarca = fam.papelMarca === 'grade' || /\{marca\}|\[marca\]/i.test(`${fam.templateSku} ${fam.templateNomeComercial}`);
+  const usaMarca = fam.papelMarca === 'grade' || /[{[]\s*marca\s*(:[^}\]]*)?[}\]]/i.test(`${fam.templateSku} ${fam.templateNomeComercial}`);
+  const usaSigla = usaSiglaDaMarca(fam.templateSku, fam.templateNomeComercial);
+  // Marcas das variações sem sigla, quando o SKU usa {MARCA:cod}
+  const marcasSemSigla = usaSigla
+    ? [...new Set(linhas.map(l => marcaEfetiva(fam.papelMarca, fam.marca, l.valores[CHAVE_MARCA])).filter(m => m && !siglaDaMarca(fam, m)))]
+    : [];
+  const abrirSigla = (nome: string) => {
+    const m = marcasCadastro.find(x => x.nome.toUpperCase() === nome.toUpperCase());
+    if (!m) { message.warning(`A marca ${nome} não está no cadastro de marcas.`); return; }
+    setNovaSigla({ id: m.id, nome: m.nome, codigo: m.codigo || m.nome.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() });
+  };
+  // Atributos que o modelo usa com o código ({Atributo:cod}): atalho para editar os códigos
+  const tokensComCodigo = new Set(((`${fam.templateSku} ${fam.templateNomeComercial}`).match(/\{([^}]+)\}|\[([^\]]+)\]/g) || [])
+    .map(t => t.slice(1, -1)).filter(t => SUFIXO_CODIGO.test(t)).map(t => normalizarToken(baseDoToken(t))));
+  const atributosComCodigo = atributos.filter(a => [a.id, a.nome, a.codigo].some(x => x && tokensComCodigo.has(normalizarToken(x))));
 
   const avaliacoes = useMemo(() => new Map(linhas.map(l => [l.idItem, avaliarVariacao(l, fam, atributos)])),
     [linhas, fam.templateSku, fam.templateNomeComercial, fam.siglaSku, fam.separadorSku, fam.papelMarca, fam.marca, fam.nome, atributos]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -173,8 +195,17 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
     const mudou = String(valor ?? '') !== String(l.original[chave] ?? '');
     const estilo = { width: '100%', background: mudou ? token.colorWarningBg : undefined };
     if (a === 'MARCA') {
-      return <Select size="small" showSearch allowClear style={estilo} value={(valor as string) || undefined} placeholder={fam.marca || 'marca'}
-        options={marcas.map(m => ({ value: m, label: m }))} onChange={v => definir([l.idItem], chave, v)} />;
+      const efetiva = marcaEfetiva(fam.papelMarca, fam.marca, valor);
+      const sigla = efetiva ? siglaDaMarca(fam, efetiva) : '';
+      return (
+        <Flex gap={4} align="center">
+          <Select size="small" showSearch allowClear style={estilo} value={(valor as string) || undefined} placeholder={fam.marca || 'marca'}
+            options={marcas.map(m => ({ value: m, label: m }))} onChange={v => definir([l.idItem], chave, v)} />
+          {usaSigla && efetiva && (sigla
+            ? <Tooltip title="Sigla da marca no SKU (clique para mudar)"><Tag style={{ margin: 0, cursor: 'pointer', fontFamily: 'monospace' }} onClick={() => abrirSigla(efetiva)}>{sigla}</Tag></Tooltip>
+            : <Tooltip title={`${efetiva} não tem sigla: crie aqui`}><Button size="small" danger type="dashed" onClick={() => abrirSigla(efetiva)}>+ sigla</Button></Tooltip>)}
+        </Flex>
+      );
     }
     const opcoes = opcoesDoAtributo(a);
     const padrao = a.valorPadraoFamilia ? `padrão: ${a.valorPadraoFamilia}` : a.nome;
@@ -222,7 +253,7 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
     },
     ...(usaMarca ? [{
       title: <Tooltip title={fam.papelMarca === 'grade' ? 'A marca diferencia as variações' : 'Marca do item'}><span>Marca <Tag color="gold" style={{ fontSize: 9, margin: 0 }}>{fam.papelMarca}</Tag></span></Tooltip>,
-      key: 'marca', width: 150,
+      key: 'marca', width: usaSigla ? 210 : 150,
       render: (_: unknown, l: Linha) => editor('MARCA', l),
     }] : []),
     ...colunasAtributos.map(a => ({
@@ -386,6 +417,9 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
           <Flex gap={4} wrap align="center" style={{ marginTop: 8 }}>
             <Text type="secondary" style={{ fontSize: 11 }}>Clique para pôr no modelo {focoModelo === 'sku' ? 'do SKU' : 'do nome'}:</Text>
             {['{FAMILIA}', '{SIGLA}', '{S}', '{MARCA}'].map(t => <Tag key={t} color="blue" style={{ cursor: 'pointer', margin: 0 }} onClick={() => inserirToken(t)}>{t}</Tag>)}
+            <Tooltip title="Sigla da marca (ex.: BRASFORT = BRF), em vez do nome: ideal para o SKU. Marca sem sigla: crie na coluna Marca.">
+              <Tag color="blue" style={{ cursor: 'pointer', margin: 0, borderStyle: 'dashed' }} onClick={() => inserirToken('{MARCA:cod}')}>{'{MARCA:cod}'}</Tag>
+            </Tooltip>
             {atributos.map(a => (
               <React.Fragment key={a.id}>
                 <Tag color={corPapel[a.classificacao]} style={{ cursor: 'pointer', margin: 0 }} onClick={() => inserirToken(`{${a.nome}}`)}>{`{${a.nome}}`}</Tag>
@@ -397,6 +431,15 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
               </React.Fragment>
             ))}
           </Flex>
+          <Flex gap={4} wrap align="center" style={{ marginTop: 8 }}>
+            <Text type="secondary" style={{ fontSize: 11 }}>Códigos no SKU:</Text>
+            {atributos.filter(a => a.tipoDado === 'lista').map(a => (
+              <Tooltip key={a.id} title={`Ver e mudar os códigos das opções de ${a.nome} (ex.: 3/4" = 25)`}>
+                <Button size="small" type={atributosComCodigo.some(x => x.id === a.id) ? 'primary' : 'default'} ghost={atributosComCodigo.some(x => x.id === a.id)}
+                  icon={<EditOutlined />} onClick={() => setCodigosDe({ id: a.id, nome: a.nome })}>{a.nome}</Button>
+              </Tooltip>
+            ))}
+          </Flex>
           {exemplo && (
             <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 6, background: token.colorFillQuaternary }}>
               <Text type="secondary" style={{ fontSize: 11 }}>Exemplo ({exemplo.skuAtual}): </Text>
@@ -404,6 +447,15 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
             </div>
           )}
         </Card>
+
+        {marcasSemSigla.length > 0 && (
+          <Alert type="warning" showIcon title="O SKU usa a sigla da marca ({MARCA:cod}), mas estas marcas não têm sigla"
+            description={(
+              <Flex gap={6} wrap>
+                {marcasSemSigla.map(m => <Button key={m} size="small" icon={<PlusOutlined />} onClick={() => abrirSigla(m)}>Criar sigla de {m}</Button>)}
+              </Flex>
+            )} />
+        )}
 
         {gruposRepetidos.length > 0 && (
           <Alert type="error" showIcon title={`${gruposRepetidos.length} SKU(s) repetido(s) na família`}
@@ -524,6 +576,32 @@ export const EditorNomenclaturaModal: React.FC<Props> = ({
           </Flex>
         )}
       </Modal>
+      <Modal open={!!novaSigla} title={`Sigla da marca ${novaSigla?.nome || ''}`} okText="Gravar sigla" cancelText="Cancelar" destroyOnHidden
+        confirmLoading={salvandoSigla} onCancel={() => setNovaSigla(null)}
+        onOk={async () => {
+          if (!novaSigla?.codigo.trim()) { message.warning('Informe a sigla.'); return; }
+          setSalvandoSigla(true);
+          try {
+            const r = await definirSiglaMarca(novaSigla.id, novaSigla.codigo.trim());
+            setMarcasCadastro(ms => ms.map(m => (m.id === novaSigla.id ? { ...m, codigo: r.codigo } : m)));
+            message.success(`Sigla ${r.codigo} gravada na marca ${novaSigla.nome} (vale para todas as famílias).`);
+            setNovaSigla(null);
+          } catch (e) {
+            message.error(e instanceof Error ? e.message : 'Erro ao salvar a sigla.');
+          } finally {
+            setSalvandoSigla(false);
+          }
+        }}>
+        {novaSigla && (
+          <Flex vertical gap={6}>
+            <Input autoFocus value={novaSigla.codigo} maxLength={10} placeholder="ex.: BRF" style={{ fontFamily: 'monospace' }}
+              onChange={e => setNovaSigla(s => (s ? { ...s, codigo: e.target.value.toUpperCase().replace(/[^A-Z0-9._-]/g, '') } : s))} />
+            <Text type="secondary" style={{ fontSize: 12 }}>Até 10 letras ou números. Fica no cadastro da marca e entra no SKU onde o modelo tiver {'{MARCA:cod}'}.</Text>
+          </Flex>
+        )}
+      </Modal>
+      <CodigosAtributoModal atributo={codigosDe} onFechar={() => setCodigosDe(null)}
+        onSalvo={opcoes => { if (codigosDe) setOpcoesExtras(x => ({ ...x, [codigosDe.id]: opcoes })); }} />
       <JuntarItensModal
         ids={paraJuntar}
         titulo={`Juntar variações iguais · ${familia?.nome || ''}`}

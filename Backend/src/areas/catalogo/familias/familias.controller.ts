@@ -8,7 +8,9 @@ import { trocarPrincipalDaFamilia } from './fotosFamilia.controller';
 import { carregarOpcoes, converterValorAtributo, gravarValorAtributo, OpcaoAtributo } from '../atributos/valoresAtributo';
 import { baseDoToken, tokenUsaCodigo } from '../atributos/atributosRegras';
 import { AtributoEfetivo, avaliarSaudeFamilia, mesclarAtributos, statusAposSaude } from './saudeFamilia';
-import { CHAVE_MARCA, marcaEfetiva, marcaReal, MarcaCadastro, papelMarca, pendenciaMarca, resolverMarcaInformada } from './marcaFamilia';
+import {
+  CHAVE_MARCA, marcaEfetiva, marcaReal, MarcaCadastro, papelMarca, pendenciaMarca, pendenciaSiglaMarca, resolverMarcaInformada, siglaDaMarca,
+} from './marcaFamilia';
 import { atributosEfetivosDaCategoria, carregarArvore, carregarAtributosDaCategoria, carregarVinculosCategorias } from '../categorias/herancaCategorias';
 
 // Atributos efetivos da família (categoria + próprios) para avaliar a saúde
@@ -91,6 +93,8 @@ const montarTextoTemplate = (
     marca: valores[CHAVE_MARCA] ?? ''
   };
   if (Object.prototype.hasOwnProperty.call(reservados, tokenNormalizado)) {
+    // {MARCA:cod}: a sigla da marca (cadastro de marcas); sem sigla fica pendente
+    if (tokenNormalizado === 'marca' && usaCodigo) return siglaDaMarca(familia.marcas || [], reservados.marca) || `[${token}]`;
     return String(reservados[tokenNormalizado] ?? '');
   }
 
@@ -158,9 +162,10 @@ const carregarContextoFormalizacao = async (connection: DbConnection, familiaId:
 
   const atributos = Array.from(atributosPorId.values());
   const opcoes = await carregarOpcoes(connection as any, tenantId, atributos.map(a => a.id));
-  const [marcaRows] = await connection.execute(`SELECT id, nome FROM comercial_marcas WHERE tenant_id = ?`, [tenantId]);
-  const marcas: MarcaCadastro[] = (marcaRows as any[]).map(m => ({ id: Number(m.id), nome: String(m.nome) }));
+  const [marcaRows] = await connection.execute(`SELECT id, nome, codigo FROM comercial_marcas WHERE tenant_id = ?`, [tenantId]);
+  const marcas: MarcaCadastro[] = (marcaRows as any[]).map(m => ({ id: Number(m.id), nome: String(m.nome), codigo: m.codigo || null }));
   familia.papelMarca = papelMarca(familia.comportamentoMarca);
+  familia.marcas = marcas; // para {MARCA:cod} (sigla) ao montar o SKU
   return { familia, atributos, opcoes, marcas };
 };
 
@@ -790,6 +795,8 @@ export const getDiagnosticoFormalizacao = async (req: Request, res: Response) =>
       if (pendMarca) atributosPendentes.push(pendMarca);
       // Para montar código/nome vale a marca efetiva pelo papel; a devolvida para edição é a do item
       const valoresCalculo = { ...valores, [CHAVE_MARCA]: marcaEfetiva(familia.papelMarca, familia.nomeMarca, item.marca) };
+      const pendSigla = pendMarca ? null : pendenciaSiglaMarca([familia.templateSku, familia.templateNomeComercial], valoresCalculo[CHAVE_MARCA], contexto.marcas);
+      if (pendSigla) atributosPendentes.push(pendSigla);
       const skuCalculado = atributosPendentes.length === 0
         ? montarTextoTemplate(contexto.familia.templateSku, contexto.familia, atributos, valoresCalculo, item.variacao, contexto.opcoes)
         : null;
@@ -936,6 +943,8 @@ export const formalizarItensFamilia = async (req: Request, res: Response) => {
       const pendMarca = pendenciaMarca(familia.papelMarca, familia.nomeMarca, nomeMarcaItem, usaMarca);
       if (pendMarca) pendentes.push(pendMarca);
       valores[CHAVE_MARCA] = marcaEfetiva(familia.papelMarca, familia.nomeMarca, nomeMarcaItem);
+      const pendSigla = pendMarca ? null : pendenciaSiglaMarca([familia.templateSku, familia.templateNomeComercial], valores[CHAVE_MARCA], contexto.marcas);
+      if (pendSigla) pendentes.push(pendSigla);
       if (pendentes.length > 0) {
         if (!parcial) throw new Error(`O item ${idItem} possui atributos pendentes: ${pendentes.map(p => `${p.nome} (${p.motivo})`).join(', ')}.`);
         // Pendente: guarda os atributos preenchidos e válidos; nome, SKU e marca ficam como estão

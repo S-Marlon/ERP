@@ -26,7 +26,17 @@ export interface FamiliaNomenclatura {
   papelMarca?: PapelMarca;
   /** Marca da família ('' = sem marca) */
   marca?: string;
+  /** Marcas com a sigla (para {MARCA:cod}) */
+  marcas?: Array<{ nome: string; codigo?: string | null }>;
 }
+
+/** O modelo usa a sigla da marca ({MARCA:cod})? Igual ao servidor. */
+export const usaSiglaDaMarca = (...templates: Array<string | undefined>) =>
+  templates.some(t => /[{[]\s*marca\s*:\s*(cod|codigo|código)\s*[}\]]/i.test(String(t || '')));
+
+/** Sigla cadastrada da marca ('' quando não tem). */
+export const siglaDaMarca = (familia: Pick<FamiliaNomenclatura, 'marcas'>, nome: unknown) =>
+  String((familia.marcas || []).find(m => normalizarToken(m.nome) === normalizarToken(nome))?.codigo || '').trim();
 
 export interface VariacaoEditavel {
   idItem: string;
@@ -85,6 +95,8 @@ export const montarTexto = (
     separador: familia.separadorSku ?? '-', variacao, marca: marcaEfetiva(familia.papelMarca, familia.marca, valores[CHAVE_MARCA]),
   };
   const chave = normalizarToken(baseDoToken(token));
+  // {MARCA:cod}: a sigla da marca; sem sigla fica pendente
+  if (chave === 'marca' && usaCodigo) return siglaDaMarca(familia, reservados.marca) || `[${token}]`;
   if (Object.prototype.hasOwnProperty.call(reservados, chave)) return reservados[chave] || (chave === 'marca' ? `[${token}]` : '');
   const atributo = atributoDoToken(atributos, baseDoToken(token));
   if (!atributo) return `[${token}]`;
@@ -145,6 +157,10 @@ export const avaliarVariacao = (v: VariacaoEditavel, familia: FamiliaNomenclatur
   const usaMarca = [...tokensDoTemplate(familia.templateSku), ...tokensDoTemplate(familia.templateNomeComercial)].some(t => normalizarToken(t) === 'marca');
   if (familia.papelMarca === 'grade' && !marcaReal(v.valores[CHAVE_MARCA])) pendencias.push('Marca: a marca gera variação nesta família');
   else if (usaMarca && !marcaEfetiva(familia.papelMarca, familia.marca, v.valores[CHAVE_MARCA])) pendencias.push('Marca: usada no nome/SKU');
+  else if (usaSiglaDaMarca(familia.templateSku, familia.templateNomeComercial)) {
+    const marca = marcaEfetiva(familia.papelMarca, familia.marca, v.valores[CHAVE_MARCA]);
+    if (marca && !siglaDaMarca(familia, marca)) pendencias.push(`Marca: ${marca} sem sigla (crie a sigla)`);
+  }
 
   const nomeNovo = montarTexto(familia.templateNomeComercial, familia, atributos, v.valores, v.variacao);
   const skuNovo = montarTexto(familia.templateSku, familia, atributos, v.valores, v.variacao);

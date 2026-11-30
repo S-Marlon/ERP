@@ -67,7 +67,7 @@ import {
   createMarca
 } from './marcas/comercialMarcas.controller';
 import { aplicarSugestoesDeMarca, sugestoesDeMarca } from './marcas/marcaNoNome.controller';
-import { atualizarMarca, produtosDaMarca, trocarMarcaDoItem } from './marcas/marcasProdutos.controller';
+import { atualizarMarca, definirSiglaMarca, produtosDaMarca, trocarMarcaDoItem } from './marcas/marcasProdutos.controller';
 import { getAtributosPorProduto } from './atributos/atributos.controller';
 import { getConfigVendas, salvarConfigVendas, atualizarCustoGerencial, listarUnidadesItens, criarUnidadeItem } from './precos/configVendas.controller';
 import { listarPendenciasPim } from './produtos/pendencias.controller';
@@ -282,6 +282,7 @@ router.post('/marcas/sugestoes/aplicar', aplicarSugestoesDeMarca);
 router.put('/marcas/itens/:idItem', trocarMarcaDoItem);
 router.get('/marcas/:id/produtos', produtosDaMarca);
 router.put('/marcas/:id', atualizarMarca);
+router.put('/marcas/:id/sigla', definirSiglaMarca);
 router.get('/marcas', getMarcas);
 router.post('/marcas', createMarca);
 router.get('/cadastros/marcas', getMarcas);

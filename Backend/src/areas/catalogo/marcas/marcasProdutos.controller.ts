@@ -68,6 +68,26 @@ export const atualizarMarca = async (req: Request, res: Response) => {
   }
 };
 
+/** PUT /api/catalogo/marcas/:id/sigla { codigo } — só a sigla da marca (usada por {MARCA:cod} no SKU das famílias). */
+export const definirSiglaMarca = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  const codigo = String(req.body?.codigo || '').trim().toUpperCase();
+  if (!codigo) return res.status(400).json({ error: 'Informe a sigla.' });
+  if (!/^[A-Z0-9._-]{1,10}$/.test(codigo)) return res.status(400).json({ error: 'A sigla tem até 10 letras ou números (sem espaço).' });
+  try {
+    const [[outra]]: any = await pool.execute(
+      `SELECT nome FROM comercial_marcas WHERE tenant_id = ? AND codigo = ? AND id <> ? LIMIT 1`, [tenant, codigo, Number(req.params.id)]);
+    if (outra) return res.status(400).json({ error: `A sigla ${codigo} já é da marca ${outra.nome}.` });
+    const [r]: any = await pool.execute(
+      `UPDATE comercial_marcas SET codigo = ?, alterado_em = NOW() WHERE id = ? AND tenant_id = ?`, [codigo, Number(req.params.id), tenant]);
+    if (!r.affectedRows) return res.status(404).json({ error: 'Marca não encontrada.' });
+    return res.json({ success: true, codigo });
+  } catch (error: any) {
+    if (error?.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: `A sigla ${codigo} já está em uso.` });
+    return res.status(500).json({ error: 'Erro ao salvar a sigla da marca.', details: error?.message });
+  }
+};
+
 /** PUT /api/catalogo/marcas/itens/:idItem { idMarca | null } — corrige a marca de um item. */
 export const trocarMarcaDoItem = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);

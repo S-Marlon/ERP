@@ -350,6 +350,16 @@ export const formalizarItensDaFamilia = async (
   return handleResponse<any>(response, 'Erro ao formalizar os itens da família.');
 };
 
+/** Sigla da marca (usada por {MARCA:cod} no SKU). */
+export const definirSiglaMarca = async (idMarca: number, codigo: string, tenantId = 1) => {
+  const response = await fetch(`${API_BASE_URL}/marcas/${idMarca}/sigla?tenant_id=${tenantId}`, {
+    method: 'PUT',
+    headers: DEFAULT_HEADERS,
+    body: JSON.stringify({ codigo }),
+  });
+  return handleResponse<{ success: boolean; codigo: string }>(response, 'Erro ao salvar a sigla da marca.');
+};
+
 /** Acrescenta uma opção à lista do atributo (ex.: bitola que faltava). Devolve as opções ativas. */
 export const adicionarOpcaoAtributo = async (idAtributo: string | number, valor: string, codigo?: string, tenantId = 1) => {
   const response = await fetch(`${API_BASE_URL}/atributos-globais/${idAtributo}/opcoes?tenant_id=${tenantId}`, {

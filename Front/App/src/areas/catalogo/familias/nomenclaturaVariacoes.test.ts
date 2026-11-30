@@ -101,6 +101,16 @@ export const runNomenclaturaTests = (): void => {
     assert(r[1].valores['30'] === '3/4"', 'Sem edição: vale o servidor.');
     console.log('recarregar mantém as edições: ok');
   }
+  {
+    // {MARCA:cod}: sigla da marca; marca sem sigla fica pendente
+    const fam: FamiliaNomenclatura = { nome: 'VALV', siglaSku: 'VRV', separadorSku: '-', templateSku: '{SIGLA}{S}{MARCA:cod}', templateNomeComercial: '{FAMILIA} - {MARCA}',
+      papelMarca: 'ficha', marca: '', marcas: [{ nome: 'BRASFORT', codigo: 'BRF' }, { nome: 'DOCOL', codigo: null }] };
+    const comSigla = avaliarVariacao({ idItem: '1', skuAtual: '', nomeAtual: '', valores: { [CHAVE_MARCA]: 'Brasfort' } }, fam, []);
+    assert(comSigla.pronta && comSigla.skuNovo === 'VRV-BRF' && comSigla.nomeNovo === 'VALV - Brasfort', 'SKU com a sigla da marca.');
+    const semSigla = avaliarVariacao({ idItem: '2', skuAtual: '', nomeAtual: '', valores: { [CHAVE_MARCA]: 'DOCOL' } }, fam, []);
+    assert(!semSigla.pronta && semSigla.skuNovo === 'VRV-[MARCA:cod]' && semSigla.pendencias.some(p => p.includes('sem sigla')), 'Marca sem sigla fica pendente.');
+    console.log('sigla da marca: ok');
+  }
 };
 
 runNomenclaturaTests();

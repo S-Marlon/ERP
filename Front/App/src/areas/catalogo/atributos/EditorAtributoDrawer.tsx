@@ -33,7 +33,7 @@ const RotuloTrava: React.FC<{ rotulo: string; trava?: Trava }> = ({ rotulo, trav
 );
 
 /** Pergunta antes de gravar quando o servidor avisa que nome/SKU de itens vão mudar. */
-const comConfirmacao = async <T,>(executar: (confirmar: boolean) => Promise<T>): Promise<T | null> => {
+export const comConfirmacao = async <T,>(executar: (confirmar: boolean) => Promise<T>): Promise<T | null> => {
   try {
     return await executar(false);
   } catch (e) {

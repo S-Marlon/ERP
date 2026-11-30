@@ -55,7 +55,23 @@ export const pendenciaMarca = (
 export interface MarcaCadastro {
   id: number;
   nome: string;
+  /** Sigla da marca (comercial_marcas.codigo), usada por {MARCA:cod} no SKU */
+  codigo?: string | null;
 }
+
+/** O modelo usa a sigla da marca ({MARCA:cod})? */
+export const usaSiglaDaMarca = (...templates: Array<string | null | undefined>) =>
+  templates.some(t => /[{[]\s*marca\s*:\s*(cod|codigo|código)\s*[}\]]/i.test(String(t || '')));
+
+/** Sigla cadastrada da marca pelo nome ('' quando não tem). */
+export const siglaDaMarca = (marcas: MarcaCadastro[], nome: unknown) =>
+  String(marcas.find(m => normalizarToken(m.nome) === normalizarToken(nome))?.codigo || '').trim();
+
+/** {MARCA:cod} com marca sem sigla: pendência (cadastre a sigla da marca). */
+export const pendenciaSiglaMarca = (templates: Array<string | null | undefined>, marca: string, marcas: MarcaCadastro[]): PendenciaMarca | null => {
+  if (!usaSiglaDaMarca(...templates) || !marcaReal(marca) || siglaDaMarca(marcas, marca)) return null;
+  return { atributoId: CHAVE_MARCA, nome: 'Marca', codigo: 'MARCA', motivo: `A marca ${marca} não tem sigla (usada no SKU)` };
+};
 
 /** Marca informada na tela (id ou nome) -> cadastro. Vazio = sem alteração; não encontrada = erro. */
 export const resolverMarcaInformada = (
