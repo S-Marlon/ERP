@@ -497,7 +497,8 @@ export const ordenarImagens = async (req: Request, res: Response) => {
 
 /**
  * GET /catalogo/anexos/imagens?ids=1,2,3 — imagens de vários itens, na ordem em que vão para os canais
- * (ex.: as variações de um anúncio do ML).
+ * (ex.: as variações de um anúncio do ML). Com `familias=1`, as fotos da família de cada item vêm depois das dele
+ * (marcadas `da_familia`), para o visualizador mostrar tudo o que há do produto.
  */
 export const listarImagensDosItens = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
@@ -510,11 +511,33 @@ export const listarImagensDosItens = async (req: Request, res: Response) => {
        ORDER BY id_item, (tipo_anexo = 'IMAGEM_PRINCIPAL') DESC, ordem, id_anexo`,
       [tenant, ...ids]
     );
+    // Fotos da família de cada item (só quando pedidas)
+    const fotosFamilia = new Map<number, any[]>();
+    if (String(req.query.familias || '') === '1') {
+      const [fam]: any = await pool.execute(
+        `SELECT p.id_item, ff.nome_arquivo, ff.url_foto, ff.ordem
+           FROM comercial_produtos_dados p
+           JOIN comercial_familias_fotos ff ON ff.tenant_id = p.tenant_id AND ff.id_familia = p.familia_id
+          WHERE p.tenant_id = ? AND p.id_item IN (${ids.map(() => '?').join(',')})
+          ORDER BY p.id_item, ff.ordem, ff.id_foto`,
+        [tenant, ...ids]
+      );
+      for (const f of fam) {
+        const id = Number(f.id_item);
+        if (!fotosFamilia.has(id)) fotosFamilia.set(id, []);
+        fotosFamilia.get(id)!.push({
+          id_anexo: null, tipo_anexo: 'FOTO_FAMILIA', nome_arquivo: f.nome_arquivo, url_anexo: f.url_foto, ordem: Number(f.ordem), da_familia: true,
+        });
+      }
+    }
     const itens = ids.map(idItem => ({
       idItem,
-      imagens: linhas.filter((l: any) => Number(l.id_item) === idItem).map((l: any) => ({
-        id_anexo: Number(l.id_anexo), tipo_anexo: l.tipo_anexo, nome_arquivo: l.nome_arquivo, url_anexo: l.url_anexo, ordem: Number(l.ordem),
-      })),
+      imagens: [
+        ...linhas.filter((l: any) => Number(l.id_item) === idItem).map((l: any) => ({
+          id_anexo: Number(l.id_anexo), tipo_anexo: l.tipo_anexo, nome_arquivo: l.nome_arquivo, url_anexo: l.url_anexo, ordem: Number(l.ordem),
+        })),
+        ...(fotosFamilia.get(idItem) || []),
+      ],
     }));
     return res.json({ success: true, itens });
   } catch (error: any) {

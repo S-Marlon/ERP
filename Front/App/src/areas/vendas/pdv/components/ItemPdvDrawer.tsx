@@ -1,6 +1,7 @@
 // Detalhe do item no PDV: unidades de venda (preço, estoque e faixas de cada uma), foto e inclusão na unidade escolhida.
 import React, { useEffect, useState } from 'react';
-import { Button, Descriptions, Drawer, Empty, Image, Space, Spin, Table, Tag } from 'antd';
+import { Button, Descriptions, Drawer, Empty, Space, Spin, Table, Tag } from 'antd';
+import FotoComGaleria from '../../../../shared/components/ui/ImageGallery/FotoComGaleria';
 import { EnvironmentOutlined, PlusOutlined } from '@ant-design/icons';
 import { getPdvProductDetail } from '../services/api/products';
 import { UnidadeCarrinho } from '../utils/precoCarrinho';
@@ -34,9 +35,7 @@ export const ItemPdvDrawer: React.FC<Props> = ({ idItem, onClose, onAdicionar })
       {!carregando && produto && (
         <Space direction="vertical" style={{ width: '100%' }} size={14}>
           <div style={{ display: 'flex', gap: 14 }}>
-            {produto.pictureUrl
-              ? <Image src={produto.pictureUrl} width={120} height={120} style={{ objectFit: 'contain', borderRadius: 8, border: '1px solid #e2e8f0' }} />
-              : <div style={{ width: 120, height: 120, borderRadius: 8, background: '#f1f5f9', display: 'grid', placeItems: 'center', color: '#94a3b8' }}>sem foto</div>}
+            <FotoComGaleria src={produto.pictureUrl} idsItens={[produto.id]} size={120} radius={8} fit="contain" alt={produto.name} />
             <Descriptions size="small" column={1} style={{ flex: 1 }}>
               <Descriptions.Item label="SKU">{produto.sku}</Descriptions.Item>
               {produto.barcode && <Descriptions.Item label="GTIN">{produto.barcode}</Descriptions.Item>}

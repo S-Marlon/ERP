@@ -3,7 +3,7 @@ import React, { useRef } from 'react';
 import { Button, Card, Empty, Flex, Pagination, Segmented, Select, Space, Spin, Table, Tag, Tooltip, Typography, theme } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { AppstoreOutlined, EnvironmentOutlined, InfoCircleOutlined, PlusOutlined, ReloadOutlined, UnorderedListOutlined } from '@ant-design/icons';
-import ImageDisplay from '../../../../shared/components/ui/ImageGallery/ImageDysplay';
+import FotoComGaleria from '../../../../shared/components/ui/ImageGallery/FotoComGaleria';
 import { Product } from '../types/product.types';
 import { descontoDaForma, useTaxasVenda } from '../../taxas/taxasVenda';
 import { SwapOutlined } from '@ant-design/icons';
@@ -127,7 +127,7 @@ export const ListaProdutosPdv: React.FC<Props> = ({
   );
 
   const colunas: ColumnsType<Product> = [
-    ...(compacto ? [] : [{ key: 'foto', width: 52, render: (_: unknown, p: Product) => <ImageDisplay src={p.pictureUrl} size="38px" rounded="6px" /> }]),
+    ...(compacto ? [] : [{ key: 'foto', width: 52, render: (_: unknown, p: Product) => <FotoComGaleria src={p.pictureUrl} idsItens={[p.id]} size={38} alt={p.name} /> }]),
     { title: 'Item', key: 'nome', render: (_, p) => nome(p) },
     {
       title: compacto ? 'Preço · estoque' : 'Preço', key: 'preco', align: 'right', width: 150,
@@ -173,7 +173,7 @@ export const ListaProdutosPdv: React.FC<Props> = ({
                   {produtos.map(p => (
                     <Card key={p.id} size="small" hoverable onDoubleClick={() => onIncluir(p)} styles={{ body: { padding: 8, height: '100%' } }}>
                       <Flex vertical gap={6} style={{ height: '100%' }}>
-                        <Flex justify="center"><ImageDisplay src={p.pictureUrl} size="64px" rounded="6px" /></Flex>
+                        <Flex justify="center"><FotoComGaleria src={p.pictureUrl} idsItens={[p.id]} size={64} alt={p.name} /></Flex>
                         <Typography.Paragraph strong ellipsis={{ rows: 2, tooltip: p.name }} style={{ margin: 0, fontSize: 13 }}>{destacar(p.name, busca)}</Typography.Paragraph>
                         <Typography.Text type="secondary" style={{ fontSize: 11 }} ellipsis>{p.sku}</Typography.Text>
                         <Flex justify="space-between" align="flex-end" style={{ marginTop: 'auto' }}>

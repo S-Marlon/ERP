@@ -3,12 +3,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Avatar, Badge, Button, Card, Col, Drawer, Dropdown, Flex, Image, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message, theme,
+  Badge, Button, Card, Col, Drawer, Dropdown, Flex, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message, theme,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import FotoComGaleria from '../../../shared/components/ui/ImageGallery/FotoComGaleria';
 import {
   AppstoreOutlined, ClearOutlined, ClusterOutlined, DeleteOutlined, DollarOutlined, DownOutlined, EditOutlined, FolderAddOutlined, MoreOutlined,
-  PictureOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SearchOutlined, UnorderedListOutlined,
+  PlusOutlined, PrinterOutlined, ReloadOutlined, SearchOutlined, UnorderedListOutlined,
 } from '@ant-design/icons';
 import { SkuSubTable } from './SkuSubTable';
 import type { ItemParentType } from './CatalogSku.types';
@@ -216,15 +217,14 @@ export default function CatalogSku() {
   const colunas: ColumnsType<Linha> = [
     {
       title: '', key: 'foto', width: 56,
-      // clique na foto: abre grande (com zoom e giro)
+      // clique na foto: abre todas as fotos da linha (das variações e da família), com setas, zoom e giro
       render: (_, l) => {
         // família: a primeira variação com foto própria; sem nenhuma, a foto da família
         const comFoto = l.skus.find(s => s.imagem_url && !s.imagem_da_familia) || l.skus.find(s => s.imagem_url);
-        return comFoto?.imagem_url ? (
-        <Image src={comFoto.imagem_url} width={40} height={40} alt={l.nome_item} title={comFoto.imagem_da_familia ? 'Foto da família' : undefined}
-          style={{ objectFit: 'cover', borderRadius: token.borderRadiusSM, cursor: 'zoom-in', background: token.colorFillTertiary }}
-          preview />
-      ) : <Avatar shape="square" size={40} icon={<PictureOutlined style={{ color: '#bfbfbf' }} />} style={{ background: token.colorFillTertiary }} />;
+        return (
+          <FotoComGaleria src={comFoto?.imagem_url} idsItens={l.skus.map(s => s.id_item)} size={40} radius={token.borderRadiusSM}
+            alt={l.nome_item} title={comFoto?.imagem_da_familia ? 'Foto da família · clique para ver as fotos' : undefined} />
+        );
       },
     },
     {
