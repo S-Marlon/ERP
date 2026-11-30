@@ -1,6 +1,8 @@
 // Pedidos do Mercado Livre: cada pedido pago vira uma venda no ERP (origem MERCADO_LIVRE, sem caixa: o dinheiro
 // entra pelo ML) com a baixa de estoque igual à do PDV (kit sai por componente). Cancelamento no ML só avisa:
 // o operador cancela a venda no ERP (devolve o estoque) quando a mercadoria não saiu ou voltou.
+// Consignação: item com mercadoria de parceiro sai pela mesma regra do PDV; a base da comissão é o que o ML paga
+// (o valor menos a tarifa e o frete do vendedor, rateados pelas linhas).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularItensDoPedido } from '../../../areas/vendas/pdv/vendas.controller';
@@ -8,6 +10,8 @@ import { ErroVenda, fecharVenda } from '../../../areas/vendas/pdv/vendaPdv';
 import { carregarDadosComponentes } from '../../../areas/catalogo/kits/kitsBanco';
 import { nomeComTrocas, saidaDosComponentes } from '../../../areas/catalogo/kits/kits';
 import { gravarEscolhasKit } from '../../../areas/catalogo/kits/kitsVenda';
+import { carregarConsignacaoDaVenda, custoDaLinhaComParceiro, gravarParteVenda, planejarSaidas } from '../../../areas/vendas/consignacao/consignacaoVendaBanco';
+import { moverParteParceiro } from '../../../areas/estoque/consignacao/consignacaoBanco';
 import { lista, responderErro, tenantDe } from './anuncios.controller';
 import {
   acaoDoStatus, exigeNota, LigacaoAnuncio, ligarItensDoPedido, liquidoDoPedido, lerPedidoMl, PedidoMl, percentualComissao, tipoDocumento,
@@ -30,7 +34,7 @@ const dataHora = (iso: string | null) => {
 };
 
 /** Grava a venda do pedido (cabeçalho, itens, saída de estoque e o pagamento "Mercado Livre"). */
-const criarVenda = async (conn: Conn, tenant: number, p: PedidoMl, linhasPedido: ReturnType<typeof ligarItensDoPedido>['linhas']) => {
+export const criarVenda = async (conn: Conn, tenant: number, p: PedidoMl, linhasPedido: ReturnType<typeof ligarItensDoPedido>['linhas']) => {
   const { itensBanco, linhas } = await calcularItensDoPedido(conn as any, tenant,
     linhasPedido.map(l => ({ idItem: l.idItem, quantidade: l.quantidade, idUnidade: l.idUnidade, precoUnitario: l.precoUnitario })));
   // o preço do ML é o preço deste canal: não conta como desconto nem acréscimo sobre a tabela da loja
@@ -61,8 +65,13 @@ const criarVenda = async (conn: Conn, tenant: number, p: PedidoMl, linhasPedido:
   const custoDaLinha = (l: (typeof venda.linhas)[number]) => (l.kit
     ? l.kit.componentes.reduce((a, c) => a + Math.round(custoItem(c.idItem) * c.quantidade * 10000) / 10000, 0)
     : custoItem(l.idItem));
-  const totalCusto = venda.linhas.reduce((a, l) => a + custoDaLinha(l) * l.quantidadeBase, 0);
   const custosCanal = Math.round((p.comissao + p.freteVendedor) * 100) / 100;
+  // Consignação: de quem sai cada saída; a parte do parceiro tem como base o que o ML paga (sem a tarifa e o frete)
+  const consig = await carregarConsignacaoDaVenda(conn, tenant, idsEstoque);
+  const planoSaidas = planejarSaidas(consig, venda.linhas.map(l => ({ totalItem: l.totalItem, kit: !!l.kit, saidas: saidasDaLinha(l) })),
+    0, custosCanal, custoItem);
+  const custoTotalLinha = (i: number) => custoDaLinhaComParceiro(planoSaidas[i], custoItem) ?? custoDaLinha(venda.linhas[i]) * venda.linhas[i].quantidadeBase;
+  const totalCusto = venda.linhas.reduce((a, _l, i) => a + custoTotalLinha(i), 0);
   const quando = dataHora(p.data);
 
   const [cab] = await conn.execute(
@@ -74,9 +83,10 @@ const criarVenda = async (conn: Conn, tenant: number, p: PedidoMl, linhasPedido:
   );
   const idVenda = Number((cab as any).insertId);
 
-  for (const l of venda.linhas) {
+  for (const [i, l] of venda.linhas.entries()) {
     const item = itensBanco.get(l.idItem);
-    const custo = custoDaLinha(l);
+    const custoLinha = custoTotalLinha(i);
+    const custo = l.quantidadeBase > 0 ? custoLinha / l.quantidadeBase : 0;
     const [ins] = await conn.execute(
       `INSERT INTO vendas_pedidos_itens
          (tenant_id, id_venda, id_item, sku_snapshot, nome_snapshot, id_unidade, unidade_sigla, fator_conversao,
@@ -84,26 +94,37 @@ const criarVenda = async (conn: Conn, tenant: number, p: PedidoMl, linhasPedido:
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [tenant, idVenda, l.idItem, item.sku_customizado || item.sku_core, nomeComTrocas(item.nome_comercial || item.nome_item, l.kit),
         l.idUnidade, l.sigla, Number(l.fator).toFixed(6), f4(l.quantidade), f4(l.quantidadeBase),
-        f4(l.precoTabela), f4(l.precoUnitarioFinal), f4(l.descontoValor), f4(l.totalItem), f4(custo), f4(custo * l.quantidadeBase)]
+        f4(l.precoTabela), f4(l.precoUnitarioFinal), f4(l.descontoValor), f4(l.totalItem), f4(custo), f4(custoLinha)]
     );
     const idVendaItem = Number((ins as any).insertId);
     await gravarEscolhasKit(conn as any, tenant, idVenda, idVendaItem, l.kit ?? null);
-    for (const s of saidasDaLinha(l)) {
+    // um movimento por dono (nosso e/ou do parceiro); a parte do parceiro baixa e a comissão fica gravada
+    for (const s of planoSaidas[i]) {
       const doKit = s.idItem !== l.idItem;
-      const custoSaida = custoItem(s.idItem);
-      const anterior = saldos.get(s.idItem) || 0;
-      const posterior = anterior - s.quantidadeBase;
-      saldos.set(s.idItem, posterior);
-      await conn.execute(
-        `INSERT INTO estoque_movimentos
-           (tenant_id, id_item, deposito, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
-            quantidade, quantidade_documento, unidade_documento, fator_conversao, custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
-         VALUES (?, ?, 'VENDA', 'SAIDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [tenant, s.idItem, ORIGEM_ESTOQUE, idVenda, idVendaItem, `VENDA ${idVenda}`, tipoDe(s.idItem),
-          f4(s.quantidadeBase), f4(doKit ? s.quantidadeBase : l.quantidade), doKit ? componentes.get(s.idItem)?.sigla || null : l.sigla,
-          doKit ? '1.000000' : Number(l.fator).toFixed(6), f4(custoSaida), f4(custoSaida * s.quantidadeBase), f4(anterior), f4(posterior),
-          `Venda Mercado Livre ${p.id}${doKit ? ` (kit ${item.sku_customizado || item.sku_core})` : ''}`.slice(0, 255)]
-      );
+      for (const d of s.divisao) {
+        const custoSaida = d.idParceiro !== null ? consig!.custos.get(`${s.idItem}:${d.idParceiro}`) || 0 : custoItem(s.idItem);
+        const anterior = saldos.get(s.idItem) || 0;
+        const posterior = anterior - d.quantidade;
+        saldos.set(s.idItem, posterior);
+        const fracao = s.quantidadeBase > 0 ? d.quantidade / s.quantidadeBase : 1;
+        await conn.execute(
+          `INSERT INTO estoque_movimentos
+             (tenant_id, id_item, deposito, id_parceiro, tipo_movimento, origem, id_origem, id_origem_item, documento_origem, tipo_recurso,
+              quantidade, quantidade_documento, unidade_documento, fator_conversao, custo_unitario, custo_total, saldo_anterior, saldo_posterior, observacao)
+           VALUES (?, ?, 'VENDA', ?, 'SAIDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [tenant, s.idItem, d.idParceiro, ORIGEM_ESTOQUE, idVenda, idVendaItem, `VENDA ${idVenda}`, tipoDe(s.idItem),
+            f4(d.quantidade), f4(doKit ? d.quantidade : l.quantidade * fracao), doKit ? componentes.get(s.idItem)?.sigla || null : l.sigla,
+            doKit ? '1.000000' : Number(l.fator).toFixed(6), f4(custoSaida), f4(custoSaida * d.quantidade), f4(anterior), f4(posterior),
+            (`Venda Mercado Livre ${p.id}${doKit ? ` (kit ${item.sku_customizado || item.sku_core})` : ''}`
+              + (d.idParceiro !== null ? ` · de ${consig!.parceiros.get(d.idParceiro)?.nome}` : '')).slice(0, 255)]
+        );
+        if (d.idParceiro !== null) await moverParteParceiro(conn, tenant, d.idParceiro, s.idItem, -d.quantidade);
+      }
+      for (const pp of s.partesParceiro) {
+        await gravarParteVenda(conn, tenant, {
+          idParceiro: pp.idParceiro, idVenda, idVendaItem, idItem: s.idItem, tipo: 'VENDA', origem: 'VENDA_ML', parte: pp.parte, operador: OPERADOR,
+        });
+      }
     }
   }
   for (const id of idsEstoque) {

@@ -166,7 +166,7 @@ Cada etapa pode ser usada sozinha antes da próxima. Cada uma terá o seu script
 - A nota pode vir **endereçada ao CNPJ do parceiro**. A conferência precisa aceitar isso sem acusar erro de destinatário.
 - O CFOP de remessa em consignação (1917) já sugere o parceiro automaticamente.
 
-### Etapa 4: Venda com dono (feita em 2026-11-29: PDV, entrega de pedido faturado, cancelamento e devolução; ML fora; ajuste de venda com parte do parceiro bloqueado; a devolução volta primeiro para o parceiro)
+### Etapa 4: Venda com dono (feita em 2026-11-29: PDV, entrega de pedido faturado, Mercado Livre (base = o que o ML paga, desde 2026-11-30), cancelamento e devolução; ajuste de venda com parte do parceiro bloqueado; a devolução volta primeiro para o parceiro)
 - **Baixa:** ao fechar a venda, cada linha é baixada por dono, conforme a decisão 6. Se o nosso saldo acabar, o resto sai do parceiro.
 - **Registro por linha** (tabela nova), para cada parte que era do parceiro:
   - a quantidade e o valor vendido;

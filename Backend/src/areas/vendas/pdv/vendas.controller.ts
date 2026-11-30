@@ -20,8 +20,8 @@ import { carregarDadosComponentes, saidasDoKitNaVenda } from '../../catalogo/kit
 import { ErroKit, nomeComTrocas, saidaDosComponentes } from '../../catalogo/kits/kits';
 import { escolhasDasLinhas, gravarEscolhasKit, resolverKitsDoPedido } from '../../catalogo/kits/kitsVenda';
 
-import { carregarConsignacaoDaVenda, custoProprioNaSaida, dividirSaida, estornarParteDaLinha, gravarParteVenda } from '../consignacao/consignacaoVendaBanco';
-import { parteDoParceiro, precoMinimoParceiro, ratear, valorDosComponentes } from '../consignacao/consignacaoVenda';
+import { carregarConsignacaoDaVenda, custoDaLinhaComParceiro, custoProprioNaSaida, estornarParteDaLinha, gravarParteVenda, planejarSaidas } from '../consignacao/consignacaoVendaBanco';
+import { precoMinimoParceiro } from '../consignacao/consignacaoVenda';
 import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
 
 const ORIGEM_VENDA = 'VENDA_PDV';
@@ -264,38 +264,9 @@ export const registrarVenda = async (req: Request, res: Response) => {
 
     // Consignação: de quem sai cada saída (nosso ou do parceiro) e a parte do parceiro: o valor já com desconto, o frete e a
     // taxa rateados pelas linhas, a base (o que entrou de fato), a nossa comissão e o repasse. O custo da parte dele é o repasse.
-    const fretesLinha = ratear(venda.linhas.map(l => l.totalItem), frete);
-    const taxasLinha = ratear(venda.linhas.map(l => l.totalItem), taxas.totalTaxas);
-    const planoSaidas = venda.linhas.map((l, i) => {
-      const saidas = saidasDaLinha(l);
-      const valores = l.kit
-        ? valorDosComponentes(l.totalItem, saidas.map(s => ({ quantidade: s.quantidadeBase, custo: custoItem(s.idItem) })))
-        : saidas.map(() => l.totalItem);
-      const fretesS = ratear(valores, fretesLinha[i]);
-      const taxasS = ratear(valores, taxasLinha[i]);
-      return saidas.map((s, k) => {
-        const divisao = dividirSaida(consig, s.idItem, s.quantidadeBase);
-        const partesParceiro = divisao.filter(d => d.idParceiro !== null).map(d => {
-          const par = consig!.parceiros.get(d.idParceiro!)!;
-          const custoUnitario = consig!.custos.get(`${s.idItem}:${d.idParceiro}`) || 0;
-          return {
-            idParceiro: d.idParceiro!, nomeParceiro: par.nome, margemMinima: par.margemMinima, custoUnitario,
-            parte: parteDoParceiro({
-              valor: valores[k], frete: fretesS[k], taxa: taxasS[k], quantidadeSaida: s.quantidadeBase, quantidadeParceiro: d.quantidade,
-              comissaoPct: par.comissaoPct, custoUnitarioParceiro: custoUnitario,
-            }),
-          };
-        });
-        return { ...s, divisao, partesParceiro };
-      });
-    });
-    const custoTotalLinha = (i: number) => {
-      const plano = planoSaidas[i];
-      if (!plano.some(s => s.partesParceiro.length)) return custoDaLinha(venda.linhas[i]) * venda.linhas[i].quantidadeBase;
-      return plano.reduce((a, s) => a
-        + s.divisao.reduce((b, d) => b + (d.idParceiro === null ? custoItem(s.idItem) * d.quantidade : 0), 0)
-        + s.partesParceiro.reduce((b, p) => b + p.parte.repasse, 0), 0);
-    };
+    const planoSaidas = planejarSaidas(consig, venda.linhas.map(l => ({ totalItem: l.totalItem, kit: !!l.kit, saidas: saidasDaLinha(l) })),
+      frete, taxas.totalTaxas, custoItem);
+    const custoTotalLinha = (i: number) => custoDaLinhaComParceiro(planoSaidas[i], custoItem) ?? custoDaLinha(venda.linhas[i]) * venda.linhas[i].quantidadeBase;
     const totalCustoVenda = venda.linhas.reduce((a, _l, i) => a + custoTotalLinha(i), 0);
 
     // Regras de desconto e margem (servidor): acima do limite ou abaixo do custo exige autorização

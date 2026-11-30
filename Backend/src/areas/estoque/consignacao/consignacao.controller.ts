@@ -537,9 +537,9 @@ export const posicaoPorDono = async (req: Request, res: Response) => {
 export const carregarRepasses = async (tenant: number, idParceiro: number) => {
   const [vendas]: any = await pool.execute(
     `SELECT ci.id_venda, DATE_FORMAT(MIN(ci.created_at), '%Y-%m-%d %H:%i') AS data, SUM(ci.repasse) AS repasse,
-            v.total_liquido, v.total_devolvido
+            v.total_liquido, v.total_devolvido, v.total_taxas
      FROM vendas_consignacao_itens ci JOIN vendas_pedidos v ON v.id_venda = ci.id_venda
-     WHERE ci.tenant_id = ? AND ci.id_parceiro = ? GROUP BY ci.id_venda, v.total_liquido, v.total_devolvido`, [tenant, idParceiro]);
+     WHERE ci.tenant_id = ? AND ci.id_parceiro = ? GROUP BY ci.id_venda, v.total_liquido, v.total_devolvido, v.total_taxas`, [tenant, idParceiro]);
   if (!vendas.length) return repassesDasVendas([]);
   const ids = vendas.map((v: any) => Number(v.id_venda));
   const marcas = ids.map(() => '?').join(',');
@@ -553,7 +553,8 @@ export const carregarRepasses = async (tenant: number, idParceiro: number) => {
      GROUP BY t.id_venda, DATE_FORMAT(b.created_at, '%Y-%m-%d') ORDER BY dia`, [tenant, ...ids]);
   const prazoDe = new Map<number, number>(prazos.map((x: any) => [Number(x.id_venda), n(x.valor)]));
   return repassesDasVendas(vendas.map((v: any) => ({
-    idVenda: Number(v.id_venda), data: v.data, repasse: n(v.repasse), total: r2(n(v.total_liquido) - n(v.total_devolvido)),
+    // o que entra de fato: o total menos o devolvido e as taxas (no Mercado Livre, o recebível é o líquido do pedido)
+    idVenda: Number(v.id_venda), data: v.data, repasse: n(v.repasse), total: r2(n(v.total_liquido) - n(v.total_devolvido) - n(v.total_taxas)),
     prazo: prazoDe.get(Number(v.id_venda)) || 0,
     recebimentos: baixas.filter((b: any) => Number(b.id_venda) === Number(v.id_venda)).map((b: any) => ({ data: b.dia, valor: n(b.valor) })),
   })));

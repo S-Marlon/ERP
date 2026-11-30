@@ -4,7 +4,7 @@
 import { carregarArvore } from '../../catalogo/categorias/herancaCategorias';
 import { donoDaCategoria } from '../../estoque/consignacao/consignacao';
 import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
-import { consumirSaida, estornoDaParte, ParteParceiro, PartesDoItem } from './consignacaoVenda';
+import { consumirSaida, estornoDaParte, ParteParceiro, PartesDoItem, parteDoParceiro, ratear, valorDosComponentes } from './consignacaoVenda';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 const f4 = (v: number) => Number(v || 0).toFixed(4);
@@ -134,3 +134,49 @@ export const custoProprioNaSaida = async (conn: Conn, tenant: number, origens: s
     [tenant, ...origens, idOrigem, idOrigemItem, idItem]);
   return m ? n(m.custo_unitario) : null;
 };
+
+export interface PecaDoParceiro { idParceiro: number; nomeParceiro: string; margemMinima: number | null; custoUnitario: number; parte: ParteParceiro }
+
+/**
+ * Plano das saídas de uma venda (PDV, Mercado Livre): de quem sai cada saída e a parte do parceiro, com o frete e a taxa
+ * rateados pelas linhas (e, no kit, pelos componentes). Sem parceiro nos itens, tudo nosso e sem partes.
+ */
+export const planejarSaidas = <S extends { idItem: number; quantidadeBase: number }>(
+  ctx: ConsignacaoDaVenda | null, linhas: Array<{ totalItem: number; kit: boolean; saidas: S[] }>, frete: number, taxa: number,
+  custoItem: (idItem: number) => number,
+) => {
+  const fretesLinha = ratear(linhas.map(l => l.totalItem), frete);
+  const taxasLinha = ratear(linhas.map(l => l.totalItem), taxa);
+  return linhas.map((l, i) => {
+    const valores = l.kit
+      ? valorDosComponentes(l.totalItem, l.saidas.map(s => ({ quantidade: s.quantidadeBase, custo: custoItem(s.idItem) })))
+      : l.saidas.map(() => l.totalItem);
+    const fretesS = ratear(valores, fretesLinha[i]);
+    const taxasS = ratear(valores, taxasLinha[i]);
+    return l.saidas.map((s, k) => {
+      const divisao = dividirSaida(ctx, s.idItem, s.quantidadeBase);
+      const partesParceiro: PecaDoParceiro[] = divisao.filter(d => d.idParceiro !== null).map(d => {
+        const par = ctx!.parceiros.get(d.idParceiro!)!;
+        const custoUnitario = ctx!.custos.get(`${s.idItem}:${d.idParceiro}`) || 0;
+        return {
+          idParceiro: d.idParceiro!, nomeParceiro: par.nome, margemMinima: par.margemMinima, custoUnitario,
+          parte: parteDoParceiro({
+            valor: valores[k], frete: fretesS[k], taxa: taxasS[k], quantidadeSaida: s.quantidadeBase, quantidadeParceiro: d.quantidade,
+            comissaoPct: par.comissaoPct, custoUnitarioParceiro: custoUnitario,
+          }),
+        };
+      });
+      return { ...s, divisao, partesParceiro };
+    });
+  });
+};
+
+/** Custo de uma linha com parte de parceiro: o nosso pelo custo médio + o repasse dele. Sem parte de parceiro: null. */
+export const custoDaLinhaComParceiro = (
+  plano: Array<{ idItem: number; divisao: Array<{ idParceiro: number | null; quantidade: number }>; partesParceiro: PecaDoParceiro[] }>,
+  custoItem: (idItem: number) => number,
+) => (plano.some(s => s.partesParceiro.length)
+  ? plano.reduce((a, s) => a
+    + s.divisao.reduce((b, d) => b + (d.idParceiro === null ? custoItem(s.idItem) * d.quantidade : 0), 0)
+    + s.partesParceiro.reduce((b, p) => b + p.parte.repasse, 0), 0)
+  : null);

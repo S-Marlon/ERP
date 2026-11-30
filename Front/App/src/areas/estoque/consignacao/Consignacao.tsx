@@ -231,7 +231,7 @@ const EstoqueAba: React.FC<{ parceiro: Parceiro; versao: number; onMudou: () => 
       </Row>
       {!!dados?.resumo.inconsistentes && (
         <Alert type="warning" showIcon style={{ marginBottom: 8 }}
-          message="Há item em que a parte do parceiro é maior que o físico: provavelmente saiu pelo Mercado Livre (que ainda não baixa do parceiro). Conte o item (inventário ou ajuste por contagem): a contagem acerta a parte dele e o que faltar aparece na prestação de contas." />
+          message="Há item em que a parte do parceiro é maior que o físico: saiu por fora do sistema ou houve perda. Conte o item (inventário ou ajuste por contagem): a contagem acerta a parte dele e o que faltar aparece na prestação de contas." />
       )}
       <Flex gap={8} style={{ marginBottom: 8 }} wrap>
         <Input.Search allowClear placeholder="Buscar item" style={{ width: 280 }} value={busca} onChange={e => setBusca(e.target.value)} onSearch={carregar} />
@@ -678,7 +678,7 @@ const Consignacao: React.FC = () => {
         </Card>
       )}
       <Alert type="info" showIcon style={{ marginBottom: 12 }}
-        message="A venda (PDV e entrega de pedido faturado) já baixa da parte dele e separa a nossa comissão do repasse. Venda pelo Mercado Livre ainda não: não anuncie itens dele lá por enquanto." />
+        message="As vendas (PDV, pedido faturado e Mercado Livre) já baixam da parte dele e separam a nossa comissão do repasse. No Mercado Livre a base é o que o ML paga (sem a tarifa e o frete) e o repasse conta quando o ML libera o dinheiro." />
       <Tabs activeKey={aba} onChange={setAba} items={[
         { key: 'parceiros', label: 'Parceiros e acordo', children: <ParceirosAba parceiros={parceiros} onMudou={mudou} /> },
         { key: 'linhas', label: 'Dono das categorias', children: <LinhasAba parceiros={parceiros} linhas={linhas} onMudou={mudou}
