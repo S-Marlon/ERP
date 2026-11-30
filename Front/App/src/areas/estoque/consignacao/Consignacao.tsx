@@ -112,7 +112,9 @@ const ParceirosAba: React.FC<{ parceiros: Parceiro[]; onMudou: () => void }> = (
 
 // ------------------------------------------------------------------ dono das categorias
 
-const LinhasAba: React.FC<{ parceiros: Parceiro[]; linhas: LinhaCategoria[]; onMudou: () => void }> = ({ parceiros, linhas, onMudou }) => {
+const LinhasAba: React.FC<{
+  parceiros: Parceiro[]; linhas: LinhaCategoria[]; onMudou: () => void; onTransferir: (idParceiro: number, idCategoria: number) => void;
+}> = ({ parceiros, linhas, onMudou, onTransferir }) => {
   const [busca, setBusca] = useState('');
   const [salvando, setSalvando] = useState<number | null>(null);
   const ativos = parceiros.filter(p => p.ativo);
@@ -143,6 +145,13 @@ const LinhasAba: React.FC<{ parceiros: Parceiro[]; linhas: LinhaCategoria[]; onM
                 {l.herdado && <Tag color="blue" style={{ margin: 0 }}>herdado</Tag>}
               </Space>
             ),
+          },
+          {
+            title: '', width: 190, render: (_, l) => (l.idParceiro && !l.herdado ? (
+              <Tooltip title={`Passa para ${l.parceiro} o que é nosso nesta categoria (e nas de baixo), pelo nosso custo. Fica na prateleira; entra na conta com ele.`}>
+                <Button size="small" icon={<SwapOutlined />} onClick={() => onTransferir(l.idParceiro!, l.idCategoria)}>Transferir o nosso para ele</Button>
+              </Tooltip>
+            ) : null),
           },
           {
             title: <Tooltip title="Exceção da margem do parceiro nesta categoria (vazio = a margem padrão dele)">Margem</Tooltip>, width: 120,
@@ -255,7 +264,11 @@ const TIPOS: Array<{ value: TipoTroca; label: string; ajuda: string }> = [
   { value: 'COMPRA', label: 'Comprar dele (entra como nosso)', ajuda: 'Mercadoria dele que chega já como nossa: entra no nosso estoque pelo custo dele e entra na conta como "recebemos".' },
 ];
 
-const MovimentoParceiroModal: React.FC<{ abrir: boolean; parceiro: Parceiro; linhasCat: LinhaCategoria[]; onFechar: () => void; onFeito: () => void }> = ({ abrir, parceiro, linhasCat, onFechar, onFeito }) => {
+export interface InicioMovimento { tipo: TipoTroca; direcao: DirecaoTroca; idCategoria?: number | null }
+
+const MovimentoParceiroModal: React.FC<{
+  abrir: boolean; parceiro: Parceiro; linhasCat: LinhaCategoria[]; inicial?: InicioMovimento | null; onFechar: () => void; onFeito: () => void;
+}> = ({ abrir, parceiro, linhasCat, inicial, onFechar, onFeito }) => {
   const [tipo, setTipo] = useState<TipoTroca>('TROCA');
   const [direcaoTroca, setDirecaoTroca] = useState<DirecaoTroca>('PARA_PARCEIRO');
   const [categoria, setCategoria] = useState<number | null>(null);
@@ -263,22 +276,28 @@ const MovimentoParceiroModal: React.FC<{ abrir: boolean; parceiro: Parceiro; lin
   const [obs, setObs] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  useEffect(() => { if (abrir) { setLinhas([]); setObs(''); setCategoria(null); setTipo('TROCA'); setDirecaoTroca('PARA_PARCEIRO'); } }, [abrir]);
+  useEffect(() => {
+    if (!abrir) return;
+    setLinhas([]); setObs(''); setCategoria(inicial?.idCategoria ?? null); setTipo(inicial?.tipo ?? 'TROCA'); setDirecaoTroca(inicial?.direcao ?? 'PARA_PARCEIRO');
+    // aberto a partir de uma categoria: já traz os itens com saldo dela
+    if (inicial?.idCategoria) void carregarCategoria(inicial.idCategoria, inicial.tipo === 'COMPRA' ? 'DO_PARCEIRO' : inicial.tipo === 'ENTREGA' ? 'PARA_PARCEIRO' : inicial.direcao);
+  }, [abrir]); // eslint-disable-line react-hooks/exhaustive-deps
   const direcao: DirecaoTroca = tipo === 'ENTREGA' ? 'PARA_PARCEIRO' : tipo === 'COMPRA' ? 'DO_PARCEIRO' : direcaoTroca;
   const compra = tipo === 'COMPRA';
   const custoDe = (l: LinhaItem) => (compra ? l.custoUnitario || 0 : direcao === 'PARA_PARCEIRO' ? l.custoNosso : l.custoParceiro);
   const disponivel = (l: ItemConsignacao) => (direcao === 'PARA_PARCEIRO' ? l.nosso : l.doParceiro);
   const valor = linhas.reduce((a, l) => a + (l.quantidade || 0) * custoDe(l), 0);
   const mudarTipo = (t: TipoTroca) => { setTipo(t); setLinhas([]); };
-  const carregarCategoria = async () => {
-    if (!categoria) return;
+  async function carregarCategoria(idCat: number | null = categoria, dir: DirecaoTroca = direcao) {
+    if (!idCat) return;
     setCarregando(true);
     try {
-      const itens = await consignacaoApi.trocaSugerida(parceiro.id, direcao, categoria);
-      setLinhas(ls => [...ls, ...itens.filter(i => !ls.some(l => l.idItem === i.idItem)).map(i => paraLinha(i, i.quantidadeSugerida ?? disponivel(i), null))]);
-      if (!itens.length) message.info(direcao === 'PARA_PARCEIRO' ? 'Nada nosso com saldo nesta categoria.' : 'Nada do parceiro com saldo nesta categoria.');
+      const itens = await consignacaoApi.trocaSugerida(parceiro.id, dir, idCat);
+      setLinhas(ls => [...ls, ...itens.filter(i => !ls.some(l => l.idItem === i.idItem))
+        .map(i => paraLinha(i, i.quantidadeSugerida ?? (dir === 'PARA_PARCEIRO' ? i.nosso : i.doParceiro), null))]);
+      if (!itens.length) message.info(dir === 'PARA_PARCEIRO' ? 'Nada nosso com saldo nesta categoria.' : 'Nada do parceiro com saldo nesta categoria.');
     } catch (e) { erro(e, 'Erro ao carregar.'); } finally { setCarregando(false); }
-  };
+  }
   const confirmar = async () => {
     const validas = linhas.filter(l => (l.quantidade || 0) > 0);
     if (!validas.length) { message.warning('Informe as quantidades.'); return; }
@@ -306,7 +325,7 @@ const MovimentoParceiroModal: React.FC<{ abrir: boolean; parceiro: Parceiro; lin
           <>
             <Select showSearch allowClear style={{ width: 320 }} placeholder="Categoria (traz os itens com saldo)" value={categoria ?? undefined} onChange={v => setCategoria(v ?? null)}
               optionFilterProp="label" options={linhasCat.map(l => ({ value: l.idCategoria, label: l.caminho }))} />
-            <Button onClick={carregarCategoria} loading={carregando} disabled={!categoria}>Trazer itens da categoria</Button>
+            <Button onClick={() => carregarCategoria()} loading={carregando} disabled={!categoria}>Trazer itens da categoria</Button>
           </>
         )}
       </Flex>
@@ -616,6 +635,9 @@ const Consignacao: React.FC = () => {
   const parceiro = useMemo(() => parceiros.find(p => p.id === idParceiro) || null, [parceiros, idParceiro]);
   const mudou = () => { setVersao(v => v + 1); carregar(); };
   const semParceiro = <Empty description="Cadastre o parceiro na aba Parceiros." />;
+  // transferir mercadoria entre nós e o parceiro (troca de dono, entrega ou compra), de qualquer aba
+  const [transferir, setTransferir] = useState<(InicioMovimento & { idParceiro: number }) | null>(null);
+  const parceiroDaTransferencia = transferir ? parceiros.find(p => p.id === transferir.idParceiro) || null : null;
 
   return (
     <div style={{ padding: 16 }}>
@@ -632,16 +654,44 @@ const Consignacao: React.FC = () => {
           </Space>
         )}
       </Flex>
+      {parceiro?.ativo && (
+        <Card size="small" style={{ marginBottom: 12 }} styles={{ body: { padding: '8px 12px' } }}>
+          <Flex gap={8} wrap align="center">
+            <Text strong>Transferir mercadoria:</Text>
+            <Tooltip title="O nosso passa a ser dele e continua na prateleira (ex.: as nossas bombas viram dele). Pelo nosso custo; entra na conta com ele.">
+              <Button type="primary" icon={<SwapOutlined />} onClick={() => setTransferir({ idParceiro: parceiro.id, tipo: 'TROCA', direcao: 'PARA_PARCEIRO' })}>
+                Do nosso estoque → {parceiro.nome}
+              </Button>
+            </Tooltip>
+            <Tooltip title="O dele passa a ser nosso e continua na prateleira. Pelo custo dele; entra na conta com ele.">
+              <Button icon={<SwapOutlined />} onClick={() => setTransferir({ idParceiro: parceiro.id, tipo: 'TROCA', direcao: 'DO_PARCEIRO' })}>
+                Do estoque de {parceiro.nome} → nosso
+              </Button>
+            </Tooltip>
+            <Tooltip title="Mercadoria nossa que vai para a loja dele: sai da nossa prateleira.">
+              <Button icon={<ExportOutlined />} onClick={() => setTransferir({ idParceiro: parceiro.id, tipo: 'ENTREGA', direcao: 'PARA_PARCEIRO' })}>Entregar na loja dele</Button>
+            </Tooltip>
+            <Tooltip title="Mercadoria dele que chega já como nossa (ex.: os óleos dele): entra no nosso estoque pelo custo dele.">
+              <Button icon={<ImportOutlined />} onClick={() => setTransferir({ idParceiro: parceiro.id, tipo: 'COMPRA', direcao: 'DO_PARCEIRO' })}>Comprar dele</Button>
+            </Tooltip>
+          </Flex>
+        </Card>
+      )}
       <Alert type="info" showIcon style={{ marginBottom: 12 }}
         message="A venda (PDV e entrega de pedido faturado) já baixa da parte dele e separa a nossa comissão do repasse. Venda pelo Mercado Livre ainda não: não anuncie itens dele lá por enquanto." />
       <Tabs activeKey={aba} onChange={setAba} items={[
         { key: 'parceiros', label: 'Parceiros e acordo', children: <ParceirosAba parceiros={parceiros} onMudou={mudou} /> },
-        { key: 'linhas', label: 'Dono das categorias', children: <LinhasAba parceiros={parceiros} linhas={linhas} onMudou={mudou} /> },
+        { key: 'linhas', label: 'Dono das categorias', children: <LinhasAba parceiros={parceiros} linhas={linhas} onMudou={mudou}
+          onTransferir={(idP, idCategoria) => setTransferir({ idParceiro: idP, tipo: 'TROCA', direcao: 'PARA_PARCEIRO', idCategoria })} /> },
         { key: 'estoque', label: 'Estoque do parceiro', children: parceiro ? <EstoqueAba parceiro={parceiro} versao={versao} onMudou={mudou} /> : semParceiro },
         { key: 'conta', label: 'Conta com o parceiro', children: parceiro ? <ContaAba parceiro={parceiro} linhasCat={linhas} versao={versao} onMudou={mudou} /> : semParceiro },
         { key: 'prestacao', label: 'Prestação de contas', children: parceiro ? <PrestacaoAba parceiro={parceiro} versao={versao} /> : semParceiro },
         { key: 'posicao', label: 'Posição por dono', children: parceiro ? <PosicaoAba parceiro={parceiro} versao={versao} /> : semParceiro },
       ]} />
+      {parceiroDaTransferencia && (
+        <MovimentoParceiroModal abrir={!!transferir} parceiro={parceiroDaTransferencia} linhasCat={linhas} inicial={transferir}
+          onFechar={() => setTransferir(null)} onFeito={() => { setTransferir(null); mudou(); }} />
+      )}
     </div>
   );
 };
