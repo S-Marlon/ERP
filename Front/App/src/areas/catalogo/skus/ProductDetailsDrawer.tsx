@@ -28,6 +28,8 @@ interface ProductDetailsDrawerProps {
   product: any | null;
   onClose: () => void;
   onSave: (id: string | number, updatedFields: any) => Promise<void>;
+  /** Fotos, anexos ou ficha técnica mudaram (já gravados): a tela de trás atualiza sem esperar fechar */
+  onAlterado?: () => void;
   // Mantidos por compatibilidade: a ficha agora carrega as próprias listas
   unidadesList?: any[];
   marcasList?: any[];
@@ -54,7 +56,7 @@ const brl = (v: number | null | undefined, casas = 2) =>
 
 const exibir = (v: unknown) => (v === undefined || v === null || v === '' ? '—' : typeof v === 'boolean' ? (v ? 'Sim' : 'Não') : String(v));
 
-export default function ProductDetailsDrawer({ open, product, onClose, onSave }: ProductDetailsDrawerProps) {
+export default function ProductDetailsDrawer({ open, product, onClose, onSave, onAlterado }: ProductDetailsDrawerProps) {
   const [form] = Form.useForm();
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('geral');
@@ -110,6 +112,7 @@ export default function ProductDetailsDrawer({ open, product, onClose, onSave }:
     } catch (err: unknown) {
       message.error(err instanceof Error ? err.message : 'Erro ao recarregar os anexos.');
     }
+    onAlterado?.();
   };
 
   const atualizarPublicacao = async (id: number) => {
@@ -233,7 +236,7 @@ export default function ProductDetailsDrawer({ open, product, onClose, onSave }:
       key: 'ficha-tecnica',
       label: <span><ProfileOutlined /> Ficha Técnica</span>,
       // Após salvar, atualiza só a situação de publicação (preserva edições em andamento na ficha)
-      children: itemId ? <FichaTecnicaCard idItem={itemId} onSalvo={() => atualizarPublicacao(itemId)} /> : null
+      children: itemId ? <FichaTecnicaCard idItem={itemId} onSalvo={() => { atualizarPublicacao(itemId); onAlterado?.(); }} /> : null
     },
     {
       key: 'financeiro',

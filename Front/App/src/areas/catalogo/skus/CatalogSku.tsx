@@ -92,6 +92,10 @@ export default function CatalogSku() {
     }
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
+  // Atualiza a lista sem o "carregando" (ex.: foto nova na ficha aberta por cima)
+  const recarregarQuieto = useCallback(async () => {
+    try { setItens(await getProdutos()); } catch { /* a próxima atualização traz */ }
+  }, []);
 
   // Visão por tipo → famílias agrupadas → filtros
   const contagemVisao = useMemo(() => {
@@ -171,6 +175,7 @@ export default function CatalogSku() {
   const fecharFicha = () => {
     const item = editando;
     setEditando(null);
+    recarregarQuieto();
     const id = Number(item?.id_item);
     if (!id || !trabalho.temItem(id, 'REVISAR')) return;
     Modal.confirm({
@@ -445,7 +450,7 @@ export default function CatalogSku() {
       </Card>
 
       <CreateProductModal open={novoAberto} onClose={() => { setNovoAberto(false); }} />
-      <ProductDetailsDrawer open={!!editando} product={editando} onClose={fecharFicha} onSave={salvarItem} />
+      <ProductDetailsDrawer open={!!editando} product={editando} onClose={fecharFicha} onSave={salvarItem} onAlterado={recarregarQuieto} />
       <Drawer open={!!precoDe} size={1100} title={precoDe ? `Preço · ${precoDe.sku} · ${precoDe.nome_item}` : ''} destroyOnHidden
         onClose={() => { setPrecoDe(null); carregar(); }}>
         {precoDe && <ProductCommercialSalesConfig idItem={Number(precoDe.id_item)} />}

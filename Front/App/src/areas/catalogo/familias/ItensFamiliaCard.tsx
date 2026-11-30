@@ -298,6 +298,7 @@ export default function ItensFamiliaCard({
         open={Boolean(itemEditando)}
         product={itemEditando ? { id_item: itemEditando.id ?? itemEditando.idItem, sku: itemEditando.sku, nome: itemEditando.nome } : null}
         onClose={() => { setItemEditando(null); onItensAlterados?.(); }}
+        onAlterado={() => onItensAlterados?.()}
         onSave={async (id, campos) => {
           try {
             await updateProduto(Number(id), campos);
