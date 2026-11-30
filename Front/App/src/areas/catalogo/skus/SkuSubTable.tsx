@@ -30,9 +30,11 @@ interface Props {
   onMover: (itens: ItemParaMover[]) => void;
   /** Algo mudou (ex.: itens saíram da família): recarregar a tela */
   onAlterado: () => void;
+  /** Abre a família num painel (sem sair da tela); sem ele, vai para a tela de Famílias */
+  onAbrirFamilia?: (idFamilia: number, nome: string) => void;
 }
 
-export const SkuSubTable: React.FC<Props> = ({ linha, onEditar, onPreco, onMover, onAlterado }) => {
+export const SkuSubTable: React.FC<Props> = ({ linha, onEditar, onPreco, onMover, onAlterado, onAbrirFamilia }) => {
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const trabalho = useListaTrabalho();
@@ -174,7 +176,7 @@ export const SkuSubTable: React.FC<Props> = ({ linha, onEditar, onPreco, onMover
           <span>Preço: <b>{precos.length ? (Math.min(...precos) === Math.max(...precos) ? brl(precos[0]) : `${brl(Math.min(...precos))} – ${brl(Math.max(...precos))}`) : '—'}</b></span>
           {variacoes.some(v => !(Number(v.preco_venda) > 0)) && <Tag color="red" style={{ margin: 0, width: 'fit-content' }}>{variacoes.filter(v => !(Number(v.preco_venda) > 0)).length} sem preço</Tag>}
           <Divider style={{ margin: '6px 0' }} />
-          <Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/catalogo/familias?familia=${linha.familia_id}`)}>
+          <Button size="small" icon={<EditOutlined />} onClick={() => (onAbrirFamilia ? onAbrirFamilia(Number(linha.familia_id), linha.nome_item) : navigate(`/catalogo/familias?familia=${linha.familia_id}`))}>
             Abrir a família
           </Button>
           <Text type="secondary" style={{ fontSize: 11 }}>Atributos, nomes e SKUs das variações são ajustados na família.</Text>

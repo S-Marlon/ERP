@@ -62,7 +62,18 @@ import { AtributosCard } from "./AtributosCard";
 const { Title, Text } = Typography;
 
 
-export const FamilyManager: React.FC = () => {
+export interface FamilyManagerProps {
+  /** Abre direto nesta família (no lugar do ?familia= do link) */
+  familiaId?: string | null;
+  /** Dentro de um painel lateral (Gerenciador de Catálogos): sem o cabeçalho e a lista de famílias */
+  embutido?: boolean;
+  /** Família ou variações gravadas: a tela de trás atualiza */
+  onSalvo?: () => void;
+  /** Avisa se há alterações não salvas (para perguntar antes de fechar o painel) */
+  onTemAlteracoes?: (tem: boolean) => void;
+}
+
+export const FamilyManager: React.FC<FamilyManagerProps> = ({ familiaId, embutido, onSalvo, onTemAlteracoes }) => {
 // Instância do formulário do Ant Design para o Modal de Pendências
 const [formPendencia] = Form.useForm();
 
@@ -73,6 +84,7 @@ const [isModalRevisaoOpen, setIsModalRevisaoOpen] = useState<boolean>(false);
 const [familiaSelecionadaLocal, setFamiliaSelecionadaLocal] = useState<any>(null);
 const [familiaOriginal, setFamiliaOriginal] = useState<any>(null);
 const [temAlteracoes, setTemAlteracoes] = useState<boolean>(false);
+useEffect(() => { onTemAlteracoes?.(temAlteracoes); }, [temAlteracoes]); // eslint-disable-line react-hooks/exhaustive-deps
 // Editor "Nomes e SKUs": aberto pelo painel ou pela lista de itens
 const [editorNomesAberto, setEditorNomesAberto] = useState<boolean>(false);
 const snapshotRef = useRef<string>("");
@@ -162,7 +174,7 @@ const [isGuiaOpen, setIsGuiaOpen] = useState(false);
 
 // Link vindo da tela de categorias (?familia=ID): abre a família direto
 const [searchParams] = useSearchParams();
-const familiaDoLink = searchParams.get('familia');
+const familiaDoLink = familiaId ?? searchParams.get('familia');
 useEffect(() => {
 if (familiaDoLink && catalogState.familias.some((f: any) => String(f.id) === familiaDoLink)) {
 catalogState.handleSelecionarGrupo(familiaDoLink);
@@ -502,6 +514,7 @@ content: (
 } else {
 message.success("Família salva.");
 }
+onSalvo?.();
 // Quem chama (editor de variações) só segue se a família foi salva
 return true;
 
@@ -664,8 +677,9 @@ optionFilterProp="label"
 );
 
 return (
-<div style={{ padding: 12 }}>
+<div style={{ padding: embutido ? 0 : 12 }}>
 {/* Cabeçalho da página */}
+{!embutido && (
 <Flex justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 12 }}>
 <div>
 <Title level={3} style={{ margin: 0 }}>Famílias de produtos</Title>
@@ -676,6 +690,7 @@ return (
 <Button type="primary" icon={<PlusOutlined />} onClick={handleCriarFamilia} loading={loading}>Nova família</Button>
 </Space>
 </Flex>
+)}
 
 {error && (
 <Alert type="error" showIcon message="Falha ao carregar" description={error} style={{ marginBottom: 16 }}
@@ -684,6 +699,7 @@ action={<Button size="small" danger onClick={() => window.location.reload()}>Rec
 
 <Row gutter={[6, 6]}>
 {/* Lista de famílias */}
+{!embutido && (
 <Col xs={24} lg={7} xl={5}>
 <ListaFamiliasAtivas
 brandColor={brandColor}
@@ -700,9 +716,10 @@ handleSelecionarGrupo={(id) => handleSelecionarFamilia(String(id))}
 handleCriarGrupo={handleCriarFamilia}
 />
 </Col>
+)}
 
 {/* Família selecionada */}
-<Col xs={24} lg={17} xl={19}>
+<Col xs={24} lg={embutido ? 24 : 17} xl={embutido ? 24 : 19}>
 {familiaSelecionadaLocal ? (
 <Space direction="vertical" size={4} style={{ width: "100%" }}>
 {/* Cabeçalho da família: identidade, categoria, marca, dados, regras e ações */}
@@ -767,7 +784,7 @@ itensDaFamilia={itensDaFamilia}
 carregandoItens={carregandoItens}
 temAlteracoes={temAlteracoes}
 onSalvarFamilia={handleSalvarFamiliaNoBanco}
-onVariacoesGravadas={catalogState.recarregarItensDaFamilia}
+onVariacoesGravadas={() => { catalogState.recarregarItensDaFamilia(); onSalvo?.(); }}
 editorAberto={editorNomesAberto}
 onEditorAberto={setEditorNomesAberto}
 />
@@ -843,7 +860,7 @@ setPesquisaItem={setPesquisaItem}
 itensFiltradosDoGrupo={itensFiltradosDaFamilia}
 temAlteracoes={temAlteracoes}
 handleEditarAtributosItem={handleEditarAtributosItem}
-onItensAlterados={catalogState.recarregarItensDaFamilia}
+onItensAlterados={() => { catalogState.recarregarItensDaFamilia(); onSalvo?.(); }}
 onAbrirNomesSkus={() => setEditorNomesAberto(true)}
 />
 </div>
@@ -868,7 +885,7 @@ itensDaFamilia={itensDaFamilia}
 carregandoItens={carregandoItens}
 temAlteracoes={temAlteracoes}
 onSalvarFamilia={handleSalvarFamiliaNoBanco}
-onVariacoesGravadas={catalogState.recarregarItensDaFamilia}
+onVariacoesGravadas={() => { catalogState.recarregarItensDaFamilia(); onSalvo?.(); }}
 editorAberto={editorNomesAberto}
 onEditorAberto={setEditorNomesAberto}
 />
@@ -940,7 +957,7 @@ setPesquisaItem={setPesquisaItem}
 itensFiltradosDoGrupo={itensFiltradosDaFamilia}
 temAlteracoes={temAlteracoes}
 handleEditarAtributosItem={handleEditarAtributosItem}
-onItensAlterados={catalogState.recarregarItensDaFamilia}
+onItensAlterados={() => { catalogState.recarregarItensDaFamilia(); onSalvo?.(); }}
 onAbrirNomesSkus={() => setEditorNomesAberto(true)}
 />
 </Space>

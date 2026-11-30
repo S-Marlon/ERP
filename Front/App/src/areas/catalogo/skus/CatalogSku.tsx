@@ -18,6 +18,7 @@ import CreateProductModal from './CreateProductModal';
 import MoverParaFamiliaModal, { ItemParaMover } from './MoverParaFamiliaModal';
 import ProductCommercialSalesConfig from '../precos/ProductCommercialSalesConfig';
 import ExclusaoItensModal from './ExclusaoItensModal';
+import { FamilyManager } from '../familias/FamilyManager';
 import { useListaTrabalho } from '../../../shared/core/listaTrabalho/ListaTrabalhoContext';
 import { ListaTrabalhoDrawer } from '../../../shared/core/listaTrabalho/ListaTrabalhoDrawer';
 import { TAGS_LISTA, TagLista } from '../../../shared/core/listaTrabalho/listaTrabalho';
@@ -65,6 +66,17 @@ export default function CatalogSku() {
   const [precoDe, setPrecoDe] = useState<ItemParentType | null>(null);
   const [trabalhoAberto, setTrabalhoAberto] = useState(false);
   const [paraMover, setParaMover] = useState<ItemParaMover[]>([]);
+  // Família aberta num painel lateral (a mesma tela de Famílias, sem a lista); pergunta antes de fechar com alteração
+  const [familiaAberta, setFamiliaAberta] = useState<{ id: number; nome: string } | null>(null);
+  const [familiaComAlteracao, setFamiliaComAlteracao] = useState(false);
+  const fecharFamilia = () => {
+    const fechar = () => { setFamiliaAberta(null); setFamiliaComAlteracao(false); recarregarQuieto(); };
+    if (!familiaComAlteracao) { fechar(); return; }
+    Modal.confirm({
+      title: 'Fechar sem salvar a família?', content: 'Há alterações na família que ainda não foram salvas.',
+      okText: 'Fechar sem salvar', okButtonProps: { danger: true }, cancelText: 'Continuar editando', onOk: fechar,
+    });
+  };
   // Exclusão de itens sem histórico (itens de teste)
   const [paraApagar, setParaApagar] = useState<number[]>([]);
   const aoApagar = (ids: number[]) => {
@@ -307,7 +319,7 @@ export default function CatalogSku() {
           <Space size={4}>
             {l.familiaReal ? (
               <Tooltip title="Abrir a família (atributos, grade, nomes e SKUs)">
-                <Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/catalogo/familias?familia=${l.familia_id}`)}>Família</Button>
+                <Button size="small" icon={<EditOutlined />} onClick={() => setFamiliaAberta({ id: Number(l.familia_id), nome: l.nome_item })}>Família</Button>
               </Tooltip>
             ) : (
               <Tooltip title="Cadastro do item (dados, ficha técnica, anexos)">
@@ -442,7 +454,7 @@ export default function CatalogSku() {
             expandedRowKeys: expandidas,
             onExpandedRowsChange: k => setExpandidas([...k]),
             expandedRowRender: l => (
-              <SkuSubTable linha={l} onAlterado={carregar} onMover={setParaMover}
+              <SkuSubTable linha={l} onAlterado={carregar} onMover={setParaMover} onAbrirFamilia={(id, nome) => setFamiliaAberta({ id, nome })}
                 onEditar={id => setEditando(itemPorId(id))} onPreco={id => setPrecoDe(itemPorId(id))} />
             ),
           }}
@@ -454,6 +466,15 @@ export default function CatalogSku() {
       <Drawer open={!!precoDe} size={1100} title={precoDe ? `Preço · ${precoDe.sku} · ${precoDe.nome_item}` : ''} destroyOnHidden
         onClose={() => { setPrecoDe(null); carregar(); }}>
         {precoDe && <ProductCommercialSalesConfig idItem={Number(precoDe.id_item)} />}
+      </Drawer>
+      <Drawer open={!!familiaAberta} size="92vw" destroyOnHidden onClose={fecharFamilia}
+        title={familiaAberta ? `Família · ${familiaAberta.nome}` : ''} styles={{ body: { padding: 12 } }}
+        extra={familiaAberta && (
+          <Button size="small" onClick={() => navigate(`/catalogo/familias?familia=${familiaAberta.id}`)}>Abrir na tela de Famílias</Button>
+        )}>
+        {familiaAberta && (
+          <FamilyManager embutido familiaId={String(familiaAberta.id)} onSalvo={recarregarQuieto} onTemAlteracoes={setFamiliaComAlteracao} />
+        )}
       </Drawer>
       <MoverParaFamiliaModal itens={paraMover} onFechar={() => setParaMover([])}
         onConcluido={() => { setParaMover([]); setSelecionados([]); carregar(); }} />

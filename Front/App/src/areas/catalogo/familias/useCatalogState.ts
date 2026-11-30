@@ -143,8 +143,10 @@ setFamilias(dadosFamilias);
 setCategorias(dadosCategorias);
 setAtributosGlobaisDisponiveis(dadosAtributos);
 
-if (dadosFamilias.length > 0 && !familiaSelecionadaId) {
-setFamiliaSelecionadaId(dadosFamilias[0].id);
+// Sem família escolhida, abre a primeira. Pelo valor atual (não o da closure): uma carga atrasada
+// (ex.: a 2ª do StrictMode) não pode trocar a família que já foi aberta (ex.: pelo link ?familia=)
+if (dadosFamilias.length > 0) {
+setFamiliaSelecionadaId(atual => atual ?? dadosFamilias[0].id);
 }
 } catch (err) {
 const message = err instanceof Error ? err.message : String(err);
