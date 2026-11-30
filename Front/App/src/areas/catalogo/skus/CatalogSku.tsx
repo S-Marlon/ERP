@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Avatar, Badge, Button, Card, Col, Drawer, Dropdown, Flex, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message, theme,
+  Avatar, Badge, Button, Card, Col, Drawer, Dropdown, Flex, Image, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message, theme,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -43,7 +43,7 @@ const lerVisao = (): Visao => {
   try { return (localStorage.getItem('erp.catalogo.visao') as Visao) || 'VENDA'; } catch { return 'VENDA'; }
 };
 
-const FILTROS_INICIAIS: Filtros = { busca: '', categoriaId: null, marca: null, situacao: 'TODAS', estrutura: 'TODAS' };
+const FILTROS_INICIAIS: Filtros = { busca: '', categoriaId: null, marca: null, fornecedorId: null, situacao: 'TODAS', estrutura: 'TODAS' };
 
 export default function CatalogSku() {
   const { token } = theme.useToken();
@@ -118,6 +118,11 @@ export default function CatalogSku() {
     const s = new Set<string>();
     linhasDaVisao.forEach(l => l.skus.forEach(x => { if (x.marca) s.add(x.marca); }));
     return [...s].sort().map(m => ({ value: m, label: m }));
+  }, [linhasDaVisao]);
+  const fornecedores = useMemo(() => {
+    const m = new Map<number, string>();
+    linhasDaVisao.forEach(l => l.skus.forEach(x => (x.fornecedores || []).forEach(f => m.set(f.id, f.nome))));
+    return [...m.entries()].sort((a, b) => porTexto(a[1], b[1])).map(([value, label]) => ({ value, label }));
   }, [linhasDaVisao]);
 
   // ---------------------------------------------------------------- lista de trabalho
@@ -194,7 +199,12 @@ export default function CatalogSku() {
   const colunas: ColumnsType<Linha> = [
     {
       title: '', key: 'foto', width: 56,
-      render: (_, l) => <Avatar shape="square" size={40} src={l.skus[0]?.imagem_url || undefined} icon={<PictureOutlined style={{ color: '#bfbfbf' }} />} style={{ background: token.colorFillTertiary }} />,
+      // clique na foto: abre grande (com zoom e giro)
+      render: (_, l) => (l.skus[0]?.imagem_url ? (
+        <Image src={l.skus[0].imagem_url} width={40} height={40} alt={l.nome_item}
+          style={{ objectFit: 'cover', borderRadius: token.borderRadiusSM, cursor: 'zoom-in', background: token.colorFillTertiary }}
+          preview />
+      ) : <Avatar shape="square" size={40} icon={<PictureOutlined style={{ color: '#bfbfbf' }} />} style={{ background: token.colorFillTertiary }} />),
     },
     {
       title: 'SKU', key: 'sku', width: 150,
@@ -321,7 +331,7 @@ export default function CatalogSku() {
     </Col>
   );
 
-  const temFiltro = filtros.busca || filtros.categoriaId || filtros.marca || filtros.situacao !== 'TODAS' || filtros.estrutura !== 'TODAS';
+  const temFiltro = filtros.busca || filtros.categoriaId || filtros.marca || filtros.fornecedorId || filtros.situacao !== 'TODAS' || filtros.estrutura !== 'TODAS';
 
   return (
     <div style={{ padding: 16 }}>
@@ -363,6 +373,11 @@ export default function CatalogSku() {
             value={filtros.categoriaId ?? undefined} onChange={v => filtrar({ categoriaId: v ?? null })} />
           <Select allowClear showSearch optionFilterProp="label" placeholder="Marca" style={{ width: 160 }} options={marcas}
             value={filtros.marca ?? undefined} onChange={v => filtrar({ marca: v ?? null })} />
+          <Tooltip title="Fornecedores ligados ao item pelas notas de entrada">
+            <Select allowClear showSearch optionFilterProp="label" placeholder="Fornecedor" style={{ width: 220 }} options={fornecedores}
+              notFoundContent="Nenhum fornecedor ligado aos itens" popupMatchSelectWidth={false}
+              value={filtros.fornecedorId ?? undefined} onChange={v => filtrar({ fornecedorId: v ?? null })} />
+          </Tooltip>
           <Select style={{ width: 190 }} value={filtros.situacao} onChange={v => filtrar({ situacao: v })}
             options={(Object.keys(ROTULO_SITUACAO) as Situacao[])
               .filter(s => ehVenda || (s !== 'SEM_PRECO' && s !== 'NAO_PUBLICAVEL'))

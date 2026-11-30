@@ -33,6 +33,10 @@ ok(filtrarLinhas(linhas, { ...base, busca: 's2' }).length === 1, 'busca acha o S
 ok(filtrarLinhas(linhas, { ...base, marca: 'nsk' }).length === 1, 'marca de uma variação');
 ok(filtrarLinhas(linhas, { ...base, categoriaId: 2 }).length === 1, 'categoria');
 ok(filtrarLinhas(linhas, { ...base, estrutura: 'AVULSOS' })[0].id_item === 3, 'só avulsos');
+// fornecedor: a família entra se uma variação for dele
+linhas[0].skus[1].fornecedores = [{ id: 9, nome: 'Distribuidora X' }];
+ok(filtrarLinhas(linhas, { ...base, fornecedorId: 9 }).length === 1 && filtrarLinhas(linhas, { ...base, fornecedorId: 9 })[0].familiaReal, 'fornecedor de uma variação');
+ok(filtrarLinhas(linhas, { ...base, fornecedorId: 8 }).length === 0, 'fornecedor sem itens');
 const c = contarSituacoes(linhas);
 ok(c.ESGOTADO === 1 && c.CRITICO === 1 && c.SEM_FAMILIA === 1 && c.SEM_PRECO === 1 && c.SEM_CUSTO === 1 && c.SEM_UNIDADE === 1 && c.COM_ESTOQUE === 2, 'contagens');
 console.log('filtros: ok');

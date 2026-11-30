@@ -101,7 +101,7 @@ export const searchProdutos = async (req: Request, res: Response) => {
 const memoriaProdutos = memoriaPorCarimbo<{ itens: any[]; publicacao: Awaited<ReturnType<typeof avaliarPublicacaoItens>> }>([
   'itens_core', 'comercial_produtos_dados', 'comercial_familias', 'comercial_categorias', 'comercial_marcas', 'itens_unidades_medida',
   'comercial_precos_faixas', 'itens_anexos', 'estoque_saldos_itens', 'atributos_comercial_valores', 'atributos_core_entidades', 'atributos_comercial',
-  'atributos_comercial_unidades',
+  'atributos_comercial_unidades', 'comercial_fornecedores_produtos', 'pessoas_pj',
 ]);
 
 export const getProdutos = async (req: Request, res: Response) => {
@@ -139,7 +139,13 @@ export const getProdutos = async (req: Request, res: Response) => {
         COALESCE(es.quantidade_atual, 0) AS estoque_atual,
         (SELECT a.url_anexo FROM itens_anexos a
           WHERE a.id_item = ic.id_item AND a.tenant_id = ic.tenant_id AND a.tipo_anexo = 'IMAGEM_PRINCIPAL'
-          ORDER BY a.ordem LIMIT 1) AS imagem_url
+          ORDER BY a.ordem LIMIT 1) AS imagem_url,
+        -- Fornecedores do item (vínculo gravado na entrada de NF): "id<TAB>nome" por linha, para o filtro do catálogo
+        (SELECT GROUP_CONCAT(CONCAT(cfp.id_fornecedor, CHAR(9),
+                  COALESCE(NULLIF(TRIM(pj.nome_fantasia), ''), NULLIF(TRIM(pj.razao_social), ''), CONCAT('Fornecedor ', cfp.id_fornecedor)))
+                  ORDER BY cfp.padrao DESC SEPARATOR '\n')
+          FROM comercial_fornecedores_produtos cfp LEFT JOIN pessoas_pj pj ON pj.id_cliente = cfp.id_fornecedor
+          WHERE cfp.tenant_id = ic.tenant_id AND cfp.id_item = ic.id_item) AS fornecedores
       FROM itens_core ic
       LEFT JOIN comercial_produtos_dados cpd 
         ON ic.id_item = cpd.id_item AND ic.tenant_id = cpd.tenant_id
@@ -217,6 +223,10 @@ export const getProdutos = async (req: Request, res: Response) => {
         variacao: item.descricao_variacao || 'Principal',
         descricao_variacao: item.descricao_variacao || 'Principal',
         marca: nomeMarca,
+        fornecedores: String(item.fornecedores || '').split('\n').filter(Boolean).map((f: string) => {
+          const [id, ...nome] = f.split('\t');
+          return { id: Number(id), nome: nome.join(' ') };
+        }),
       };
     });
 

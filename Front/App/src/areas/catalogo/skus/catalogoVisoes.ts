@@ -68,7 +68,9 @@ export const naSituacao = (l: Linha, s: Situacao): boolean => {
   }
 };
 
-export interface Filtros { busca: string; categoriaId: number | null; marca: string | null; situacao: Situacao; estrutura: 'TODAS' | 'FAMILIAS' | 'AVULSOS' }
+export interface Filtros {
+  busca: string; categoriaId: number | null; marca: string | null; fornecedorId?: number | null; situacao: Situacao; estrutura: 'TODAS' | 'FAMILIAS' | 'AVULSOS';
+}
 
 export const filtrarLinhas = (linhas: Linha[], f: Filtros): Linha[] => {
   const termo = f.busca.trim().toLowerCase();
@@ -80,6 +82,8 @@ export const filtrarLinhas = (linhas: Linha[], f: Filtros): Linha[] => {
     }
     if (f.categoriaId && Number(l.categoria_id) !== f.categoriaId) return false;
     if (f.marca && !l.skus.some(s => String(s.marca || '').toLowerCase() === f.marca!.toLowerCase())) return false;
+    // família: basta uma variação ser do fornecedor
+    if (f.fornecedorId && !l.skus.some(s => (s.fornecedores || []).some(x => x.id === f.fornecedorId))) return false;
     if (f.estrutura === 'FAMILIAS' && !l.familiaReal) return false;
     if (f.estrutura === 'AVULSOS' && l.familiaReal) return false;
     return naSituacao(l, f.situacao);

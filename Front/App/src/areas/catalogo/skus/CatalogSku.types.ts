@@ -20,6 +20,8 @@ export interface SkuChildType {
   // Gatekeeper: pode ir para o PDV/canais? (motivos quando não)
   publicavel?: boolean;
   motivos_publicacao?: string[];
+  // Fornecedores do item (vínculo da entrada de NF)
+  fornecedores?: { id: number; nome: string }[];
 }
 
 export interface ItemParentType {
