@@ -290,3 +290,52 @@ export const repassesDasVendas = (vendas: VendaComRepasse[]) => {
     pendente: r2(pendente),
   };
 };
+
+/**
+ * Ajuste de estoque (inventário, ajuste manual, consumo interno) num item com mercadoria de parceiro: de quem é a diferença.
+ * - Contagem com a parte do parceiro acima do físico (saiu por fora, ex.: Mercado Livre): primeiro acerta a parte dele
+ *   até o físico (`acerto`, sem mexer no físico).
+ * - Falta (saída): sai primeiro do nosso (a guarda é nossa); faltando, do parceiro. Consumo interno só pode usar o nosso.
+ * - Sobra (entrada): na contagem de item que é só do parceiro, é dele; senão, nossa.
+ * `pecas` somam a quantidade do movimento físico, todas no mesmo sentido.
+ */
+export const dividirAjuste = (p: {
+  total: number; parceiros: Array<{ idParceiro: number; quantidade: number }>; tipo: 'ENTRADA' | 'SAIDA'; quantidade: number;
+  contagem: boolean; somenteNosso?: boolean;
+}) => {
+  const parceiros = p.parceiros.filter(x => x.quantidade > 0).map(x => ({ ...x })).sort((a, b) => b.quantidade - a.quantidade);
+  const acerto: Array<{ idParceiro: number; quantidade: number }> = [];
+  if (p.contagem) {
+    let excesso = r4(parceiros.reduce((a, x) => a + x.quantidade, 0) - Math.max(0, p.total));
+    for (const x of parceiros) {
+      if (excesso <= 0) break;
+      const tira = r4(Math.min(x.quantidade, excesso));
+      x.quantidade = r4(x.quantidade - tira);
+      excesso = r4(excesso - tira);
+      acerto.push({ idParceiro: x.idParceiro, quantidade: tira });
+    }
+  }
+  const somaParceiros = r4(parceiros.reduce((a, x) => a + x.quantidade, 0));
+  const nosso = Math.max(0, r4(p.total - somaParceiros));
+  const q = r4(p.quantidade);
+  const pecas: Array<{ idParceiro: number | null; quantidade: number }> = [];
+  if (p.tipo === 'SAIDA') {
+    if (p.somenteNosso && q > nosso + 0.0001) throw new ErroConsignacao(`Só ${nosso} é nosso; o resto é mercadoria do parceiro (não pode ir para consumo/outro depósito).`, 409);
+    const doNosso = r4(Math.min(nosso, q));
+    let resta = r4(q - doNosso);
+    if (doNosso > 0) pecas.push({ idParceiro: null, quantidade: doNosso });
+    for (const x of parceiros) {
+      if (resta <= 0) break;
+      const tira = r4(Math.min(x.quantidade, resta));
+      if (tira > 0) { pecas.push({ idParceiro: x.idParceiro, quantidade: tira }); resta = r4(resta - tira); }
+    }
+    if (resta > 0) {
+      const meu = pecas.find(x => x.idParceiro === null);
+      if (meu) meu.quantidade = r4(meu.quantidade + resta); else pecas.unshift({ idParceiro: null, quantidade: resta });
+    }
+  } else if (q > 0) {
+    const dele = p.contagem && nosso <= 0 && somaParceiros > 0 ? parceiros.find(x => x.quantidade > 0) : null;
+    pecas.push({ idParceiro: dele ? dele.idParceiro : null, quantidade: q });
+  }
+  return { acerto, pecas };
+};

@@ -137,6 +137,7 @@ export const htmlPrestacao = (p: PrestacaoContas, e: Partial<DadosEmpresa>, hoje
     <td class="r">${brlDoc(t.base)}</td><td class="r">${brlDoc(t.comissao)}</td><td class="r">${brlDoc(t.repasse)}</td></tr></tfoot></table>` : '<div class="meta">Nenhuma venda de item dele no mês.</div>'}
   ${merc('Mercadoria dele que chegou', p.mercadoria.recebida)}
   ${merc('Mercadoria devolvida a ele', p.mercadoria.devolvida)}
+  ${merc('Diferenças de inventário na parte dele (negativo = falta, positivo = sobra)', p.mercadoria.ajustes || [])}
   ${p.trocas.length ? `<h2>Mercadoria entre as lojas</h2><table><thead><tr><th>Data</th><th>Nº</th><th>O que foi</th><th class="r">Valor</th></tr></thead><tbody>
     ${p.trocas.map(x => `<tr><td>${dataHoraBr(x.criada)}</td><td>M${x.id}</td><td>${esc(descricaoLinha({ tipo: x.tipo, direcao: x.direcao }, parc))}</td><td class="r">${brlDoc(x.valorTotal)}</td></tr>`).join('')}
     </tbody></table>` : ''}

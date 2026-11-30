@@ -57,11 +57,11 @@ teste('repasse na conta e prestação de contas do mês', () => {
       totais: { valorVenda: 0, frete: 0, taxa: 0, base: 0, comissao: 0, repasse: 0 },
     },
     repasse: { entrouNoMes: 0, pendenteAPrazo: 25.3 },
-    mercadoria: { recebida: [{ sku: 'BB-1', nome: 'Bomba 1cv', quantidade: 5, valor: 15000 }], devolvida: [] },
+    mercadoria: { recebida: [{ sku: 'BB-1', nome: 'Bomba 1cv', quantidade: 5, valor: 15000 }], devolvida: [], ajustes: [{ sku: 'BB-1', nome: 'Bomba 1cv', quantidade: -1, valor: -3000 }] },
     trocas: [], pagamentos: [], conta: { saldoFimDoMes: -75.9, saldoHoje: -75.9, aFavorDeHoje: 'PARCEIRO' },
     estoqueHoje: { itens: 1, quantidade: 4, valor: 12000 },
   };
   const h = sp(htmlPrestacao(p, { nomeFantasia: 'ATIMANG' }, '30/11/2026'));
   assert.ok(h.includes('PRESTAÇÃO DE CONTAS · NOVEMBRO DE 2026') && h.includes('(Devolução)') && h.includes('ATIMANG deve R$ 75,90 a Loja do Poço')
-    && h.includes('R$ 25,30') && h.includes('Mercadoria dele que chegou'));
+    && h.includes('R$ 25,30') && h.includes('Mercadoria dele que chegou') && h.includes('Diferenças de inventário'));
 });

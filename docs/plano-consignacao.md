@@ -196,7 +196,7 @@ Cada etapa pode ser usada sozinha antes da próxima. Cada uma terá o seu script
   - o **total a repassar**, os acertos já pagos e o saldo.
 - **Conferência:** o parceiro pode conferir item a item, e o saldo dele fecha: recebido − vendido − devolvido ± ajustes = estoque atual.
 
-### Etapa 6: Inventário com dono
+### Etapa 6: Inventário com dono (feita em 2026-11-29: inventário rotativo, ajuste manual por contagem/entrada/saída, consumo interno e transferência; diferenças da parte dele na prestação de contas)
 - **A contagem continua física:** conta-se o que está na prateleira.
 - **Diferença em item de um dono só:** vai para esse dono.
 - **Item misto:** a diferença é distribuída pela regra da decisão 5. Por padrão, a falta sai do nosso saldo primeiro, porque a guarda é nossa. O operador pode trocar.

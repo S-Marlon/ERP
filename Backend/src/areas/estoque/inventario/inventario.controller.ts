@@ -2,7 +2,8 @@
 // conferente e a hora, e ajusta o estoque pela diferença em relação ao saldo daquela hora. Regras em inventarioRotativo.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { lancarMovimentoEstoque } from '../depositos';
+import { lancarAjusteComDono } from '../consignacao/consignacaoBanco';
+import { ErroConsignacao } from '../consignacao/consignacao';
 import { carregarRegras } from '../../vendas/regras/regrasVenda.controller';
 import { conferirSenha } from '../../vendas/regras/regrasVenda';
 import {
@@ -19,6 +20,7 @@ const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${Strin
 
 const responderErro = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroInventario) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });
+  if (error instanceof ErroConsignacao) return res.status(error.status).json({ error: error.message });
   console.error(padrao, error);
   return res.status(500).json({ error: padrao, details: error?.message });
 };
@@ -305,13 +307,14 @@ export const lancarLista = async (req: Request, res: Response) => {
     for (const a of avaliados) {
       let idMovimento: number | null = null;
       if (a.diferenca !== 0) {
-        const r = await lancarMovimentoEstoque(conn, {
+        // Consignação: a diferença é dividida entre nós e o parceiro (a falta sai primeiro do nosso)
+        idMovimento = await lancarAjusteComDono(conn, {
+          contagem: true,
           tenant, idItem: a.idItem, deposito: 'VENDA', tipo: a.diferenca > 0 ? 'ENTRADA' : 'SAIDA', origem: 'INVENTARIO',
           idOrigem: id, idOrigemItem: Number(a.x.id_inventario_item), documento: `INVENTARIO LISTA ${id}`, tipoRecurso: 'PRODUTO',
           quantidade: Math.abs(a.diferenca), custoUnitario: a.custo, recalcularCustoMedio: false,
           observacao: `Inventário lista ${id}: contou ${a.contado} (sistema ${a.naHora}) · ${conferente}${autorizadoPor && a.exigeSenha ? ` · autorizado por ${autorizadoPor}` : ''}`,
         });
-        idMovimento = r.idMovimento;
         ajustados++;
       }
       await conn.execute(

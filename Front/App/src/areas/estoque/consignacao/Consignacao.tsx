@@ -222,7 +222,7 @@ const EstoqueAba: React.FC<{ parceiro: Parceiro; versao: number; onMudou: () => 
       </Row>
       {!!dados?.resumo.inconsistentes && (
         <Alert type="warning" showIcon style={{ marginBottom: 8 }}
-          message="Há item em que a parte do parceiro é maior que o físico: provavelmente saiu por um caminho que ainda não baixa do parceiro (Mercado Livre, ajuste manual ou inventário). Confira na prateleira." />
+          message="Há item em que a parte do parceiro é maior que o físico: provavelmente saiu pelo Mercado Livre (que ainda não baixa do parceiro). Conte o item (inventário ou ajuste por contagem): a contagem acerta a parte dele e o que faltar aparece na prestação de contas." />
       )}
       <Flex gap={8} style={{ marginBottom: 8 }} wrap>
         <Input.Search allowClear placeholder="Buscar item" style={{ width: 280 }} value={busca} onChange={e => setBusca(e.target.value)} onSearch={carregar} />
@@ -514,11 +514,14 @@ const PrestacaoAba: React.FC<{ parceiro: Parceiro; versao: number }> = ({ parcei
       </Card>
       <Row gutter={12}>
         <Col xs={24} md={12}>
-          <Card size="small" title="Mercadoria dele que chegou / foi devolvida" style={{ marginBottom: 12 }}>
-            {!p?.mercadoria.recebida.length && !p?.mercadoria.devolvida.length ? <Text type="secondary">Nada no mês.</Text> : (
+          <Card size="small" title="Mercadoria dele: chegou, devolvida e diferenças de inventário" style={{ marginBottom: 12 }}>
+            {!p?.mercadoria.recebida.length && !p?.mercadoria.devolvida.length && !p?.mercadoria.ajustes?.length ? <Text type="secondary">Nada no mês.</Text> : (
               <Space direction="vertical" style={{ width: '100%' }} size={4}>
                 {p.mercadoria.recebida.map((m, k) => <div key={`r${k}`}><Tag color="green">chegou</Tag>{m.sku} · {m.nome}: {qtdBr(m.quantidade)} · {brl(m.valor)}</div>)}
                 {p.mercadoria.devolvida.map((m, k) => <div key={`d${k}`}><Tag color="orange">devolvida</Tag>{m.sku} · {m.nome}: {qtdBr(m.quantidade)} · {brl(m.valor)}</div>)}
+                {(p.mercadoria.ajustes || []).map((m, k) => (
+                  <div key={`a${k}`}><Tag color={m.quantidade < 0 ? 'red' : 'blue'}>{m.quantidade < 0 ? 'falta' : 'sobra'}</Tag>{m.sku} · {m.nome}: {qtdBr(m.quantidade)} · {brl(m.valor)}</div>
+                ))}
               </Space>
             )}
           </Card>

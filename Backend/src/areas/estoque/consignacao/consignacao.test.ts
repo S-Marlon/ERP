@@ -1,6 +1,6 @@
 import assert from 'assert';
 import {
-  conferirTipoTroca, custoMedioAposEntrada, dadosDoXmlParaDono, sugerirDonoDaNota, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
+  conferirTipoTroca, custoMedioAposEntrada, dividirAjuste, dadosDoXmlParaDono, sugerirDonoDaNota, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
   partesDoItem, posicaoPorCategoria, repassesDasVendas,
 } from './consignacao';
 
@@ -136,4 +136,24 @@ teste('conta com as vendas: o repasse é dívida nossa com ele', () => {
     { chave: 'v1', data: '2026-11-10 23:59', origem: 'VENDA', tipo: 'REPASSE', direcao: 'REPASSE', valor: 138, valido: true },
   ]);
   assert.deepStrictEqual([e.repasses, e.saldo, e.aFavorDe], [138, 362, 'NOS']);
+});
+
+teste('ajuste com dono: falta do nosso primeiro, sobra de item só dele é dele, acerto do excesso', () => {
+  const parc = (q: number) => [{ idParceiro: 7, quantidade: q }];
+  // falta de 3 num item com 4 nossos e 5 dele: sai tudo do nosso
+  assert.deepStrictEqual(dividirAjuste({ total: 9, parceiros: parc(5), tipo: 'SAIDA', quantidade: 3, contagem: true }),
+    { acerto: [], pecas: [{ idParceiro: null, quantidade: 3 }] });
+  // falta de 6: 4 nossos + 2 dele
+  assert.deepStrictEqual(dividirAjuste({ total: 9, parceiros: parc(5), tipo: 'SAIDA', quantidade: 6, contagem: true }).pecas,
+    [{ idParceiro: null, quantidade: 4 }, { idParceiro: 7, quantidade: 2 }]);
+  // sobra numa contagem de item só dele: é dele; num item misto: nossa
+  assert.deepStrictEqual(dividirAjuste({ total: 5, parceiros: parc(5), tipo: 'ENTRADA', quantidade: 1, contagem: true }).pecas, [{ idParceiro: 7, quantidade: 1 }]);
+  assert.deepStrictEqual(dividirAjuste({ total: 9, parceiros: parc(5), tipo: 'ENTRADA', quantidade: 1, contagem: true }).pecas, [{ idParceiro: null, quantidade: 1 }]);
+  // entrada manual (não é contagem): nossa
+  assert.deepStrictEqual(dividirAjuste({ total: 5, parceiros: parc(5), tipo: 'ENTRADA', quantidade: 1, contagem: false }).pecas, [{ idParceiro: null, quantidade: 1 }]);
+  // contagem com a parte dele acima do físico (2 na prateleira, ele com 5): acerta 3 dele; a falta de 1 sai dele (nada nosso)
+  assert.deepStrictEqual(dividirAjuste({ total: 2, parceiros: parc(5), tipo: 'SAIDA', quantidade: 1, contagem: true }),
+    { acerto: [{ idParceiro: 7, quantidade: 3 }], pecas: [{ idParceiro: 7, quantidade: 1 }] });
+  // consumo interno só do nosso
+  erro(() => dividirAjuste({ total: 9, parceiros: parc(5), tipo: 'SAIDA', quantidade: 5, contagem: false, somenteNosso: true }), 'Só 4 é nosso');
 });

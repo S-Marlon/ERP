@@ -4,6 +4,8 @@ import pool from '../../infra/db';
 import { carregarArvore } from '../catalogo/categorias/herancaCategorias';
 import { calcularAjuste, ErroAjuste, ORIGENS_AJUSTE, OrigemAjuste, situacaoSaldo, TipoAjuste } from './ajusteEstoque';
 import { Deposito, depositoOuPadrao, ehDeposito, lancarMovimentoEstoque, ROTULO_DEPOSITO } from './depositos';
+import { lancarAjusteComDono, nossoNoDeposito } from './consignacao/consignacaoBanco';
+import { ErroConsignacao } from './consignacao/consignacao';
 
 const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const f4 = (v: number) => Number(v || 0).toFixed(4);
@@ -24,7 +26,7 @@ const ROTULO_ORIGEM: Record<string, string> = {
 };
 
 const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroAjuste) return res.status(error.status).json({ error: error.message });
+  if (error instanceof ErroAjuste || error instanceof ErroConsignacao) return res.status(error.status).json({ error: error.message });
   console.error(padrao, error);
   return res.status(500).json({ error: padrao, details: error?.message });
 };
@@ -376,6 +378,18 @@ export const lancarAjustes = async (req: Request, res: Response) => {
         resultados.push({ idItem: p.idItem, nome: item.nome, lancado: false, saldo: r.saldoPosterior });
         continue;
       }
+      // Consignação: item com mercadoria de parceiro no depósito de venda divide a diferença entre nós e ele
+      if (deposito === 'VENDA' && (await nossoNoDeposito(connection as any, tenant, p.idItem)).parceiros > 0) {
+        await lancarAjusteComDono(connection as any, {
+          tenant, idItem: p.idItem, deposito, tipo: r.tipoMovimento, origem, idOrigem: lote, documento, tipoRecurso: item.tipo_recurso || 'PRODUTO',
+          quantidade: r.quantidade, custoUnitario: r.custoUnitario,
+          recalcularCustoMedio: r.tipoMovimento === 'ENTRADA', registrarUltimoCusto: r.tipoMovimento === 'ENTRADA' && p.custoUnitario !== null && p.custoUnitario > 0,
+          observacao: `${p.tipo === 'CONTAGEM' ? `Contagem ${r.saldoPosterior}` : p.tipo === 'ENTRADA' ? 'Entrada' : 'Saída'}: ${motivo}`.slice(0, 255),
+          contagem: p.tipo === 'CONTAGEM', somenteNosso: origem === 'CONSUMO_INTERNO',
+        });
+        resultados.push({ idItem: p.idItem, nome: item.nome, lancado: true, tipo: r.tipoMovimento, quantidade: r.quantidade, saldoAnterior: r.saldoAnterior, saldo: r.saldoPosterior });
+        continue;
+      }
 
       await connection.execute(
         `INSERT INTO estoque_movimentos
@@ -471,6 +485,16 @@ export const transferirEstoque = async (req: Request, res: Response) => {
     if (faltas.length > 0) {
       throw new ErroAjuste(`Saldo insuficiente em ${ROTULO_DEPOSITO[de as Deposito]}: ${faltas.map((f: any) =>
         `${itensBanco.get(f.idItem).nome} (tem ${saldoOrigem.get(f.idItem)?.q || 0})`).join('; ')}.`);
+    }
+
+    // Consignação: do depósito de venda só sai para outro depósito o que é nosso (a mercadoria do parceiro fica na venda)
+    if (de === 'VENDA') {
+      for (const p of pedidos) {
+        const { nosso, parceiros } = await nossoNoDeposito(connection as any, tenant, p.idItem);
+        if (parceiros > 0 && p.quantidade > nosso + 1e-9) {
+          throw new ErroAjuste(`"${itensBanco.get(p.idItem).nome}": só ${nosso} é nosso; o resto é mercadoria do parceiro e fica no depósito de venda.`, 409);
+        }
+      }
     }
 
     const lote = Date.now();

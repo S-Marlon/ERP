@@ -63,7 +63,8 @@ export interface PrestacaoContas {
   parceiro: Parceiro; mes: string; inicio: string; fim: string;
   vendas: { linhas: LinhaVendaParceiro[]; totais: { valorVenda: number; frete: number; taxa: number; base: number; comissao: number; repasse: number } };
   repasse: { entrouNoMes: number; pendenteAPrazo: number };
-  mercadoria: { recebida: LinhaMercadoria[]; devolvida: LinhaMercadoria[] };
+  /** ajustes: diferenças de inventário/ajuste na parte dele (negativa = falta, positiva = sobra), pelo custo dele. */
+  mercadoria: { recebida: LinhaMercadoria[]; devolvida: LinhaMercadoria[]; ajustes: LinhaMercadoria[] };
   trocas: Troca[];
   pagamentos: Array<{ id: number; data: string; direcao: DirecaoAcerto; valor: number; forma: string; observacao: string | null }>;
   conta: { saldoFimDoMes: number; saldoHoje: number; aFavorDeHoje: 'NOS' | 'PARCEIRO' | null };

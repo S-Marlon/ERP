@@ -597,11 +597,18 @@ export const prestacaoDeContas = async (req: Request, res: Response) => {
        FROM estoque_movimentos m JOIN itens_core ic ON ic.id_item = m.id_item
        LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = m.id_item AND cpd.tenant_id = m.tenant_id
        WHERE m.tenant_id = ? AND m.id_parceiro = ? AND m.created_at BETWEEN ? AND ?
-         AND m.origem IN ('CONSIGNACAO_RECEBIMENTO', 'ENTRADA_NFE', 'CORRECAO_NFE_ENTRADA', 'CORRECAO_NFE_ESTORNO', 'CONSIGNACAO_RETORNO')
+         AND m.origem IN ('CONSIGNACAO_RECEBIMENTO', 'ENTRADA_NFE', 'CORRECAO_NFE_ENTRADA', 'CORRECAO_NFE_ESTORNO', 'CONSIGNACAO_RETORNO',
+                          'INVENTARIO', 'AJUSTE_MANUAL')
        GROUP BY m.origem, m.tipo_movimento, m.id_item, sku, nome ORDER BY nome`, [tenant, id, `${inicio} 00:00:00`, `${fim} 23:59:59`]);
     const linhaMerc = (m: any) => ({ sku: m.sku, nome: m.nome, quantidade: n(m.quantidade), valor: r2(n(m.valor)) });
-    const recebida = mercadoria.filter((m: any) => m.tipo_movimento === 'ENTRADA').map(linhaMerc);
-    const devolvida = mercadoria.filter((m: any) => m.tipo_movimento === 'SAIDA').map(linhaMerc);
+    const ehAjuste = (m: any) => m.origem === 'INVENTARIO' || m.origem === 'AJUSTE_MANUAL';
+    const recebida = mercadoria.filter((m: any) => !ehAjuste(m) && m.tipo_movimento === 'ENTRADA').map(linhaMerc);
+    const devolvida = mercadoria.filter((m: any) => !ehAjuste(m) && m.tipo_movimento === 'SAIDA').map(linhaMerc);
+    // diferenças de inventário/ajuste na parte dele: falta (negativa) ou sobra (positiva), pelo custo dele
+    const ajustes = mercadoria.filter(ehAjuste).map((m: any) => {
+      const l = linhaMerc(m);
+      return m.tipo_movimento === 'SAIDA' ? { ...l, quantidade: -l.quantidade, valor: -l.valor } : l;
+    });
 
     const [trocas, acertos, repasses] = await Promise.all([carregarTrocas(tenant, id, false), carregarAcertos(tenant, id), carregarRepasses(tenant, id)]);
     const noMes = (d: string) => d.slice(0, 10) >= inicio && d.slice(0, 10) <= fim;
@@ -625,7 +632,7 @@ export const prestacaoDeContas = async (req: Request, res: Response) => {
         totais: { valorVenda: soma('valorVenda'), frete: soma('frete'), taxa: soma('taxa'), base: soma('base'), comissao: soma('comissao'), repasse: soma('repasse') },
       },
       repasse: { entrouNoMes: repasseNoMes, pendenteAPrazo: repasses.pendente },
-      mercadoria: { recebida, devolvida },
+      mercadoria: { recebida, devolvida, ajustes },
       trocas: trocas.filter((t: any) => noMes(t.criada) && t.status === 'CONCLUIDA'),
       pagamentos: acertos.filter((a: any) => noMes(a.data) && a.status === 'VALIDO'),
       conta: {
