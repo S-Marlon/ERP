@@ -31,9 +31,10 @@ export const SELECT_ITENS = `
          COALESCE(f.categoria_id, cpd.categoria_id) AS categoria_id, cat.nome AS categoria_nome,
          mar.nome AS marca_nome,
          COALESCE(es.quantidade_atual, 0) AS estoque_base, COALESCE(es.custo_medio, 0) AS custo_medio, es.localizacao,
-         (SELECT a.url_anexo FROM itens_anexos a
-           WHERE a.id_item = ic.id_item AND a.tenant_id = ic.tenant_id AND a.tipo_anexo = 'IMAGEM_PRINCIPAL'
-           ORDER BY a.ordem LIMIT 1) AS imagem_url,
+         -- Foto do item (principal, senão da galeria); sem foto própria, a foto principal da família
+         COALESCE((SELECT a.url_anexo FROM itens_anexos a
+           WHERE a.id_item = ic.id_item AND a.tenant_id = ic.tenant_id AND a.tipo_anexo IN ('IMAGEM_PRINCIPAL', 'FOTO_GALERIA')
+           ORDER BY a.tipo_anexo = 'IMAGEM_PRINCIPAL' DESC, a.ordem LIMIT 1), NULLIF(TRIM(f.imagem), '')) AS imagem_url,
          (SELECT GROUP_CONCAT(DISTINCT cp.nome SEPARATOR ', ') FROM estoque_consignacao_saldos cs
            JOIN estoque_consignacao_parceiros cp ON cp.id_parceiro = cs.id_parceiro
            WHERE cs.tenant_id = ic.tenant_id AND cs.id_item = ic.id_item AND cs.deposito = 'VENDA' AND cs.quantidade > 0) AS consignado_de
