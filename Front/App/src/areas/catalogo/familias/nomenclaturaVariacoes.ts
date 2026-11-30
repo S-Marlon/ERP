@@ -113,6 +113,29 @@ export const codigoDaOpcao = (a: AtributoNomenclatura, valor: unknown): string =
   return opcao && typeof opcao !== 'string' && opcao.codigo ? String(opcao.codigo).trim() : '';
 };
 
+export type UsoNoModelo = 'texto' | 'codigo' | null;
+
+/**
+ * Onde o atributo entra, lido do próprio modelo (não de uma marcação à parte): no SKU e no nome, pelo texto
+ * ({Bitola}) ou pelo código da opção ({Bitola:cod}). Código vale mais que texto quando aparecem os dois.
+ */
+export const ondeOAtributoEntra = (
+  templateSku: string | undefined, templateNome: string | undefined, a: Pick<AtributoNomenclatura, 'id' | 'nome' | 'codigo'>,
+): { sku: UsoNoModelo; nome: UsoNoModelo } => {
+  const uso = (template?: string): UsoNoModelo => {
+    let r: UsoNoModelo = null;
+    for (const t of (template || '').match(/\{([^}]+)\}|\[([^\]]+)\]/g) || []) {
+      const token = t.slice(1, -1).trim();
+      const base = normalizarToken(baseDoToken(token));
+      if (![a.id, a.nome, a.codigo].some(x => !vazio(x) && normalizarToken(x) === base)) continue;
+      if (SUFIXO_CODIGO.test(token)) return 'codigo';
+      r = 'texto';
+    }
+    return r;
+  };
+  return { sku: uso(templateSku), nome: uso(templateNome) };
+};
+
 /** Atributos usados no nome ou no SKU (por id). */
 export const atributosNosTemplates = (familia: FamiliaNomenclatura, atributos: AtributoNomenclatura[]) => {
   const ids = new Set<string>();

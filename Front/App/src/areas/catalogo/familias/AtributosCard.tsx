@@ -1,7 +1,7 @@
 import React from "react";
 import { Card, Button, Table, Tooltip, Empty, Tag, Dropdown, MenuProps, Switch, Input, Select } from 'antd';
 import { PlusOutlined, DeleteOutlined, InfoCircleOutlined, StarFilled, SwapOutlined } from "@ant-design/icons";
-import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { ondeOAtributoEntra } from './nomenclaturaVariacoes';
 
 export type PapelAtributo = "dna" | "grade" | "ficha";
 
@@ -19,6 +19,11 @@ interface AtributosCardProps {
   onInfoClick?: () => void;
   emptyText: string;
   showDelete?: boolean;
+  /** Modelos da família: a coluna "No SKU / nome" mostra o que eles usam de fato */
+  templateSku?: string;
+  templateNome?: string;
+  /** Acrescenta o atributo no fim do modelo do SKU */
+  onPorNoSku?: (record: any) => void;
 }
 
 const PAPEIS: { key: PapelAtributo; label: string }[] = [
@@ -43,6 +48,9 @@ export const AtributosCard: React.FC<AtributosCardProps> = ({
   onInfoClick,
   emptyText,
   showDelete = false,
+  templateSku,
+  templateNome,
+  onPorNoSku,
 }) => {
   const criarMenuMover = (record: any): MenuProps => ({
     items: PAPEIS.filter((op) => op.key !== (record.classificacao || "ficha")).map((op) => ({
@@ -113,31 +121,34 @@ export const AtributosCard: React.FC<AtributosCardProps> = ({
         }]
       : []),
     {
-      title: <Tooltip title="Entra no código (SKU) e no nome gerados pelo template, na posição indicada">código ?</Tooltip>,
-      key: "codigo",
-      width: 90,
+      // Lido dos modelos (SKU e nome): o que está lá é o que vale, sem marcação à parte para esquecer ligada/desligada
+      title: <Tooltip title="Onde o atributo entra, lido dos modelos do SKU e do nome. Para mudar, edite o modelo (ou use + SKU).">No SKU / nome</Tooltip>,
+      key: "noModelo",
+      width: 120,
       render: (_: any, record: any) => {
         if (record.isMarcaSistema) return null;
-        const bloqueado = somenteLeitura(record);
+        const onde = ondeOAtributoEntra(templateSku, templateNome, record);
+        const tag = (uso: string | null, rotulo: string, cor: string) => uso && (
+          <Tooltip title={uso === "codigo" ? `Entra pelo código da opção ({${record.nome}:cod})` : `Entra pelo texto ({${record.nome}})`}>
+            <Tag color={cor} style={{ margin: 0, fontSize: 10, padding: "0 4px" }}>{rotulo}{uso === "codigo" ? "·cód" : ""}</Tag>
+          </Tooltip>
+        );
         return (
-          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <Switch
-              size="small"
-              checked={Boolean(record.compoeSku)}
-              disabled={bloqueado}
-              onChange={(v) => onAlterar?.(record, { compoeSku: v, ordemSku: v ? Math.max(1, Number(record.ordemSku) || 1) : 0 })}
-            />
-            {record.compoeSku && (
-              <CampoNumero
-                size="small"
-                min={1}
-                max={20}
-                value={Number(record.ordemSku) || 1}
-                disabled={bloqueado}
-                style={{ width: 44 }}
-                onChange={(v) => onAlterar?.(record, { ordemSku: Number(v) || 1 })}
-              />
+          <span style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
+            {tag(onde.sku, "SKU", "purple")}
+            {tag(onde.nome, "nome", "blue")}
+            {!onde.sku && papel === "grade" && (
+              onPorNoSku && !somenteLeitura(record) ? (
+                <Tooltip title="Atributo de grade fora do SKU: variações que só diferem nele ficam com o SKU repetido. Clique para pôr no fim do modelo do SKU.">
+                  <Button size="small" danger type="dashed" style={{ fontSize: 10, height: 20, padding: "0 4px" }} onClick={() => onPorNoSku(record)}>+ SKU</Button>
+                </Tooltip>
+              ) : (
+                <Tooltip title="Atributo de grade fora do SKU: variações que só diferem nele ficam com o SKU repetido.">
+                  <Tag color="red" style={{ margin: 0, fontSize: 10, padding: "0 4px" }}>fora do SKU</Tag>
+                </Tooltip>
+              )
             )}
+            {!onde.sku && !onde.nome && papel !== "grade" && <span style={{ fontSize: 11, color: "#94a3b8" }}>—</span>}
           </span>
         );
       },

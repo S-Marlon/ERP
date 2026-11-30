@@ -1,5 +1,5 @@
 import {
-  atributosNosTemplates, avaliarVariacao, CHAVE_MARCA, conferirGradeParaJuntar, manterEdicoes, FamiliaNomenclatura, montarTexto, skusRepetidos, valoresMudaram,
+  atributosNosTemplates, avaliarVariacao, CHAVE_MARCA, ondeOAtributoEntra, conferirGradeParaJuntar, manterEdicoes, FamiliaNomenclatura, montarTexto, skusRepetidos, valoresMudaram,
 } from './nomenclaturaVariacoes';
 
 const assert = (condition: boolean, message: string): void => {
@@ -110,6 +110,16 @@ export const runNomenclaturaTests = (): void => {
     const semSigla = avaliarVariacao({ idItem: '2', skuAtual: '', nomeAtual: '', valores: { [CHAVE_MARCA]: 'DOCOL' } }, fam, []);
     assert(!semSigla.pronta && semSigla.skuNovo === 'VRV-[MARCA:cod]' && semSigla.pendencias.some(p => p.includes('sem sigla')), 'Marca sem sigla fica pendente.');
     console.log('sigla da marca: ok');
+  }
+  {
+    // Onde o atributo entra: lido do modelo
+    const bitola = { id: '187', nome: 'Bitola PVC roscável', codigo: 'pvc_bitola_roscavel' };
+    const r = ondeOAtributoEntra('{SIGLA}{S}{Bitola PVC roscável:cod}', '{FAMILIA} - {bitola pvc roscavel}', bitola);
+    assert(r.sku === 'codigo' && r.nome === 'texto', 'SKU pelo código, nome pelo texto.');
+    const fora = ondeOAtributoEntra('{SIGLA}', '{FAMILIA}', bitola);
+    assert(fora.sku === null && fora.nome === null, 'Fora do modelo.');
+    assert(ondeOAtributoEntra('[pvc_bitola_roscavel]', '', bitola).sku === 'texto', 'Pelo código do atributo e com colchetes.');
+    console.log('onde o atributo entra: ok');
   }
 };
 

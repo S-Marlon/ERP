@@ -407,6 +407,15 @@ showConfirmButton: false,
 
 // Wrapper para salvar que envia para o banco e limpa o estado de "sujo" (temAlteracoes = false)
 // Wrapper para salvar que envia para o banco e limpa o estado de "sujo" (temAlteracoes = false)
+// "+ SKU" no cartão de atributos: acrescenta o atributo no fim do modelo do SKU (pelo código da opção, quando a lista tem código)
+const porNoSku = (record: any) => {
+  const atual = familiaSelecionadaLocal?.templateSku || familiaSelecionadaLocal?.template_sku || "";
+  const temCodigo = (record.opcoesValidas || []).some((o: any) => typeof o !== "string" && o?.codigo);
+  const token = `{${record.nome}${temCodigo ? ":cod" : ""}}`;
+  onAtualizarTemplateSku(atual ? `${atual}{S}${token}` : `{SIGLA}{S}${token}`);
+  message.info(`${token} entrou no modelo do SKU. Confira e salve a família.`);
+};
+
 const handleSalvarFamiliaNoBanco = async () => {
 if (!familiaSelecionadaLocal?.id) {
 Swal.fire("Atenção", "Nenhuma família selecionada para salvar.", "warning");
@@ -765,6 +774,9 @@ onEditorAberto={setEditorNomesAberto}
 <Flex gap={12} wrap align="stretch">
 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
 <AtributosCard
+templateSku={familiaSelecionadaLocal?.templateSku || familiaSelecionadaLocal?.template_sku || ""}
+templateNome={familiaSelecionadaLocal?.templateNomeComercial || familiaSelecionadaLocal?.template_nome || ""}
+onPorNoSku={porNoSku}
 titulo="DNA (fixo da família)"
 papel="dna"
 cor={brandColor || "#1677ff"}
@@ -781,6 +793,9 @@ showDelete={true}
 </div>
 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
 <AtributosCard
+templateSku={familiaSelecionadaLocal?.templateSku || familiaSelecionadaLocal?.template_sku || ""}
+templateNome={familiaSelecionadaLocal?.templateNomeComercial || familiaSelecionadaLocal?.template_nome || ""}
+onPorNoSku={porNoSku}
 titulo="Grade (gera variação)"
 papel="grade"
 cor="#9333ea"
@@ -797,6 +812,9 @@ showDelete={true}
 </div>
 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
 <AtributosCard
+templateSku={familiaSelecionadaLocal?.templateSku || familiaSelecionadaLocal?.template_sku || ""}
+templateNome={familiaSelecionadaLocal?.templateNomeComercial || familiaSelecionadaLocal?.template_nome || ""}
+onPorNoSku={porNoSku}
 titulo="Ficha técnica"
 papel="ficha"
 cor="#0891b2"
@@ -857,6 +875,9 @@ onEditorAberto={setEditorNomesAberto}
 <Flex gap={12} wrap align="stretch">
 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
 <AtributosCard
+templateSku={familiaSelecionadaLocal?.templateSku || familiaSelecionadaLocal?.template_sku || ""}
+templateNome={familiaSelecionadaLocal?.templateNomeComercial || familiaSelecionadaLocal?.template_nome || ""}
+onPorNoSku={porNoSku}
 titulo="DNA (fixo da família)"
 papel="dna"
 cor={brandColor || "#1677ff"}
@@ -873,6 +894,9 @@ showDelete={true}
 </div>
 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
 <AtributosCard
+templateSku={familiaSelecionadaLocal?.templateSku || familiaSelecionadaLocal?.template_sku || ""}
+templateNome={familiaSelecionadaLocal?.templateNomeComercial || familiaSelecionadaLocal?.template_nome || ""}
+onPorNoSku={porNoSku}
 titulo="Grade (gera variação)"
 papel="grade"
 cor="#9333ea"
@@ -889,6 +913,9 @@ showDelete={true}
 </div>
 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
 <AtributosCard
+templateSku={familiaSelecionadaLocal?.templateSku || familiaSelecionadaLocal?.template_sku || ""}
+templateNome={familiaSelecionadaLocal?.templateNomeComercial || familiaSelecionadaLocal?.template_nome || ""}
+onPorNoSku={porNoSku}
 titulo="Ficha técnica"
 papel="ficha"
 cor="#0891b2"
