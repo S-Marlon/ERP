@@ -217,6 +217,7 @@ const PendenciasPim: React.FC = () => {
             message.success('Item atualizado.');
           } catch (e: any) {
             message.error(e.message || 'Erro ao salvar o item.');
+            throw e;
           }
         }}
       />

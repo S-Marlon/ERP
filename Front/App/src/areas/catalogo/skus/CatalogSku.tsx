@@ -189,14 +189,14 @@ export default function CatalogSku() {
 
   const salvarItem = async (idItem: string | number, campos: Record<string, unknown>) => {
     const id = Number(idItem);
-    if (!Number.isFinite(id) || id <= 0) { message.error('Item inválido para atualização.'); return; }
+    if (!Number.isFinite(id) || id <= 0) { message.error('Item inválido para atualização.'); throw new Error('Item inválido.'); }
     try {
       await updateProduto(id, campos);
       message.success('Item atualizado.');
-      setEditando(null);
-      carregar();
+      // a ficha continua aberta com os dados novos; a lista atualiza por trás (onAlterado)
     } catch (e) {
       message.error(e instanceof Error ? e.message : 'Erro ao salvar o item.');
+      throw e;
     }
   };
 

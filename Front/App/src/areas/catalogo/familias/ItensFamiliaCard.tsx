@@ -305,6 +305,7 @@ export default function ItensFamiliaCard({
             message.success("Item atualizado.");
           } catch (e) {
             message.error(e instanceof Error ? e.message : "Erro ao salvar o item.");
+            throw e;
           }
         }}
       />

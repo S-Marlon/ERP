@@ -27,6 +27,7 @@ interface ProductDetailsDrawerProps {
   open: boolean;
   product: any | null;
   onClose: () => void;
+  /** Grava os campos; se der erro, deve lançar (o painel mantém o que foi digitado) */
   onSave: (id: string | number, updatedFields: any) => Promise<void>;
   /** Fotos, anexos ou ficha técnica mudaram (já gravados): a tela de trás atualiza sem esperar fechar */
   onAlterado?: () => void;
@@ -152,6 +153,11 @@ export default function ProductDetailsDrawer({ open, product, onClose, onSave, o
     try {
       // Só os campos alterados: o backend mantém tudo o que não foi enviado
       await onSave(itemId, alteracoesParaPayload(alteracoes));
+      // Gravou: a ficha relê do banco (título, nome, SKU) e a tela de trás atualiza
+      await carregarFicha(itemId);
+      onAlterado?.();
+    } catch {
+      // o erro já foi mostrado por quem gravou; o que foi digitado continua na ficha
     } finally {
       setIsSaving(false);
     }
