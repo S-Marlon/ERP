@@ -12,6 +12,8 @@ export interface SkuChildType {
   preco_venda: number;
   custo_gerencial: number;
   imagem_url?: string | null;
+  /** A foto é a da família (o item não tem foto própria) */
+  imagem_da_familia?: boolean;
   status: 'ATIVO' | 'INATIVO' | 'Esgotado' | 'Sem Estoque';
   // Unidade base (UN, PC, MT...) e se o preço vem das faixas (o do PDV)
   unidade?: string;

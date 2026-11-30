@@ -64,6 +64,7 @@ export const getProdutos = async (tenantId: number = 1): Promise<ItemParentType[
       custo_gerencial: toNumber(item.custo_gerencial ?? 0, 0),
       status: estoque === 0 ? 'Esgotado' : (itemStatus === 'INATIVO' ? 'INATIVO' : 'ATIVO'),
       imagem_url: typeof item.imagem_url === 'string' ? item.imagem_url : null,
+      imagem_da_familia: item.imagem_da_familia === true,
       unidade: String(item.unidade ?? item.unitOfMeasure ?? ''),
       temPrecoFaixa: item.preco_varejo !== null && item.preco_varejo !== undefined,
       nome_item: nomeItem,

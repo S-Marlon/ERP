@@ -200,11 +200,15 @@ export default function CatalogSku() {
     {
       title: '', key: 'foto', width: 56,
       // clique na foto: abre grande (com zoom e giro)
-      render: (_, l) => (l.skus[0]?.imagem_url ? (
-        <Image src={l.skus[0].imagem_url} width={40} height={40} alt={l.nome_item}
+      render: (_, l) => {
+        // família: a primeira variação com foto própria; sem nenhuma, a foto da família
+        const comFoto = l.skus.find(s => s.imagem_url && !s.imagem_da_familia) || l.skus.find(s => s.imagem_url);
+        return comFoto?.imagem_url ? (
+        <Image src={comFoto.imagem_url} width={40} height={40} alt={l.nome_item} title={comFoto.imagem_da_familia ? 'Foto da família' : undefined}
           style={{ objectFit: 'cover', borderRadius: token.borderRadiusSM, cursor: 'zoom-in', background: token.colorFillTertiary }}
           preview />
-      ) : <Avatar shape="square" size={40} icon={<PictureOutlined style={{ color: '#bfbfbf' }} />} style={{ background: token.colorFillTertiary }} />),
+      ) : <Avatar shape="square" size={40} icon={<PictureOutlined style={{ color: '#bfbfbf' }} />} style={{ background: token.colorFillTertiary }} />;
+      },
     },
     {
       title: 'SKU', key: 'sku', width: 150,

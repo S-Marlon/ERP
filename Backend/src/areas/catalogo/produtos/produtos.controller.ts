@@ -138,8 +138,10 @@ export const getProdutos = async (req: Request, res: Response) => {
         COALESCE(um.sigla, '') AS unidade,
         COALESCE(es.quantidade_atual, 0) AS estoque_atual,
         (SELECT a.url_anexo FROM itens_anexos a
-          WHERE a.id_item = ic.id_item AND a.tenant_id = ic.tenant_id AND a.tipo_anexo = 'IMAGEM_PRINCIPAL'
-          ORDER BY a.ordem LIMIT 1) AS imagem_url,
+          WHERE a.id_item = ic.id_item AND a.tenant_id = ic.tenant_id AND a.tipo_anexo IN ('IMAGEM_PRINCIPAL', 'FOTO_GALERIA')
+          ORDER BY a.tipo_anexo = 'IMAGEM_PRINCIPAL' DESC, a.ordem LIMIT 1) AS imagem_url,
+        -- Sem foto própria, o item mostra a foto principal da família
+        NULLIF(TRIM(fam.imagem), '') AS imagem_familia,
         -- Fornecedores do item (vínculo gravado na entrada de NF): "id<TAB>nome" por linha, para o filtro do catálogo
         (SELECT GROUP_CONCAT(CONCAT(cfp.id_fornecedor, CHAR(9),
                   COALESCE(NULLIF(TRIM(pj.nome_fantasia), ''), NULLIF(TRIM(pj.razao_social), ''), CONCAT('Fornecedor ', cfp.id_fornecedor)))
@@ -218,8 +220,9 @@ export const getProdutos = async (req: Request, res: Response) => {
         tipo_recurso: item.tipo_recurso || 'PRODUTO',
         publicavel: publicacao.get(Number(item.id_item))?.publicavel ?? true,
         motivos_publicacao: publicacao.get(Number(item.id_item))?.motivos ?? [],
-        pictureUrl: item.imagem_url || null,
-        imagem_url: item.imagem_url || null,
+        pictureUrl: item.imagem_url || item.imagem_familia || null,
+        imagem_url: item.imagem_url || item.imagem_familia || null,
+        imagem_da_familia: !item.imagem_url && !!item.imagem_familia,
         variacao: item.descricao_variacao || 'Principal',
         descricao_variacao: item.descricao_variacao || 'Principal',
         marca: nomeMarca,
