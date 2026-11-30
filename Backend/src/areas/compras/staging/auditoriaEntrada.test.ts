@@ -25,4 +25,8 @@ export const runAuditoriaEntradaTests = () => {
   assert(codigos({ gtinLinha: '7891000100103', gtinsDoItem: ['7891000100200'] }) === 'GTIN_DIVERGENTE', 'GTIN divergente');
   assert(codigos({ gtinLinha: '7891000100103', gtinsDoItem: ['7891000100103'] }) === '', 'GTIN igual');
   assert(codigos({ gtinLinha: '7891000100103', gtinsDoItem: [] }) === '', 'item sem GTIN não alerta');
+
+  // Adaptador 90° vinculado ao reto (HA90MJ06FJ06 no 201J-06-06)
+  assert(codigos({ descricaoNota: 'ADAPT. 90 M/FG - 9/16 UNF JIC 37', nomeItem: 'ADAPTADOR RETO MACHO JIC X FÊMEA JIC GIRATÓRIA' }) === 'ANGULO_DIVERGENTE', 'reto x 90°');
+  assert(codigos({ descricaoNota: 'ADAPT. 90 M/FG - 9/16 UNF JIC 37', nomeItem: 'COTOVELO 90° MACHO JIC X FÊMEA JIC GIRATÓRIA' }) === '', '90 x 90°');
 };

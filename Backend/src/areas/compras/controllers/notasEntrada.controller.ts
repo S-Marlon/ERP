@@ -194,6 +194,8 @@ const auditarLinhas = async (tenant: number, loteId: number, cnpj: string | null
       outrosItensMesmoCodigo: outros ? [...outros].filter(([id]) => id !== idItem).map(([, sku]) => sku) : [],
       gtinLinha: gtinLinha && validarGtin(gtinLinha) ? gtinLinha : null,
       gtinsDoItem: gtinsPorItem.get(idItem) || [],
+      descricaoNota: i.descricao_nf,
+      nomeItem: i.nome_item,
     }));
   }
   return resultado;

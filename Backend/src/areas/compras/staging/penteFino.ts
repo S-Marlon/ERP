@@ -3,6 +3,7 @@
 import { gtinEfetivo, isSemGtin, validarGtin } from './gtin';
 import { destinoIncompativel, lerDestinos, validarDestinos } from './destinos';
 import { canonizar, normalizarSigla, ResolvedorUnidade } from './unidadesEntrada';
+import { divergenciaDeAngulo } from './anguloDaPeca';
 
 export interface StagingItemRow {
   id: number;
@@ -44,7 +45,11 @@ export interface PenteFinoContexto {
   itensVinculados?: Map<number, DadosItemVinculado>;
 }
 
-export interface DadosItemVinculado { unidadeBase: string | null; custoMedio: number | null; custoGerencial: number | null }
+export interface DadosItemVinculado {
+  unidadeBase: string | null; custoMedio: number | null; custoGerencial: number | null;
+  /** Nome do item (confere reto x 90° com a descrição da nota) */
+  nome?: string | null;
+}
 
 /** Custo por unidade base desta nota tantas vezes acima ou abaixo do custo de hoje gera aviso de conversão. */
 export const VEZES_CUSTO_FORA_DO_PADRAO = 3;
@@ -287,6 +292,9 @@ export const avaliarPenteFino = (
       return !compra || Math.abs(Number(compra.fator) - conv.fator) > 0.000001;
     });
 
+  // Peça reta vinculada à curva (ou 45° na de 90°): a descrição da nota fala de um ângulo que o item não tem
+  coletar(avisos, 'ANGULO_DIVERGENTE', 'A descrição da nota fala de um ângulo (90°, 45°, reto) que o item vinculado não tem: confira se o vínculo está certo (ex.: adaptador 90° vinculado ao reto).',
+    i => !isItemNovo(i) && divergenciaDeAngulo(i.nome_fornecedor, ctx.itensVinculados?.get(Number(i.produto_id_sistema))?.nome) !== null);
   coletar(avisos, 'GTIN_INVALIDO', 'Itens com GTIN inválido (dígito verificador): o código não será gravado. Corrija na conferência.',
     i => {
       const gtin = gtinDoItem(i);

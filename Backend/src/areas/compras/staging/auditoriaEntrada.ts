@@ -1,7 +1,9 @@
 // Sinais de que uma linha de NF já aprovada entrou errado (vínculo ou conversão).
 // Regras puras: o controller carrega os dados; aqui só se decide o alerta.
 
-export type CodigoAlertaEntrada = 'CUSTO_DESTOA' | 'CODIGO_EM_OUTRO_ITEM' | 'GTIN_DIVERGENTE';
+import { divergenciaDeAngulo } from './anguloDaPeca';
+
+export type CodigoAlertaEntrada = 'CUSTO_DESTOA' | 'CODIGO_EM_OUTRO_ITEM' | 'GTIN_DIVERGENTE' | 'ANGULO_DIVERGENTE';
 
 export interface AlertaEntrada {
   codigo: CodigoAlertaEntrada;
@@ -15,6 +17,8 @@ export interface LinhaParaAuditoria {
   outrosItensMesmoCodigo: string[];   // SKUs de outros itens que já entraram com o mesmo código deste fornecedor
   gtinLinha: string | null;           // GTIN da nota (válido)
   gtinsDoItem: string[];              // GTINs cadastrados no item vinculado
+  descricaoNota?: string | null;      // descrição do fornecedor na nota
+  nomeItem?: string | null;           // nome do item vinculado (reto x 90°)
 }
 
 // Custo fora desta faixa em relação à referência indica fator de conversão ou vínculo errado
@@ -60,6 +64,9 @@ export const alertasDaLinha = (l: LinhaParaAuditoria): AlertaEntrada[] => {
       mensagem: `GTIN da nota (${l.gtinLinha}) não é nenhum dos códigos de barras do item vinculado.`,
     });
   }
+
+  const angulo = divergenciaDeAngulo(l.descricaoNota, l.nomeItem);
+  if (angulo) alertas.push({ codigo: 'ANGULO_DIVERGENTE', mensagem: angulo });
 
   return alertas;
 };

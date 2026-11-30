@@ -80,7 +80,8 @@ const montarContexto = async (conn: Conn, tenant: number, lote: any, itens: Stag
   const itensVinculados = new Map<number, DadosItemVinculado>();
   if (ids.length > 0) {
     const [rows] = await conn.execute(
-      `SELECT ic.id_item, um.sigla AS unidade_base, es.custo_medio, cpd.custo_gerencial
+      `SELECT ic.id_item, um.sigla AS unidade_base, es.custo_medio, cpd.custo_gerencial,
+              COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome
        FROM itens_core ic
        LEFT JOIN itens_unidades_medida um ON um.id_unidade = ic.id_unidade
        LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
@@ -94,6 +95,7 @@ const montarContexto = async (conn: Conn, tenant: number, lote: any, itens: Stag
         unidadeBase: r.unidade_base || null,
         custoMedio: r.custo_medio !== null ? Number(r.custo_medio) : null,
         custoGerencial: r.custo_gerencial !== null ? Number(r.custo_gerencial) : null,
+        nome: r.nome || null,
       });
     });
   }

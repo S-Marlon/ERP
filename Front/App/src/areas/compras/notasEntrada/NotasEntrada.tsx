@@ -14,6 +14,7 @@ const ROTULO_ALERTA: Record<string, string> = {
   CUSTO_DESTOA: 'Custo fora do padrão',
   CODIGO_EM_OUTRO_ITEM: 'Código já usado em outro item',
   GTIN_DIVERGENTE: 'GTIN diferente do item',
+  ANGULO_DIVERGENTE: 'Reto x curva: confira o vínculo',
 };
 import { useNavigate } from 'react-router-dom';
 import { Deposito, DEPOSITOS_ESTOQUE } from '../../estoque/api/estoqueItensApi';
