@@ -11,6 +11,7 @@ const MontagemPdv = lazy(() => import('./hidraulica/montagens/MontagemPdv'));
 const RolamentosConfig = lazy(() => import('./transmissao/rolamentos/RolamentosConfig'));
 const RolamentosEntrada = lazy(() => import('./transmissao/rolamentos/RolamentosEntrada'));
 const RolamentoPorMedida = lazy(() => import('./transmissao/rolamentos/RolamentoPorMedida'));
+const RolamentosPrecos = lazy(() => import('./transmissao/rolamentos/RolamentosPrecos'));
 const RelatorioPocoPage = lazy(() => import('./hidraulica/pocos/RelatorioPocoPage'));
 const ObrasPocosPagina = lazy(() => import('./hidraulica/pocos/ObrasPocosPagina'));
 const MercadoLivrePage = lazy(() => import('./ecommerce/mercadolivre/MercadoLivrePage'));
@@ -70,8 +71,14 @@ export const MODULOS_FRONT: ModuloFront[] = [
   },
   {
     codigo: 'TRANSMISSAO_ROLAMENTOS',
-    menu: [{ grupo: 'grp:compras', itens: [{ key: '/modulos/transmissao/rolamentos', label: 'Rolamentos' }] }],
-    rotas: [{ path: '/modulos/transmissao/rolamentos', element: <RolamentosConfig /> }],
+    menu: [{ grupo: 'grp:compras', itens: [
+      { key: '/modulos/transmissao/rolamentos', label: 'Rolamentos' },
+      { key: '/modulos/transmissao/rolamentos/precos', label: 'Rolamentos: 1ª x 2ª linha' },
+    ] }],
+    rotas: [
+      { path: '/modulos/transmissao/rolamentos', element: <RolamentosConfig /> },
+      { path: '/modulos/transmissao/rolamentos/precos', element: <RolamentosPrecos /> },
+    ],
     entradaNf: [RolamentosEntrada],
     pdv: [RolamentoPorMedida],
   },

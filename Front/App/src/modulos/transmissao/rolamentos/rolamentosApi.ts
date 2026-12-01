@@ -33,7 +33,26 @@ export interface ConfigRolamentos {
   markup?: number;
   sufixos?: Record<string, string>; // significado dos códigos de fabricante definidos pelo operador
   segundaLinhaMesclada?: boolean;     // juntar a 2ª linha num item só (SKU /2L); desligado = item por marca
+  precoLinhas?: Partial<RegraPrecoLinhas>; // preço da 2ª linha ancorado na 1ª (tela 1ª x 2ª linha)
 }
+
+// Preço da 2ª linha ancorado no da 1ª linha do mesmo código (regra no backend: precoLinhas.ts)
+export interface RegraPrecoLinhas {
+  fatorAlvo: number; fatorMinimo: number; fatorMaximo: number; markupMinimo: number; markupMaximo: number | null;
+  arredondamento: number; ignorados: number[];
+}
+export interface ItemPrecoLinha {
+  idItem: number; sku: string; nome: string | null; codigo: string; vedacao: string; linha: 1 | 2; marca: string | null;
+  preco: number | null; custo: number | null; estoque: number;
+}
+export type SituacaoSegunda = 'OK' | 'MUITO_BARATA' | 'PERTO_DEMAIS' | 'ACIMA_DA_PRIMEIRA' | 'SEM_REFERENCIA' | 'SEM_PRECO' | 'IGNORADO';
+export interface AnaliseSegunda extends ItemPrecoLinha {
+  referencia: { idItem: number; sku: string; marca: string | null; preco: number; mesmaVedacao: boolean } | null;
+  proporcao: number | null; sugerido: number | null; proporcaoSugerida: number | null;
+  markupAtual: number | null; markupSugerido: number | null; limitadoPor: 'MARKUP_MINIMO' | 'MARKUP_MAXIMO' | null;
+  situacao: SituacaoSegunda;
+}
+export interface GrupoCodigo { codigo: string; primeira: ItemPrecoLinha[]; segunda: AnaliseSegunda[]; menorPrimeira: number | null; menorSegunda: number | null }
 export interface MarcaModulo { id: number; nome: string; codigo: string | null; linha: 1 | 2 | null; apelidos: string[] }
 export interface MedidaAprendida { idMedida: number; codigo: string; tipo: string | null; d: number | null; D: number | null; B: number | null }
 export interface Medidas { d: number; D: number; B: number }
@@ -85,6 +104,8 @@ export const rolamentosApi = {
     `${API}/reorganizar`, undefined, 'Erro ao listar os itens.'),
   moverItens: (movimentos: Array<{ idItem: number; idFamilia: number }>) =>
     requisitar<{ movidos: number }>(`${API}/reorganizar/mover`, json('POST', { movimentos }), 'Erro ao mover os itens.'),
+  precosLinhas: () => requisitar<{ regra: RegraPrecoLinhas; grupos: GrupoCodigo[]; semLinha: Array<{ idItem: number; sku: string; nome: string | null; marca: string | null }> }>(
+    `${API}/precos-linhas`, undefined, 'Erro ao analisar os preços de 1ª x 2ª linha.'),
   excluirMedida: (id: number) => requisitar(`${API}/medidas/${id}`, { method: 'DELETE' }, 'Erro ao excluir a medida.'),
 };
 

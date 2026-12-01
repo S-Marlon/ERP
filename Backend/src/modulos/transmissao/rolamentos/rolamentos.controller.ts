@@ -2,6 +2,7 @@
 // medidas aprendidas e a análise das linhas da nota de entrada. O cadastro em si usa a entrada de NF do núcleo.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
+import { analisarPrecosLinhas, codigoDaFamilia, ItemPrecoLinha, normalizarRegra, RegraPrecoLinhas, vedacaoDoSku } from './precoLinhas';
 import { DICIONARIO, filtrarPorMedidas, lerDescricao, lerLinhaNota, padroesComMedidas, MarcaModulo, medidasDoCodigo, montarNome, montarSku, nomeFamiliaDoCodigo, TipoRolamento, TIPOS } from './rolamentos';
 
 const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
@@ -19,6 +20,7 @@ export interface ConfigRolamentos {
   markup?: number;
   sufixos?: Record<string, string>;   // significado dos códigos de fabricante definidos pelo operador (ex.: CO7)
   segundaLinhaMesclada?: boolean;     // juntar a 2ª linha num item só (SKU /2L); desligado = item por marca
+  precoLinhas?: Partial<RegraPrecoLinhas>; // preço da 2ª linha ancorado na 1ª (tela 1ª x 2ª linha)
 }
 
 const carregarConfig = async (tenant: number): Promise<ConfigRolamentos> => {
@@ -492,5 +494,52 @@ export const buscarPorMedida = async (req: Request, res: Response) => {
     return res.json({ itens: itens.slice(0, 100), padroes });
   } catch (e) {
     return erro(res, e, 'Erro ao buscar por medida.');
+  }
+};
+
+// GET /api/modulos/transmissao/rolamentos/precos-linhas
+// Itens das famílias de rolamento (uma por código) com a linha da marca, preço de varejo, custo e estoque,
+// e a análise da 2ª linha contra a 1ª do mesmo código.
+export const precosLinhas = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const config = await carregarConfig(tenant);
+    const regra = normalizarRegra(config.precoLinhas);
+    const subcategorias = Object.values(config.subcategorias || {}).filter(Boolean) as number[];
+    if (!subcategorias.length) return res.json({ regra, grupos: [], semLinha: [] });
+    const [rows]: any = await pool.query(
+      `SELECT ic.id_item, COALESCE(NULLIF(TRIM(cpd.sku_customizado), ''), ic.sku) AS sku,
+              COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome,
+              f.nome AS familia, m.nome AS marca, mm.linha,
+              -- preço que o PDV usa: varejo da unidade base; sem faixa, o preço do cadastro
+              COALESCE((SELECT pf.preco_unitario FROM comercial_precos_faixas pf
+                WHERE pf.tenant_id = ic.tenant_id AND pf.id_item = ic.id_item AND pf.id_unidade = ic.id_unidade AND pf.tipo_faixa = 'VAREJO'
+                ORDER BY pf.ordem LIMIT 1), cpd.preco_venda) AS preco,
+              COALESCE(NULLIF(cpd.custo_gerencial, 0), es.custo_medio) AS custo,
+              COALESCE(es.quantidade_atual, 0) AS estoque
+       FROM comercial_produtos_dados cpd
+       INNER JOIN itens_core ic ON ic.id_item = cpd.id_item AND ic.tenant_id = cpd.tenant_id
+       INNER JOIN comercial_familias f ON f.id = cpd.familia_id AND f.tenant_id = cpd.tenant_id
+       LEFT JOIN comercial_marcas m ON m.id = cpd.id_marca AND m.tenant_id = cpd.tenant_id
+       LEFT JOIN modulo_transmissao_rolamentos_marcas mm ON mm.id_marca = cpd.id_marca AND mm.tenant_id = cpd.tenant_id
+       LEFT JOIN estoque_saldos_itens es ON es.id_item = ic.id_item AND es.tenant_id = ic.tenant_id AND es.deposito = 'VENDA'
+       WHERE cpd.tenant_id = ? AND f.categoria_id IN (?) AND ic.status = 'ATIVO'`,
+      [tenant, subcategorias]
+    );
+    const itens: ItemPrecoLinha[] = [];
+    const semLinha: Array<{ idItem: number; sku: string; nome: string | null; marca: string | null }> = [];
+    for (const r of rows) {
+      const codigo = codigoDaFamilia(r.familia);
+      const base = { idItem: Number(r.id_item), sku: r.sku, nome: r.nome, marca: r.marca || null };
+      // Marca sem linha definida no módulo (ou item sem marca): fica fora da comparação, listado à parte
+      if (!r.linha) { semLinha.push(base); continue; }
+      itens.push({
+        ...base, codigo, vedacao: vedacaoDoSku(r.sku, codigo), linha: Number(r.linha) === 2 ? 2 : 1,
+        preco: r.preco === null ? null : Number(r.preco), custo: r.custo === null ? null : Number(r.custo), estoque: Number(r.estoque),
+      });
+    }
+    return res.json({ regra, grupos: analisarPrecosLinhas(itens, regra), semLinha });
+  } catch (e) {
+    return erro(res, e, 'Erro ao analisar os preços de 1ª x 2ª linha.');
   }
 };
