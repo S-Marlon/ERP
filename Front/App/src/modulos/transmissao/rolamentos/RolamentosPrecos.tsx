@@ -7,6 +7,7 @@ import { CheckOutlined, ReloadOutlined, StopOutlined, UndoOutlined } from '@ant-
 import type { ColumnsType } from 'antd/es/table';
 import { CampoDinheiro, CampoNumero, CampoPercentual } from '../../../shared/formularios/CamposNumero';
 import { salvarPrecosLote } from '../../../areas/catalogo/precos/precificacaoLote.api';
+import AbaAtacado from './AbaAtacado';
 import { AnaliseSegunda, GrupoCodigo, ItemPrecoLinha, RegraPrecoLinhas, rolamentosApi } from './rolamentosApi';
 import { conferirPreco, contarSituacoes, FiltroSegunda, leituraDoCodigo, LeituraCodigo, linhasSegunda, OBSERVACAO, pct, real, SITUACOES, vezes } from './precosLinhasTela';
 
@@ -25,6 +26,8 @@ const RolamentosPrecos: React.FC = () => {
   const [novos, setNovos] = useState<Record<number, number | null>>({});
   const [selecionados, setSelecionados] = useState<number[]>([]);
   const [salvando, setSalvando] = useState(false);
+  // muda quando o varejo é gravado aqui: a aba de atacado recarrega a prévia
+  const [versao, setVersao] = useState(0);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -63,6 +66,10 @@ const RolamentosPrecos: React.FC = () => {
     try {
       const r = await salvarPrecosLote(itens);
       const falhas = r.resultados.filter(x => !x.ok);
+      // atacado segue o varejo novo (degraus de desconto da regra)
+      const gravados = r.resultados.filter(x => x.ok).map(x => x.idItem);
+      if (gravados.length) await rolamentosApi.aplicarAtacado(gravados).catch(e => message.warning(`Varejo gravado, mas o atacado não: ${e instanceof Error ? e.message : e}`));
+      setVersao(v => v + 1);
       if (falhas.length) {
         const sku = (id: number) => linhas.find(s => s.idItem === id)?.sku || id;
         message.warning(`${r.atualizados} preço(s) gravado(s); ${falhas.length} com problema: ${falhas.map(f => `${sku(f.idItem)} (${f.erro})`).join('; ')}`, 8);
@@ -213,7 +220,7 @@ const RolamentosPrecos: React.FC = () => {
                     { value: 'SEM_REFERENCIA', label: `Sem 1ª linha (${contagem.SEM_REFERENCIA || 0})` },
                     { value: 'IGNORADO', label: `Preço próprio (${contagem.IGNORADO || 0})` },
                   ]} />
-                  <Popconfirm title={`Gravar o preço novo de ${selecionados.length} item(ns)?`} description="O preço de varejo muda na hora no PDV; o markup é recalculado pelo custo do cadastro."
+                  <Popconfirm title={`Gravar o preço novo de ${selecionados.length} item(ns)?`} description="O preço de varejo muda na hora no PDV (markup recalculado pelo custo do cadastro) e o atacado do item é recalculado pelos degraus."
                     onConfirm={() => void aplicar()} disabled={!selecionados.length}>
                     <Button type="primary" icon={<CheckOutlined />} disabled={!selecionados.length} loading={salvando}>Aplicar preço novo ({selecionados.length})</Button>
                   </Popconfirm>
@@ -224,6 +231,7 @@ const RolamentosPrecos: React.FC = () => {
               </>
             ),
           },
+          { key: 'atacado', label: 'Atacado', children: <AbaAtacado versao={versao} /> },
           {
             key: 'codigos', label: 'Panorama por código',
             children: (

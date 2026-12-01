@@ -34,6 +34,7 @@ export interface ConfigRolamentos {
   sufixos?: Record<string, string>; // significado dos códigos de fabricante definidos pelo operador
   segundaLinhaMesclada?: boolean;     // juntar a 2ª linha num item só (SKU /2L); desligado = item por marca
   precoLinhas?: Partial<RegraPrecoLinhas>; // preço da 2ª linha ancorado na 1ª (tela 1ª x 2ª linha)
+  atacado?: Partial<RegraAtacado>;         // degraus de desconto sobre o varejo
 }
 
 // Preço da 2ª linha ancorado no da 1ª linha do mesmo código (regra no backend: precoLinhas.ts)
@@ -51,6 +52,15 @@ export interface AnaliseSegunda extends ItemPrecoLinha {
   proporcao: number | null; sugerido: number | null; proporcaoSugerida: number | null;
   markupAtual: number | null; markupSugerido: number | null; limitadoPor: 'MARKUP_MINIMO' | 'MARKUP_MAXIMO' | null;
   situacao: SituacaoSegunda;
+}
+// Atacado: degraus de desconto sobre o varejo (regra no backend: atacadoRolamentos.ts)
+export interface RegraAtacado { niveis: Array<{ quantidade: number; desconto: number }>; markupMinimo: number }
+export interface FaixaAtacadoPlanejada { quantidadeMinima: number; quantidadeMaxima: number | null; desconto: number; preco: number; markup: number; limitado: boolean }
+export interface ItemAtacado {
+  idItem: number; sku: string; codigo: string; marca: string | null; linha: 1 | 2 | null; custo: number | null; precoVarejo: number | null;
+  atual: Array<{ quantidade: number; preco: number }>;
+  plano: { erro: string | null; varejoQuantidadeMaxima: number | null; faixas: FaixaAtacadoPlanejada[]; avisos: string[] };
+  situacao: 'ALTERA' | 'IGUAL' | 'ERRO';
 }
 export interface GrupoCodigo { codigo: string; primeira: ItemPrecoLinha[]; segunda: AnaliseSegunda[]; menorPrimeira: number | null; menorSegunda: number | null }
 export interface MarcaModulo { id: number; nome: string; codigo: string | null; linha: 1 | 2 | null; apelidos: string[] }
@@ -104,6 +114,9 @@ export const rolamentosApi = {
     `${API}/reorganizar`, undefined, 'Erro ao listar os itens.'),
   moverItens: (movimentos: Array<{ idItem: number; idFamilia: number }>) =>
     requisitar<{ movidos: number }>(`${API}/reorganizar/mover`, json('POST', { movimentos }), 'Erro ao mover os itens.'),
+  previaAtacado: () => requisitar<{ regra: RegraAtacado; itens: ItemAtacado[] }>(`${API}/atacado`, undefined, 'Erro ao montar a prévia do atacado.'),
+  aplicarAtacado: (ids: number[]) => requisitar<{ alterados: number; ignorados: Array<{ idItem: number; sku: string; motivo: string }> }>(
+    `${API}/atacado/aplicar`, json('POST', { ids }), 'Erro ao gravar o atacado.'),
   precosLinhas: () => requisitar<{ regra: RegraPrecoLinhas; grupos: GrupoCodigo[]; semLinha: Array<{ idItem: number; sku: string; nome: string | null; marca: string | null }> }>(
     `${API}/precos-linhas`, undefined, 'Erro ao analisar os preços de 1ª x 2ª linha.'),
   excluirMedida: (id: number) => requisitar(`${API}/medidas/${id}`, { method: 'DELETE' }, 'Erro ao excluir a medida.'),

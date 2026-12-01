@@ -2,6 +2,7 @@
 // medidas aprendidas e a análise das linhas da nota de entrada. O cadastro em si usa a entrada de NF do núcleo.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
+import type { RegraAtacado } from './atacadoRolamentos';
 import { analisarPrecosLinhas, codigoDaFamilia, ItemPrecoLinha, normalizarRegra, RegraPrecoLinhas, vedacaoDoSku } from './precoLinhas';
 import { DICIONARIO, filtrarPorMedidas, lerDescricao, lerLinhaNota, padroesComMedidas, MarcaModulo, medidasDoCodigo, montarNome, montarSku, nomeFamiliaDoCodigo, TipoRolamento, TIPOS } from './rolamentos';
 
@@ -21,9 +22,10 @@ export interface ConfigRolamentos {
   sufixos?: Record<string, string>;   // significado dos códigos de fabricante definidos pelo operador (ex.: CO7)
   segundaLinhaMesclada?: boolean;     // juntar a 2ª linha num item só (SKU /2L); desligado = item por marca
   precoLinhas?: Partial<RegraPrecoLinhas>; // preço da 2ª linha ancorado na 1ª (tela 1ª x 2ª linha)
+  atacado?: Partial<RegraAtacado>;         // degraus de desconto sobre o varejo (tela 1ª x 2ª linha)
 }
 
-const carregarConfig = async (tenant: number): Promise<ConfigRolamentos> => {
+export const carregarConfig = async (tenant: number): Promise<ConfigRolamentos> => {
   const [[c]]: any = await pool.execute(`SELECT configuracao FROM modulo_transmissao_rolamentos_config WHERE tenant_id = ?`, [tenant]);
   if (!c) return {};
   return typeof c.configuracao === 'string' ? JSON.parse(c.configuracao) : c.configuracao || {};
