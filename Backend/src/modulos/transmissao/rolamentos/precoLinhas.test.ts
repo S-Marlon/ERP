@@ -62,6 +62,7 @@ const tudo = analisarTudo([
   item({ idItem: 6, codigo: '609', preco: 6.18, custo: 1.228 }),    // sem 1ª linha, 5x: perto do típico, fica
 ], { ...REGRA_PADRAO, markupMaximo: 10 });
 assert(tudo.markupTipico === 5.8, `markup típico ${tudo.markupTipico}`);
+// (os itens do teste não têm tipo: menos de 3 do mesmo tipo na faixa, vale o típico geral)
 const s6208 = tudo.grupos.find(g => g.codigo === '6208')!.segunda[0];
 assert(s6208.situacao === 'MUITO_BARATA' && s6208.sugestaoPor === 'MARKUP_TIPICO' && s6208.sugerido === 45.1, `6208 ${s6208.situacao} ${s6208.sugerido}`);
 const s609 = tudo.grupos.find(g => g.codigo === '609')!.segunda[0];
@@ -69,3 +70,17 @@ assert(s609.situacao === 'SEM_REFERENCIA' && s609.sugerido === 7.1, `609 ${s609.
 const fixo = analisarTudo([item({ idItem: 5, codigo: '6208', preco: 17.72, custo: 7.775 })], { ...REGRA_PADRAO, markupSemReferencia: 4 });
 assert(fixo.grupos[0].segunda[0].sugerido === 31.1, 'markup fixo para quem não tem 1ª linha');
 console.log('sem 1ª linha pelo markup típico: ok');
+
+// Vizinhos do mesmo tipo e custo parecido: o 6208 (custo 7,78) usa o markup dos rígidos grandes, não o dos pequenos
+const rigido = (idItem: number, codigo: string, custo: number, markup: number) => [
+  item({ idItem: idItem * 10, codigo, linha: 1, preco: Math.round(custo * markup / 0.7 * 100) / 100, custo: custo * 3, categoria: 66 }),
+  item({ idItem, codigo, preco: Math.round(custo * markup * 100) / 100, custo, categoria: 66 }),
+];
+const viz = analisarTudo([
+  ...rigido(1, '608', 0.95, 10), ...rigido(2, '6000', 1.2, 9.6), ...rigido(3, '6001', 1.3, 9.9),           // pequenos, 10x
+  ...rigido(4, '6206', 5.75, 4.94), ...rigido(5, '6008', 5.89, 6.47), ...rigido(6, '6305', 6.28, 6.88), ...rigido(7, '6006', 4.09, 5.84),
+  item({ idItem: 8, codigo: '6208', preco: 17.72, custo: 7.775, categoria: 66 }),
+], { ...REGRA_PADRAO, fatorMinimo: 0.45, fatorMaximo: 0.9, markupMaximo: 10 });
+const s6208v = viz.grupos.find(g => g.codigo === '6208')!.segunda[0];
+assert(s6208v.markupSugerido! < 7 && s6208v.sugerido! < 52, `6208 pelos vizinhos ${s6208v.sugerido} (${s6208v.markupSugerido}x)`);
+console.log('markup pelos vizinhos do mesmo tipo: ok');

@@ -47,6 +47,8 @@ export interface ItemPrecoLinha {
   preco: number | null;    // preço de venda (varejo) atual
   custo: number | null;
   estoque: number;
+  /** Subcategoria (tipo do rolamento: rígido, cônico, UC...): o markup típico compara itens do mesmo tipo */
+  categoria?: number | null;
 }
 
 export type SituacaoSegunda = 'OK' | 'MUITO_BARATA' | 'PERTO_DEMAIS' | 'ACIMA_DA_PRIMEIRA' | 'SEM_REFERENCIA' | 'SEM_PRECO' | 'IGNORADO';
@@ -156,6 +158,22 @@ export const markupTipicoSegunda = (analisados: AnaliseSegunda[]) => {
 };
 
 /**
+ * Markup típico para um item: a mediana dos itens da 2ª linha na faixa do mesmo tipo (subcategoria) e de custo
+ * parecido (os 5 mais próximos em proporção de custo). O markup cai com o custo: o geral, puxado pelos rolamentos
+ * pequenos, deixaria o 6208 acima do 6206 de 1ª linha. Menos de 3 do mesmo tipo: null (usa o geral).
+ */
+export const markupDosVizinhos = (item: { custo: number | null; categoria?: number | null; idItem: number }, analisados: AnaliseSegunda[], k = 5) => {
+  if (!item.custo || item.custo <= 0) return null;
+  const custo = item.custo;
+  const doTipo = analisados.filter(s => s.situacao === 'OK' && s.markupAtual !== null && s.custo && s.custo > 0
+    && s.idItem !== item.idItem && (s.categoria ?? null) === (item.categoria ?? null));
+  if (doTipo.length < 3) return null;
+  const perto = doTipo.sort((a, b) => Math.abs(Math.log(a.custo! / custo)) - Math.abs(Math.log(b.custo! / custo))).slice(0, k);
+  const m = mediana(perto.map(s => s.markupAtual as number));
+  return m === null ? null : centavos(m);
+};
+
+/**
  * Código sem 1ª linha: sugere custo x markup típico (dentro dos limites de markup). Muito abaixo disso (a mesma
  * proporção de "barata demais" da regra) fica como barata demais; senão continua "sem 1ª linha", com a sugestão.
  */
@@ -185,8 +203,10 @@ export const analisarPrecosLinhas = (itens: ItemPrecoLinha[], regra: RegraPrecoL
       return { codigo, primeira, segunda, menorPrimeira: menor(primeira), menorSegunda: menor(lista.filter(i => i.linha === 2)) };
     })
     .sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
-  const markupTipico = markupTipicoSegunda(grupos.flatMap(g => g.segunda));
-  const markup = regra.markupSemReferencia ?? markupTipico;
-  for (const g of grupos) g.segunda = g.segunda.map(s => sugerirSemReferencia(s, markup, regra));
+  const naFaixa = grupos.flatMap(g => g.segunda);
+  const markupTipico = markupTipicoSegunda(naFaixa);
+  for (const g of grupos) {
+    g.segunda = g.segunda.map(s => sugerirSemReferencia(s, regra.markupSemReferencia ?? markupDosVizinhos(s, naFaixa) ?? markupTipico, regra));
+  }
   return { grupos, markupTipico };
 };

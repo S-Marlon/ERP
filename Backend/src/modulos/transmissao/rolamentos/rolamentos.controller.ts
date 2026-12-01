@@ -516,7 +516,7 @@ export const precosLinhas = async (req: Request, res: Response) => {
     const [rows]: any = await pool.query(
       `SELECT ic.id_item, COALESCE(NULLIF(TRIM(cpd.sku_customizado), ''), ic.sku) AS sku,
               COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome,
-              f.nome AS familia, m.nome AS marca, mm.linha,
+              f.nome AS familia, f.categoria_id, m.nome AS marca, mm.linha,
               -- preço que o PDV usa: varejo da unidade base; sem faixa, o preço do cadastro
               COALESCE((SELECT pf.preco_unitario FROM comercial_precos_faixas pf
                 WHERE pf.tenant_id = ic.tenant_id AND pf.id_item = ic.id_item AND pf.id_unidade = ic.id_unidade AND pf.tipo_faixa = 'VAREJO'
@@ -542,6 +542,7 @@ export const precosLinhas = async (req: Request, res: Response) => {
       itens.push({
         ...base, codigo, vedacao: vedacaoDoSku(r.sku, codigo), linha: Number(r.linha) === 2 ? 2 : 1,
         preco: r.preco === null ? null : Number(r.preco), custo: r.custo === null ? null : Number(r.custo), estoque: Number(r.estoque),
+        categoria: r.categoria_id === null ? null : Number(r.categoria_id),
       });
     }
     const { grupos, markupTipico } = analisarPrecosLinhas(itens, regra);
