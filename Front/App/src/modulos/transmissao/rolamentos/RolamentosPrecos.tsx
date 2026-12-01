@@ -21,6 +21,7 @@ const RolamentosPrecos: React.FC = () => {
   const [rascunho, setRascunho] = useState<RegraPrecoLinhas | null>(null);
   const [grupos, setGrupos] = useState<GrupoCodigo[]>([]);
   const [semLinha, setSemLinha] = useState<Array<{ idItem: number; sku: string; marca: string | null }>>([]);
+  const [markupTipico, setMarkupTipico] = useState<number | null>(null);
   const [filtro, setFiltro] = useState<FiltroSegunda>('AJUSTAR');
   const [filtroCodigo, setFiltroCodigo] = useState<LeituraCodigo | 'TODOS'>('TODOS');
   const [novos, setNovos] = useState<Record<number, number | null>>({});
@@ -33,7 +34,7 @@ const RolamentosPrecos: React.FC = () => {
     setCarregando(true);
     try {
       const r = await rolamentosApi.precosLinhas();
-      setRegra(r.regra); setRascunho(r.regra); setGrupos(r.grupos); setSemLinha(r.semLinha);
+      setRegra(r.regra); setRascunho(r.regra); setGrupos(r.grupos); setSemLinha(r.semLinha); setMarkupTipico(r.markupTipico);
       setNovos({}); setSelecionados([]);
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro.'); } finally { setCarregando(false); }
   }, []);
@@ -57,7 +58,7 @@ const RolamentosPrecos: React.FC = () => {
   const linhas = useMemo(() => linhasSegunda(grupos, filtro), [grupos, filtro]);
   const contagem = useMemo(() => contarSituacoes(grupos), [grupos]);
   const precoNovo = (s: AnaliseSegunda) => (s.idItem in novos ? novos[s.idItem] : s.sugerido);
-  const podeAplicar = (s: AnaliseSegunda) => Boolean(s.referencia && precoNovo(s)) && s.situacao !== 'IGNORADO';
+  const podeAplicar = (s: AnaliseSegunda) => Boolean(s.sugestaoPor && precoNovo(s)) && s.situacao !== 'IGNORADO';
 
   const aplicar = async () => {
     const itens = linhas.filter(s => selecionados.includes(s.idItem) && podeAplicar(s)).map(s => ({ idItem: s.idItem, custo: null, preco: precoNovo(s)! }));
@@ -94,6 +95,10 @@ const RolamentosPrecos: React.FC = () => {
             {!s.referencia.mesmaVedacao && <Tooltip title="Não há 1ª linha com a mesma vedação; comparando com a mais barata do código."><Tag color="gold">outra vedação</Tag></Tooltip>}
           </Space>
         </Space>
+      ) : s.sugestaoPor === 'MARKUP_TIPICO' ? (
+        <Tooltip title="O código não tem 1ª linha: a sugestão é o custo vezes o markup típico da 2ª linha (os itens que estão na faixa em relação à 1ª).">
+          <Space direction="vertical" size={0}><Text type="secondary">sem 1ª linha</Text><Text type="secondary" style={{ fontSize: 12 }}>pelo markup típico ({vezes(s.markupSugerido)})</Text></Space>
+        </Tooltip>
       ) : <Text type="secondary">—</Text>,
     },
     {
@@ -112,7 +117,7 @@ const RolamentosPrecos: React.FC = () => {
     {
       title: 'Preço novo', key: 'novo', width: 200,
       render: (_, s) => {
-        if (!s.referencia || s.situacao === 'IGNORADO') return <Text type="secondary">—</Text>;
+        if (!s.sugestaoPor || s.situacao === 'IGNORADO') return <Text type="secondary">—</Text>;
         const valor = precoNovo(s);
         const conf = conferirPreco(valor, s);
         return (
@@ -185,6 +190,13 @@ const RolamentosPrecos: React.FC = () => {
               <Col xs={12} md={4}><Tooltip title="Acima disso a 2ª linha está perto demais da 1ª"><Text type="secondary">Aceitável até</Text></Tooltip><CampoPercentual value={rascunho.fatorMaximo * 100} min={1} max={100} style={{ width: '100%' }} onChange={v => setR({ fatorMaximo: Number(v || 0) / 100 })} /></Col>
               <Col xs={12} md={4}><Tooltip title="A sugestão nunca fica abaixo do custo vezes este número"><Text type="secondary">Markup mínimo (x custo)</Text></Tooltip><CampoNumero value={rascunho.markupMinimo} min={1} style={{ width: '100%' }} onChange={v => setR({ markupMinimo: Number(v || 0) })} /></Col>
               <Col xs={12} md={4}><Tooltip title="A sugestão nunca passa do custo vezes este número (vazio = sem limite)"><Text type="secondary">Markup máximo (x custo)</Text></Tooltip><CampoNumero value={rascunho.markupMaximo ?? undefined} min={0} style={{ width: '100%' }} onChange={v => setR({ markupMaximo: v ? Number(v) : null })} /></Col>
+              <Col xs={12} md={4}>
+                <Tooltip title={`Código sem 1ª linha: a sugestão da 2ª é o custo vezes este número. Vazio = o markup típico da 2ª linha${markupTipico ? ` (hoje ${vezes(markupTipico)})` : ''}.`}>
+                  <Text type="secondary">Sem 1ª linha (x custo)</Text>
+                </Tooltip>
+                <CampoNumero value={rascunho.markupSemReferencia ?? undefined} min={0} style={{ width: '100%' }}
+                  placeholder={markupTipico ? `típico ${vezes(markupTipico)}` : 'típico'} onChange={v => setR({ markupSemReferencia: v ? Number(v) : null })} />
+              </Col>
               <Col xs={12} md={4}><Text type="secondary">Arredondar para</Text>
                 <Select value={rascunho.arredondamento} style={{ width: '100%' }} onChange={v => setR({ arredondamento: v })}
                   options={[0.01, 0.1, 0.5, 1].map(v => ({ value: v, label: real(v) }))} />

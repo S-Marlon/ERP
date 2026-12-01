@@ -41,6 +41,8 @@ export interface ConfigRolamentos {
 export interface RegraPrecoLinhas {
   fatorAlvo: number; fatorMinimo: number; fatorMaximo: number; markupMinimo: number; markupMaximo: number | null;
   arredondamento: number; ignorados: number[];
+  /** Código sem 1ª linha: sugestão = custo x este markup (null = o típico da 2ª linha) */
+  markupSemReferencia: number | null;
 }
 export interface ItemPrecoLinha {
   idItem: number; sku: string; nome: string | null; codigo: string; vedacao: string; linha: 1 | 2; marca: string | null;
@@ -52,9 +54,13 @@ export interface AnaliseSegunda extends ItemPrecoLinha {
   proporcao: number | null; sugerido: number | null; proporcaoSugerida: number | null;
   markupAtual: number | null; markupSugerido: number | null; limitadoPor: 'MARKUP_MINIMO' | 'MARKUP_MAXIMO' | null;
   situacao: SituacaoSegunda;
+  /** De onde veio a sugestão: a 1ª linha do código ou, sem ela, o markup típico da 2ª linha */
+  sugestaoPor: 'PRIMEIRA' | 'MARKUP_TIPICO' | null;
 }
 // Atacado: degraus de desconto sobre o varejo (regra no backend: atacadoRolamentos.ts)
-export interface RegraAtacado { niveis: Array<{ quantidade: number; desconto: number }>; markupMinimo: number }
+export type NivelAtacado = { quantidade: number; desconto: number };
+/** Degraus por linha: a 1ª linha tem pouco markup e não aguenta o desconto da 2ª */
+export interface RegraAtacado { primeira: NivelAtacado[]; segunda: NivelAtacado[]; markupMinimo: number }
 export interface FaixaAtacadoPlanejada { quantidadeMinima: number; quantidadeMaxima: number | null; desconto: number; preco: number; markup: number; limitado: boolean }
 export interface ItemAtacado {
   idItem: number; sku: string; codigo: string; marca: string | null; linha: 1 | 2 | null; custo: number | null; precoVarejo: number | null;
@@ -117,7 +123,7 @@ export const rolamentosApi = {
   previaAtacado: () => requisitar<{ regra: RegraAtacado; itens: ItemAtacado[] }>(`${API}/atacado`, undefined, 'Erro ao montar a prévia do atacado.'),
   aplicarAtacado: (ids: number[]) => requisitar<{ alterados: number; ignorados: Array<{ idItem: number; sku: string; motivo: string }> }>(
     `${API}/atacado/aplicar`, json('POST', { ids }), 'Erro ao gravar o atacado.'),
-  precosLinhas: () => requisitar<{ regra: RegraPrecoLinhas; grupos: GrupoCodigo[]; semLinha: Array<{ idItem: number; sku: string; nome: string | null; marca: string | null }> }>(
+  precosLinhas: () => requisitar<{ regra: RegraPrecoLinhas; grupos: GrupoCodigo[]; markupTipico: number | null; semLinha: Array<{ idItem: number; sku: string; nome: string | null; marca: string | null }> }>(
     `${API}/precos-linhas`, undefined, 'Erro ao analisar os preços de 1ª x 2ª linha.'),
   excluirMedida: (id: number) => requisitar(`${API}/medidas/${id}`, { method: 'DELETE' }, 'Erro ao excluir a medida.'),
 };

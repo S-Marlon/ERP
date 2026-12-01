@@ -59,7 +59,7 @@ const carregarAtacado = async (conn: any, tenant: number, ids: number[] | null, 
       const custo = i.custo_gerencial === null ? null : Number(i.custo_gerencial);
       const plano = !i.id_unidade ? semPlano('Item sem unidade base.')
         : !varejo ? semPlano('Sem faixa de varejo: grave o preço na precificação antes.')
-          : planejarAtacado(precoVarejo, custo, taxa.fator, regra);
+          : planejarAtacado(precoVarejo, custo, taxa.fator, regra, i.linha ? (Number(i.linha) === 2 ? 2 : 1) : null);
       return {
         idItem: Number(i.id_item), idUnidade: i.id_unidade ? Number(i.id_unidade) : null, idFaixaVarejo: varejo ? Number(varejo.id_faixa) : null,
         sku: i.sku, codigo: codigoDaFamilia(i.familia), marca: i.marca || null, linha: i.linha ? (Number(i.linha) === 2 ? 2 : 1) : null,

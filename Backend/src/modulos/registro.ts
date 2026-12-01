@@ -5,6 +5,7 @@ import { NextFunction, Request, Response, Router } from 'express';
 import pool from '../infra/db';
 import hidraulicaMontagensRoutes from './hidraulica/montagens/montagens.routes';
 import transmissaoRolamentosRoutes from './transmissao/rolamentos/rolamentos.routes';
+import { iniciarTagsLinha } from './transmissao/rolamentos/tagsLinha';
 import hidraulicaPocosRoutes from './hidraulica/pocos/pocos.routes';
 import ecommerceMercadoLivreRoutes from './ecommerce/mercadolivre/mercadolivre.routes';
 import { iniciarSincronizacaoAutomatica } from './ecommerce/mercadolivre/sincronizacao';
@@ -36,6 +37,7 @@ export const MODULOS: ModuloRegistrado[] = [
     descricao: 'Lê os rolamentos da nota (tipo, código, vedação, marca), sugere as medidas pelo código e cadastra em lote com 1ª/2ª linha.',
     rotaBase: '/transmissao/rolamentos',
     router: transmissaoRolamentosRoutes,
+    iniciar: iniciarTagsLinha, // tags "1ª linha"/"2ª linha" em dia com a linha da marca
   },
   {
     codigo: 'HIDRAULICA_POCOS',

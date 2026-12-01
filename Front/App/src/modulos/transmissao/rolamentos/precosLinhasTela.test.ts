@@ -5,7 +5,7 @@ const assert = (cond: unknown, msg: string) => { if (!cond) throw new Error(`pre
 const item: ItemPrecoLinha = { idItem: 1, sku: 'X', nome: null, codigo: '6202', vedacao: '2RS', linha: 1, marca: 'FAG', preco: 18.35, custo: 8, estoque: 1 };
 const seg = (idItem: number, situacao: AnaliseSegunda['situacao']): AnaliseSegunda => ({
   ...item, idItem, linha: 2, referencia: null, proporcao: null, sugerido: null, proporcaoSugerida: null, markupAtual: null, markupSugerido: null,
-  limitadoPor: null, situacao,
+  limitadoPor: null, situacao, sugestaoPor: null,
 });
 const grupos: GrupoCodigo[] = [
   { codigo: '6202', primeira: [item], segunda: [seg(2, 'MUITO_BARATA'), seg(3, 'OK')], menorPrimeira: 18.35, menorSegunda: 4.6 },

@@ -3,6 +3,7 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import type { RegraAtacado } from './atacadoRolamentos';
+import { sincronizarTagsLinhaSemErro } from './tagsLinha';
 import { analisarPrecosLinhas, codigoDaFamilia, ItemPrecoLinha, normalizarRegra, RegraPrecoLinhas, vedacaoDoSku } from './precoLinhas';
 import { DICIONARIO, filtrarPorMedidas, lerDescricao, lerLinhaNota, padroesComMedidas, MarcaModulo, medidasDoCodigo, montarNome, montarSku, nomeFamiliaDoCodigo, TipoRolamento, TIPOS } from './rolamentos';
 
@@ -153,6 +154,8 @@ export const salvarMarca = async (req: Request, res: Response) => {
         [tenant, idMarca, linha ?? 1, apelidos]
       );
     }
+    // a marca mudou de linha: os rolamentos dela trocam de tag
+    await sincronizarTagsLinhaSemErro(tenant);
     return res.json({ success: true });
   } catch (e) {
     return erro(res, e, 'Erro ao salvar a marca.');
@@ -507,6 +510,7 @@ export const precosLinhas = async (req: Request, res: Response) => {
   try {
     const config = await carregarConfig(tenant);
     const regra = normalizarRegra(config.precoLinhas);
+    await sincronizarTagsLinhaSemErro(tenant); // rolamento que entrou por nota ganha a tag da linha
     const subcategorias = Object.values(config.subcategorias || {}).filter(Boolean) as number[];
     if (!subcategorias.length) return res.json({ regra, grupos: [], semLinha: [] });
     const [rows]: any = await pool.query(
@@ -540,7 +544,8 @@ export const precosLinhas = async (req: Request, res: Response) => {
         preco: r.preco === null ? null : Number(r.preco), custo: r.custo === null ? null : Number(r.custo), estoque: Number(r.estoque),
       });
     }
-    return res.json({ regra, grupos: analisarPrecosLinhas(itens, regra), semLinha });
+    const { grupos, markupTipico } = analisarPrecosLinhas(itens, regra);
+    return res.json({ regra, grupos, semLinha, markupTipico });
   } catch (e) {
     return erro(res, e, 'Erro ao analisar os preços de 1ª x 2ª linha.');
   }

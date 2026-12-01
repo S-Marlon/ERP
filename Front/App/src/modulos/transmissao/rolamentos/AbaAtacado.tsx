@@ -4,7 +4,7 @@ import { Alert, Button, Card, Col, Popconfirm, Row, Segmented, Space, Spin, Tabl
 import { CheckOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { CampoNumero, CampoPercentual } from '../../../shared/formularios/CamposNumero';
-import { ItemAtacado, RegraAtacado, rolamentosApi } from './rolamentosApi';
+import { ItemAtacado, NivelAtacado, RegraAtacado, rolamentosApi } from './rolamentosApi';
 import { pct, real, vezes } from './precosLinhasTela';
 
 const { Text, Paragraph } = Typography;
@@ -52,8 +52,31 @@ const AbaAtacado: React.FC<{ versao: number }> = ({ versao }) => {
   }, [itens]);
   const linhas = filtro === 'TODOS' ? itens : itens.filter(i => i.situacao === filtro);
   const mudouRegra = rascunho && regra && JSON.stringify(rascunho) !== JSON.stringify(regra);
-  const setNivel = (k: number, p: Partial<RegraAtacado['niveis'][number]>) =>
-    setRascunho(r => (r ? { ...r, niveis: r.niveis.map((n, i) => (i === k ? { ...n, ...p } : n)) } : r));
+  type Linha = 'primeira' | 'segunda';
+  const setNiveis = (linha: Linha, f: (n: NivelAtacado[]) => NivelAtacado[]) => setRascunho(r => (r ? { ...r, [linha]: f(r[linha]) } : r));
+  const setNivel = (linha: Linha, k: number, p: Partial<NivelAtacado>) => setNiveis(linha, ns => ns.map((n, i) => (i === k ? { ...n, ...p } : n)));
+  const blocoNiveis = (linha: Linha, titulo: string, dica: string) => rascunho && (
+    <Col xs={24} md={12}>
+      <Tooltip title={dica}><Text strong>{titulo}</Text></Tooltip>
+      <Space direction="vertical" style={{ width: '100%', marginTop: 6 }}>
+        {rascunho[linha].map((n, k) => (
+          <Row key={k} gutter={8} align="middle">
+            <Col><Text>A partir de</Text></Col>
+            <Col><CampoNumero value={n.quantidade} min={2} precision={0} style={{ width: 70 }} onChange={v => setNivel(linha, k, { quantidade: Number(v || 0) })} /></Col>
+            <Col><Text>un:</Text></Col>
+            <Col><CampoPercentual value={n.desconto * 100} min={0} max={90} style={{ width: 95 }} onChange={v => setNivel(linha, k, { desconto: Number(v || 0) / 100 })} /></Col>
+            <Col><Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => setNiveis(linha, ns => ns.filter((_, i) => i !== k))} /></Col>
+          </Row>
+        ))}
+        {rascunho[linha].length < 3 && (
+          <Button size="small" icon={<PlusOutlined />} onClick={() => setNiveis(linha, ns => {
+            const ultimo = ns[ns.length - 1];
+            return [...ns, { quantidade: ultimo ? ultimo.quantidade * 2 : 4, desconto: ultimo ? ultimo.desconto + 0.05 : 0.05 }];
+          })}>Degrau</Button>
+        )}
+      </Space>
+    </Col>
+  );
 
   const colunas: ColumnsType<ItemAtacado> = [
     {
@@ -100,24 +123,11 @@ const AbaAtacado: React.FC<{ versao: number }> = ({ versao }) => {
         <Card size="small" title="Degraus do atacado" style={{ marginBottom: 14 }}
           extra={<Button type="primary" size="small" icon={<CheckOutlined />} disabled={!mudouRegra} loading={salvando} onClick={() => void salvarRegra()}>Salvar e recalcular</Button>}>
           <Space direction="vertical" style={{ width: '100%' }}>
-            {rascunho.niveis.map((n, k) => (
-              <Row key={k} gutter={8} align="middle">
-                <Col><Text>A partir de</Text></Col>
-                <Col><CampoNumero value={n.quantidade} min={2} precision={0} style={{ width: 80 }} onChange={v => setNivel(k, { quantidade: Number(v || 0) })} /></Col>
-                <Col><Text>un:</Text></Col>
-                <Col><CampoPercentual value={n.desconto * 100} min={0} max={90} style={{ width: 100 }} onChange={v => setNivel(k, { desconto: Number(v || 0) / 100 })} /></Col>
-                <Col><Text>de desconto</Text></Col>
-                <Col><Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => setRascunho(r => (r ? { ...r, niveis: r.niveis.filter((_, i) => i !== k) } : r))} /></Col>
-              </Row>
-            ))}
+            <Row gutter={[16, 12]}>
+              {blocoNiveis('primeira', '1ª linha', 'Markup de ~2,3x: desconto pequeno, senão o atacado cai no piso e o preço profissional não tem mais o que dar.')}
+              {blocoNiveis('segunda', '2ª linha', 'Markup de 5 a 10x: aguenta desconto maior. Sem linha definida, o item usa os degraus da 1ª.')}
+            </Row>
             <Space wrap>
-              {rascunho.niveis.length < 3 && (
-                <Button size="small" icon={<PlusOutlined />} onClick={() => setRascunho(r => {
-                  if (!r) return r;
-                  const ultimo = r.niveis[r.niveis.length - 1];
-                  return { ...r, niveis: [...r.niveis, { quantidade: ultimo ? ultimo.quantidade * 2 : 4, desconto: ultimo ? ultimo.desconto + 0.05 : 0.05 }] };
-                })}>Degrau</Button>
-              )}
               <Tooltip title="O atacado nunca fica abaixo do custo vezes este número (com a taxa da maquininha)">
                 <Text type="secondary">Markup mínimo do atacado:</Text>
               </Tooltip>

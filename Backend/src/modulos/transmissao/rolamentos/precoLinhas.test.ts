@@ -1,5 +1,6 @@
-import { analisarPrecosLinhas, codigoDaFamilia, ItemPrecoLinha, normalizarRegra, REGRA_PADRAO, sugerirPreco, vedacaoDoSku } from './precoLinhas';
+import { analisarPrecosLinhas as analisarTudo, codigoDaFamilia, ItemPrecoLinha, normalizarRegra, REGRA_PADRAO, sugerirPreco, vedacaoDoSku } from './precoLinhas';
 
+const analisarPrecosLinhas = (...args: Parameters<typeof analisarTudo>) => analisarTudo(...args).grupos;
 const assert = (cond: unknown, msg: string) => { if (!cond) throw new Error(`precoLinhas: ${msg}`); };
 const item = (p: Partial<ItemPrecoLinha>): ItemPrecoLinha => ({
   idItem: 1, sku: 'X', nome: null, codigo: '6202', vedacao: '2RS', linha: 2, marca: null, preco: null, custo: null, estoque: 0, ...p,
@@ -52,3 +53,19 @@ console.log('limites de markup: ok');
 const r = normalizarRegra({ fatorAlvo: 0.7, fatorMinimo: 0.9, fatorMaximo: 0.5, markupMaximo: 0, ignorados: [3, 3, -1] as number[] });
 assert(r.fatorMinimo === 0.7 && r.fatorMaximo === 0.7 && r.markupMaximo === null && r.ignorados.join() === '3', 'normalizar regra');
 console.log('regra normalizada: ok');
+
+// Código sem 1ª linha: sugestão pelo markup típico da 2ª linha (mediana dos itens na faixa)
+const tudo = analisarTudo([
+  item({ idItem: 1, codigo: '6206', linha: 1, preco: 40, custo: 17 }), item({ idItem: 2, codigo: '6206', preco: 28, custo: 5 }),   // 5,6x, na faixa
+  item({ idItem: 3, codigo: '6205', linha: 1, preco: 30, custo: 13 }), item({ idItem: 4, codigo: '6205', preco: 21, custo: 3.5 }), // 6x, na faixa
+  item({ idItem: 5, codigo: '6208', preco: 17.72, custo: 7.775 }),  // sem 1ª linha, 2,3x: barata demais
+  item({ idItem: 6, codigo: '609', preco: 6.18, custo: 1.228 }),    // sem 1ª linha, 5x: perto do típico, fica
+], { ...REGRA_PADRAO, markupMaximo: 10 });
+assert(tudo.markupTipico === 5.8, `markup típico ${tudo.markupTipico}`);
+const s6208 = tudo.grupos.find(g => g.codigo === '6208')!.segunda[0];
+assert(s6208.situacao === 'MUITO_BARATA' && s6208.sugestaoPor === 'MARKUP_TIPICO' && s6208.sugerido === 45.1, `6208 ${s6208.situacao} ${s6208.sugerido}`);
+const s609 = tudo.grupos.find(g => g.codigo === '609')!.segunda[0];
+assert(s609.situacao === 'SEM_REFERENCIA' && s609.sugerido === 7.1, `609 ${s609.situacao} ${s609.sugerido}`);
+const fixo = analisarTudo([item({ idItem: 5, codigo: '6208', preco: 17.72, custo: 7.775 })], { ...REGRA_PADRAO, markupSemReferencia: 4 });
+assert(fixo.grupos[0].segunda[0].sugerido === 31.1, 'markup fixo para quem não tem 1ª linha');
+console.log('sem 1ª linha pelo markup típico: ok');

@@ -7,7 +7,7 @@ export const SITUACOES: Record<SituacaoSegunda, { rotulo: string; cor: string; a
   ACIMA_DA_PRIMEIRA: { rotulo: 'Acima da 1ª', cor: 'volcano', ajustar: true, dica: 'Igual ou mais cara que a 1ª linha.' },
   SEM_PRECO: { rotulo: 'Sem preço', cor: 'magenta', ajustar: true, dica: 'Item sem preço de venda.' },
   OK: { rotulo: 'Na faixa', cor: 'green', ajustar: false, dica: 'Dentro da faixa combinada em relação à 1ª linha.' },
-  SEM_REFERENCIA: { rotulo: 'Sem 1ª linha', cor: 'default', ajustar: false, dica: 'Não há 1ª linha deste código para comparar.' },
+  SEM_REFERENCIA: { rotulo: 'Sem 1ª linha', cor: 'default', ajustar: false, dica: 'Não há 1ª linha deste código: a sugestão vem do markup típico da 2ª linha (o preço atual está perto dele).' },
   IGNORADO: { rotulo: 'Preço próprio', cor: 'purple', ajustar: false, dica: 'Fora da regra (ex.: 608 ABEC de skate).' },
 };
 
