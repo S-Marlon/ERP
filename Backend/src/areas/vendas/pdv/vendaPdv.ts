@@ -45,6 +45,11 @@ export interface LinhaCalculada {
   precoUnitarioFinal: number;
   // Kit: componentes escolhidos (padrão ou trocados pelo cliente) e a diferença de preço
   kit?: KitResolvido | null;
+  /** A faixa que valeu é de atacado */
+  atacado?: boolean;
+  // Preço profissional: grupo do cliente que deu o preço de tabela e o preço normal (sem o grupo)
+  idGrupoPreco?: number | null;
+  precoSemGrupo?: number | null;
 }
 
 export const calcularLinha = (linha: LinhaPedido, dados: DadosItemVenda): LinhaCalculada => {
@@ -78,6 +83,7 @@ export const calcularLinha = (linha: LinhaPedido, dados: DadosItemVenda): LinhaC
     descontoValor: 0,
     totalItem: 0,
     precoUnitarioFinal: 0,
+    atacado: faixa?.tipoFaixa === 'ATACADO',
   };
 };
 

@@ -70,7 +70,7 @@ export const salvarPedidoAberto = async (req: Request, res: Response) => {
   const connection: any = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const { ids, itensBanco, linhas } = await calcularItensDoPedido(connection, tenant, itens);
+    const { ids, itensBanco, linhas } = await calcularItensDoPedido(connection, tenant, itens, undefined, { idCliente: Number(req.body?.idCliente) || null });
     // Na negociação o preço combinado é o "de tabela" do orçamento (não conta como desconto ao vender)
     if (neg) for (const l of linhas) l.precoTabela = l.precoPraticado;
     const venda = fecharVenda(linhas, Number(req.body?.descontoGeral) || 0);
@@ -158,13 +158,15 @@ export const salvarPedidoAberto = async (req: Request, res: Response) => {
       const [insItem]: any = await connection.execute(
         `INSERT INTO vendas_pedidos_itens
            (tenant_id, id_venda, id_item, sku_snapshot, nome_snapshot, id_unidade, unidade_sigla, fator_conversao,
-            quantidade, quantidade_base, preco_tabela, preco_unitario, desconto_valor, total_item, custo_unitario_base, custo_total, preco_travado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            quantidade, quantidade_base, preco_tabela, preco_unitario, desconto_valor, total_item, custo_unitario_base, custo_total, preco_travado,
+            id_grupo_preco, preco_sem_grupo)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           tenant, id, l.idItem, item.sku_customizado || item.sku_core, nomeComTrocas(item.nome_comercial || item.nome_item, l.kit),
           l.idUnidade, l.sigla, Number(l.fator).toFixed(6), f4(l.quantidade), f4(l.quantidadeBase),
           f4(l.precoTabela), f4(l.precoUnitarioFinal), f4(l.descontoValor), f4(l.totalItem), f4(custo), f4(custo * l.quantidadeBase),
           neg && itens[indice]?.travado ? 1 : 0,
+          l.idGrupoPreco ?? null, l.precoSemGrupo !== undefined && l.precoSemGrupo !== null ? f4(l.precoSemGrupo) : null,
         ]
       );
       await gravarEscolhasKit(connection, tenant, id, Number(insItem.insertId), l.kit ?? null);

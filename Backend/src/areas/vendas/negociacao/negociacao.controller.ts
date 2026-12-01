@@ -18,7 +18,9 @@ export const prepararNegociacao = async (req: Request, res: Response) => {
   try {
     const itens = req.body?.itens;
     if (!Array.isArray(itens) || !itens.length) throw new ErroVenda('Sem itens para negociar.');
-    const { ids, itensBanco, linhas } = await calcularItensDoPedido(pool as any, tenant, itens.map((i: any) => ({ ...i, precoUnitario: null })));
+    // cliente de grupo de preço: a negociação parte do preço profissional
+    const { ids, itensBanco, linhas } = await calcularItensDoPedido(pool as any, tenant, itens.map((i: any) => ({ ...i, precoUnitario: null })), undefined,
+      { idCliente: Number(req.body?.idCliente) || null });
     const custoDaLinha = await (await custoDasLinhas(pool, tenant, ids, itensBanco))(linhas);
 
     const idsCat = [...new Set([...itensBanco.values()].map((i: any) => Number(i.categoria_id)).filter(Boolean))];

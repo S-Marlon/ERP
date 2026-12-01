@@ -30,6 +30,7 @@ import CentralVendas from '../areas/vendas/painel/CentralVendas';
 import VendasDoDia from '../areas/vendas/vendasDoDia/VendasDoDia';
 import CaixasHistorico from '../areas/vendas/caixa/historico/CaixasHistorico';
 import RegrasVenda from '../areas/vendas/regras/RegrasVenda';
+import GruposPreco from '../areas/vendas/gruposPreco/GruposPreco';
 import TaxasPagamento from '../areas/vendas/taxas/taxasPagamento/TaxasPagamento';
 import Orcamentos from '../areas/vendas/orcamentos/Orcamentos';
 import PedidosFaturados from '../areas/vendas/pedidos/PedidosFaturados';
@@ -175,6 +176,7 @@ export default function AppLayout() {
             <Route path="/vendas/do-dia" element={<VendasDoDia />} />
             <Route path="/vendas/caixas" element={<CaixasHistorico />} />
             <Route path="/vendas/regras" element={<RegrasVenda />} />
+            <Route path="/vendas/precos-profissionais" element={<GruposPreco />} />
             <Route path="/vendas/taxas" element={<TaxasPagamento />} />
             <Route path="/vendas/orcamentos" element={<Orcamentos />} />
             <Route path="/vendas/pedidos-faturados" element={<PedidosFaturados />} />

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getClientes, createCliente, getHistoricoCliente, HistoricoCliente } from './utils/cliente.service';
 import { imprimirEspelhoNf } from '../vendas/vendasDoDia/impressaoVenda';
 import { ResultadoPedidoModal } from '../vendas/resultado/ResultadoPedidoModal';
+import GrupoPrecoCliente from '../vendas/gruposPreco/GrupoPrecoCliente';
 import Swal from 'sweetalert2';
 import { CampoCep, CampoCpfCnpj, CampoTelefone, CampoUf } from '../../shared/formularios/Campos';
 import { formatarCep, formatarDocumento, formatarTelefone, regraCep, regraCnpj, regraCpf, regraTelefone, soDigitos } from '../../shared/formularios/documentos';
@@ -353,6 +354,11 @@ export default function Clientes() {
                           <Descriptions.Item label="Inscrição Municipal">{clienteAtivo.inscricao_municipal || '-'}</Descriptions.Item>
                           <Descriptions.Item label="Status"><Tag color={clienteAtivo.status === 'ATIVO' ? 'green' : 'red'}>{clienteAtivo.status}</Tag></Descriptions.Item>
                         </Descriptions>
+                      </Card>
+
+                      {/* Preço profissional: grupo de preço do cliente (ex.: Bicicletaria) */}
+                      <Card bordered={false} size="small" title="Grupo de preço (preço profissional)">
+                        <GrupoPrecoCliente idPessoa={Number(clienteAtivo.id_pessoa)} />
                       </Card>
 
                       {/* BLOCO DE CONTATOS: EMAILS E TELEFONES */}

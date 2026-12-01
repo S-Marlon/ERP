@@ -221,6 +221,13 @@ const CarrinhoConteudo: React.FC<CartAsideProps> = ({
                                                 }))} />
                                         )}
                                         {item.precoManual && <Tag color="orange" style={{ margin: 0 }}>Preço manual</Tag>}
+                                        {item.grupoPreco && item.precoSemGrupo !== undefined && (
+                                            <Tooltip title={`Preço normal ${money.format(item.precoSemGrupo)} · preço profissional do grupo ${item.grupoPreco.nome}`}>
+                                                <Tag color="purple" style={{ margin: 0 }}>
+                                                    {item.grupoPreco.nome} −{Math.round((1 - (item.precoTabela ?? item.price) / item.precoSemGrupo) * 100)}%
+                                                </Tag>
+                                            </Tooltip>
+                                        )}
                                         {atacado && (
                                             <Tooltip title="Clique para voltar ao preço de varejo">
                                                 <Tag color="green" style={{ margin: 0, cursor: 'pointer' }} onClick={() => aplicarAtacado?.(item.id, false)}>Atacado aplicado ×</Tag>

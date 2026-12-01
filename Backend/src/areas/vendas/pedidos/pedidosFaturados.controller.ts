@@ -276,11 +276,12 @@ export const criarPedidoFaturado = async (req: Request, res: Response) => {
       const [ins]: any = await conn.execute(
         `INSERT INTO vendas_pedidos_itens
            (tenant_id, id_venda, id_item, sku_snapshot, nome_snapshot, id_unidade, unidade_sigla, fator_conversao, quantidade, quantidade_base,
-            preco_tabela, preco_unitario, desconto_valor, total_item, custo_unitario_base, custo_total, preco_travado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            preco_tabela, preco_unitario, desconto_valor, total_item, custo_unitario_base, custo_total, preco_travado, id_grupo_preco, preco_sem_grupo)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [tenant, id, l.id_item, l.sku_snapshot, l.nome_snapshot, l.id_unidade, l.unidade_sigla, l.fator_conversao, l.quantidade, l.quantidade_base,
           // negociado: o preço combinado é o de tabela (não aparece como desconto)
-          o.margem_alvo !== null ? l.preco_unitario : l.preco_tabela, l.preco_unitario, l.desconto_valor, l.total_item, l.custo_unitario_base, l.custo_total, l.preco_travado]
+          o.margem_alvo !== null ? l.preco_unitario : l.preco_tabela, l.preco_unitario, l.desconto_valor, l.total_item, l.custo_unitario_base, l.custo_total, l.preco_travado,
+          l.id_grupo_preco ?? null, l.preco_sem_grupo ?? null]
       );
       await conn.execute(
         `INSERT INTO vendas_pedidos_itens_componentes

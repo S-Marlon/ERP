@@ -11,6 +11,7 @@ import { ajustarVenda, vendaCompleta } from './ajustes/ajustes.controller';
 import { prepararNegociacao } from './negociacao/negociacao.controller';
 import { resultadoPedido } from './resultado/resultadoPedido.controller';
 import pedidosFaturadosRoutes from './pedidos/pedidosFaturados.routes';
+import gruposPrecoRoutes from './gruposPreco/gruposPreco.routes';
 import { definirClientePedidoAberto, detalhePedidoAberto, excluirPedidoAberto, listarPedidosAbertos, retomarPedidoAberto, salvarPedidoAberto } from './pdv/pedidosAbertos.controller';
 
 // Vendas no modelo novo (itens_core). Montado em /api/vendas
@@ -49,6 +50,7 @@ router.put('/pdv/pedidos-abertos/:id/cliente', definirClientePedidoAberto);
 
 // Pedidos faturados (empresa, entrega depois): reserva, NF-e emitida fora, boletos no contas a receber
 router.use('/pedidos-faturados', pedidosFaturadosRoutes);
+router.use('/grupos-preco', gruposPrecoRoutes);   // preço profissional por grupo de clientes
 
 // Caixa: abertura, sangria/suprimento, fechamento com conferência e histórico
 router.get('/caixa/atual', caixaAtual);

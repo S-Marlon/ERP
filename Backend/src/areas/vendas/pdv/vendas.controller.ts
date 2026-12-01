@@ -4,6 +4,8 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularCustoMedio } from '../../compras/staging/penteFino';
 import { carregarPrecos, SELECT_ITENS } from './pdv.controller';
+import { precosDoGrupo } from '../gruposPreco/gruposPreco.controller';
+import { pisoDoGrupo, precoComGrupo } from '../gruposPreco/gruposPreco';
 import { calcularLinha, conferirEstoque, ErroVenda, fecharVenda, LinhaPedido, validarPagamentos } from './vendaPdv';
 import { carregarCaixaAberto, operadorDe } from '../caixa/caixa.controller';
 import { emitirAutomaticoSeConfigurado } from '../../fiscal/saida/notasSaida.controller';
@@ -45,9 +47,12 @@ export const chaveLinha = (idItem: number, idUnidade: number | null | undefined,
 
 /**
  * Carrega e valida os itens do pedido e calcula cada linha (preço de tabela pela faixa da unidade/quantidade).
- * Usado pela venda, pelo orçamento e pela venda suspensa.
+ * Usado pela venda, pelo orçamento e pela venda suspensa. Com `idCliente` de um grupo de preço, o preço do grupo
+ * vira o preço de tabela das linhas das regras (preço profissional; não conta como desconto).
  */
-export const calcularItensDoPedido = async (conn: ConnVenda, tenant: number, itens: any[], congelados?: PrecosCongelados) => {
+export const calcularItensDoPedido = async (
+  conn: ConnVenda, tenant: number, itens: any[], congelados?: PrecosCongelados, opcoes: { idCliente?: number | null } = {},
+) => {
   const pedidos: LinhaPedido[] = itens.map((i: any) => ({
     idItem: Number(i.idItem),
     quantidade: Number(i.quantidade),
@@ -82,6 +87,7 @@ export const calcularItensDoPedido = async (conn: ConnVenda, tenant: number, ite
     if (e instanceof ErroKit) throw new ErroVenda(e.message, e.status);
     throw e;
   }
+  const comCongelado = new Set<number>();
   const linhas = pedidos.map((p, indice) => {
     const item = itensBanco.get(p.idItem);
     const linha = calcularLinha(p, {
@@ -101,11 +107,33 @@ export const calcularItensDoPedido = async (conn: ConnVenda, tenant: number, ite
     // Orçamento convertido mantendo o preço: a tabela da linha é a do orçamento (não conta como desconto)
     const congelado = congelados?.get(chaveLinha(linha.idItem, linha.idUnidade, kit?.assinatura));
     if (congelado) {
+      comCongelado.add(indice);
       linha.precoTabela = congelado.precoTabela;
       if (p.precoUnitario === null || p.precoUnitario === undefined) linha.precoPraticado = congelado.precoUnitario;
     }
     return linha;
   });
+  // Preço profissional: o cliente de um grupo de preço compra os itens das regras pelo preço do grupo
+  // (orçamento convertido mantendo o preço fica com o preço combinado)
+  if (opcoes.idCliente) {
+    const { grupo, porItem, fatorTaxa } = await precosDoGrupo(conn as any, tenant, Number(opcoes.idCliente), ids);
+    if (grupo) {
+      linhas.forEach((linha, indice) => {
+        const daRegra = porItem.get(linha.idItem);
+        if (!daRegra || comCongelado.has(indice)) return;
+        const novo = precoComGrupo({
+          precoTabela: linha.precoTabela, atacado: Boolean(linha.atacado), regra: daRegra.regra,
+          piso: pisoDoGrupo(daRegra.custoBase, linha.fator, grupo.markupMinimo, fatorTaxa),
+        });
+        if (!novo) return;
+        const p = pedidos[indice];
+        linha.precoSemGrupo = linha.precoTabela;
+        linha.precoTabela = novo.preco;
+        linha.idGrupoPreco = grupo.idGrupo;
+        if (p.precoUnitario === null || p.precoUnitario === undefined) linha.precoPraticado = novo.preco;
+      });
+    }
+  }
   return { ids, itensBanco, linhas };
 };
 
@@ -162,7 +190,7 @@ export const registrarVenda = async (req: Request, res: Response) => {
       }
     }
 
-    const { ids, itensBanco, linhas } = await calcularItensDoPedido(connection as any, tenant, itens, congelados);
+    const { ids, itensBanco, linhas } = await calcularItensDoPedido(connection as any, tenant, itens, congelados, { idCliente: idCliente ? Number(idCliente) : null });
     // Acréscimo: crédito parcelado acima do sem juros (a diferença de taxa repassada ao cliente)
     const venda = fecharVenda(linhas, Number(descontoGeral) || 0, Number(acrescimoGeral) || 0);
     // Frete cobrado do cliente: não mexe no preço dos itens, soma no total (na nota entra como outras despesas)
@@ -345,13 +373,15 @@ export const registrarVenda = async (req: Request, res: Response) => {
       const [ins] = await connection.execute(
         `INSERT INTO vendas_pedidos_itens
            (tenant_id, id_venda, id_item, sku_snapshot, nome_snapshot, id_unidade, unidade_sigla, fator_conversao,
-            quantidade, quantidade_base, preco_tabela, preco_unitario, desconto_valor, total_item, custo_unitario_base, custo_total)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            quantidade, quantidade_base, preco_tabela, preco_unitario, desconto_valor, total_item, custo_unitario_base, custo_total,
+            id_grupo_preco, preco_sem_grupo)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           tenant, idVenda, l.idItem, item.sku_customizado || item.sku_core, nomeComTrocas(item.nome_comercial || item.nome_item, l.kit),
           l.idUnidade, l.sigla, Number(l.fator).toFixed(6), f4(l.quantidade), f4(l.quantidadeBase),
           f4(l.precoTabela), f4(l.precoUnitarioFinal), f4(l.descontoValor), f4(l.totalItem),
           f4(custo), f4(custoLinha),
+          l.idGrupoPreco ?? null, l.precoSemGrupo !== undefined && l.precoSemGrupo !== null ? f4(l.precoSemGrupo) : null,
         ]
       );
       const idVendaItem = Number((ins as any).insertId);

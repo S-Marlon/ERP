@@ -55,7 +55,7 @@ const PDVContent: React.FC = () => {
     cart, addToCart, updateQuantity, removeItem, changeUnit, applyIndividualDiscount, clearCart, carregarItens, aplicarAtacado,
     kitPendente, confirmarKit, cancelarKit, editarKit,
     estagio, setEstagio, cliente, setCliente, clienteId, clienteDocumento, selecionarCliente,
-    mostrarModalCliente, setMostrarModalCliente,
+    mostrarModalCliente, setMostrarModalCliente, grupoPrecoCliente,
     searchTerm, setSearchTerm, selectedCategory, setSelectedCategory, brand, setBrand,
     sortOrder, setSortOrder, onlyInStock, setOnlyInStock,
     currentPage, setCurrentPage, itemsPerPage, setItemsPerPage,
@@ -442,6 +442,11 @@ const PDVContent: React.FC = () => {
                 <Typography.Text strong ellipsis style={{ maxWidth: 220 }}>{cliente || 'Consumidor Final'}</Typography.Text>
                 {clienteId && clienteDocumento && <Typography.Text type="secondary" style={{ fontFamily: 'monospace', fontSize: 11 }}>{formatarDocumento(clienteDocumento)}</Typography.Text>}
                 <Typography.Text type="secondary" style={{ fontSize: 11 }}>F4</Typography.Text>
+                {grupoPrecoCliente && (
+                  <Tooltip title={`Cliente do grupo "${grupoPrecoCliente.nome}": os itens das regras do grupo já estão com o preço profissional (não conta como desconto).`}>
+                    <Tag color="purple" style={{ margin: 0 }}>Preço profissional · {grupoPrecoCliente.nome}</Tag>
+                  </Tooltip>
+                )}
               </Button>
               {situacaoCliente && (situacaoCliente.emAberto > 0 || situacaoCliente.bloqueado) && (
                 <Tooltip title={`${situacaoCliente.titulos.length} parcela(s) em aberto${situacaoCliente.limite !== null ? ` · limite R$ ${situacaoCliente.limite.toFixed(2)}, disponível R$ ${(situacaoCliente.disponivel ?? 0).toFixed(2)}` : ''}`}>

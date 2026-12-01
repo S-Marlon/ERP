@@ -5,6 +5,8 @@ import Swal from 'sweetalert2';
 import { message } from 'antd';
 import { getPdvProductDetail } from '../services/api/products';
 import { emAtacado, podeFracionar, precoTabelaCarrinho, UnidadeCarrinho } from '../utils/precoCarrinho';
+import { GrupoPrecoLinha, precoComGrupo } from '../utils/grupoPrecoPdv';
+import { idItemDaLinha } from '../types/cart.types';
 import { calcularKit, chaveLinhaKit, EscolhaKitPdv, escolhasPadrao, PosicaoKit } from '../utils/kitPdv';
 import { opcoesDoKit } from '../services/kitsPdvApi';
 import type { KitPendente } from '../components/KitConfiguradorModal';
@@ -23,9 +25,13 @@ const reprecificar = (item: CartItem): CartItem => {
   if (!unidade) return item;
   const atacado = !!item.atacado && emAtacado(unidade, item.quantity);
   // Kit configurável: tabela do kit + diferença das trocas (por kit na unidade base, convertida para a unidade da linha)
-  const tabela = Math.max(0, Math.round((precoTabelaCarrinho(unidade, item.quantity, atacado) + (item.ajusteKit || 0) * (unidade.fator || 1)) * 10000) / 10000);
-  if (item.precoManual) return { ...item, atacado, precoTabela: tabela, originalPrice: tabela };
-  return { ...item, atacado, precoTabela: tabela, price: tabela, originalPrice: undefined };
+  const normal = Math.max(0, Math.round((precoTabelaCarrinho(unidade, item.quantity, atacado) + (item.ajusteKit || 0) * (unidade.fator || 1)) * 10000) / 10000);
+  // Preço profissional: cliente de grupo de preço com regra para o item (o servidor faz a mesma conta)
+  const doGrupo = item.precoCongelado ? null : precoComGrupo(normal, atacado, item.grupoPreco, unidade.fator);
+  const tabela = doGrupo ?? normal;
+  const precoSemGrupo = doGrupo !== null ? normal : undefined;
+  if (item.precoManual) return { ...item, atacado, precoTabela: tabela, originalPrice: tabela, precoSemGrupo };
+  return { ...item, atacado, precoTabela: tabela, price: tabela, originalPrice: undefined, precoSemGrupo };
 };
 
 /** Linha de kit configurável a partir da linha padrão e das escolhas do cliente. */
@@ -253,6 +259,25 @@ export const useCart = () => {
     }));
   }, []);
 
+  /**
+   * Preço profissional: aplica (ou tira, com grupo null) o grupo de preço do cliente em cada linha que tem regra.
+   * `itens` vem de GET /api/vendas/grupos-preco/cliente/:id (desconto, atacado e piso por item).
+   */
+  const aplicarGruposPreco = useCallback((grupo: { nome: string } | null, itens: Record<number, Omit<GrupoPrecoLinha, 'nome'>>) => {
+    setCart(prev => {
+      let mudou = false;
+      const proximo = prev.map(item => {
+        if (!ehProduto(item)) return item;
+        const r = grupo ? itens[idItemDaLinha(item)] : undefined;
+        const novo: GrupoPrecoLinha | undefined = r && grupo ? { nome: grupo.nome, ...r } : undefined;
+        if (JSON.stringify(novo) === JSON.stringify(item.grupoPreco)) return item;
+        mudou = true;
+        return reprecificar({ ...item, grupoPreco: novo });
+      });
+      return mudou ? proximo : prev;
+    });
+  }, []);
+
   const clearCart = useCallback(() => {
     setCart([]);
   }, []);
@@ -303,7 +328,7 @@ export const useCart = () => {
           item = montarLinhaKit({ ...item, idItemCatalogo: l.idItem }, posicoes, l.componentes?.length ? l.componentes : escolhasPadrao(posicoes));
         }
         if (l.precoFixo !== undefined) {
-          item = { ...item, price: l.precoFixo, precoTabela: l.precoTabelaFixa ?? l.precoFixo, originalPrice: l.precoTabelaFixa ?? l.precoFixo, precoManual: true };
+          item = { ...item, price: l.precoFixo, precoTabela: l.precoTabelaFixa ?? l.precoFixo, originalPrice: l.precoTabelaFixa ?? l.precoFixo, precoManual: true, precoCongelado: true, precoSemGrupo: undefined };
         }
         novos.push(item);
       } catch {
@@ -341,6 +366,7 @@ export const useCart = () => {
     clearCart,
     carregarItens,
     aplicarAtacado,
+    aplicarGruposPreco,
     kitPendente,
     confirmarKit,
     cancelarKit,

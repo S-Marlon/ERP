@@ -59,6 +59,10 @@ export interface CartItem extends SaleItem {
   kitPosicoes?: import('../utils/kitPdv').PosicaoKit[];
   ajusteKit?: number;
   kitResumo?: string;
+  // Preço profissional (ver cart.types.ts)
+  grupoPreco?: import('../utils/grupoPrecoPdv').GrupoPrecoLinha;
+  precoSemGrupo?: number;
+  precoCongelado?: boolean;
 }
 
 export interface AutoPart extends SaleItem {

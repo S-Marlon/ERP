@@ -175,7 +175,8 @@ export const ajustarVenda = async (req: Request, res: Response) => {
     let novas: LinhaNova[] = [];
     let bancoNovos = new Map<number, any>();
     if (pedidosNovos.length) {
-      const calc = await calcularItensDoPedido(conn, tenant, pedidosNovos.map((x: any) => ({ idItem: x.idItem, idUnidade: x.idUnidade, quantidade: x.quantidade, precoUnitario: x.precoUnitario })));
+      const calc = await calcularItensDoPedido(conn, tenant, pedidosNovos.map((x: any) => ({ idItem: x.idItem, idUnidade: x.idUnidade, quantidade: x.quantidade, precoUnitario: x.precoUnitario })),
+        undefined, { idCliente: venda.id_cliente ? Number(venda.id_cliente) : null });
       bancoNovos = calc.itensBanco;
       novas = calc.linhas.map(l => {
         if (l.kit) throw new ErroAjuste(`"${calc.itensBanco.get(l.idItem).nome_comercial || calc.itensBanco.get(l.idItem).nome_item}" é um kit: venda o kit pelo PDV.`);

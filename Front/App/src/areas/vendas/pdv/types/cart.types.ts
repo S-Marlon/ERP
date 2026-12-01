@@ -50,6 +50,12 @@ export interface CartItem extends SaleItem {
   kitPosicoes?: import('../utils/kitPdv').PosicaoKit[];
   ajusteKit?: number;   // diferença de preço por 1 kit (unidade base)
   kitResumo?: string;   // ex.: "BOMBA-2CV; FIO-4MM x80"
+  /** Preço profissional: o cliente é de um grupo de preço com regra para este item */
+  grupoPreco?: import('../utils/grupoPrecoPdv').GrupoPrecoLinha;
+  /** Preço de tabela normal quando o do grupo está valendo (para mostrar a economia) */
+  precoSemGrupo?: number;
+  /** Preço do orçamento mantido (convertido "mantendo o preço"): o grupo não mexe */
+  precoCongelado?: boolean;
 }
 
 /** Id do item no catálogo (a linha de kit configurável usa outra chave). */

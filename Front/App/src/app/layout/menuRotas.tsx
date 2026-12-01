@@ -29,6 +29,7 @@ export const MENU_PRINCIPAL: ItemMenu[] = [
       { key: '/vendas/notas-fiscais', label: 'Notas fiscais' },
       { key: '/vendas/caixas', label: 'Caixas' },
       { key: '/vendas/regras', label: 'Regras de venda' },
+      { key: '/vendas/precos-profissionais', label: 'Preço profissional' },
       { key: '/vendas/taxas', label: 'Taxas de pagamento' },
     ],
   },

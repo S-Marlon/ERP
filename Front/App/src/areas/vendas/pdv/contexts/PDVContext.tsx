@@ -1,10 +1,12 @@
 // contexts/PDVContext.tsx
-import React, { createContext, useContext, ReactNode } from 'react';
+import React, { createContext, useContext, ReactNode, useEffect, useState } from 'react';
+import { buscarGrupoDoCliente } from '../services/gruposPrecoPdvApi';
+import type { GrupoPrecoLinha } from '../utils/grupoPrecoPdv';
 import { useCart } from '../hooks/useCart';
 import { usePDVState, ClientePdv } from '../hooks/usePDVState';
 import { useFilters } from '../hooks/useFilters';
 import { useSalePreparation } from '../hooks/useSalePreparation';
-import { CartItem } from '../types/cart.types';
+import { CartItem, idItemDaLinha } from '../types/cart.types';
 import { VendaPayload } from '../types/sale.types';
 import type { KitPendente } from '../components/KitConfiguradorModal';
 import type { EscolhaKitPdv } from '../utils/kitPdv';
@@ -36,6 +38,9 @@ interface PDVContextType {
   cancelarKit: () => void;
   editarKit: (id: string | number) => void;
   aplicarAtacado: (id: string | number, aplicar: boolean, quantidade?: number) => void;
+  aplicarGruposPreco: (grupo: { nome: string } | null, itens: Record<number, Omit<GrupoPrecoLinha, 'nome'>>) => void;
+  /** Grupo de preço do cliente da venda (preço profissional); null = sem grupo */
+  grupoPrecoCliente: { idGrupo: number; nome: string } | null;
 
   // PDV State
   estagio: 'SELECAO' | 'PAGAMENTO';
@@ -101,10 +106,26 @@ export const PDVProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const filtersHook = useFilters();
   const { saleData, isValid: isSaleValid, prepareForSubmission } = useSalePreparation(cartHook.cart, pdvStateHook.cliente);
 
+  // Preço profissional: cliente de um grupo de preço leva os itens das regras pelo preço do grupo
+  // (recarrega quando muda o cliente ou os itens do carrinho; o servidor confere ao gravar)
+  const [grupoPrecoCliente, setGrupoPrecoCliente] = useState<{ idGrupo: number; nome: string } | null>(null);
+  const idsCarrinho = [...new Set(cartHook.cart.filter(i => i.type !== 'service' && i.type !== 'os').map(i => idItemDaLinha(i)))].sort((a, b) => a - b).join(',');
+  const { aplicarGruposPreco } = cartHook;
+  useEffect(() => {
+    const idCliente = pdvStateHook.clienteId;
+    if (!idCliente) { setGrupoPrecoCliente(null); aplicarGruposPreco(null, {}); return; }
+    let ativo = true;
+    buscarGrupoDoCliente(idCliente, idsCarrinho ? idsCarrinho.split(',').map(Number) : [])
+      .then(r => { if (!ativo) return; setGrupoPrecoCliente(r.grupo); aplicarGruposPreco(r.grupo, r.itens); })
+      .catch(() => { if (ativo) setGrupoPrecoCliente(null); });
+    return () => { ativo = false; };
+  }, [pdvStateHook.clienteId, idsCarrinho, aplicarGruposPreco]);
+
   const value: PDVContextType = {
     ...cartHook,
     ...pdvStateHook,
     ...filtersHook,
+    grupoPrecoCliente,
     saleData,
     isSaleValid,
     prepareForSubmission
