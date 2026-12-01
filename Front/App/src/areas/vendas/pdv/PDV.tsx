@@ -30,7 +30,7 @@ import { imprimirOrcamento, pedidosAbertosApi } from './services/pedidosAbertosA
 import { DadosOrcamento, DrawerPedidosAbertos, ModalSalvarOrcamento } from './components/PedidosAbertosPDV';
 import { AberturaNegociacao, NegociacaoDrawer } from '../negociacao/NegociacaoDrawer';
 import type { CondicaoPagamento } from '../negociacao/condicaoPagamento';
-import { extensoesPdv } from '../../../modulos/registroModulos';
+import { EtiquetaRealce, extensoesPdv, RealcePdv, realcesPdv } from '../../../modulos/registroModulos';
 import { devolucoesService } from './services/salesService';
 import { CHAVE_TROCA } from './components/ModalDevolucao';
 import { useModulos } from '../../../modulos/modulosStore';
@@ -108,6 +108,19 @@ const PDVContent: React.FC = () => {
   // Módulos plugáveis com botão no PDV (ex.: montagem de mangueira)
   const { ativos: modulosAtivos } = useModulos();
   const botoesModulos = extensoesPdv(modulosAtivos);
+  // Módulos que realçam produtos na lista (ex.: rolamento de 1ª linha antes da 2ª): carregados uma vez
+  const [realces, setRealces] = useState<RealcePdv[]>([]);
+  const chaveModulos = [...modulosAtivos].sort().join(',');
+  useEffect(() => {
+    let ativo = true;
+    Promise.all(realcesPdv(modulosAtivos).map(carregar => carregar().catch(() => null)))
+      .then(lista => { if (ativo) setRealces(lista.filter((r): r is RealcePdv => r !== null)); });
+    return () => { ativo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveModulos]);
+  const etiquetasDoProduto = useCallback(
+    (p: Product) => realces.map(r => r.etiqueta(p)).filter((e): e is EtiquetaRealce => e !== null), [realces]);
+  const produtosExibidos = useMemo(() => realces.reduce((lista, r) => r.ordenar(lista), produtos), [produtos, realces]);
 
   // Venda ligada a algo de um módulo (ex.: entrega de OS): sinais dessa origem no pagamento
   const [origemExterna, setOrigemExterna] = useState<{ origem: string; idOrigem: number; rotulo: string } | null>(null);
@@ -537,7 +550,8 @@ const PDVContent: React.FC = () => {
         </Flex>
 
         <ListaProdutosPdv
-          produtos={produtos}
+          produtos={produtosExibidos}
+          etiquetas={etiquetasDoProduto}
           total={totalItens}
           carregando={carregando}
           busca={searchTerm}

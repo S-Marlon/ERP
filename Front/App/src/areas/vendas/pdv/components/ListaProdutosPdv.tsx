@@ -51,12 +51,19 @@ interface Props {
   onDetalhe: (id: number) => void;
   /** Item sem estoque: abre os equivalentes (mesma categoria e atributos). */
   onEquivalentes?: (p: Product) => void;
+  /** Etiquetas dos módulos (ex.: "1ª linha · ofereça primeiro") */
+  etiquetas?: (p: Product) => Array<{ texto: string; cor: string; dica?: string }>;
 }
 
 export const ListaProdutosPdv: React.FC<Props> = ({
   produtos, total, carregando, busca, pagina, porPagina, ordem, modo, compacto,
-  onModo, onPagina, onOrdem, onAtualizar, onIncluir, onDetalhe, onEquivalentes,
+  onModo, onPagina, onOrdem, onAtualizar, onIncluir, onDetalhe, onEquivalentes, etiquetas,
 }) => {
+  const etiquetasDe = (p: Product) => (etiquetas ? etiquetas(p) : []).map(e => (
+    <Tooltip key={e.texto} title={e.dica}>
+      <Tag color={e.cor} style={{ fontSize: 10, margin: 0 }}>{e.texto}</Tag>
+    </Tooltip>
+  ));
   const { token } = theme.useToken();
   const rolagem = useRef<HTMLDivElement>(null);
   const un = (p: Product) => p.unitOfMeasure || 'un';
@@ -118,6 +125,7 @@ export const ListaProdutosPdv: React.FC<Props> = ({
       <Typography.Text type="secondary" style={{ fontSize: 11 }}>
         {destacar(String(p.sku || ''), busca)}{p.category ? ` · ${p.category}` : ''}{p.brand ? ` · ${p.brand}` : ''}
       </Typography.Text>
+      {etiquetasDe(p).length > 0 && <Flex gap={4} wrap style={{ marginTop: 2 }}>{etiquetasDe(p)}</Flex>}
       {p.publicavel === false && (
         <Tooltip title={(p.motivosPublicacao || []).join(' · ')}>
           <Tag color="gold" style={{ fontSize: 10, marginLeft: 6 }}>Não publicável</Tag>
@@ -176,6 +184,7 @@ export const ListaProdutosPdv: React.FC<Props> = ({
                         <Flex justify="center"><FotoComGaleria src={p.pictureUrl} idsItens={[p.id]} size={64} alt={p.name} /></Flex>
                         <Typography.Paragraph strong ellipsis={{ rows: 2, tooltip: p.name }} style={{ margin: 0, fontSize: 13 }}>{destacar(p.name, busca)}</Typography.Paragraph>
                         <Typography.Text type="secondary" style={{ fontSize: 11 }} ellipsis>{p.sku}</Typography.Text>
+                        {etiquetasDe(p).length > 0 && <Flex gap={4} wrap>{etiquetasDe(p)}</Flex>}
                         <Flex justify="space-between" align="flex-end" style={{ marginTop: 'auto' }}>
                           {estoque(p)}
                           {preco(p)}

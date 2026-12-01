@@ -53,12 +53,25 @@ export interface EntradaNfExtensaoProps {
   readOnly?: boolean;
 }
 
+/** Produto como a lista do PDV mostra (o que o módulo olha para realçar). */
+export interface ProdutoRealce { id: number; name: string; sku?: string; brand?: string; categoryId?: number | null }
+export interface EtiquetaRealce { texto: string; cor: string; dica?: string }
+/**
+ * Realce de produtos na lista do PDV: o módulo reordena a página (ex.: 1ª linha antes da 2ª no mesmo código) e põe
+ * uma etiqueta. Carregado uma vez quando o PDV abre; módulo desligado não realça nada.
+ */
+export interface RealcePdv {
+  ordenar: <T extends ProdutoRealce>(lista: T[]) => T[];
+  etiqueta: (p: ProdutoRealce) => EtiquetaRealce | null;
+}
+
 export interface ModuloFront {
   codigo: string;                                         // igual a sistema_modulos.codigo
   menu: Array<{ grupo: string; itens: ItemMenu[] }>;      // grupo do menu principal (ex.: grp:vendas)
   rotas: Array<{ path: string; element: React.ReactNode }>;
   pdv?: Array<React.ComponentType<PdvExtensaoProps>>;       // botões no cabeçalho do PDV
   entradaNf?: Array<React.ComponentType<EntradaNfExtensaoProps>>; // botões na conferência da nota de entrada
+  pdvRealce?: () => Promise<RealcePdv>;                    // ordem e etiqueta dos produtos na lista do PDV
   relatorios?: Array<{ categoria: string; titulo: string; descricao: string; path: string }>; // atalhos na Central de Relatórios
 }
 
@@ -81,6 +94,8 @@ export const MODULOS_FRONT: ModuloFront[] = [
     ],
     entradaNf: [RolamentosEntrada],
     pdv: [RolamentoPorMedida],
+    // 1ª linha primeiro em cada código, com "ofereça primeiro"; a 2ª linha como alternativa
+    pdvRealce: () => import('./transmissao/rolamentos/realcePdvRolamentos').then(m => m.carregarRealceRolamentos()),
   },
   {
     codigo: 'HIDRAULICA_POCOS',
@@ -122,6 +137,8 @@ export const menuComModulos = (menu: ItemMenu[], ativos: Set<string> | 'todos'):
 export const rotasDosModulos = (ativos: Set<string>) => MODULOS_FRONT.filter(m => ativos.has(m.codigo)).flatMap(m => m.rotas);
 
 export const extensoesPdv = (ativos: Set<string>) => MODULOS_FRONT.filter(m => ativos.has(m.codigo)).flatMap(m => m.pdv || []);
+
+export const realcesPdv = (ativos: Set<string>) => MODULOS_FRONT.filter(m => ativos.has(m.codigo)).flatMap(m => (m.pdvRealce ? [m.pdvRealce] : []));
 
 export const extensoesEntradaNf = (ativos: Set<string>) => MODULOS_FRONT.filter(m => ativos.has(m.codigo)).flatMap(m => m.entradaNf || []);
 

@@ -35,7 +35,7 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
   o operador vê o SKU customizado.
 - **Módulo plugável** liga/desliga por loja e não pode quebrar nada desligado. O núcleo nunca importa um módulo;
   o contato é só pelo registro (`Backend/src/modulos/registro.ts` e `Front/App/src/modulos/registroModulos.tsx`)
-  e pelos pontos de extensão (`pdv`, `entradaNf`).
+  e pelos pontos de extensão (`pdv`, `entradaNf`, `pdvRealce` = ordem/etiqueta dos produtos na lista do PDV).
 - **Módulo Obras de poços (`HIDRAULICA_POCOS`) é um sistema à parte:** veio de outro sistema; clientes, cobrança, caixa,
   materiais e resultado são do próprio módulo. Não ler nem gravar caixa, financeiro, `pessoas_*` ou estoque da loja.
   Ver `docs/plano-obras-pocos.md`.
