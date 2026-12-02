@@ -117,7 +117,7 @@ const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | nu
   const saldo = tem('valor_parcelado')
     ? `${K('saldo_valor')} &nbsp; ${K('saldo_forma')} em ${K('parcelas')}× de ${K('parcela_valor')} no cartão <small>(com o repasse das taxas da maquininha)</small>`
     : `${K('saldo_valor')} &nbsp; ${K('saldo_forma')}`;
-  return pagina('Proposta comercial', `<div class="compacta">${cabecalho({ empresa: e }, logo, { tipo: 'Proposta comercial', numero: `Nº ${K('doc_numero')}`, data: `Data: ${K('doc_data')}` })}
+  return pagina('Proposta comercial', `<style>${FOLHA_UNICA}</style><div class="compacta folha-unica">${cabecalho({ empresa: e }, logo, { tipo: 'Proposta comercial', numero: `Nº ${K('doc_numero')}`, data: `Data: ${K('doc_data')}` })}
     <h1>Proposta comercial · perfuração de poço artesiano</h1>
     <div class="sub">Prestação de serviços de perfuração de poço tubular profundo</div>
     ${fichaClienteCurta()}
@@ -137,9 +137,18 @@ const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | nu
     ${tem('observacoes') ? `${secao('Observações da negociação')}
     ${K('observacoes')}` : ''}
     ${tem('condicoes') ? `${secao('Condições gerais')}${listaCondicoes(CONDICOES_ORCAMENTO.filter(t => !t.startsWith('Metragem adicional')))}` : ''}
+    <div class="fim-folha">
     ${localData()}
-    ${blocoAssinaturas([{ nome: escapar(e.empresaNome || 'Empresa'), papel: 'Contratada' }, { nome: '', papel: 'Cliente · nome e assinatura' }])}</div>`);
+    ${blocoAssinaturas([{ nome: escapar(e.empresaNome || 'Empresa'), papel: 'Contratada' }, { nome: '', papel: 'Cliente · nome e assinatura' }])}</div></div>`);
 };
+
+/**
+ * Proposta de uma folha: o conteúdo ocupa a altura útil do A4 (297 - 13 - 15 mm de margem, um pouco menos para não
+ * empurrar uma folha em branco) e a data com as assinaturas ficam fixas no pé, com ou sem as partes opcionais. O estilo vai
+ * no corpo (não no head) para valer também na impressão de vários documentos juntos.
+ */
+const FOLHA_UNICA = `.folha-unica { display: flex; flex-direction: column; min-height: 267mm; }
+  .folha-unica .fim-folha { margin-top: auto; padding-top: 4mm; break-inside: avoid; }`;
 
 const L = (n: number) => '_'.repeat(n);            // linha de preencher sem campo (vira linha na página)
 const LINHA = '<span class="campo" style="width:100%"></span>';

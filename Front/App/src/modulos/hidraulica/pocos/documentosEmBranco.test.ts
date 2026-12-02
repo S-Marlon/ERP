@@ -77,6 +77,9 @@ teste('proposta modular: partes tiradas do documento', () => {
   assert.ok(!chaves.includes('valor_parcelado') && !chaves.includes('sinal_pct') && chaves.includes('valor_vista') && chaves.includes('observacoes'));
   assert.ok(!camposDoModelo('PROPOSTA', o).some(g => g.grupo === 'Pagamento'), 'grupo vazio some');
   assert.strictEqual(camposDoModelo('CONTRATO', o), CAMPOS_DO_MODELO.CONTRATO, 'outros modelos não mudam');
+  // data e assinaturas fixas no pé da folha, também impressa junto com outros documentos
+  assert.ok(/class="fim-folha">[\s\S]*Cliente · nome e assinatura/.test(p) && p.includes('.folha-unica .fim-folha { margin-top: auto'));
+  assert.ok(juntarPaginas([p, htmlEmBranco('TABELA', empresa, null)]).includes('.folha-unica'), 'estilo vai junto');
 });
 
 teste('pré-visualização, destaque e impressão de vários', () => {
