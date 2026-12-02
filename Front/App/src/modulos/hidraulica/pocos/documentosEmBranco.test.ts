@@ -79,6 +79,8 @@ teste('proposta modular: partes tiradas do documento', () => {
   assert.ok(!p.includes('Valor parcelado') && !p.includes('Forma de pagamento') && !p.includes('Condições gerais'), 'partes tiradas');
   assert.ok(!/R\$\s19\.000,00/.test(p) && /R\$\s18\.000,00/.test(p), 'sem a coluna do parcelado');
   assert.ok(p.includes('<span class="n">2</span>Observações da negociação'), 'seções renumeradas');
+  assert.ok(p.includes('<th class="n">Valor total</th>') && !p.includes('Valor à vista'), 'sem o parcelado, o valor é o total');
+  assert.ok(completa.includes('<th class="n">Valor à vista</th>'), 'com o parcelado ao lado, à vista');
   assert.ok(p.includes('Conjunto motobomba') && p.includes('Metragem adicional'), 'o resto continua');
   const so = htmlEmBranco('PROPOSTA', empresa, null, null, { motobomba: false, prazo: false, metragem_adicional: false, observacoes: false });
   assert.ok(!so.includes('Conjunto motobomba') && !so.includes('Prazo estimado') && !so.includes('Metragem adicional (caso') && !so.includes('Observações da negociação'));

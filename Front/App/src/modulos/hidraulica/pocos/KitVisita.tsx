@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Col, Flex, Input, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd';
 import { ClearOutlined, PrinterOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { ConfigProcesso, ITENS_PRONTOS, processoApi, urlArquivo } from './obrasApi';
-import { camposDoModelo, comPadroes, ESPACO_SECOES_PADRAO, excedenteReferencia, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, ParteProposta, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
+import { camposDoModelo, comPadroes, rotuloValorProposta, ESPACO_SECOES_PADRAO, excedenteReferencia, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, ParteProposta, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { campoDe, camposVazios, destaquePrevia, ValoresKit } from './camposKit';
 import { navPocos } from './navPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
@@ -190,7 +190,7 @@ const KitVisita: React.FC = () => {
                           const largo = c.tipo === 'longo' || (c.tipo === 'texto' && c.largura === 0) || c.largura >= 60;
                           return (
                             <Col key={k} span={largo ? 24 : 12}>
-                              <Text style={{ fontSize: 12, background: ativo === k ? '#ffca28' : undefined, padding: '0 2px', borderRadius: 2 }}>{rotuloDoCampo(k)}</Text>
+                              <Text style={{ fontSize: 12, background: ativo === k ? '#ffca28' : undefined, padding: '0 2px', borderRadius: 2 }}>{vendo === 'PROPOSTA' && k === 'valor_vista' ? rotuloValorProposta(partes) : rotuloDoCampo(k)}</Text>
                               <EntradaCampo chave={k} valor={valores[k]} onChange={v => mudar(k, v)} onFoco={setAtivo}
                                 padrao={vendo === 'PROPOSTA' && k === 'valor_excedente' && excedenteReferencia() ? `padrão ${String(excedenteReferencia()!.toFixed(2)).replace('.', ',')}` : undefined} />
                             </Col>

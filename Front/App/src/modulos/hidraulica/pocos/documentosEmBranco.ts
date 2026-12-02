@@ -85,6 +85,9 @@ export const espacoDasSecoes = (o: OpcoesProposta | null | undefined) => {
   return o?.espacoSecoes === null || o?.espacoSecoes === undefined || !Number.isFinite(v) ? ESPACO_SECOES_PADRAO : Math.min(20, Math.max(0, v));
 };
 
+/** Coluna do valor na proposta: "Valor à vista" só quando há o parcelado ao lado; sozinho, é o valor total. */
+export const rotuloValorProposta = (o: OpcoesProposta | null | undefined) => (temParte(o, 'valor_parcelado') ? 'Valor à vista' : 'Valor total');
+
 /** Campos do formulário do modelo sem os das partes tiradas da proposta. */
 export const camposDoModelo = (id: ModeloBranco, opcoes?: OpcoesProposta | null) => {
   if (id !== 'PROPOSTA') return CAMPOS_DO_MODELO[id];
@@ -143,7 +146,7 @@ const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | nu
     <div class="sub">Prestação de serviços de perfuração de poço tubular profundo</div>
     ${fichaClienteCurta()}
     ${secao('Escopo e investimento')}
-    <table class="itens"><tr><th>Descrição do serviço</th><th class="n">Metragem base</th><th class="n">Valor à vista</th>${tem('valor_parcelado') ? '<th class="n">Valor parcelado</th>' : ''}</tr>
+    <table class="itens"><tr><th>Descrição do serviço</th><th class="n">Metragem base</th><th class="n">${rotuloValorProposta(o)}</th>${tem('valor_parcelado') ? '<th class="n">Valor parcelado</th>' : ''}</tr>
       <tr><td>Perfuração de poço artesiano<br><span class="nota">Inclui os materiais da metragem base e o teste de vazão.</span></td>
         <td class="n">${K('metros')}</td><td class="n">${K('valor_vista')}</td>${tem('valor_parcelado') ? `<td class="n">${K('valor_parcelado')}</td>` : ''}</tr>
     </table>
