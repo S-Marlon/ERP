@@ -217,7 +217,11 @@ const PocoModal: React.FC<{ poco: Poco | 'novo' | null; onFechar: () => void; on
 };
 
 /** Obra nova ou edição dos dados da obra (a situação muda na obra aberta). */
-const ObraModal: React.FC<{ obra: Obra | 'nova' | null; onFechar: () => void; onSalva: (o: Obra) => void }> = ({ obra, onFechar, onSalva }) => {
+const ObraModal: React.FC<{
+  obra: Obra | 'nova' | null; onFechar: () => void; onSalva: (o: Obra) => void;
+  /** Obra nova vinda da ficha do cliente ou do poço: já com o cliente (e o poço) escolhidos */
+  inicial?: { idCliente: number; cliente: string; idPoco?: number | null } | null;
+}> = ({ obra, onFechar, onSalva, inicial }) => {
   const [f, setF] = useState(obraVazia());
   const [cliente, setCliente] = useState<{ id: number; nome: string } | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
@@ -229,7 +233,13 @@ const ObraModal: React.FC<{ obra: Obra | 'nova' | null; onFechar: () => void; on
   useEffect(() => {
     if (!obra) return;
     setEstimativa(null);
-    if (obra === 'nova') { setF(obraVazia()); setCliente(null); setModoPoco('DEPOIS'); setNovoPoco({ perfuradoPor: 'NOS' }); return; }
+    if (obra === 'nova') {
+      setF({ ...obraVazia(), idPoco: inicial?.idPoco ?? null });
+      setCliente(inicial ? { id: inicial.idCliente, nome: inicial.cliente } : null);
+      setModoPoco(inicial?.idPoco ? 'EXISTENTE' : 'DEPOIS');
+      setNovoPoco({ perfuradoPor: 'NOS' });
+      return;
+    }
     setF({ ...obra });
     setCliente({ id: obra.idCliente, nome: obra.cliente });
     setModoPoco(obra.idPoco ? 'EXISTENTE' : 'DEPOIS');
@@ -525,13 +535,15 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
   );
 };
 
-const ListaObras: React.FC<{ onAbrir: (id: number) => void }> = ({ onAbrir }) => {
+const ListaObras: React.FC<{ onAbrir: (id: number) => void; novaPara?: { idCliente: number; cliente: string; idPoco?: number | null } | null; pedido?: number }> = ({ onAbrir, novaPara, pedido }) => {
   const [obras, setObras] = useState<Obra[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [situacao, setSituacao] = useState<SituacaoObra | 'TODAS'>('TODAS');
   const [busca, setBusca] = useState('');
   const [nova, setNova] = useState(false);
   const [orcamento, setOrcamento] = useState(false);
+  // pedido da ficha do cliente ou do poço: abre a obra nova já com eles
+  useEffect(() => { if (novaPara) setNova(true); }, [pedido]); // eslint-disable-line react-hooks/exhaustive-deps
   const carregar = useCallback(async () => {
     setCarregando(true);
     try { setObras(await obrasApi.obras({ busca })); }
@@ -580,7 +592,7 @@ const ListaObras: React.FC<{ onAbrir: (id: number) => void }> = ({ onAbrir }) =>
           ]}
         />
       </Card>
-      <ObraModal obra={nova ? 'nova' : null} onFechar={() => setNova(false)} onSalva={o => { setNova(false); onAbrir(o.idObra); }} />
+      <ObraModal obra={nova ? 'nova' : null} inicial={novaPara} onFechar={() => setNova(false)} onSalva={o => { setNova(false); onAbrir(o.idObra); }} />
       <OrcamentoRapido aberto={orcamento} onFechar={() => setOrcamento(false)} />
     </Space>
   );
@@ -660,7 +672,7 @@ const ObrasAba: React.FC = () => {
   if (aberta) return <ObraAberta key={`${aberta}-${nav.pedido}`} idObra={aberta} parte={parte} onVoltar={() => setAberta(null)} />;
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      {vista === 'OBRAS' && <ListaObras onAbrir={setAberta} />}
+      {vista === 'OBRAS' && <ListaObras onAbrir={setAberta} novaPara={nav.novaObra ?? null} pedido={nav.pedido} />}
       {vista === 'POCOS' && <ListaPocos abrir={nav.abrirPoco} pedido={nav.pedido} />}
       {vista === 'CLIENTES' && <ListaClientes abrir={nav.abrirCliente} pedido={nav.pedido} />}
       {vista === 'RECEBER' && <AReceberObras />}

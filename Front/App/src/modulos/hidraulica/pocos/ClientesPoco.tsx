@@ -3,13 +3,13 @@
 // contrato (PF/PJ, RG, estado civil, representante), contratos, poços, financeiro, linha do tempo e a prévia do plano mensal.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Button, Card, Col, Drawer, Empty, Input, List, Modal, Row, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Timeline, Tooltip, Typography, message,
+  Alert, Button, Card, Col, Drawer, Empty, Flex, Input, List, Modal, Row, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Timeline, Tooltip, Typography, message,
 } from 'antd';
 import { CalculatorOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined, UserAddOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import {
   ClienteCompleto, ClientePoco, ClientePocoForm, dataBr, ESTADOS_CIVIS, FiltroClientes, foneBr, obrasApi, SERVICOS, SITUACOES_OBRA,
 } from './obrasApi';
-import { abrirFichaPoco, abrirObra, verClienteNoMapa } from './navPocos';
+import { abrirFichaPoco, abrirObra, novaObraPara, verClienteNoMapa } from './navPocos';
 import { CampoCep, CampoCpfCnpj, CampoTelefone, CampoUf } from '../../../shared/formularios/Campos';
 import { formatarDocumento } from '../../../shared/formularios/documentos';
 import { OrcamentoRapido } from './OrcamentoContrato';
@@ -157,6 +157,10 @@ export const ClienteFicha: React.FC<{ idCliente: number | 'novo' | null; onFecha
     ...(d ? [
       {
         key: 'CONTRATOS', label: `Contratos (${d.contratos.length})`, children: (
+          <>
+          <Flex justify="flex-end" style={{ marginBottom: 8 }}>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => ir(() => novaObraPara({ idCliente: d.cliente.idCliente, cliente: d.cliente.nome }))}>Novo orçamento</Button>
+          </Flex>
           <Table size="small" rowKey="idObra" pagination={false} dataSource={d.contratos} locale={{ emptyText: 'Nenhum orçamento ou obra.' }}
             onRow={o => ({ onClick: () => ir(() => abrirObra(o.idObra, 'ORCAMENTO')), style: { cursor: 'pointer' } })}
             columns={[
@@ -175,6 +179,7 @@ export const ClienteFicha: React.FC<{ idCliente: number | 'novo' | null; onFecha
               { title: 'A receber', width: 110, align: 'right', render: (_, o) => (o.aReceber ? <Text type={o.vencido ? 'danger' : undefined}>{brl(o.aReceber)}</Text> : '—') },
               { title: 'Garantia até', width: 100, render: (_, o) => dataBr(o.garantiaAte) },
             ]} />
+          </>
         ),
       },
       {

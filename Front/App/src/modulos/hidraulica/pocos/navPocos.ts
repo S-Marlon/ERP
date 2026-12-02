@@ -21,6 +21,8 @@ export interface NavPocos {
   focoCliente?: number | null;
   /** Parte da tela que abre (ex.: Atendimento › Configuração, Agenda › Equipe). */
   subvista?: string;
+  /** Abrir a obra nova (orçamento) já com o cliente e, se veio da ficha do poço, o poço. */
+  novaObra?: { idCliente: number; cliente: string; idPoco?: number | null };
 }
 
 let estado: NavPocos = { aba: 'central', pedido: 0 };
@@ -35,6 +37,10 @@ export const navPocos = {
 };
 
 export const useNavPocos = () => useSyncExternalStore(navPocos.assinar, navPocos.get);
+
+/** Orçamento novo já com o cliente (e o poço): botões "Novo orçamento" das fichas do cliente e do poço. */
+export const novaObraPara = (novaObra: { idCliente: number; cliente: string; idPoco?: number | null }) =>
+  navPocos.ir({ aba: 'obras', vista: 'OBRAS', novaObra });
 
 export const verNoMapa = (latitude: number, longitude: number, idPoco?: number) => navPocos.ir({ aba: 'mapa', foco: { latitude, longitude, idPoco } });
 export const verClienteNoMapa = (idCliente: number) => navPocos.ir({ aba: 'mapa', focoCliente: idCliente });

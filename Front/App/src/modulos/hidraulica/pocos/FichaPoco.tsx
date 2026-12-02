@@ -4,10 +4,10 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Col, Descriptions, Drawer, Empty, Flex, Row, Space, Statistic, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
 import {
-  CopyOutlined, EditOutlined, EnvironmentOutlined, FileTextOutlined, FolderOpenOutlined, GlobalOutlined, PrinterOutlined, ToolOutlined, UserOutlined, WarningOutlined, WhatsAppOutlined,
+  CopyOutlined, EditOutlined, EnvironmentOutlined, FileTextOutlined, FolderOpenOutlined, GlobalOutlined, PlusOutlined, PrinterOutlined, ToolOutlined, UserOutlined, WarningOutlined, WhatsAppOutlined,
 } from '@ant-design/icons';
 import { dataBr, foneBr, obrasApi, PocoCompleto, SERVICOS, SITUACOES_OBRA, TIPOS_CONTRATO } from './obrasApi';
-import { abrirFichaCliente, abrirObra, abrirPoco, documentosDaObra, fichasPocos, useFichaPocos, verNoMapa } from './navPocos';
+import { abrirFichaCliente, abrirObra, abrirPoco, documentosDaObra, fichasPocos, navPocos, novaObraPara, useFichaPocos, verNoMapa } from './navPocos';
 import { HistoricoDoPoco } from './ManutencaoPocos';
 import { ClienteFicha } from './ClientesPoco';
 import { ConjuntoPoco } from './ConjuntoPoco';
@@ -43,6 +43,15 @@ export const FichaPoco: React.FC<{ idPoco: number | null; aba?: string; onFechar
   const abas = d && p ? [
     {
       key: 'CONTRATOS', label: `Contratos e obras (${d.contratos.length})`, children: (
+        <>
+        <Flex justify="flex-end" style={{ marginBottom: 8 }}>
+          <Tooltip title={dono ? undefined : 'O poço não tem dono cadastrado: escolha o cliente na obra nova'}>
+            <Button type="primary" icon={<PlusOutlined />}
+              onClick={() => ir(() => (dono ? novaObraPara({ idCliente: dono.idCliente, cliente: dono.nome, idPoco: p.idPoco }) : navPocos.ir({ aba: 'obras', vista: 'OBRAS' })))}>
+              Novo orçamento para este poço
+            </Button>
+          </Tooltip>
+        </Flex>
         <Table size="small" rowKey="idObra" pagination={false} dataSource={d.contratos}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma obra ligada a este poço" /> }}
           columns={[
@@ -89,6 +98,7 @@ export const FichaPoco: React.FC<{ idPoco: number | null; aba?: string; onFechar
               ),
             },
           ]} />
+        </>
       ),
     },
     {
