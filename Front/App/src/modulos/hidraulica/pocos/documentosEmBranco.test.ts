@@ -1,6 +1,6 @@
 import assert from 'assert';
 import type { ConfigProcesso } from './obrasApi';
-import { CAMPOS_DO_MODELO, camposDoModelo, htmlEmBranco, juntarPaginas, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao } from './documentosEmBranco';
+import { CAMPOS_DO_MODELO, camposDoModelo, espacoDasSecoes, htmlEmBranco, juntarPaginas, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { camposVazios, campoDe, destaquePrevia } from './camposKit';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -80,6 +80,12 @@ teste('proposta modular: partes tiradas do documento', () => {
   // data e assinaturas fixas no pé da folha, também impressa junto com outros documentos
   assert.ok(/class="fim-folha">[\s\S]*Cliente · nome e assinatura/.test(p) && p.includes('.folha-unica .fim-folha { margin-top: auto'));
   assert.ok(juntarPaginas([p, htmlEmBranco('TABELA', empresa, null)]).includes('.folha-unica'), 'estilo vai junto');
+  // espaço entre as seções: padrão 3,5 mm, o escolhido, e dentro dos limites
+  assert.ok(completa.includes('.folha-unica h2 { margin-top: 3.5mm; }'), 'espaço padrão');
+  assert.ok(htmlEmBranco('PROPOSTA', empresa, null, null, { espacoSecoes: 8 }).includes('.folha-unica h2 { margin-top: 8mm; }'), 'espaço escolhido');
+  assert.strictEqual(espacoDasSecoes({ espacoSecoes: 50 }), 20);
+  assert.strictEqual(espacoDasSecoes({ espacoSecoes: -2 }), 0);
+  assert.strictEqual(espacoDasSecoes({ espacoSecoes: null }), 3.5);
 });
 
 teste('pré-visualização, destaque e impressão de vários', () => {

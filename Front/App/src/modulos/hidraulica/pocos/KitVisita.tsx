@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Col, Flex, Input, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd';
 import { ClearOutlined, PrinterOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { ConfigProcesso, ITENS_PRONTOS, processoApi, urlArquivo } from './obrasApi';
-import { camposDoModelo, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
+import { camposDoModelo, ESPACO_SECOES_PADRAO, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, ParteProposta, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { campoDe, camposVazios, destaquePrevia, ValoresKit } from './camposKit';
 import { navPocos } from './navPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
@@ -68,7 +68,8 @@ const KitVisita: React.FC = () => {
   const [valores, setValores] = useState<ValoresKit>({});
   const [ativo, setAtivo] = useState<string | null>(null);
   const [partes, setPartes] = useState<OpcoesProposta>(lerPartes);
-  const mudarParte = (id: keyof OpcoesProposta, sim: boolean) => setPartes(a => { const n = { ...a, [id]: sim }; guardarPartes(n); return n; });
+  const mudarPartes = (p: Partial<OpcoesProposta>) => setPartes(a => { const n = { ...a, ...p }; guardarPartes(n); return n; });
+  const mudarParte = (id: ParteProposta, sim: boolean) => mudarPartes({ [id]: sim });
   const quadro = useRef<HTMLIFrameElement>(null);
   useEffect(() => { processoApi.config().then(setCfg).catch(e => message.error(e.message)); }, []);
 
@@ -141,6 +142,12 @@ const KitVisita: React.FC = () => {
                                 <Text style={{ fontSize: 12 }}>{p.rotulo}</Text>
                               </Checkbox>
                             ))}
+                          </Flex>
+                          <Flex align="center" gap={6} style={{ marginTop: 6 }}>
+                            <Text style={{ fontSize: 12 }}>Espaço entre seções</Text>
+                            <CampoNumero size="small" min={0} max={20} step={0.5} suffix="mm" style={{ width: 92 }}
+                              placeholder={String(ESPACO_SECOES_PADRAO).replace('.', ',')}
+                              value={partes.espacoSecoes ?? null} onChange={v => mudarPartes({ espacoSecoes: v === null || v === undefined ? null : Number(v) })} />
                           </Flex>
                         </div>
                       )}

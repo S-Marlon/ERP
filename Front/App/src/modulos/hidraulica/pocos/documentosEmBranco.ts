@@ -72,8 +72,18 @@ export const PARTES_PROPOSTA: { id: ParteProposta; rotulo: string; campos: strin
   { id: 'condicoes', rotulo: 'Condições gerais', campos: [] },
 ];
 /** false = a parte sai do documento; ausente = entra (o documento completo é o padrão). */
-export type OpcoesProposta = Partial<Record<ParteProposta, boolean>>;
+export type OpcoesProposta = Partial<Record<ParteProposta, boolean>> & {
+  /** Espaço acima de cada seção numerada, em mm (padrão 3,5; de 0 a 20) */
+  espacoSecoes?: number | null;
+};
 const temParte = (o: OpcoesProposta | null | undefined, p: ParteProposta) => o?.[p] !== false;
+
+export const ESPACO_SECOES_PADRAO = 3.5;
+/** Espaço entre as seções da proposta (mm), dentro dos limites; vazio ou inválido = o padrão. */
+export const espacoDasSecoes = (o: OpcoesProposta | null | undefined) => {
+  const v = Number(o?.espacoSecoes);
+  return o?.espacoSecoes === null || o?.espacoSecoes === undefined || !Number.isFinite(v) ? ESPACO_SECOES_PADRAO : Math.min(20, Math.max(0, v));
+};
 
 /** Campos do formulário do modelo sem os das partes tiradas da proposta. */
 export const camposDoModelo = (id: ModeloBranco, opcoes?: OpcoesProposta | null) => {
@@ -117,7 +127,8 @@ const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | nu
   const saldo = tem('valor_parcelado')
     ? `${K('saldo_valor')} &nbsp; ${K('saldo_forma')} em ${K('parcelas')}× de ${K('parcela_valor')} no cartão <small>(com o repasse das taxas da maquininha)</small>`
     : `${K('saldo_valor')} &nbsp; ${K('saldo_forma')}`;
-  return pagina('Proposta comercial', `<style>${FOLHA_UNICA}</style><div class="compacta folha-unica">${cabecalho({ empresa: e }, logo, { tipo: 'Proposta comercial', numero: `Nº ${K('doc_numero')}`, data: `Data: ${K('doc_data')}` })}
+  return pagina('Proposta comercial', `<style>${FOLHA_UNICA}
+    .folha-unica h2 { margin-top: ${espacoDasSecoes(o)}mm; }</style><div class="compacta folha-unica">${cabecalho({ empresa: e }, logo, { tipo: 'Proposta comercial', numero: `Nº ${K('doc_numero')}`, data: `Data: ${K('doc_data')}` })}
     <h1>Proposta comercial · perfuração de poço artesiano</h1>
     <div class="sub">Prestação de serviços de perfuração de poço tubular profundo</div>
     ${fichaClienteCurta()}
