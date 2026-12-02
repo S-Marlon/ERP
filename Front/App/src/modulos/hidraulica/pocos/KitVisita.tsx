@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Col, Flex, Input, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd';
 import { ClearOutlined, PrinterOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { ConfigProcesso, ITENS_PRONTOS, processoApi, urlArquivo } from './obrasApi';
-import { CAMPOS_DO_MODELO, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao } from './documentosEmBranco';
+import { camposDoModelo, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { campoDe, camposVazios, destaquePrevia, ValoresKit } from './camposKit';
 import { navPocos } from './navPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
@@ -27,6 +27,13 @@ const rotuloDoCampo = (k: string) => {
 };
 
 const idDoCampo = (chave: string) => `kit-campo-${chave}`;
+
+// Partes da proposta que o vendedor tirou do documento: lembradas neste navegador (é preferência de quem imprime)
+const CHAVE_PARTES = 'pocos.kit.partesProposta';
+const lerPartes = (): OpcoesProposta => {
+  try { return JSON.parse(localStorage.getItem(CHAVE_PARTES) || '{}') || {}; } catch { return {}; }
+};
+const guardarPartes = (o: OpcoesProposta) => { try { localStorage.setItem(CHAVE_PARTES, JSON.stringify(o)); } catch { /* sem armazenamento: vale só agora */ } };
 
 /** Leva o cursor ao campo do formulário (clique na folha da pré-visualização). */
 const focarCampo = (chave: string) => {
@@ -60,14 +67,16 @@ const KitVisita: React.FC = () => {
   const [modos, setModos] = useState<Record<ModeloBranco, Modo>>({ PROPOSTA: 'BRANCO', TABELA: 'BRANCO', CONTRATO: 'BRANCO', AUTORIZACAO: 'BRANCO', FICHA: 'BRANCO' });
   const [valores, setValores] = useState<ValoresKit>({});
   const [ativo, setAtivo] = useState<string | null>(null);
+  const [partes, setPartes] = useState<OpcoesProposta>(lerPartes);
+  const mudarParte = (id: keyof OpcoesProposta, sim: boolean) => setPartes(a => { const n = { ...a, [id]: sim }; guardarPartes(n); return n; });
   const quadro = useRef<HTMLIFrameElement>(null);
   useEffect(() => { processoApi.config().then(setCfg).catch(e => message.error(e.message)); }, []);
 
   const logo = cfg ? urlArquivo(cfg.logo) : null;
-  const html = (id: ModeloBranco) => htmlEmBranco(id, cfg!, logo, modos[id] === 'PREENCHIDA' ? valores : null);
+  const html = (id: ModeloBranco) => htmlEmBranco(id, cfg!, logo, modos[id] === 'PREENCHIDA' ? valores : null, partes);
   const preenchida = modos[vendo] === 'PREENCHIDA';
-  const previa = useMemo(() => (cfg ? destaquePrevia(semImpressao(htmlEmBranco(vendo, cfg, logo, preenchida ? valores : null)), preenchida ? ativo : null, preenchida) : ''),
-    [cfg, vendo, logo, preenchida, valores, ativo]);
+  const previa = useMemo(() => (cfg ? destaquePrevia(semImpressao(htmlEmBranco(vendo, cfg, logo, preenchida ? valores : null, partes)), preenchida ? ativo : null, preenchida) : ''),
+    [cfg, vendo, logo, preenchida, valores, ativo, partes]);
 
   // escreve a página no quadro sem recarregar o endereço; segura a rolagem e leva até o campo em edição
   useEffect(() => {
@@ -92,7 +101,7 @@ const KitVisita: React.FC = () => {
 
   const marcar = (id: ModeloBranco, sim: boolean) => setMarcados(m => (sim ? MODELOS_BRANCO.map(x => x.id).filter(x => x === id || m.includes(x)) : m.filter(x => x !== id)));
   const mudar = (k: string, v: ValoresKit[string]) => setValores(a => ({ ...a, [k]: v }));
-  const chavesDe = (id: ModeloBranco) => CAMPOS_DO_MODELO[id].flatMap(g => g.chaves);
+  const chavesDe = (id: ModeloBranco) => camposDoModelo(id, partes).flatMap(g => g.chaves);
   const titulo = MODELOS_BRANCO.find(m => m.id === vendo)?.titulo;
 
   return (
@@ -122,6 +131,19 @@ const KitVisita: React.FC = () => {
                         <Segmented size="small" block value={modos[m.id]} options={[{ value: 'BRANCO', label: 'Em branco' }, { value: 'PREENCHIDA', label: 'Preenchida' }]}
                           onChange={v => { setModos(a => ({ ...a, [m.id]: v as Modo })); setVendo(m.id); }} />
                       </div>
+                      {/* Proposta modular: o que não serve para este cliente sai do documento (e do formulário) */}
+                      {m.id === 'PROPOSTA' && vendo === 'PROPOSTA' && (
+                        <div onClick={e => e.stopPropagation()} style={{ marginTop: 8 }}>
+                          <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>Partes do documento</Text>
+                          <Flex vertical gap={2} style={{ marginTop: 2 }}>
+                            {PARTES_PROPOSTA.map(p => (
+                              <Checkbox key={p.id} checked={partes[p.id] !== false} onChange={e => mudarParte(p.id, e.target.checked)}>
+                                <Text style={{ fontSize: 12 }}>{p.rotulo}</Text>
+                              </Checkbox>
+                            ))}
+                          </Flex>
+                        </div>
+                      )}
                     </div>
                   </Flex>
                 </Card>
@@ -152,7 +174,7 @@ const KitVisita: React.FC = () => {
                   <Button size="small" icon={<ClearOutlined />} onClick={() => setValores(a => ({ ...a, ...Object.fromEntries(chavesDe(vendo).map(k => [k, null])) }))}>Limpar</Button>
                 </Space>}>
                 <Space direction="vertical" size={10} style={{ width: '100%' }}>
-                  {CAMPOS_DO_MODELO[vendo].map(g => (
+                  {camposDoModelo(vendo, partes).map(g => (
                     <div key={g.grupo}>
                       <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>{g.grupo}</Text>
                       <Row gutter={[8, 6]} style={{ marginTop: 2 }}>

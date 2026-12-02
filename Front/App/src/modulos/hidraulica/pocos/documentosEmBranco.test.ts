@@ -1,6 +1,6 @@
 import assert from 'assert';
 import type { ConfigProcesso } from './obrasApi';
-import { CAMPOS_DO_MODELO, htmlEmBranco, juntarPaginas, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao } from './documentosEmBranco';
+import { CAMPOS_DO_MODELO, camposDoModelo, htmlEmBranco, juntarPaginas, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { camposVazios, campoDe, destaquePrevia } from './camposKit';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -55,6 +55,28 @@ teste('modelos preenchidos em parte', () => {
   assert.ok(/class="cp cp-vazio" data-campo="perf_de_2"/.test(f));
   assert.strictEqual(camposVazios(['metros', 'valor_vista', 'cliente_nome'], v), 0);
   assert.strictEqual(camposVazios(['cliente_doc', 'metros'], v), 1);
+});
+
+teste('proposta modular: partes tiradas do documento', () => {
+  const completa = htmlEmBranco('PROPOSTA', empresa, null);
+  assert.ok(completa.includes('Valor parcelado') && completa.includes('Forma de pagamento') && completa.includes('Condições gerais'), 'padrão: tudo');
+  assert.ok(completa.includes('<span class="n">4</span>Condições gerais'));
+  const o = { valor_parcelado: false, pagamento: false, condicoes: false };
+  const p = htmlEmBranco('PROPOSTA', empresa, null, { ...PADRAO_PROPOSTA }, o);
+  assert.ok(!p.includes('Valor parcelado') && !p.includes('Forma de pagamento') && !p.includes('Condições gerais'), 'partes tiradas');
+  assert.ok(!/R\$\s19\.000,00/.test(p) && /R\$\s18\.000,00/.test(p), 'sem a coluna do parcelado');
+  assert.ok(p.includes('<span class="n">2</span>Observações da negociação'), 'seções renumeradas');
+  assert.ok(p.includes('Conjunto motobomba') && p.includes('Metragem adicional'), 'o resto continua');
+  const so = htmlEmBranco('PROPOSTA', empresa, null, null, { motobomba: false, prazo: false, metragem_adicional: false, observacoes: false });
+  assert.ok(!so.includes('Conjunto motobomba') && !so.includes('Prazo estimado') && !so.includes('Metragem adicional (caso') && !so.includes('Observações da negociação'));
+  // pagamento sem o parcelado: o saldo não fala em parcelas no cartão
+  const semParc = htmlEmBranco('PROPOSTA', empresa, null, null, { valor_parcelado: false });
+  assert.ok(semParc.includes('Forma de pagamento') && !semParc.includes('no cartão <small>'));
+  // formulário: os campos das partes tiradas somem
+  const chaves = camposDoModelo('PROPOSTA', o).flatMap(g => g.chaves);
+  assert.ok(!chaves.includes('valor_parcelado') && !chaves.includes('sinal_pct') && chaves.includes('valor_vista') && chaves.includes('observacoes'));
+  assert.ok(!camposDoModelo('PROPOSTA', o).some(g => g.grupo === 'Pagamento'), 'grupo vazio some');
+  assert.strictEqual(camposDoModelo('CONTRATO', o), CAMPOS_DO_MODELO.CONTRATO, 'outros modelos não mudam');
 });
 
 teste('pré-visualização, destaque e impressão de vários', () => {

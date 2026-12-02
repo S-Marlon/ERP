@@ -57,6 +57,31 @@ export const CAMPOS_DO_MODELO: Record<ModeloBranco, { grupo: string; chaves: str
   ],
 };
 
+/**
+ * Partes da proposta que dá para tirar do documento (nem toda proposta tem pagamento combinado, valor parcelado ou
+ * condições gerais). Tirada, a parte some da folha e os campos dela somem do formulário; as seções se renumeram.
+ */
+export type ParteProposta = 'valor_parcelado' | 'motobomba' | 'prazo' | 'metragem_adicional' | 'pagamento' | 'observacoes' | 'condicoes';
+export const PARTES_PROPOSTA: { id: ParteProposta; rotulo: string; campos: string[] }[] = [
+  { id: 'valor_parcelado', rotulo: 'Valor parcelado (no escopo)', campos: ['valor_parcelado'] },
+  { id: 'motobomba', rotulo: 'Conjunto motobomba', campos: ['motobomba', 'motobomba_valor'] },
+  { id: 'prazo', rotulo: 'Prazo estimado', campos: ['prazo_dias'] },
+  { id: 'metragem_adicional', rotulo: 'Nota de metragem adicional', campos: [] },
+  { id: 'pagamento', rotulo: 'Forma de pagamento', campos: ['sinal_pct', 'sinal_valor', 'sinal_quando', 'saldo_valor', 'saldo_forma', 'parcelas', 'parcela_valor'] },
+  { id: 'observacoes', rotulo: 'Observações da negociação', campos: ['observacoes'] },
+  { id: 'condicoes', rotulo: 'Condições gerais', campos: [] },
+];
+/** false = a parte sai do documento; ausente = entra (o documento completo é o padrão). */
+export type OpcoesProposta = Partial<Record<ParteProposta, boolean>>;
+const temParte = (o: OpcoesProposta | null | undefined, p: ParteProposta) => o?.[p] !== false;
+
+/** Campos do formulário do modelo sem os das partes tiradas da proposta. */
+export const camposDoModelo = (id: ModeloBranco, opcoes?: OpcoesProposta | null) => {
+  if (id !== 'PROPOSTA') return CAMPOS_DO_MODELO[id];
+  const fora = new Set(PARTES_PROPOSTA.filter(p => !temParte(opcoes, p.id)).flatMap(p => p.campos));
+  return CAMPOS_DO_MODELO.PROPOSTA.map(g => ({ ...g, chaves: g.chaves.filter(k => !fora.has(k)) })).filter(g => g.chaves.length);
+};
+
 /** Pacote padrão da proposta (das propostas da empresa): preenche metragem e valores de uma vez. */
 export const PADRAO_PROPOSTA: ValoresKit = { metros: 60, valor_vista: 18000, valor_parcelado: 19000 };
 
@@ -79,31 +104,39 @@ const localData = () => `<p class="local-data">${K('ass_cidade')}, ${K('ass_data
 /** Valor de referência do metro excedente (da planilha da empresa). */
 const excedenteReferencia = () => ITENS_PRONTOS.find(p => p.item.opcional && p.item.grupo === 'PERFURACAO')?.item.valorUnitario || null;
 
-const proposta = (e: ConfigProcesso, logo: string | null) => {
+const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | null) => {
   const exc = excedenteReferencia();
+  const tem = (p: ParteProposta) => temParte(o, p);
+  let n = 0;
+  const secao = (titulo: string) => `<h2><span class="n">${++n}</span>${titulo}</h2>`;
+  const extras = [
+    tem('motobomba') ? celula('Conjunto motobomba', `${K('motobomba')} ${K('motobomba_valor')}`) : '',
+    tem('prazo') ? celula('Prazo estimado', `${K('prazo_dias')} dias úteis após o início <small>· sujeito ao clima e ao solo</small>`) : '',
+  ].filter(Boolean);
+  // sem o valor parcelado, o saldo não fala em parcelas no cartão
+  const saldo = tem('valor_parcelado')
+    ? `${K('saldo_valor')} &nbsp; ${K('saldo_forma')} em ${K('parcelas')}× de ${K('parcela_valor')} no cartão <small>(com o repasse das taxas da maquininha)</small>`
+    : `${K('saldo_valor')} &nbsp; ${K('saldo_forma')}`;
   return pagina('Proposta comercial', `<div class="compacta">${cabecalho({ empresa: e }, logo, { tipo: 'Proposta comercial', numero: `Nº ${K('doc_numero')}`, data: `Data: ${K('doc_data')}` })}
     <h1>Proposta comercial · perfuração de poço artesiano</h1>
     <div class="sub">Prestação de serviços de perfuração de poço tubular profundo</div>
     ${fichaClienteCurta()}
-    <h2><span class="n">1</span>Escopo e investimento</h2>
-    <table class="itens"><tr><th>Descrição do serviço</th><th class="n">Metragem base</th><th class="n">Valor à vista</th><th class="n">Valor parcelado</th></tr>
+    ${secao('Escopo e investimento')}
+    <table class="itens"><tr><th>Descrição do serviço</th><th class="n">Metragem base</th><th class="n">Valor à vista</th>${tem('valor_parcelado') ? '<th class="n">Valor parcelado</th>' : ''}</tr>
       <tr><td>Perfuração de poço artesiano<br><span class="nota">Inclui os materiais da metragem base e o teste de vazão.</span></td>
-        <td class="n">${K('metros')}</td><td class="n">${K('valor_vista')}</td><td class="n">${K('valor_parcelado')}</td></tr>
+        <td class="n">${K('metros')}</td><td class="n">${K('valor_vista')}</td>${tem('valor_parcelado') ? `<td class="n">${K('valor_parcelado')}</td>` : ''}</tr>
     </table>
-    <div class="ficha branco" style="margin-top:3mm">
-      ${celula('Conjunto motobomba', `${K('motobomba')} ${K('motobomba_valor')}`)}
-      ${celula('Prazo estimado', `${K('prazo_dias')} dias úteis após o início <small>· sujeito ao clima e ao solo</small>`)}
-    </div>
-    <p class="nota" style="margin-top:2.5mm"><b>Metragem adicional (caso necessário):</b> se a metragem base for atingida sem vazão suficiente, a continuidade dependerá de nova
-      autorização do cliente, ao valor ${exc ? `inicial de ${brl(exc)}` : `de ${K('valor_excedente')}`} por metro, podendo ser readequado conforme o solo e a profundidade, com o preço final aprovado antes do reinício.</p>
-    <h2><span class="n">2</span>Forma de pagamento</h2>
+    ${extras.length ? `<div class="ficha branco" style="margin-top:3mm">${extras.join('')}</div>` : ''}
+    ${tem('metragem_adicional') ? `<p class="nota" style="margin-top:2.5mm"><b>Metragem adicional (caso necessário):</b> se a metragem base for atingida sem vazão suficiente, a continuidade dependerá de nova
+      autorização do cliente, ao valor ${exc ? `inicial de ${brl(exc)}` : `de ${K('valor_excedente')}`} por metro, podendo ser readequado conforme o solo e a profundidade, com o preço final aprovado antes do reinício.</p>` : ''}
+    ${tem('pagamento') ? `${secao('Forma de pagamento')}
     <div class="ficha branco">
       ${celula('Sinal / entrada', `${K('sinal_pct')}% = ${K('sinal_valor')} &nbsp; ${K('sinal_quando')}`, true)}
-      ${celula('Saldo', `${K('saldo_valor')} &nbsp; ${K('saldo_forma')} em ${K('parcelas')}× de ${K('parcela_valor')} no cartão <small>(com o repasse das taxas da maquininha)</small>`, true)}
-    </div>
-    <h2><span class="n">3</span>Observações da negociação</h2>
-    ${K('observacoes')}
-    <h2><span class="n">4</span>Condições gerais</h2>${listaCondicoes(CONDICOES_ORCAMENTO.filter(t => !t.startsWith('Metragem adicional')))}
+      ${celula('Saldo', saldo, true)}
+    </div>` : ''}
+    ${tem('observacoes') ? `${secao('Observações da negociação')}
+    ${K('observacoes')}` : ''}
+    ${tem('condicoes') ? `${secao('Condições gerais')}${listaCondicoes(CONDICOES_ORCAMENTO.filter(t => !t.startsWith('Metragem adicional')))}` : ''}
     ${localData()}
     ${blocoAssinaturas([{ nome: escapar(e.empresaNome || 'Empresa'), papel: 'Contratada' }, { nome: '', papel: 'Cliente · nome e assinatura' }])}</div>`);
 };
@@ -238,10 +271,11 @@ const ficha = (e: ConfigProcesso, logo: string | null) => {
 
 /**
  * Página HTML do modelo (com a impressão automática, como os outros documentos). valores = null: tudo em branco;
- * com valores, o que estiver preenchido sai escrito e o resto em linha para preencher à mão.
+ * com valores, o que estiver preenchido sai escrito e o resto em linha para preencher à mão. `opcoes`: partes da
+ * proposta tiradas do documento (só a proposta usa).
  */
-export const htmlEmBranco = (id: ModeloBranco, empresa: ConfigProcesso, logo: string | null, valores: ValoresKit | null = null) => {
-  const html = id === 'PROPOSTA' ? proposta(empresa, logo) : id === 'TABELA' ? tabela(empresa, logo, valores)
+export const htmlEmBranco = (id: ModeloBranco, empresa: ConfigProcesso, logo: string | null, valores: ValoresKit | null = null, opcoes: OpcoesProposta | null = null) => {
+  const html = id === 'PROPOSTA' ? proposta(empresa, logo, opcoes) : id === 'TABELA' ? tabela(empresa, logo, valores)
     : id === 'CONTRATO' ? contrato(empresa, logo) : id === 'FICHA' ? ficha(empresa, logo) : autorizacao(empresa, logo);
   return aplicarCampos(html, valores, valorPorExtenso);
 };
