@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { localDaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
+import { avisoMetroExcedente, localDaObra, metragemDaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 const estados = (s: Parameters<typeof partesDaObra>[0], p: Parameters<typeof partesDaObra>[1] = []) =>
@@ -36,4 +36,16 @@ teste('onde é a obra (bairro · cidade/UF)', () => {
   assert.strictEqual(localDaObra({ cidade: 'Campo Limpo Paulista' }), 'Campo Limpo Paulista');
   assert.strictEqual(localDaObra({ bairro: 'Centro', cidade: null }), 'Centro');
   assert.strictEqual(localDaObra({}), null);
+});
+
+teste('metro excedente e metragem perfurada', () => {
+  // caso real: contrato de 60 m por R$ 18.000 (R$ 300/m) e "metro excedente" R$ 16.800 (o total dos 60 m a R$ 280)
+  const aviso = avisoMetroExcedente(18000, 60, 16800);
+  assert.ok(aviso && aviso.includes('parece o total') && aviso.includes('300,00'));
+  assert.strictEqual(avisoMetroExcedente(18000, 60, 280), null, 'preço de 1 metro: ok');
+  assert.strictEqual(avisoMetroExcedente(null, 60, 16800), null, 'sem contrato: não dá para saber');
+  assert.deepStrictEqual(metragemDaObra(60, 120, false), { previstos: 60, perfurados: 120, excedente: 60, naoCobrado: true });
+  assert.strictEqual(metragemDaObra(60, 120, true).naoCobrado, false, 'já lançado como adicional');
+  assert.strictEqual(metragemDaObra(60, 58, false).excedente, 0, 'perfurou menos');
+  assert.strictEqual(metragemDaObra(60, null, false).naoCobrado, false, 'relatório sem profundidade');
 });

@@ -79,3 +79,22 @@ export const localDaObra = (o: { bairro?: string | null; cidade?: string | null;
   const cidade = o.cidade ? `${o.cidade}${o.uf ? `/${o.uf}` : ''}` : null;
   return [o.bairro, cidade].filter(Boolean).join(' · ') || null;
 };
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/**
+ * O "metro excedente" é o preço de 1 metro. Bem acima do preço por metro do contrato (3x ou mais) parece o total do
+ * excedente digitado no lugar errado (ex.: R$ 16.800 = 60 m × R$ 280): avisa para corrigir.
+ */
+export const avisoMetroExcedente = (valorContratado: number | null, metrosPrevistos: number | null, valorMetro: number | null) => {
+  if (!valorContratado || !metrosPrevistos || !valorMetro) return null;
+  const porMetro = valorContratado / metrosPrevistos;
+  if (valorMetro < porMetro * 3) return null;
+  return `${brl(valorMetro)} por metro parece o total do excedente: o contrato sai a ${brl(Math.round(porMetro * 100) / 100)} por metro. Informe o preço de 1 metro adicional (ex.: R$ 280,00).`;
+};
+
+/** Metragem contratada x perfurada (relatório): quanto passou e se o excedente ainda não virou adicional cobrado. */
+export const metragemDaObra = (previstos: number | null, perfurados: number | null, temAdicionalExcedente: boolean) => {
+  const excedente = previstos && perfurados && perfurados > previstos ? Math.round((perfurados - previstos) * 100) / 100 : 0;
+  return { previstos, perfurados, excedente, naoCobrado: excedente > 0 && !temAdicionalExcedente };
+};

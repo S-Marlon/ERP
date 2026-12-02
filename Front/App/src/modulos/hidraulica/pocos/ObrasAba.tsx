@@ -7,9 +7,9 @@ import {
   AimOutlined, ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
   ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
-import { FASES_OBRA, localDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
+import { avisoMetroExcedente, FASES_OBRA, localDaObra, metragemDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
-  centralApi, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
+  centralApi, cobrancaApi, CobrancaObra as CobrancaResumo, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
 } from './obrasApi';
 import RelatorioPocoPage from './RelatorioPocoPage';
 import { CampoCep, CampoUf } from '../../../shared/formularios/Campos';
@@ -339,9 +339,12 @@ const ObraModal: React.FC<{
               </Space.Compact>
             </Col>
             <Col xs={12} md={8}><RotuloCampo texto="Valor contratado" />{num('valorContratado', { prefix: 'R$', precision: 2 })}</Col>
-            <Col xs={12} md={8}><RotuloCampo texto="Metro excedente" dica="Preço do metro além do previsto (vai no orçamento e no contrato)." />{num('valorMetroExcedente', { prefix: 'R$', precision: 2 })}</Col>
+            <Col xs={12} md={8}><RotuloCampo texto="Metro excedente (R$/m)" dica="Preço de 1 metro além do previsto (não o total): vai no orçamento, no contrato e na sugestão do adicional." />{num('valorMetroExcedente', { prefix: 'R$', precision: 2 })}</Col>
           </Row>
           {estimativa && <Alert type="info" showIcon style={{ padding: '4px 10px' }} message={<Text style={{ fontSize: 12 }}>{estimativa}</Text>} closable onClose={() => setEstimativa(null)} />}
+          {avisoMetroExcedente(f.valorContratado, f.metrosPrevistos, f.valorMetroExcedente) && (
+            <Alert type="warning" showIcon style={{ padding: '4px 10px' }} message={<Text style={{ fontSize: 12 }}>{avisoMetroExcedente(f.valorContratado, f.metrosPrevistos, f.valorMetroExcedente)}</Text>} />
+          )}
         </BlocoForm>
         <BlocoForm titulo="2. Pagamento e garantia" marca={{ texto: 'recomendado', cor: 'blue' }}>
           <Row gutter={8}>
@@ -410,8 +413,11 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
   const [concluindo, setConcluindo] = useState(false);
   // o que falta nesta obra: as mesmas pendências da Central
   const [pendencias, setPendencias] = useState<ContratoCentral['pendencias']>([]);
+  // total com os adicionais, recebido e metros perfurados (do relatório) para o quadro de valores
+  const [cobranca, setCobranca] = useState<CobrancaResumo | null>(null);
   const carregar = useCallback(() => {
     obrasApi.obra(idObra).then(setObra).catch(e => message.error(e.message));
+    cobrancaApi.daObra(idObra).then(setCobranca).catch(() => setCobranca(null));
     centralApi.carregar().then(c => setPendencias(c.contratos.find(x => x.idObra === idObra)?.pendencias || [])).catch(() => setPendencias([]));
   }, [idObra]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -450,6 +456,10 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
   const partes = partesDaObra(obra.situacao, pendencias);
   const fora = pendenciasFora(pendencias);
   const cancelada = obra.situacao === 'CANCELADA';
+  const metragem = metragemDaObra(obra.metrosPrevistos, cobranca?.metrosPerfurados ?? null,
+    !!cobranca?.adicionais.some(a => a.tipo === 'METRO_EXCEDENTE' && (a.situacao === 'PENDENTE' || a.situacao === 'APROVADO')));
+  const resumo = cobranca?.resumo;
+  const excedenteRuim = avisoMetroExcedente(obra.valorContratado, obra.metrosPrevistos, obra.valorMetroExcedente);
   const corGravidade = (g: ParteNaObra['gravidade']) => (g === 'ALTA' ? '#ff4d4f' : g === 'MEDIA' ? '#fa8c16' : '#8c8c8c');
   const botaoParte = (p: ParteNaObra) => {
     const ativa = parte === p.parte;
@@ -549,9 +559,42 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
           <Card size="small" style={{ height: '100%' }} title="Valores e datas"
             extra={<Badge count={fora.dados} size="small"><Button size="small" icon={<EditOutlined />} onClick={() => setEditando(true)}>Dados da obra</Button></Badge>}>
             <Descriptions size="small" column={1} colon={false} styles={{ label: { width: 110, color: '#8c8c8c' } }} items={[
-              { key: 'v', label: 'Contratado', children: <Text strong>{brl(obra.valorContratado)}</Text> },
+              { key: 'v', label: 'Contratado', children: <>{brl(obra.valorContratado)}{obra.metrosPrevistos ? <Text type="secondary" style={{ fontSize: 12 }}> · {obra.metrosPrevistos} m</Text> : null}</> },
+              // metros perfurados além do contratado (relatório técnico): o excedente precisa virar adicional cobrado
+              ...(metragem.excedente > 0 ? [{
+                key: 'pf', label: 'Perfurado', children: (
+                  <Space direction="vertical" size={0}>
+                    <Text>{metragem.perfurados} m <Text type="warning">(+{metragem.excedente} m)</Text></Text>
+                    {metragem.naoCobrado && (
+                      <Tooltip title={excedenteRuim || (obra.valorMetroExcedente ? 'Lance o adicional sugerido em Sinal e cobrança.' : 'Informe o preço do metro excedente em Dados da obra para o sistema calcular.')}>
+                        <a onClick={() => (excedenteRuim || !obra.valorMetroExcedente ? setEditando(true) : setParte('COBRANCA'))}>
+                          <Tag color="red" style={{ margin: 0 }}>excedente não cobrado</Tag>
+                        </a>
+                      </Tooltip>
+                    )}
+                  </Space>
+                ),
+              }] : []),
+              ...(obra.valorMetroExcedente ? [{
+                key: 'ex', label: 'Metro excedente', children: excedenteRuim
+                  ? <Tooltip title={excedenteRuim}><a onClick={() => setEditando(true)}><Text type="danger">{brl(obra.valorMetroExcedente)}/m</Text> <Tag color="red" style={{ margin: 0 }}>conferir</Tag></a></Tooltip>
+                  : `${brl(obra.valorMetroExcedente)}/m`,
+              }] : []),
+              ...(resumo && (resumo.adicionaisAprovados || resumo.adicionaisPendentes) ? [{
+                key: 'tf', label: 'Valor final', children: (
+                  <Space direction="vertical" size={0}>
+                    <Text strong>{brl(resumo.total)}</Text>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      {resumo.adicionaisAprovados ? `+ ${brl(resumo.adicionaisAprovados)} adicionais` : ''}
+                      {resumo.adicionaisPendentes ? `${resumo.adicionaisAprovados ? ' · ' : ''}${brl(resumo.adicionaisPendentes)} aguardando aprovação` : ''}
+                    </Text>
+                  </Space>
+                ),
+              }] : []),
+              ...(resumo && resumo.total > 0 ? [{
+                key: 'rc', label: 'Recebido', children: <>{brl(resumo.recebido)} {resumo.aReceber > 0.004 ? <Text type="secondary" style={{ fontSize: 12 }}>· falta {brl(resumo.aReceber)}</Text> : <Tag color="green" style={{ margin: 0 }}>quitado</Tag>}</>,
+              }] : []),
               ...(obra.valorSinal ? [{ key: 's', label: 'Sinal', children: <>{brl(obra.valorSinal)} <Text type="secondary" style={{ fontSize: 12 }}>{obra.sinalQuando === 'ANTES' ? 'antes do início' : 'no ato'}</Text></> }] : []),
-              { key: 'm', label: 'Metros', children: obra.metrosPrevistos ? `${obra.metrosPrevistos} m` : '—' },
               { key: 'p', label: 'Início previsto', children: dataBr(obra.dataPrevisao) },
               {
                 key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
@@ -610,7 +653,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
               : parte === 'PROCESSO'
                 ? <ProcessoDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
               : parte === 'COBRANCA'
-                ? <CobrancaDaObra key={versaoCobranca} idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
+                ? <CobrancaDaObra key={versaoCobranca} idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} onMudou={carregar} />
               : parte === 'DOCUMENTOS'
                 ? <DocumentosDaObra idObra={obra.idObra} />
               : parte === 'CUSTOS'
