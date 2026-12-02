@@ -1,6 +1,6 @@
 import assert from 'assert';
 import type { ConfigProcesso } from './obrasApi';
-import { CAMPOS_DO_MODELO, camposDoModelo, espacoDasSecoes, htmlEmBranco, juntarPaginas, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao } from './documentosEmBranco';
+import { CAMPOS_DO_MODELO, camposDoModelo, comPadroes, espacoDasSecoes, htmlEmBranco, juntarPaginas, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { camposVazios, campoDe, destaquePrevia } from './camposKit';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -25,6 +25,12 @@ teste('modelos em branco do kit de visita', () => {
   assert.ok(fb.includes('Ficha de campo da perfuração') && fb.includes('Recuperação') && /data-campo="rev_material_3"/.test(fb), 'ficha de campo em branco');
   const p = htmlEmBranco('PROPOSTA', empresa, null);
   assert.ok(p.includes('Metragem base') && /R\$\s280,00/.test(p), 'excedente de referência da planilha');
+  // metro excedente em destaque: padrão R$ 280 (em branco também) e editável
+  assert.ok(/class="destaque-valor"><span class="cp" data-campo="valor_excedente"><b>R\$\s280,00<\/b><\/span> <b>por metro<\/b>/.test(p), 'padrão 280 em negrito');
+  const outro = htmlEmBranco('PROPOSTA', empresa, null, { valor_excedente: 320 });
+  assert.ok(/<b>R\$\s320,00<\/b><\/span> <b>por metro/.test(outro) && !/R\$\s280,00/.test(outro), 'valor digitado');
+  assert.strictEqual(camposVazios(['valor_excedente'], comPadroes('PROPOSTA', {}) || {}), 0, 'padrão não conta como faltando');
+  assert.strictEqual(comPadroes('CONTRATO', null), null, 'o contrato não ganha o padrão');
   assert.ok(!p.includes('opção B') && !/R\$\s18\.000,00/.test(p), 'uma opção só, em branco');
   const t = htmlEmBranco('TABELA', empresa, null);
   assert.ok(t.includes('rocha consolidada (40 a 60 m)') && t.includes('class="pill">Incluso') && /R\$\s1\.800,00/.test(t));

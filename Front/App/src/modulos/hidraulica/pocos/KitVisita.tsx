@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Col, Flex, Input, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd';
 import { ClearOutlined, PrinterOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { ConfigProcesso, ITENS_PRONTOS, processoApi, urlArquivo } from './obrasApi';
-import { camposDoModelo, ESPACO_SECOES_PADRAO, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, ParteProposta, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
+import { camposDoModelo, comPadroes, ESPACO_SECOES_PADRAO, excedenteReferencia, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, ParteProposta, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { campoDe, camposVazios, destaquePrevia, ValoresKit } from './camposKit';
 import { navPocos } from './navPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
@@ -45,7 +45,7 @@ const focarCampo = (chave: string) => {
 };
 
 /** O campo do formulário conforme o tipo; o foco diz qual destacar na pré-visualização. */
-const EntradaCampo: React.FC<{ chave: string; valor: ValoresKit[string]; onChange: (v: ValoresKit[string]) => void; onFoco: (k: string | null) => void }> = ({ chave, valor, onChange, onFoco }) => {
+const EntradaCampo: React.FC<{ chave: string; valor: ValoresKit[string]; onChange: (v: ValoresKit[string]) => void; onFoco: (k: string | null) => void; padrao?: string }> = ({ chave, valor, onChange, onFoco, padrao }) => {
   const c = campoDe(chave)!;
   const foco = { id: idDoCampo(chave), onFocus: () => onFoco(chave), onBlur: () => onFoco(null) };
   if (c.tipo === 'longo') return <Input.TextArea size="small" autoSize={{ minRows: 2, maxRows: 5 }} value={(valor as string) || ''} onChange={e => onChange(e.target.value)} {...foco} />;
@@ -54,7 +54,7 @@ const EntradaCampo: React.FC<{ chave: string; valor: ValoresKit[string]; onChang
   }
   if (c.tipo === 'numero' || c.tipo === 'moeda') {
     return <CampoNumero size="small" min={0} style={{ width: '100%' }} value={valor === null || valor === undefined || valor === '' ? null : Number(valor)}
-      prefix={c.tipo === 'moeda' ? 'R$' : undefined} suffix={c.sufixo} onChange={v => onChange(v === null ? null : Number(v))} {...foco} />;
+      prefix={c.tipo === 'moeda' ? 'R$' : undefined} suffix={c.sufixo} placeholder={padrao} onChange={v => onChange(v === null ? null : Number(v))} {...foco} />;
   }
   if (c.tipo === 'data' || c.tipo === 'extenso_data') return <Input size="small" type="date" value={(valor as string) || ''} onChange={e => onChange(e.target.value || null)} {...foco} />;
   return <Input size="small" allowClear placeholder={c.dica} value={(valor as string) || ''} onChange={e => onChange(e.target.value)} {...foco} />;
@@ -116,7 +116,7 @@ const KitVisita: React.FC = () => {
           <Space direction="vertical" size={8} style={{ width: '100%' }}>
             <Text type="secondary">Marque o que vai levar. Cada modelo sai em branco ou preenchido com o que você já sabe; o que ficar vazio sai em linha para preencher à mão.</Text>
             {MODELOS_BRANCO.map(m => {
-              const faltam = modos[m.id] === 'PREENCHIDA' ? camposVazios(chavesDe(m.id), valores) : 0;
+              const faltam = modos[m.id] === 'PREENCHIDA' ? camposVazios(chavesDe(m.id), comPadroes(m.id, valores) || {}) : 0;
               return (
                 <Card key={m.id} size="small" hoverable onClick={() => setVendo(m.id)} styles={{ body: { padding: 10 } }}
                   style={{ borderColor: vendo === m.id ? '#1677ff' : undefined, background: vendo === m.id ? '#f0f7ff' : undefined }}>
@@ -191,7 +191,8 @@ const KitVisita: React.FC = () => {
                           return (
                             <Col key={k} span={largo ? 24 : 12}>
                               <Text style={{ fontSize: 12, background: ativo === k ? '#ffca28' : undefined, padding: '0 2px', borderRadius: 2 }}>{rotuloDoCampo(k)}</Text>
-                              <EntradaCampo chave={k} valor={valores[k]} onChange={v => mudar(k, v)} onFoco={setAtivo} />
+                              <EntradaCampo chave={k} valor={valores[k]} onChange={v => mudar(k, v)} onFoco={setAtivo}
+                                padrao={vendo === 'PROPOSTA' && k === 'valor_excedente' && excedenteReferencia() ? `padrão ${String(excedenteReferencia()!.toFixed(2)).replace('.', ',')}` : undefined} />
                             </Col>
                           );
                         })}

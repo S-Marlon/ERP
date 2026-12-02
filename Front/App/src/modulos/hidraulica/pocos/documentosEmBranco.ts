@@ -25,7 +25,7 @@ export const CAMPOS_DO_MODELO: Record<ModeloBranco, { grupo: string; chaves: str
   PROPOSTA: [
     { grupo: 'Documento', chaves: ['doc_numero', 'doc_data'] },
     { grupo: 'Cliente', chaves: ['cliente_nome', 'cliente_doc', 'obra_endereco', 'cliente_tel'] },
-    { grupo: 'Escopo e investimento', chaves: ['metros', 'valor_vista', 'valor_parcelado', 'motobomba', 'motobomba_valor', 'prazo_dias'] },
+    { grupo: 'Escopo e investimento', chaves: ['metros', 'valor_vista', 'valor_parcelado', 'motobomba', 'motobomba_valor', 'prazo_dias', 'valor_excedente'] },
     { grupo: 'Pagamento', chaves: ['sinal_pct', 'sinal_valor', 'sinal_quando', 'saldo_valor', 'saldo_forma', 'parcelas', 'parcela_valor'] },
     { grupo: 'Observações e assinatura', chaves: ['observacoes', 'ass_cidade', 'ass_data'] },
   ],
@@ -66,7 +66,7 @@ export const PARTES_PROPOSTA: { id: ParteProposta; rotulo: string; campos: strin
   { id: 'valor_parcelado', rotulo: 'Valor parcelado (no escopo)', campos: ['valor_parcelado'] },
   { id: 'motobomba', rotulo: 'Conjunto motobomba', campos: ['motobomba', 'motobomba_valor'] },
   { id: 'prazo', rotulo: 'Prazo estimado', campos: ['prazo_dias'] },
-  { id: 'metragem_adicional', rotulo: 'Nota de metragem adicional', campos: [] },
+  { id: 'metragem_adicional', rotulo: 'Nota de metragem adicional', campos: ['valor_excedente'] },
   { id: 'pagamento', rotulo: 'Forma de pagamento', campos: ['sinal_pct', 'sinal_valor', 'sinal_quando', 'saldo_valor', 'saldo_forma', 'parcelas', 'parcela_valor'] },
   { id: 'observacoes', rotulo: 'Observações da negociação', campos: ['observacoes'] },
   { id: 'condicoes', rotulo: 'Condições gerais', campos: [] },
@@ -111,11 +111,21 @@ const fichaClienteCurta = () => `<div class="ficha branco">
 
 const localData = () => `<p class="local-data">${K('ass_cidade')}, ${K('ass_data')}.</p>`;
 
-/** Valor de referência do metro excedente (da planilha da empresa). */
-const excedenteReferencia = () => ITENS_PRONTOS.find(p => p.item.opcional && p.item.grupo === 'PERFURACAO')?.item.valorUnitario || null;
+/** Valor de referência do metro excedente (da planilha da empresa): o padrão da proposta (R$ 280). */
+export const excedenteReferencia = () => ITENS_PRONTOS.find(p => p.item.opcional && p.item.grupo === 'PERFURACAO')?.item.valorUnitario || null;
+
+const vazio = (v: unknown) => v === null || v === undefined || String(v).trim() === '';
+/**
+ * Valores da proposta com os padrões: sem o metro excedente digitado, vale o de referência (em branco também, porque é
+ * o preço da casa). Os outros modelos ficam como vieram.
+ */
+export const comPadroes = (id: ModeloBranco, valores: ValoresKit | null): ValoresKit | null => {
+  const exc = excedenteReferencia();
+  if (id !== 'PROPOSTA' || !exc || !vazio(valores?.valor_excedente)) return valores;
+  return { ...(valores || {}), valor_excedente: exc };
+};
 
 const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | null) => {
-  const exc = excedenteReferencia();
   const tem = (p: ParteProposta) => temParte(o, p);
   let n = 0;
   const secao = (titulo: string) => `<h2><span class="n">${++n}</span>${titulo}</h2>`;
@@ -139,7 +149,7 @@ const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | nu
     </table>
     ${extras.length ? `<div class="ficha branco" style="margin-top:3mm">${extras.join('')}</div>` : ''}
     ${tem('metragem_adicional') ? `<p class="nota" style="margin-top:2.5mm"><b>Metragem adicional (caso necessário):</b> se a metragem base for atingida sem vazão suficiente, a continuidade dependerá de nova
-      autorização do cliente, ao valor ${exc ? `inicial de ${brl(exc)}` : `de ${K('valor_excedente')}`} por metro, podendo ser readequado conforme o solo e a profundidade, com o preço final aprovado antes do reinício.</p>` : ''}
+      autorização do cliente, ao valor inicial de <span class="destaque-valor">${K('valor_excedente')} <b>por metro</b></span>, podendo ser readequado conforme o solo e a profundidade, com o preço final aprovado antes do reinício.</p>` : ''}
     ${tem('pagamento') ? `${secao('Forma de pagamento')}
     <div class="ficha branco">
       ${celula('Sinal / entrada', `${K('sinal_pct')}% = ${K('sinal_valor')} &nbsp; ${K('sinal_quando')}`, true)}
@@ -159,7 +169,8 @@ const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | nu
  * no corpo (não no head) para valer também na impressão de vários documentos juntos.
  */
 const FOLHA_UNICA = `.folha-unica { display: flex; flex-direction: column; min-height: 267mm; }
-  .folha-unica .fim-folha { margin-top: auto; padding-top: 4mm; break-inside: avoid; }`;
+  .folha-unica .fim-folha { margin-top: auto; padding-top: 4mm; break-inside: avoid; }
+  .destaque-valor { font-size: 9.5pt; white-space: nowrap; } .destaque-valor b { color: var(--a); }`;
 
 const L = (n: number) => '_'.repeat(n);            // linha de preencher sem campo (vira linha na página)
 const LINHA = '<span class="campo" style="width:100%"></span>';
@@ -297,7 +308,7 @@ const ficha = (e: ConfigProcesso, logo: string | null) => {
 export const htmlEmBranco = (id: ModeloBranco, empresa: ConfigProcesso, logo: string | null, valores: ValoresKit | null = null, opcoes: OpcoesProposta | null = null) => {
   const html = id === 'PROPOSTA' ? proposta(empresa, logo, opcoes) : id === 'TABELA' ? tabela(empresa, logo, valores)
     : id === 'CONTRATO' ? contrato(empresa, logo) : id === 'FICHA' ? ficha(empresa, logo) : autorizacao(empresa, logo);
-  return aplicarCampos(html, valores, valorPorExtenso);
+  return aplicarCampos(html, comPadroes(id, valores), valorPorExtenso);
 };
 
 /** Para a pré-visualização: a mesma página sem abrir a impressão sozinha. */
