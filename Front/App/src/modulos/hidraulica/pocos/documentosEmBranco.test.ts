@@ -38,7 +38,14 @@ teste('modelos preenchidos em parte', () => {
   const v = { ...PADRAO_PROPOSTA, cliente_nome: 'José da Silva', motobomba: 'INCLUSO', ass_data: '2026-11-11' };
   const p = htmlEmBranco('PROPOSTA', empresa, null, v);
   assert.ok(p.includes('<b>60 m</b>') && /<b>R\$\s18\.000,00<\/b>/.test(p) && /<b>R\$\s19\.000,00<\/b>/.test(p) && p.includes('<b>José da Silva</b>'));
-  assert.ok(p.includes('caixa marcada"></span>Incluso') && p.includes('11 de novembro de 2026'));
+  // motobomba escolhida: só a frase, sem as três caixinhas nem a linha do valor
+  assert.ok(p.includes('Instalada · <b>inclusa</b>') && !p.includes('Não incluso') && !/data-campo="motobomba_valor"/.test(p) && p.includes('11 de novembro de 2026'));
+  assert.ok(htmlEmBranco('PROPOSTA', empresa, null, { motobomba: 'NAO' }).includes('<b>Não inclusa</b>'));
+  const aParte = htmlEmBranco('PROPOSTA', empresa, null, { motobomba: 'A_PARTE', motobomba_valor: 3500 });
+  assert.ok(aParte.includes('cobrada <b>à parte</b>') && /<b>R\$\s3\.500,00<\/b>/.test(aParte), 'à parte com o valor');
+  // sem escolha (em branco): as três opções para marcar à mão
+  const branca = htmlEmBranco('PROPOSTA', empresa, null);
+  assert.ok(branca.includes('Incluso') && branca.includes('Não incluso') && branca.includes('À parte') && /data-campo="motobomba_valor"/.test(branca));
   assert.ok(/class="cp cp-vazio" data-campo="cliente_doc"/.test(p), 'o que falta fica marcado');
   // contrato: valor por extenso sai sozinho; o nome entra na assinatura
   const c = htmlEmBranco('CONTRATO', empresa, null, { valor_vista: 18000, valor_parcelado: 19000, cliente_nome: 'José' });

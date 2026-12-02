@@ -106,6 +106,18 @@ export const formatarCampo = (c: CampoKit, v: unknown): string => {
 const embrulhar = (chave: string, conteudo: string, vazio: boolean) =>
   `<span class="cp${vazio ? ' cp-vazio' : ''}" data-campo="${chave}">${conteudo}</span>`;
 
+/**
+ * Motobomba da proposta: escolhida, sai só a frase ("Instalada · inclusa"; à parte, com o valor); sem escolha, as
+ * caixinhas das três opções e a linha do valor, para marcar à mão.
+ */
+const motobombaFrase = (valores: ValoresKit | null, extenso: (n: number) => string): string => {
+  const v = valores?.motobomba;
+  if (!preenchido(v)) return `${campoHtml('motobomba', valores, extenso)} ${campoHtml('motobomba_valor', valores, extenso)}`;
+  if (v === 'INCLUSO') return embrulhar('motobomba', 'Instalada · <b>inclusa</b>', false);
+  if (v === 'NAO') return embrulhar('motobomba', '<b>Não inclusa</b>', false);
+  return `${embrulhar('motobomba', 'Instalada, cobrada <b>à parte</b>:', false)} ${campoHtml('motobomba_valor', valores, extenso)}`;
+};
+
 /** Um campo pronto para a página: escrito (preenchido) ou a linha em branco; escolha vira as caixinhas com a marcada. */
 export const campoHtml = (chave: string, valores: ValoresKit | null, extenso: (n: number) => string): string => {
   const calc = CALCULADOS[chave];
@@ -114,6 +126,7 @@ export const campoHtml = (chave: string, valores: ValoresKit | null, extenso: (n
     if (!v && calc.largura < 0) return '&nbsp;';
     return `<span class="cp${v ? '' : ' cp-vazio'}" data-campo="${calc.origem[0]}" data-origem="${calc.origem.join(' ')}">${v ? escapar(v) : linhaBranca(calc.largura)}</span>`;
   }
+  if (chave === 'motobomba_frase') return motobombaFrase(valores, extenso);
   const c = campoDe(chave);
   if (!c) return `⟦${chave}⟧`;
   const v = valores?.[chave];

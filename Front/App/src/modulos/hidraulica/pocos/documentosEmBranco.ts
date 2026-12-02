@@ -120,7 +120,7 @@ const proposta = (e: ConfigProcesso, logo: string | null, o: OpcoesProposta | nu
   let n = 0;
   const secao = (titulo: string) => `<h2><span class="n">${++n}</span>${titulo}</h2>`;
   const extras = [
-    tem('motobomba') ? celula('Conjunto motobomba', `${K('motobomba')} ${K('motobomba_valor')}`) : '',
+    tem('motobomba') ? celula('Conjunto motobomba', K('motobomba_frase')) : '',
     tem('prazo') ? celula('Prazo estimado', `${K('prazo_dias')} dias úteis após o início <small>· sujeito ao clima e ao solo</small>`) : '',
   ].filter(Boolean);
   // sem o valor parcelado, o saldo não fala em parcelas no cartão
