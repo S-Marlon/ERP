@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { garantiaAte, lerGps, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, lerServicos, podeIrPara, pocoDoRelatorio, relatorioInicial, validarCliente, validarObra, validarPoco } from './obras';
+import { validarDatasObra, garantiaAte, lerGps, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, lerServicos, podeIrPara, pocoDoRelatorio, relatorioInicial, validarCliente, validarObra, validarPoco } from './obras';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 
@@ -94,4 +94,18 @@ teste('poço sem dono: "Poço (<cidade>) #1", "#2"...', () => {
   assert.strictEqual(nomePadraoPocoSemDono('Atibaia', ['Poço (Igaratá) #1']), 'Poço (Atibaia) #1');
   assert.strictEqual(nomePadraoPocoSemDono(null, []), 'Poço (sem local) #1');
   assert.ok(nomePadraoPocoSemDono('X'.repeat(200), []).length <= 100);
+});
+
+teste('obras de poços: datas reais (obra já feita lançada depois)', () => {
+  const hoje = '2026-12-02';
+  assert.deepStrictEqual(validarDatasObra({ dataInicio: '2026-03-10', dataTermino: '2026-03-14' }, 'CONCLUIDA', hoje), { dataInicio: '2026-03-10', dataTermino: '2026-03-14' });
+  assert.deepStrictEqual(validarDatasObra({ dataInicio: '2026-11-30' }, 'EM_EXECUCAO', hoje), { dataInicio: '2026-11-30', dataTermino: null });
+  const falha = (b: any, s: any, trecho: string) => assert.throws(() => validarDatasObra(b, s, hoje), (e: any) => e.message.includes(trecho));
+  falha({ dataInicio: '2026-12-10' }, 'EM_EXECUCAO', 'futuro');
+  falha({ dataInicio: '2026-03-10', dataTermino: '2026-12-03' }, 'CONCLUIDA', 'futuro');
+  falha({ dataInicio: '2026-03-14', dataTermino: '2026-03-10' }, 'CONCLUIDA', 'antes do início');
+  falha({ dataInicio: '2026-03-10' }, 'CONCLUIDA', 'precisa da data de conclusão');
+  falha({ dataInicio: '2026-03-10', dataTermino: '2026-03-12' }, 'EM_EXECUCAO', 'Só obra concluída');
+  falha({ dataInicio: '2026-03-10' }, 'ORCAMENTO', 'Só obra iniciada');
+  falha({ dataInicio: '10/03/2026' }, 'EM_EXECUCAO', 'data inválida');
 });

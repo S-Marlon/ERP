@@ -38,6 +38,23 @@ const dataIso = (v: unknown, nome: string) => {
   return s;
 };
 
+// ------------------------------------------------------------------ datas reais da obra
+/**
+ * Início e conclusão de verdade (obra já feita lançada depois, ou data errada): não podem ser no futuro, a conclusão
+ * não vem antes do início, obra concluída tem a data de conclusão e só obra iniciada tem a de início.
+ */
+export const validarDatasObra = (b: any, situacao: SituacaoObra, hoje: string) => {
+  const dataInicio = dataIso(b?.dataInicio, 'Início');
+  const dataTermino = dataIso(b?.dataTermino, 'Conclusão');
+  if (dataInicio && dataInicio > hoje) throw new ErroObra('O início não pode ser no futuro (para o que ainda vai acontecer, use o início previsto).');
+  if (dataTermino && dataTermino > hoje) throw new ErroObra('A conclusão não pode ser no futuro.');
+  if (dataInicio && dataTermino && dataTermino < dataInicio) throw new ErroObra('A conclusão não pode ser antes do início.');
+  if (situacao === 'CONCLUIDA' && !dataTermino) throw new ErroObra('Obra concluída precisa da data de conclusão.');
+  if (dataTermino && situacao !== 'CONCLUIDA') throw new ErroObra('Só obra concluída tem data de conclusão.');
+  if (dataInicio && situacao !== 'EM_EXECUCAO' && situacao !== 'CONCLUIDA') throw new ErroObra('Só obra iniciada (em execução ou concluída) tem data de início.');
+  return { dataInicio, dataTermino };
+};
+
 // ------------------------------------------------------------------ fechamento do contrato
 /** Todo serviço que sai do orçamento tem contrato: escrito (papel assinado) ou informal (de boca/WhatsApp, só no controle interno). */
 export const FORMAS_CONTRATO = ['ESCRITO', 'INFORMAL'] as const;

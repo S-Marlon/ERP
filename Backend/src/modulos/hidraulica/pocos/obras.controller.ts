@@ -8,7 +8,7 @@ import { validarConjunto } from './conjuntos';
 import { bloqueioDoSinal } from './cobranca';
 import { acertarSinal, parcelaDoSinal } from './cobrancaBanco';
 import {
-  ErroObra, garantiaAte, lerServicos, podeIrPara, pocoDoRelatorio, proximasSituacoes, relatorioInicial, SituacaoObra, SITUACOES_OBRA, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, validarObra, validarPoco,
+  ErroObra, validarDatasObra, garantiaAte, lerServicos, podeIrPara, pocoDoRelatorio, proximasSituacoes, relatorioInicial, SituacaoObra, SITUACOES_OBRA, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, validarObra, validarPoco,
 } from './obras';
 
 const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
@@ -249,6 +249,22 @@ export const salvarObra = async (req: Request, res: Response) => {
     await conn.rollback().catch(() => undefined);
     return responderErro(res, e, 'Erro ao salvar a obra.');
   } finally { conn.release(); }
+};
+
+// PUT /obras/:id/datas { dataInicio, dataTermino } — datas reais (obra já feita lançada depois ou data errada)
+export const salvarDatasObra = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const id = Number(req.params.id);
+    const [[o]]: any = await pool.execute(`SELECT situacao FROM modulo_hidraulica_pocos_obras WHERE id_obra = ? AND tenant_id = ?`, [id, tenant]);
+    if (!o) throw new ErroObra('Obra não encontrada.', 404);
+    const d = validarDatasObra(req.body, o.situacao, hojeLocal());
+    await pool.execute(`UPDATE modulo_hidraulica_pocos_obras SET data_inicio = ?, data_termino = ?, operador = ? WHERE id_obra = ? AND tenant_id = ?`,
+      [d.dataInicio, d.dataTermino, operadorDe(req), id, tenant]);
+    return res.json(formatarObra(await carregarObra(tenant, id), true));
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao salvar as datas da obra.');
+  }
 };
 
 // PUT /obras/:id/relatorio { dados } — o relatório técnico (gravado sozinho enquanto o operador preenche)

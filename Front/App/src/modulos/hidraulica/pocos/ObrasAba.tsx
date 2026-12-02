@@ -27,6 +27,7 @@ import { ProcessoDaObra } from './ProcessoObra';
 import { OrcamentoEContrato, OrcamentoRapido } from './OrcamentoContrato';
 import { CustosResultadoObra } from './CustosResultadoObra';
 import { ConcluirObraModal } from './ConcluirObraModal';
+import { DatasObraModal } from './DatasObraModal';
 import { lerGpsTexto, textoRaio } from './mapaRegional';
 import { abrirFichaCliente, abrirFichaPoco, agendarObra, ParteObra, useNavPocos, useNivelPocos, verNoMapa, VistaObras } from './navPocos';
 import { DestinoPasso, parteDaSituacao, proximoPasso, rotuloDestino } from './proximoPasso';
@@ -356,6 +357,7 @@ const ObraModal: React.FC<{ obra: Obra | 'nova' | null; onFechar: () => void; on
 /** A obra aberta: a situação (com as passagens possíveis) e o relatório técnico gravando nela. */
 const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => void }> = ({ idObra, parte: parteInicial, onVoltar }) => {
   const [obra, setObra] = useState<Obra | null>(null);
+  const [corrigindoDatas, setCorrigindoDatas] = useState(false);
   // sem parte pedida, a obra abre onde está o trabalho da situação (orçamento, sinal, relatório, processo)
   const [parteEscolhida, setParte] = useState<ParteObra | null>(parteInicial || null);
   const [versaoCobranca, setVersaoCobranca] = useState(0);
@@ -430,8 +432,16 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
           : <Steps size="small" style={{ marginTop: 10 }} current={indice} items={ORDEM.map(s => ({ title: SITUACOES_OBRA[s].texto }))} />}
         <Descriptions size="small" column={{ xs: 2, md: 6 }} style={{ marginTop: 8 }} items={[
           { key: 'p', label: 'Previsto', children: dataBr(obra.dataPrevisao) },
-          { key: 'i', label: 'Início', children: dataBr(obra.dataInicio) },
-          { key: 't', label: 'Conclusão', children: dataBr(obra.dataTermino) },
+          {
+            key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
+              ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataInicio)} <EditOutlined /></a></Tooltip>
+              : dataBr(obra.dataInicio),
+          },
+          {
+            key: 't', label: 'Conclusão', children: obra.situacao === 'CONCLUIDA'
+              ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataTermino)} <EditOutlined /></a></Tooltip>
+              : dataBr(obra.dataTermino),
+          },
           { key: 'g', label: 'Garantia até', children: dataBr(obra.garantiaAte) },
           { key: 'm', label: 'Metros', children: obra.metrosPrevistos ? `${obra.metrosPrevistos} m` : '—' },
           {
@@ -494,6 +504,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
         : parte === 'CUSTOS'
           ? <CustosResultadoObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
           : <MateriaisDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />}
+      <DatasObraModal obra={corrigindoDatas ? obra : null} onFechar={() => setCorrigindoDatas(false)} onSalvo={setObra} />
       <ConcluirObraModal aberto={concluindo} idObra={obra.idObra} perfuracao={obra.servicos.includes('PERFURACAO')}
         onFechar={() => setConcluindo(false)} onVerMateriais={() => { setConcluindo(false); setParte('MATERIAIS'); }}
         onConcluir={async () => { if (await mudar('CONCLUIDA')) setConcluindo(false); }} />
