@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
+import { localDaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 const estados = (s: Parameters<typeof partesDaObra>[0], p: Parameters<typeof partesDaObra>[1] = []) =>
@@ -29,4 +29,11 @@ teste('passagens: avançar no botão principal, o resto no menu', () => {
   assert.deepStrictEqual(separarPassagens('EM_EXECUCAO', ['AGUARDANDO_SINAL', 'CONCLUIDA', 'CANCELADA']), { avancar: 'CONCLUIDA', outras: ['AGUARDANDO_SINAL', 'CANCELADA'] });
   assert.deepStrictEqual(separarPassagens('CONCLUIDA', ['EM_EXECUCAO']), { avancar: null, outras: ['EM_EXECUCAO'] });
   assert.deepStrictEqual(separarPassagens('CANCELADA', ['ORCAMENTO']), { avancar: null, outras: ['ORCAMENTO'] });
+});
+
+teste('onde é a obra (bairro · cidade/UF)', () => {
+  assert.strictEqual(localDaObra({ bairro: 'Terra Preta', cidade: 'Mairiporã', uf: 'SP' }), 'Terra Preta · Mairiporã/SP');
+  assert.strictEqual(localDaObra({ cidade: 'Campo Limpo Paulista' }), 'Campo Limpo Paulista');
+  assert.strictEqual(localDaObra({ bairro: 'Centro', cidade: null }), 'Centro');
+  assert.strictEqual(localDaObra({}), null);
 });

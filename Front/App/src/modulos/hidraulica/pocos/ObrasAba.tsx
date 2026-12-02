@@ -7,7 +7,7 @@ import {
   AimOutlined, ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
   ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
-import { FASES_OBRA, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
+import { FASES_OBRA, localDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
   centralApi, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
 } from './obrasApi';
@@ -469,102 +469,115 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
   };
   return (
     <Space direction="vertical" size={0} style={{ width: '100%' }}>
-      <Card size="small" style={{ marginBottom: 8 }}>
-        {/* quem e o quê: número, situação, cliente, poço e serviços; à direita, a próxima etapa e o resto */}
-        <Flex justify="space-between" wrap gap={12} align="start">
-          <div style={{ minWidth: 0 }}>
-            <Space size={8} wrap align="center">
-              <Text strong style={{ fontSize: 18 }}>Obra nº {obra.idObra}</Text>
-              <Tag color={SITUACOES_OBRA[obra.situacao].cor} style={{ fontSize: 13, padding: '2px 10px', margin: 0 }}>{SITUACOES_OBRA[obra.situacao].texto}</Tag>
-              {obra.titulo && <Text type="secondary">{obra.titulo}</Text>}
-            </Space>
-            <Flex gap={6} wrap align="center" style={{ marginTop: 4 }}>
-              <Badge dot={fora.cliente > 0}>
-                <Tooltip title={fora.cliente ? 'Falta dado no cadastro do cliente' : 'Ficha do cliente'}>
-                  <a onClick={() => abrirFichaCliente(obra.idCliente)}><UserOutlined /> {obra.cliente}</a>
-                </Tooltip>
-              </Badge>
-              {obra.telefone && <Text type="secondary">· {foneBr(obra.telefone)}</Text>}
-              <Text type="secondary">·</Text>
-              {obra.idPoco
-                ? <Badge dot={fora.poco > 0}><Tooltip title={fora.poco ? 'Falta dado na ficha do poço' : 'Ficha do poço'}><a onClick={() => abrirFichaPoco(obra.idPoco!)}>poço {obra.poco}</a></Tooltip></Badge>
-                : <Text type="secondary">poço: criado ao concluir</Text>}
-              <span style={{ marginLeft: 4 }}>{obra.servicos.map(s => <Tag key={s} style={{ marginInlineEnd: 4 }}>{SERVICOS[s]}</Tag>)}</span>
+      {/* cabeçalho em duas colunas: à esquerda quem/onde, a etapa e o próximo passo; à direita valores e datas */}
+      <Row gutter={[12, 12]} style={{ marginBottom: 8 }}>
+        <Col xs={24} xl={16}>
+          <Card size="small" style={{ height: '100%' }}>
+            <Flex justify="space-between" wrap gap={12} align="start">
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <Space size={8} wrap align="center">
+                  <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>Obra nº {obra.idObra}</Text>
+                  <Tag color={SITUACOES_OBRA[obra.situacao].cor} style={{ margin: 0 }}>{SITUACOES_OBRA[obra.situacao].texto}</Tag>
+                </Space>
+                {/* o operador pensa no cliente e no lugar: "o poço do bairro X, na cidade Y, do cliente Z" */}
+                <div style={{ marginTop: 2 }}>
+                  <Badge dot={fora.cliente > 0} offset={[6, 4]}>
+                    <Tooltip title={fora.cliente ? 'Falta dado no cadastro do cliente' : 'Ficha do cliente'}>
+                      <a onClick={() => abrirFichaCliente(obra.idCliente)} style={{ fontSize: 18, fontWeight: 600, color: 'inherit' }}>{obra.cliente}</a>
+                    </Tooltip>
+                  </Badge>
+                  {obra.telefone && <Text type="secondary" style={{ marginLeft: 10 }}>{foneBr(obra.telefone)}</Text>}
+                </div>
+                <Flex gap={6} wrap align="center" style={{ marginTop: 2 }}>
+                  <EnvironmentOutlined style={{ color: '#8c8c8c' }} />
+                  {obra.idPoco
+                    ? <Badge dot={fora.poco > 0} offset={[4, 2]}><Tooltip title={fora.poco ? 'Falta dado na ficha do poço' : 'Ficha do poço'}><a onClick={() => abrirFichaPoco(obra.idPoco!)}>{obra.poco}</a></Tooltip></Badge>
+                    : <Text type="secondary">poço: criado ao concluir</Text>}
+                  {localDaObra(obra) && <Text>· {localDaObra(obra)}</Text>}
+                </Flex>
+                <div style={{ marginTop: 6 }}>
+                  {obra.servicos.map(s => <Tag key={s} style={{ marginInlineEnd: 4 }}>{SERVICOS[s]}</Tag>)}
+                  {obra.titulo && <Text type="secondary" style={{ fontSize: 12 }}>{obra.titulo}</Text>}
+                </div>
+              </div>
+              <Space wrap>
+                {avancar && <Button type="primary" icon={<ArrowRightOutlined />} onClick={() => passar(avancar)}>{SITUACOES_OBRA[avancar].acao}</Button>}
+                <Dropdown trigger={['click']} menu={{
+                  items: [
+                    ...outrasPassagens.map(s => ({ key: s, label: SITUACOES_OBRA[s].acao, danger: s === 'CANCELADA', onClick: () => passar(s) })),
+                    ...(outrasPassagens.length ? [{ type: 'divider' as const }] : []),
+                    { key: 'agendar', icon: <CalendarOutlined />, label: 'Agendar', disabled: cancelada, onClick: () => agendarObra(obra.idObra) },
+                    { key: 'mapa', icon: <EnvironmentOutlined />, label: obra.latitude === null ? 'Ver no mapa (o poço não tem GPS)' : 'Ver no mapa',
+                      disabled: obra.latitude === null || obra.longitude === null, onClick: () => verNoMapa(obra.latitude!, obra.longitude!, obra.idPoco ?? undefined) },
+                  ],
+                }}>
+                  <Button icon={<MoreOutlined />}>Mais</Button>
+                </Dropdown>
+              </Space>
             </Flex>
-          </div>
-          <Space wrap>
-            {avancar && <Button type="primary" icon={<ArrowRightOutlined />} onClick={() => passar(avancar)}>{SITUACOES_OBRA[avancar].acao}</Button>}
-            <Badge count={fora.dados} size="small">
-              <Button icon={<EditOutlined />} onClick={() => setEditando(true)}>Dados da obra</Button>
-            </Badge>
-            <Dropdown trigger={['click']} menu={{
-              items: [
-                ...outrasPassagens.map(s => ({ key: s, label: SITUACOES_OBRA[s].acao, danger: s === 'CANCELADA', onClick: () => passar(s) })),
-                ...(outrasPassagens.length ? [{ type: 'divider' as const }] : []),
-                { key: 'agendar', icon: <CalendarOutlined />, label: 'Agendar', disabled: cancelada, onClick: () => agendarObra(obra.idObra) },
-                { key: 'mapa', icon: <EnvironmentOutlined />, label: obra.latitude === null ? 'Ver no mapa (o poço não tem GPS)' : 'Ver no mapa',
-                  disabled: obra.latitude === null || obra.longitude === null, onClick: () => verNoMapa(obra.latitude!, obra.longitude!, obra.idPoco ?? undefined) },
-              ],
-            }}>
-              <Button icon={<MoreOutlined />}>Mais</Button>
-            </Dropdown>
-          </Space>
-        </Flex>
-        {cancelada
-          ? <Alert type="warning" showIcon style={{ marginTop: 10 }} message="Obra cancelada. Para retomar, use Mais › Voltar para orçamento." />
-          : <Steps size="small" style={{ marginTop: 12 }} current={indice} items={ORDEM.map((s, i) => ({ title: SITUACOES_OBRA[s].texto, description: i === indice ? 'etapa atual' : undefined }))} />}
-        {/* próximo passo logo abaixo da etapa: o que fazer agora e o que mais falta */}
-        {!cancelada && (
-          <div style={{
-            marginTop: 10, padding: '8px 12px', borderRadius: 6,
-            background: passo.destino ? '#e6f4ff' : '#f6ffed', border: `1px solid ${passo.destino ? '#91caff' : '#b7eb8f'}`,
-          }}>
-            <Flex justify="space-between" align="center" wrap gap={8}>
-              <span>
-                {passo.destino ? <ArrowRightOutlined style={{ color: '#1677ff' }} /> : <CheckCircleOutlined style={{ color: '#52c41a' }} />}
-                <Text strong style={{ marginLeft: 6 }}>Próximo passo:</Text> {passo.texto}
-              </span>
-              {passo.destino && passo.botao && <Button size="small" type="primary" onClick={() => irPara(passo.destino!)}>{passo.botao}</Button>}
-            </Flex>
-            {outras.length > 0 && (
-              <div style={{ marginTop: 6 }}>
-                <Text type="secondary" style={{ fontSize: 12, marginRight: 6 }}>Também falta:</Text>
-                {outras.map((p, i) => (
-                  <Tooltip key={i} title={`Abrir ${rotuloDestino(p.acao).toLowerCase()}`}>
-                    <Tag color={GRAVIDADES[p.gravidade]} style={{ cursor: 'pointer', marginBottom: 3, whiteSpace: 'normal' }} onClick={() => irPara(p.acao)}>{p.texto}</Tag>
-                  </Tooltip>
-                ))}
+            {cancelada
+              ? <Alert type="warning" showIcon style={{ marginTop: 10 }} message="Obra cancelada. Para retomar, use Mais › Voltar para orçamento." />
+              : <Steps size="small" style={{ marginTop: 12 }} current={indice} items={ORDEM.map(s => ({ title: SITUACOES_OBRA[s].texto }))} />}
+            {/* próximo passo logo abaixo da etapa: o que fazer agora e o que mais falta */}
+            {!cancelada && (
+              <div style={{
+                marginTop: 10, padding: '8px 12px', borderRadius: 6,
+                background: passo.destino ? '#e6f4ff' : '#f6ffed', border: `1px solid ${passo.destino ? '#91caff' : '#b7eb8f'}`,
+              }}>
+                <Flex justify="space-between" align="center" wrap gap={8}>
+                  <span>
+                    {passo.destino ? <ArrowRightOutlined style={{ color: '#1677ff' }} /> : <CheckCircleOutlined style={{ color: '#52c41a' }} />}
+                    <Text strong style={{ marginLeft: 6 }}>Próximo passo:</Text> {passo.texto}
+                  </span>
+                  {passo.destino && passo.botao && <Button size="small" type="primary" onClick={() => irPara(passo.destino!)}>{passo.botao}</Button>}
+                </Flex>
+                {outras.length > 0 && (
+                  <div style={{ marginTop: 6 }}>
+                    <Text type="secondary" style={{ fontSize: 12, marginRight: 6 }}>Também falta:</Text>
+                    {outras.map((p, i) => (
+                      <Tooltip key={i} title={`Abrir ${rotuloDestino(p.acao).toLowerCase()}`}>
+                        <Tag color={GRAVIDADES[p.gravidade]} style={{ cursor: 'pointer', marginBottom: 3, whiteSpace: 'normal' }} onClick={() => irPara(p.acao)}>{p.texto}</Tag>
+                      </Tooltip>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
-        <Descriptions size="small" column={{ xs: 2, md: 7 }} style={{ marginTop: 10 }} items={[
-          { key: 'v', label: 'Contratado', children: <>{brl(obra.valorContratado)}{obra.valorSinal ? <Text type="secondary" style={{ fontSize: 12 }}> · sinal {brl(obra.valorSinal)}</Text> : null}</> },
-          { key: 'm', label: 'Metros', children: obra.metrosPrevistos ? `${obra.metrosPrevistos} m` : '—' },
-          { key: 'p', label: 'Previsto', children: dataBr(obra.dataPrevisao) },
-          {
-            key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
-              ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataInicio)} <EditOutlined /></a></Tooltip>
-              : dataBr(obra.dataInicio),
-          },
-          {
-            key: 't', label: 'Conclusão', children: obra.situacao === 'CONCLUIDA'
-              ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataTermino)} <EditOutlined /></a></Tooltip>
-              : dataBr(obra.dataTermino),
-          },
-          { key: 'g', label: 'Garantia até', children: dataBr(obra.garantiaAte) },
-          {
-            key: 'k', label: 'Contrato', children: obra.formaContrato
-              ? <Tooltip title={obra.combinadoComo || undefined}>
-                  <a onClick={() => setFechando({})}>
-                    <Tag color={obra.formaContrato === 'ESCRITO' ? 'green' : 'orange'} style={{ margin: 0 }}>{obra.formaContrato === 'ESCRITO' ? 'escrito' : 'informal'}</Tag>
-                    {obra.fechadoEm ? ` ${dataBr(obra.fechadoEm)}` : ''}
-                  </a>
-                </Tooltip>
-              : obra.situacao === 'ORCAMENTO' || cancelada ? '—' : <a onClick={() => setFechando({})}>registrar</a>,
-          },
-        ]} />
-      </Card>
+          </Card>
+        </Col>
+        <Col xs={24} xl={8}>
+          <Card size="small" style={{ height: '100%' }} title="Valores e datas"
+            extra={<Badge count={fora.dados} size="small"><Button size="small" icon={<EditOutlined />} onClick={() => setEditando(true)}>Dados da obra</Button></Badge>}>
+            <Descriptions size="small" column={1} colon={false} styles={{ label: { width: 110, color: '#8c8c8c' } }} items={[
+              { key: 'v', label: 'Contratado', children: <Text strong>{brl(obra.valorContratado)}</Text> },
+              ...(obra.valorSinal ? [{ key: 's', label: 'Sinal', children: <>{brl(obra.valorSinal)} <Text type="secondary" style={{ fontSize: 12 }}>{obra.sinalQuando === 'ANTES' ? 'antes do início' : 'no ato'}</Text></> }] : []),
+              { key: 'm', label: 'Metros', children: obra.metrosPrevistos ? `${obra.metrosPrevistos} m` : '—' },
+              { key: 'p', label: 'Início previsto', children: dataBr(obra.dataPrevisao) },
+              {
+                key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
+                  ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataInicio)} <EditOutlined /></a></Tooltip>
+                  : dataBr(obra.dataInicio),
+              },
+              {
+                key: 't', label: 'Conclusão', children: obra.situacao === 'CONCLUIDA'
+                  ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataTermino)} <EditOutlined /></a></Tooltip>
+                  : dataBr(obra.dataTermino),
+              },
+              { key: 'g', label: 'Garantia até', children: dataBr(obra.garantiaAte) },
+              {
+                key: 'k', label: 'Contrato', children: obra.formaContrato
+                  ? <Tooltip title={obra.combinadoComo || undefined}>
+                      <a onClick={() => setFechando({})}>
+                        <Tag color={obra.formaContrato === 'ESCRITO' ? 'green' : 'orange'} style={{ margin: 0 }}>{obra.formaContrato === 'ESCRITO' ? 'escrito' : 'informal'}</Tag>
+                        {obra.fechadoEm ? ` ${dataBr(obra.fechadoEm)}` : ''}
+                      </a>
+                    </Tooltip>
+                  : obra.situacao === 'ORCAMENTO' || cancelada ? '—' : <a onClick={() => setFechando({})}>registrar</a>,
+              },
+            ]} />
+          </Card>
+        </Col>
+      </Row>
       {/* partes da obra pela fase do trabalho: a da etapa (seta azul), com pendência (número) e para depois (tracejada) */}
       <Card size="small" style={{ marginBottom: 8 }} styles={{ body: { padding: '8px 12px' } }}>
         <Flex justify="space-between" align="end" wrap gap={12}>
@@ -661,16 +674,22 @@ const ListaObras: React.FC<{ onAbrir: (id: number) => void; novaPara?: { idClien
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma obra ainda" /> }}
           onRow={o => ({ onClick: () => onAbrir(o.idObra), style: { cursor: 'pointer' } })}
           columns={[
-            { title: 'Nº', dataIndex: 'idObra', width: 60 },
+            { title: 'Nº', dataIndex: 'idObra', width: 60, render: (v: number) => <Text type="secondary">{v}</Text> },
             {
-              title: 'Obra', render: (_, o) => (
-                <div style={{ lineHeight: 1.35 }}>
-                  <Text strong>{o.titulo || o.servicos.map(s => SERVICOS[s]).join(' + ')}</Text>
-                  <div><Text type="secondary" style={{ fontSize: 12 }}>{o.cliente}{o.poco ? ` · ${o.poco}` : ''}{o.cidade ? ` · ${o.cidade}` : ''}</Text></div>
+              // o operador procura pelo cliente e pelo lugar ("o poço do bairro X, na cidade Y, do cliente Z")
+              title: 'Cliente e local', render: (_, o) => (
+                <div style={{ lineHeight: 1.4 }}>
+                  <Text strong style={{ fontSize: 14 }}>{o.cliente}</Text>
+                  <div>
+                    <EnvironmentOutlined style={{ color: '#8c8c8c', marginRight: 4 }} />
+                    <Text>{[o.poco, localDaObra(o)].filter(Boolean).join(' · ') || <Text type="secondary">local ainda não informado</Text>}</Text>
+                  </div>
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    {o.titulo || o.servicos.map(s => SERVICOS[s]).join(' + ')}{o.metrosPrevistos ? ` · ${o.metrosPrevistos} m` : ''}
+                  </Text>
                 </div>
               ),
             },
-            { title: 'Serviços', width: 220, render: (_, o) => o.servicos.map(s => <Tag key={s} style={{ marginBottom: 2 }}>{SERVICOS[s]}</Tag>) },
             { title: 'Contratado', width: 120, align: 'right', render: (_, o) => brl(o.valorContratado) },
             { title: 'Datas', width: 150, render: (_, o) => <Text style={{ fontSize: 12 }}>{o.dataTermino ? `concluída ${dataBr(o.dataTermino)}` : o.dataInicio ? `iniciada ${dataBr(o.dataInicio)}` : `prevista ${dataBr(o.dataPrevisao)}`}</Text> },
             { title: 'Situação', width: 150, render: (_, o) => <Tag color={SITUACOES_OBRA[o.situacao].cor}>{SITUACOES_OBRA[o.situacao].texto}</Tag> },

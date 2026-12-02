@@ -73,3 +73,9 @@ export const separarPassagens = (situacao: SituacaoObra, proximas: SituacaoObra[
   const avancar = adiante[0] ?? null;
   return { avancar, outras: proximas.filter(s => s !== situacao && s !== avancar) };
 };
+
+/** Onde é a obra, do jeito que o operador pensa: "Jardim Primavera · Mairiporã/SP" (o que houver). */
+export const localDaObra = (o: { bairro?: string | null; cidade?: string | null; uf?: string | null }) => {
+  const cidade = o.cidade ? `${o.cidade}${o.uf ? `/${o.uf}` : ''}` : null;
+  return [o.bairro, cidade].filter(Boolean).join(' · ') || null;
+};

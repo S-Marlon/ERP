@@ -40,6 +40,8 @@ export interface FechamentoContrato { formaContrato: FormaContrato; fechadoEm: s
 export interface Obra extends Omit<ObraForm, 'idCliente'> {
   formaContrato: FormaContrato | null; fechadoEm: string | null; combinadoComo: string | null;
   idObra: number; idCliente: number; cliente: string; telefone: string | null; poco: string | null; cidade: string | null;
+  /** Bairro e UF do poço (sem poço ainda, do endereço do relatório) */
+  bairro?: string | null; uf?: string | null;
   latitude: number | null; longitude: number | null;
   situacao: SituacaoObra; proximas: SituacaoObra[]; dataInicio: string | null; dataTermino: string | null; garantiaAte: string | null;
   criadaEm: string; relatorio?: Dados;

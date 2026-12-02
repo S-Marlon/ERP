@@ -124,9 +124,13 @@ export const salvarPoco = async (req: Request, res: Response) => {
 const formatarObra = (r: any, comRelatorio = false) => {
   const termino = r.data_termino_txt || null;
   const garantia = nulo(r.garantia_meses);
+  // onde é a obra (o operador pensa "o poço do bairro X, na cidade Y"): do poço; sem poço ainda, do relatório
+  const rel = r.id_poco ? null : lerJson(r.dados_relatorio);
+  const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   return {
     idObra: Number(r.id_obra), idCliente: Number(r.id_cliente), cliente: r.cliente, telefone: r.telefone || null,
-    idPoco: nulo(r.id_poco), poco: r.poco_identificacao || null, cidade: r.poco_cidade || null,
+    idPoco: nulo(r.id_poco), poco: r.poco_identificacao || null, cidade: r.poco_cidade || texto(rel?.cidade),
+    bairro: r.poco_bairro || texto(rel?.bairro), uf: r.poco_uf || texto(rel?.uf),
     latitude: nulo(r.poco_latitude), longitude: nulo(r.poco_longitude),
     titulo: r.titulo || null, servicos: lerServicos(r.servicos), situacao: r.situacao as SituacaoObra, proximas: proximasSituacoes(r.situacao),
     dataPrevisao: r.data_previsao_txt || null, dataInicio: r.data_inicio_txt || null, dataTermino: termino,
@@ -142,7 +146,7 @@ const formatarObra = (r: any, comRelatorio = false) => {
   };
 };
 const SELECT_OBRA = `SELECT o.*, ${NOME_PESSOA} AS cliente, c.telefone,
-         po.identificacao AS poco_identificacao, po.cidade AS poco_cidade, po.latitude AS poco_latitude, po.longitude AS poco_longitude,
+         po.identificacao AS poco_identificacao, po.cidade AS poco_cidade, po.bairro AS poco_bairro, po.uf AS poco_uf, po.latitude AS poco_latitude, po.longitude AS poco_longitude,
          DATE_FORMAT(o.data_previsao, '%Y-%m-%d') AS data_previsao_txt, DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS data_inicio_txt,
          DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS data_termino_txt, DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada_txt,
          DATE_FORMAT(o.fechado_em, '%Y-%m-%d') AS fechado_txt
