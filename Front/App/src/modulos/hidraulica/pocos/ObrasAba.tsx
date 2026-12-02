@@ -2,11 +2,12 @@
 // cadastrado, novo ou criado ao concluir a perfuração), a obra aberta com a situação e o relatório técnico gravando nela,
 // a ficha dos poços e os clientes de poço. "Ver no mapa" leva à aba do mapa (etapa 2) já no ponto.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Col, Descriptions, Empty, Flex, Form, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Statistic, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Badge, Button, Card, Checkbox, Col, Collapse, Descriptions, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
   AimOutlined, ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
-  ColumnHeightOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
+  ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
+import { FASES_OBRA, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
   centralApi, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
 } from './obrasApi';
@@ -217,6 +218,16 @@ const PocoModal: React.FC<{ poco: Poco | 'novo' | null; onFechar: () => void; on
 };
 
 /** Obra nova ou edição dos dados da obra (a situação muda na obra aberta). */
+/** Rótulo do campo com o * de obrigatório e a dica (fora do formulário: recriar a cada render tiraria o foco dos campos). */
+const RotuloCampo: React.FC<{ texto: string; obrigatorio?: boolean; dica?: string }> = ({ texto, obrigatorio, dica }) => (
+  <Tooltip title={dica}><Text>{texto}{obrigatorio && <Text type="danger"> *</Text>}</Text></Tooltip>
+);
+const BlocoForm: React.FC<{ titulo: string; marca: { texto: string; cor: string }; children: React.ReactNode }> = ({ titulo, marca, children }) => (
+  <div style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: '10px 12px' }}>
+    <Flex align="center" gap={8} style={{ marginBottom: 8 }}><Text strong>{titulo}</Text><Tag color={marca.cor} style={{ margin: 0 }}>{marca.texto}</Tag></Flex>
+    <Space direction="vertical" style={{ width: '100%' }} size={8}>{children}</Space>
+  </div>
+);
 const ObraModal: React.FC<{
   obra: Obra | 'nova' | null; onFechar: () => void; onSalva: (o: Obra) => void;
   /** Obra nova vinda da ficha do cliente ou do poço: já com o cliente (e o poço) escolhidos */
@@ -278,85 +289,106 @@ const ObraModal: React.FC<{
   const num = (k: 'metrosPrevistos' | 'valorContratado' | 'valorParcelado' | 'valorMetroExcedente' | 'garantiaMeses' | 'valorSinal', props: object) => (
     <CampoNumero min={0} style={{ width: '100%' }} value={f[k] ?? undefined} onChange={v => mudar({ [k]: v === null ? null : Number(v) } as any)} {...props} />
   );
+  // os blocos opcionais começam abertos só quando já têm algo preenchido
+  const temPdf = Boolean(f.escopo || f.prazoExecucaoDias || f.formaPagamento || f.validadeOrcamentoDias);
+  const temOutros = Boolean(f.titulo || f.dataPrevisao || f.observacao);
   return (
-    <Modal open={!!obra} title={obra === 'nova' ? 'Nova obra' : `Obra ${obra && (obra as Obra).idObra}`} okText={obra === 'nova' ? 'Criar obra' : 'Salvar'} cancelText="Voltar"
-      onOk={salvar} confirmLoading={salvando} onCancel={onFechar} width={720} destroyOnHidden>
+    <Modal open={!!obra} title={obra === 'nova' ? 'Nova obra (orçamento)' : `Dados da obra nº ${obra && (obra as Obra).idObra}`} okText={obra === 'nova' ? 'Criar obra' : 'Salvar'} cancelText="Voltar"
+      onOk={salvar} confirmLoading={salvando} onCancel={onFechar} width={760} destroyOnHidden>
       <Space direction="vertical" style={{ width: '100%' }} size={10}>
-        <Row gutter={8}>
-          <Col span={12}>
-            <Text>Cliente</Text>
-            <Button block icon={<UserOutlined />} onClick={() => setEscolhendo(true)} type={cliente ? 'default' : 'primary'} ghost={!cliente}>{cliente?.nome || 'Escolher cliente de poço (ou cadastrar)'}</Button>
-          </Col>
-          <Col span={12}><Text>Título</Text><Input maxLength={150} value={f.titulo || ''} onChange={e => mudar({ titulo: e.target.value || null })} placeholder="Ex.: Perfuração + bomba - Sítio São José" /></Col>
-        </Row>
-        <div>
-          <Text>Serviços</Text>
-          <Checkbox.Group value={f.servicos} onChange={v => mudar({ servicos: v as Servico[] })}
-            options={(Object.keys(SERVICOS) as Servico[]).map(s => ({ value: s, label: SERVICOS[s] }))} />
-        </div>
-        <div>
-          <Text>Poço</Text>
-          <Segmented block size="small" value={modoPoco} onChange={v => setModoPoco(v as typeof modoPoco)} options={[
-            { value: 'EXISTENTE', label: `Já cadastrado${pocos.length ? ` (${pocos.length})` : ''}` },
-            ...(obra === 'nova' ? [{ value: 'NOVO', label: 'Cadastrar agora' }] : []),
-            { value: 'DEPOIS', label: 'Criar ao concluir a perfuração' },
-          ]} />
-          {modoPoco === 'EXISTENTE' && (
-            <Select style={{ width: '100%', marginTop: 6 }} showSearch optionFilterProp="label" placeholder={cliente ? 'Poços do cliente' : 'Escolha o cliente para ver os poços dele'}
-              value={f.idPoco ?? undefined} onChange={idPoco => mudar({ idPoco })}
-              options={pocos.map(p => ({ value: p.idPoco, label: `${p.identificacao}${p.cidade ? ` · ${p.cidade}` : ''}${p.profundidadeM ? ` · ${p.profundidadeM} m` : ''}` }))} />
-          )}
-          {modoPoco === 'NOVO' && (
-            <div style={{ marginTop: 6 }}>
-              <Text>Identificação do poço</Text>
-              <Input value={novoPoco.identificacao || ''} onChange={e => setNovoPoco(p => ({ ...p, identificacao: e.target.value }))} placeholder='Vazio = "Poço de <cliente>" (2º poço: #2)' />
-              <CamposLocal p={novoPoco} mudar={x => setNovoPoco(p => ({ ...p, ...x }))} />
-            </div>
-          )}
-          {modoPoco === 'DEPOIS' && <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>Na perfuração, o poço é criado ao concluir a obra, com a profundidade, a vazão e o GPS do relatório.</Text>}
-        </div>
-        <Row gutter={8}>
-          <Col span={6}><Text>Início previsto</Text><Input type="date" value={f.dataPrevisao || ''} onChange={e => mudar({ dataPrevisao: e.target.value || null })} /></Col>
-          <Col span={6}>
-            <Text>Metros previstos</Text>
-            <Space.Compact style={{ width: '100%' }}>
-              {num('metrosPrevistos', { suffix: 'm' })}
-              <Tooltip title="Estimar pelos poços da região (raio de 2 km)"><Button icon={<CalculatorOutlined />} onClick={estimar} /></Tooltip>
-            </Space.Compact>
-          </Col>
-          <Col span={6}><Text>Valor contratado</Text>{num('valorContratado', { prefix: 'R$', precision: 2 })}</Col>
-          <Col span={6}><Text>Metro excedente</Text>{num('valorMetroExcedente', { prefix: 'R$', precision: 2 })}</Col>
-        </Row>
-        {estimativa && <Alert type="info" showIcon style={{ padding: '4px 10px' }} message={<Text style={{ fontSize: 12 }}>{estimativa}</Text>} closable onClose={() => setEstimativa(null)} />}
-        <Row gutter={8}>
-          <Col span={6}><Text>Sinal</Text>{num('valorSinal', { prefix: 'R$', precision: 2 })}</Col>
-          <Col span={6}><Tooltip title="Total se pago parcelado no cartão; vazio = só à vista"><Text>Parcelado (cartão)</Text></Tooltip>{num('valorParcelado', { prefix: 'R$', precision: 2 })}</Col>
-          <Col span={8}><Text>Quando paga o sinal</Text>
-            <Select style={{ width: '100%' }} value={f.sinalQuando} onChange={sinalQuando => mudar({ sinalQuando })} disabled={!f.valorSinal}
-              options={[{ value: 'ANTES', label: 'Antes (libera o início)' }, { value: 'NO_ATO', label: 'No ato da perfuração' }]} />
-          </Col>
-          <Col span={10}><Text type="secondary" style={{ fontSize: 12, display: 'block', paddingTop: 22 }}>
-            {f.valorSinal ? (f.sinalQuando === 'ANTES' ? 'A obra só começa com o sinal recebido.' : 'O sinal fica cobrando e é recebido no dia.') : 'Sem sinal combinado.'}
-          </Text></Col>
-        </Row>
-        <Row gutter={8}>
-          <Col span={6}><Text>Garantia</Text>{num('garantiaMeses', { suffix: 'meses', max: 120 })}</Col>
-          <Col span={18}><Text>Observação</Text><Input maxLength={255} value={f.observacao || ''} onChange={e => mudar({ observacao: e.target.value || null })} /></Col>
-        </Row>
-        <Text strong style={{ marginTop: 4 }}>Para o orçamento em PDF</Text>
-        <div><Text>Escopo (o que será feito)</Text>
-          <Input.TextArea rows={3} maxLength={5000} value={f.escopo || ''} onChange={e => mudar({ escopo: e.target.value || null })}
-            placeholder={'Ex.: Perfuração de até 120 m em 6"\nRevestimento geomecânico, pré-filtro e laje de proteção\nTeste de vazão de 6 h'} />
-        </div>
-        <Row gutter={8}>
-          <Col span={6}><Text>Prazo de execução</Text>
-            <CampoNumero min={1} max={365} suffix="dias" style={{ width: '100%' }} value={f.prazoExecucaoDias ?? undefined} onChange={v => mudar({ prazoExecucaoDias: v === null ? null : Number(v) })} />
-          </Col>
-          <Col span={12}><Text>Forma de pagamento</Text><Input maxLength={255} value={f.formaPagamento || ''} onChange={e => mudar({ formaPagamento: e.target.value || null })} placeholder="Vazio = a padrão da configuração" /></Col>
-          <Col span={6}><Text>Validade</Text>
-            <CampoNumero min={1} max={365} suffix="dias" placeholder="padrão" style={{ width: '100%' }} value={f.validadeOrcamentoDias ?? undefined} onChange={v => mudar({ validadeOrcamentoDias: v === null ? null : Number(v) })} />
-          </Col>
-        </Row>
+        <Text type="secondary" style={{ fontSize: 12 }}><Text type="danger">*</Text> obrigatório · o resto pode ficar para depois.</Text>
+        <BlocoForm titulo="1. Essencial" marca={{ texto: 'obrigatório', cor: 'red' }}>
+          <Row gutter={8}>
+            <Col xs={24} md={12}>
+              <RotuloCampo texto="Cliente" obrigatorio />
+              <Button block icon={<UserOutlined />} onClick={() => setEscolhendo(true)} type={cliente ? 'default' : 'primary'} ghost={!cliente}>{cliente?.nome || 'Escolher cliente de poço (ou cadastrar)'}</Button>
+            </Col>
+            <Col xs={24} md={12}>
+              <RotuloCampo texto="Serviços" obrigatorio />
+              <div><Checkbox.Group value={f.servicos} onChange={v => mudar({ servicos: v as Servico[] })}
+                options={(Object.keys(SERVICOS) as Servico[]).map(s => ({ value: s, label: SERVICOS[s] }))} /></div>
+            </Col>
+          </Row>
+          <div>
+            <RotuloCampo texto="Poço" dica="Pode ficar para depois: na perfuração o poço é criado ao concluir, com o que o relatório mediu." />
+            <Segmented block size="small" value={modoPoco} onChange={v => setModoPoco(v as typeof modoPoco)} options={[
+              { value: 'EXISTENTE', label: `Já cadastrado${pocos.length ? ` (${pocos.length})` : ''}` },
+              ...(obra === 'nova' ? [{ value: 'NOVO', label: 'Cadastrar agora' }] : []),
+              { value: 'DEPOIS', label: 'Criar ao concluir a perfuração' },
+            ]} />
+            {modoPoco === 'EXISTENTE' && (
+              <Select style={{ width: '100%', marginTop: 6 }} showSearch optionFilterProp="label" placeholder={cliente ? 'Poços do cliente' : 'Escolha o cliente para ver os poços dele'}
+                value={f.idPoco ?? undefined} onChange={idPoco => mudar({ idPoco })}
+                options={pocos.map(p => ({ value: p.idPoco, label: `${p.identificacao}${p.cidade ? ` · ${p.cidade}` : ''}${p.profundidadeM ? ` · ${p.profundidadeM} m` : ''}` }))} />
+            )}
+            {modoPoco === 'NOVO' && (
+              <div style={{ marginTop: 6 }}>
+                <Text>Identificação do poço</Text>
+                <Input value={novoPoco.identificacao || ''} onChange={e => setNovoPoco(p => ({ ...p, identificacao: e.target.value }))} placeholder='Vazio = "Poço de <cliente>" (2º poço: #2)' />
+                <CamposLocal p={novoPoco} mudar={x => setNovoPoco(p => ({ ...p, ...x }))} />
+              </div>
+            )}
+            {modoPoco === 'DEPOIS' && <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>Na perfuração, o poço é criado ao concluir a obra, com a profundidade, a vazão e o GPS do relatório.</Text>}
+          </div>
+          <Row gutter={8}>
+            <Col xs={12} md={8}>
+              <RotuloCampo texto="Metros previstos" dica="O botão estima pelos poços da região (raio de 2 km)." />
+              <Space.Compact style={{ width: '100%' }}>
+                {num('metrosPrevistos', { suffix: 'm' })}
+                <Tooltip title="Estimar pelos poços da região (raio de 2 km)"><Button icon={<CalculatorOutlined />} onClick={estimar} /></Tooltip>
+              </Space.Compact>
+            </Col>
+            <Col xs={12} md={8}><RotuloCampo texto="Valor contratado" />{num('valorContratado', { prefix: 'R$', precision: 2 })}</Col>
+            <Col xs={12} md={8}><RotuloCampo texto="Metro excedente" dica="Preço do metro além do previsto (vai no orçamento e no contrato)." />{num('valorMetroExcedente', { prefix: 'R$', precision: 2 })}</Col>
+          </Row>
+          {estimativa && <Alert type="info" showIcon style={{ padding: '4px 10px' }} message={<Text style={{ fontSize: 12 }}>{estimativa}</Text>} closable onClose={() => setEstimativa(null)} />}
+        </BlocoForm>
+        <BlocoForm titulo="2. Pagamento e garantia" marca={{ texto: 'recomendado', cor: 'blue' }}>
+          <Row gutter={8}>
+            <Col xs={12} md={6}><RotuloCampo texto="Sinal" />{num('valorSinal', { prefix: 'R$', precision: 2 })}</Col>
+            <Col xs={12} md={8}><RotuloCampo texto="Quando paga o sinal" />
+              <Select style={{ width: '100%' }} value={f.sinalQuando} onChange={sinalQuando => mudar({ sinalQuando })} disabled={!f.valorSinal}
+                options={[{ value: 'ANTES', label: 'Antes (libera o início)' }, { value: 'NO_ATO', label: 'No ato da perfuração' }]} />
+            </Col>
+            <Col xs={12} md={6}><RotuloCampo texto="Parcelado (cartão)" dica="Total se pago parcelado no cartão; vazio = só à vista" />{num('valorParcelado', { prefix: 'R$', precision: 2 })}</Col>
+            <Col xs={12} md={4}><RotuloCampo texto="Garantia" />{num('garantiaMeses', { suffix: 'meses', max: 120 })}</Col>
+          </Row>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {f.valorSinal ? (f.sinalQuando === 'ANTES' ? 'A obra só começa com o sinal recebido.' : 'O sinal fica cobrando e é recebido no dia.') : 'Sem sinal combinado: a obra pode começar sem receber antes.'}
+          </Text>
+        </BlocoForm>
+        <Collapse size="small" defaultActiveKey={[...(temPdf ? ['pdf'] : []), ...(temOutros ? ['outros'] : [])]} items={[
+          {
+            key: 'pdf', label: <Flex gap={8} align="center"><Text strong>3. Orçamento em PDF</Text><Tag style={{ margin: 0 }}>opcional</Tag><Text type="secondary" style={{ fontSize: 12 }}>escopo, prazo, forma de pagamento e validade</Text></Flex>,
+            children: (
+              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+                <div><RotuloCampo texto="Escopo (o que será feito)" />
+                  <Input.TextArea rows={3} maxLength={5000} value={f.escopo || ''} onChange={e => mudar({ escopo: e.target.value || null })}
+                    placeholder={'Ex.: Perfuração de até 120 m em 6"\nRevestimento geomecânico, pré-filtro e laje de proteção\nTeste de vazão de 6 h'} />
+                </div>
+                <Row gutter={8}>
+                  <Col xs={12} md={6}><RotuloCampo texto="Prazo de execução" />
+                    <CampoNumero min={1} max={365} suffix="dias" style={{ width: '100%' }} value={f.prazoExecucaoDias ?? undefined} onChange={v => mudar({ prazoExecucaoDias: v === null ? null : Number(v) })} />
+                  </Col>
+                  <Col xs={24} md={12}><RotuloCampo texto="Forma de pagamento" /><Input maxLength={255} value={f.formaPagamento || ''} onChange={e => mudar({ formaPagamento: e.target.value || null })} placeholder="Vazio = a padrão da configuração" /></Col>
+                  <Col xs={12} md={6}><RotuloCampo texto="Validade" />
+                    <CampoNumero min={1} max={365} suffix="dias" placeholder="padrão" style={{ width: '100%' }} value={f.validadeOrcamentoDias ?? undefined} onChange={v => mudar({ validadeOrcamentoDias: v === null ? null : Number(v) })} />
+                  </Col>
+                </Row>
+              </Space>
+            ),
+          },
+          {
+            key: 'outros', label: <Flex gap={8} align="center"><Text strong>4. Outros</Text><Tag style={{ margin: 0 }}>opcional</Tag><Text type="secondary" style={{ fontSize: 12 }}>título, início previsto e observação</Text></Flex>,
+            children: (
+              <Row gutter={8}>
+                <Col xs={24} md={12}><RotuloCampo texto="Título" /><Input maxLength={150} value={f.titulo || ''} onChange={e => mudar({ titulo: e.target.value || null })} placeholder="Ex.: Perfuração + bomba - Sítio São José" /></Col>
+                <Col xs={24} md={12}><RotuloCampo texto="Início previsto" /><Input type="date" value={f.dataPrevisao || ''} onChange={e => mudar({ dataPrevisao: e.target.value || null })} /></Col>
+                <Col span={24} style={{ marginTop: 8 }}><RotuloCampo texto="Observação" /><Input maxLength={255} value={f.observacao || ''} onChange={e => mudar({ observacao: e.target.value || null })} /></Col>
+              </Row>
+            ),
+          },
+        ]} />
         {obra === 'nova' && <Text type="secondary" style={{ fontSize: 12 }}>A obra começa como orçamento, com o relatório técnico já preenchido com o cliente, o poço e os valores.</Text>}
       </Space>
       <ClientePocoModal open={escolhendo} onFechar={() => setEscolhendo(false)}
@@ -408,68 +440,83 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro.'); return false; }
   };
   const indice = ORDEM.indexOf(obra.situacao);
+  // a próxima etapa é o botão principal; voltar, cancelar e reabrir ficam no menu "Mais"
+  const { avancar, outras: outrasPassagens } = separarPassagens(obra.situacao, obra.proximas);
+  const passar = (s: SituacaoObra) => {
+    if (pedeFechamento(s)) setFechando({ para: s });
+    else if (s === 'CONCLUIDA') setConcluindo(true);
+    else Modal.confirm({ title: `${SITUACOES_OBRA[s].acao}?`, okText: 'Sim', cancelText: 'Voltar', okButtonProps: { danger: s === 'CANCELADA' }, onOk: () => mudar(s) });
+  };
+  const partes = partesDaObra(obra.situacao, pendencias);
+  const fora = pendenciasFora(pendencias);
+  const cancelada = obra.situacao === 'CANCELADA';
+  const corGravidade = (g: ParteNaObra['gravidade']) => (g === 'ALTA' ? '#ff4d4f' : g === 'MEDIA' ? '#fa8c16' : '#8c8c8c');
+  const botaoParte = (p: ParteNaObra) => {
+    const ativa = parte === p.parte;
+    const dica = `${p.dica}${p.estado === 'AGORA' ? ' · É o trabalho desta etapa.' : p.estado === 'DEPOIS' ? ' · É de uma etapa mais adiante (dá para adiantar).' : ''}${p.pendencias ? ` · ${p.pendencias} pendência(s).` : ''}`;
+    return (
+      <Tooltip key={p.parte} title={dica}>
+        <Badge count={p.pendencias} size="small" color={corGravidade(p.gravidade)} offset={[-4, 2]}>
+          <Button size="small" type={ativa ? 'primary' : 'default'} onClick={() => setParte(p.parte)}
+            icon={p.estado === 'AGORA' ? <ArrowRightOutlined /> : undefined}
+            style={!ativa ? (p.estado === 'AGORA' ? { borderColor: '#1677ff', color: '#1677ff', fontWeight: 600 }
+              : p.estado === 'DEPOIS' ? { borderStyle: 'dashed', color: '#8c8c8c' } : undefined) : undefined}>
+            {p.titulo}
+          </Button>
+        </Badge>
+      </Tooltip>
+    );
+  };
   return (
     <Space direction="vertical" size={0} style={{ width: '100%' }}>
       <Card size="small" style={{ marginBottom: 8 }}>
-        <Flex justify="space-between" wrap gap={8} align="start">
-          <div>
-            <Text strong style={{ fontSize: 16 }}>Obra {obra.idObra}{obra.titulo ? ` · ${obra.titulo}` : ''}</Text>
-            <div>
-              <Text type="secondary">{obra.cliente}{obra.telefone ? ` · ${foneBr(obra.telefone)}` : ''}{obra.poco ? ` · poço ${obra.poco}` : ''}</Text>
-              <span style={{ marginLeft: 8 }}>{obra.servicos.map(s => <Tag key={s}>{SERVICOS[s]}</Tag>)}</span>
-            </div>
+        {/* quem e o quê: número, situação, cliente, poço e serviços; à direita, a próxima etapa e o resto */}
+        <Flex justify="space-between" wrap gap={12} align="start">
+          <div style={{ minWidth: 0 }}>
+            <Space size={8} wrap align="center">
+              <Text strong style={{ fontSize: 18 }}>Obra nº {obra.idObra}</Text>
+              <Tag color={SITUACOES_OBRA[obra.situacao].cor} style={{ fontSize: 13, padding: '2px 10px', margin: 0 }}>{SITUACOES_OBRA[obra.situacao].texto}</Tag>
+              {obra.titulo && <Text type="secondary">{obra.titulo}</Text>}
+            </Space>
+            <Flex gap={6} wrap align="center" style={{ marginTop: 4 }}>
+              <Badge dot={fora.cliente > 0}>
+                <Tooltip title={fora.cliente ? 'Falta dado no cadastro do cliente' : 'Ficha do cliente'}>
+                  <a onClick={() => abrirFichaCliente(obra.idCliente)}><UserOutlined /> {obra.cliente}</a>
+                </Tooltip>
+              </Badge>
+              {obra.telefone && <Text type="secondary">· {foneBr(obra.telefone)}</Text>}
+              <Text type="secondary">·</Text>
+              {obra.idPoco
+                ? <Badge dot={fora.poco > 0}><Tooltip title={fora.poco ? 'Falta dado na ficha do poço' : 'Ficha do poço'}><a onClick={() => abrirFichaPoco(obra.idPoco!)}>poço {obra.poco}</a></Tooltip></Badge>
+                : <Text type="secondary">poço: criado ao concluir</Text>}
+              <span style={{ marginLeft: 4 }}>{obra.servicos.map(s => <Tag key={s} style={{ marginInlineEnd: 4 }}>{SERVICOS[s]}</Tag>)}</span>
+            </Flex>
           </div>
           <Space wrap>
-            {obra.proximas.filter(s => s !== obra.situacao).map(s => pedeFechamento(s) ? (
-              <Button key={s} type="primary" onClick={() => setFechando({ para: s })}>{SITUACOES_OBRA[s].acao}</Button>
-            ) : s === 'CONCLUIDA' ? (
-              <Button key={s} type="primary" onClick={() => setConcluindo(true)}>{SITUACOES_OBRA[s].acao}</Button>
-            ) : (
-              <Popconfirm key={s} title={`${SITUACOES_OBRA[s].acao}?`} okText="Sim" cancelText="Voltar" onConfirm={() => mudar(s)}>
-                <Button type={s === 'CANCELADA' || ORDEM.indexOf(s) < indice ? 'default' : 'primary'} danger={s === 'CANCELADA'}>{SITUACOES_OBRA[s].acao}</Button>
-              </Popconfirm>
-            ))}
-            <Button icon={<EditOutlined />} onClick={() => setEditando(true)}>Dados da obra</Button>
-            <Button icon={<UserOutlined />} onClick={() => abrirFichaCliente(obra.idCliente)}>Cliente</Button>
-            {obra.situacao !== 'CANCELADA' && <Button icon={<CalendarOutlined />} onClick={() => agendarObra(obra.idObra)}>Agendar</Button>}
-            <Tooltip title={obra.latitude === null ? 'O poço desta obra ainda não tem GPS' : undefined}>
-              <Button icon={<EnvironmentOutlined />} disabled={obra.latitude === null || obra.longitude === null}
-                onClick={() => verNoMapa(obra.latitude!, obra.longitude!, obra.idPoco ?? undefined)}>Ver no mapa</Button>
-            </Tooltip>
+            {avancar && <Button type="primary" icon={<ArrowRightOutlined />} onClick={() => passar(avancar)}>{SITUACOES_OBRA[avancar].acao}</Button>}
+            <Badge count={fora.dados} size="small">
+              <Button icon={<EditOutlined />} onClick={() => setEditando(true)}>Dados da obra</Button>
+            </Badge>
+            <Dropdown trigger={['click']} menu={{
+              items: [
+                ...outrasPassagens.map(s => ({ key: s, label: SITUACOES_OBRA[s].acao, danger: s === 'CANCELADA', onClick: () => passar(s) })),
+                ...(outrasPassagens.length ? [{ type: 'divider' as const }] : []),
+                { key: 'agendar', icon: <CalendarOutlined />, label: 'Agendar', disabled: cancelada, onClick: () => agendarObra(obra.idObra) },
+                { key: 'mapa', icon: <EnvironmentOutlined />, label: obra.latitude === null ? 'Ver no mapa (o poço não tem GPS)' : 'Ver no mapa',
+                  disabled: obra.latitude === null || obra.longitude === null, onClick: () => verNoMapa(obra.latitude!, obra.longitude!, obra.idPoco ?? undefined) },
+              ],
+            }}>
+              <Button icon={<MoreOutlined />}>Mais</Button>
+            </Dropdown>
           </Space>
         </Flex>
-        {obra.situacao === 'CANCELADA'
-          ? <Alert type="warning" showIcon style={{ marginTop: 8 }} message="Obra cancelada." />
-          : <Steps size="small" style={{ marginTop: 10 }} current={indice} items={ORDEM.map(s => ({ title: SITUACOES_OBRA[s].texto }))} />}
-        <Descriptions size="small" column={{ xs: 2, md: 6 }} style={{ marginTop: 8 }} items={[
-          { key: 'p', label: 'Previsto', children: dataBr(obra.dataPrevisao) },
-          {
-            key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
-              ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataInicio)} <EditOutlined /></a></Tooltip>
-              : dataBr(obra.dataInicio),
-          },
-          {
-            key: 't', label: 'Conclusão', children: obra.situacao === 'CONCLUIDA'
-              ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataTermino)} <EditOutlined /></a></Tooltip>
-              : dataBr(obra.dataTermino),
-          },
-          { key: 'g', label: 'Garantia até', children: dataBr(obra.garantiaAte) },
-          { key: 'm', label: 'Metros', children: obra.metrosPrevistos ? `${obra.metrosPrevistos} m` : '—' },
-          {
-            key: 'k', label: 'Contrato', children: obra.formaContrato
-              ? <Tooltip title={obra.combinadoComo || undefined}>
-                  <a onClick={() => setFechando({})}>
-                    <Tag color={obra.formaContrato === 'ESCRITO' ? 'green' : 'orange'} style={{ margin: 0 }}>{obra.formaContrato === 'ESCRITO' ? 'escrito' : 'informal'}</Tag>
-                    {obra.fechadoEm ? ` ${dataBr(obra.fechadoEm)}` : ''}
-                  </a>
-                </Tooltip>
-              : obra.situacao === 'ORCAMENTO' || obra.situacao === 'CANCELADA' ? '—' : <a onClick={() => setFechando({})}>registrar</a>,
-          },
-          { key: 'v', label: 'Contratado', children: <>{brl(obra.valorContratado)}{obra.valorSinal ? <Text type="secondary" style={{ fontSize: 12 }}> · sinal {brl(obra.valorSinal)}</Text> : null}</> },
-        ]} />
-        {obra.situacao !== 'CANCELADA' && (
+        {cancelada
+          ? <Alert type="warning" showIcon style={{ marginTop: 10 }} message="Obra cancelada. Para retomar, use Mais › Voltar para orçamento." />
+          : <Steps size="small" style={{ marginTop: 12 }} current={indice} items={ORDEM.map((s, i) => ({ title: SITUACOES_OBRA[s].texto, description: i === indice ? 'etapa atual' : undefined }))} />}
+        {/* próximo passo logo abaixo da etapa: o que fazer agora e o que mais falta */}
+        {!cancelada && (
           <div style={{
-            marginTop: 8, padding: '8px 12px', borderRadius: 6,
+            marginTop: 10, padding: '8px 12px', borderRadius: 6,
             background: passo.destino ? '#e6f4ff' : '#f6ffed', border: `1px solid ${passo.destino ? '#91caff' : '#b7eb8f'}`,
           }}>
             <Flex justify="space-between" align="center" wrap gap={8}>
@@ -491,14 +538,52 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
             )}
           </div>
         )}
+        <Descriptions size="small" column={{ xs: 2, md: 7 }} style={{ marginTop: 10 }} items={[
+          { key: 'v', label: 'Contratado', children: <>{brl(obra.valorContratado)}{obra.valorSinal ? <Text type="secondary" style={{ fontSize: 12 }}> · sinal {brl(obra.valorSinal)}</Text> : null}</> },
+          { key: 'm', label: 'Metros', children: obra.metrosPrevistos ? `${obra.metrosPrevistos} m` : '—' },
+          { key: 'p', label: 'Previsto', children: dataBr(obra.dataPrevisao) },
+          {
+            key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
+              ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataInicio)} <EditOutlined /></a></Tooltip>
+              : dataBr(obra.dataInicio),
+          },
+          {
+            key: 't', label: 'Conclusão', children: obra.situacao === 'CONCLUIDA'
+              ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataTermino)} <EditOutlined /></a></Tooltip>
+              : dataBr(obra.dataTermino),
+          },
+          { key: 'g', label: 'Garantia até', children: dataBr(obra.garantiaAte) },
+          {
+            key: 'k', label: 'Contrato', children: obra.formaContrato
+              ? <Tooltip title={obra.combinadoComo || undefined}>
+                  <a onClick={() => setFechando({})}>
+                    <Tag color={obra.formaContrato === 'ESCRITO' ? 'green' : 'orange'} style={{ margin: 0 }}>{obra.formaContrato === 'ESCRITO' ? 'escrito' : 'informal'}</Tag>
+                    {obra.fechadoEm ? ` ${dataBr(obra.fechadoEm)}` : ''}
+                  </a>
+                </Tooltip>
+              : obra.situacao === 'ORCAMENTO' || cancelada ? '—' : <a onClick={() => setFechando({})}>registrar</a>,
+          },
+        ]} />
       </Card>
-      <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
-        <Segmented value={parte} onChange={v => setParte(v as ParteObra)}
-          options={[{ value: 'ORCAMENTO', label: 'Orçamento e contrato' }, { value: 'RELATORIO', label: 'Relatório técnico' }, { value: 'PROCESSO', label: 'Processo e fotos' },
-            { value: 'COBRANCA', label: 'Sinal e cobrança' },
-            { value: 'MATERIAIS', label: 'Materiais' }, { value: 'CUSTOS', label: 'Custos e resultado' }, { value: 'DOCUMENTOS', label: 'Documentos e NFS-e' }]} />
-        {parte !== 'RELATORIO' && <Button onClick={onVoltar}>Voltar para as obras</Button>}
-      </Flex>
+      {/* partes da obra pela fase do trabalho: a da etapa (seta azul), com pendência (número) e para depois (tracejada) */}
+      <Card size="small" style={{ marginBottom: 8 }} styles={{ body: { padding: '8px 12px' } }}>
+        <Flex justify="space-between" align="end" wrap gap={12}>
+          <Flex gap={20} wrap>
+            {FASES_OBRA.map(f => (
+              <div key={f.fase}>
+                <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>{f.titulo}</Text>
+                <Flex gap={8} wrap style={{ marginTop: 3 }}>{partes.filter(p => p.fase === f.fase).map(botaoParte)}</Flex>
+              </div>
+            ))}
+          </Flex>
+          <Space size={12} wrap>
+            <Text type="secondary" style={{ fontSize: 11 }}>
+              <ArrowRightOutlined style={{ color: '#1677ff' }} /> desta etapa · <Badge color="#fa8c16" /> com pendência · <span style={{ borderBottom: '1px dashed #8c8c8c' }}>tracejado</span> = para depois
+            </Text>
+            {parte !== 'RELATORIO' && <Button size="small" onClick={onVoltar}>Voltar para as obras</Button>}
+          </Space>
+        </Flex>
+      </Card>
       {parte === 'RELATORIO'
         ? (
           <div style={{ margin: '0 -16px' }}>

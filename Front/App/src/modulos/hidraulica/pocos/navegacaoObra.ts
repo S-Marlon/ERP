@@ -1,0 +1,75 @@
+// Obra aberta: as partes da obra agrupadas pela fase do trabalho (venda, execução, fechamento) e o estado de cada uma
+// para a etapa atual — a da etapa agora, com pendência, feita/disponível ou para depois — e a separação das passagens
+// de situação entre o avanço (botão principal) e o resto (voltar, cancelar). Regras puras, com teste.
+import type { AcaoPendencia, Gravidade, SituacaoObra } from './obrasApi';
+import type { ParteObra } from './navPocos';
+import { parteDaSituacao } from './proximoPasso';
+
+export type FaseObra = 'VENDA' | 'EXECUCAO' | 'FECHAMENTO';
+export const FASES_OBRA: { fase: FaseObra; titulo: string }[] = [
+  { fase: 'VENDA', titulo: 'Venda' }, { fase: 'EXECUCAO', titulo: 'Execução' }, { fase: 'FECHAMENTO', titulo: 'Fechamento' },
+];
+
+export const PARTES_OBRA: { parte: ParteObra; titulo: string; fase: FaseObra; dica: string }[] = [
+  { parte: 'ORCAMENTO', titulo: 'Orçamento e contrato', fase: 'VENDA', dica: 'Itens, valores, PDF do orçamento e o contrato.' },
+  { parte: 'COBRANCA', titulo: 'Sinal e cobrança', fase: 'VENDA', dica: 'Sinal, parcelas do saldo e recebimentos.' },
+  { parte: 'RELATORIO', titulo: 'Relatório técnico', fase: 'EXECUCAO', dica: 'Perfuração, revestimento, bomba e teste de vazão (vira a ficha do poço ao concluir).' },
+  { parte: 'MATERIAIS', titulo: 'Materiais', fase: 'EXECUCAO', dica: 'Previsto e usado na obra.' },
+  { parte: 'PROCESSO', titulo: 'Processo e fotos', fase: 'EXECUCAO', dica: 'Checklist da obra e as fotos de antes, durante e depois.' },
+  { parte: 'CUSTOS', titulo: 'Custos e resultado', fase: 'FECHAMENTO', dica: 'O que a obra custou e o lucro.' },
+  { parte: 'DOCUMENTOS', titulo: 'Documentos e NFS-e', fase: 'FECHAMENTO', dica: 'Nota de serviço (PDF e XML), contrato assinado, comprovantes, ART.' },
+];
+
+/** Em que fase do trabalho está cada situação (cancelada: nenhuma). */
+const FASE_DA_SITUACAO: Record<SituacaoObra, FaseObra | null> = {
+  ORCAMENTO: 'VENDA', AGUARDANDO_SINAL: 'VENDA', EM_EXECUCAO: 'EXECUCAO', CONCLUIDA: 'FECHAMENTO', CANCELADA: null,
+};
+const ORDEM_FASE: FaseObra[] = ['VENDA', 'EXECUCAO', 'FECHAMENTO'];
+
+/** Parte que resolve cada pendência da Central (as outras abrem dados, ficha do poço ou do cliente). */
+const PARTE_DA_PENDENCIA: Partial<Record<AcaoPendencia, ParteObra>> = { PROCESSO: 'PROCESSO', COBRANCA: 'COBRANCA', MATERIAIS: 'MATERIAIS' };
+
+export type EstadoParte = 'AGORA' | 'PENDENTE' | 'DEPOIS' | 'LIVRE';
+export interface ParteNaObra { parte: ParteObra; titulo: string; fase: FaseObra; dica: string; estado: EstadoParte; pendencias: number; gravidade: Gravidade | null }
+
+/**
+ * Estado de cada parte para a situação: AGORA = onde está o trabalho da etapa; PENDENTE = tem pendência (com a
+ * contagem e a mais grave); DEPOIS = de uma fase que ainda não chegou (dá para abrir e adiantar); LIVRE = o resto.
+ */
+export const partesDaObra = (situacao: SituacaoObra, pendencias: { gravidade: Gravidade; acao: AcaoPendencia }[]): ParteNaObra[] => {
+  const atual = situacao === 'CANCELADA' ? null : parteDaSituacao(situacao);
+  const fase = FASE_DA_SITUACAO[situacao];
+  const indiceFase = fase ? ORDEM_FASE.indexOf(fase) : -1;
+  const peso: Record<Gravidade, number> = { ALTA: 3, MEDIA: 2, BAIXA: 1 };
+  return PARTES_OBRA.map(p => {
+    const minhas = pendencias.filter(x => PARTE_DA_PENDENCIA[x.acao] === p.parte);
+    const gravidade = minhas.length ? minhas.reduce((g, x) => (peso[x.gravidade] > peso[g] ? x.gravidade : g), minhas[0].gravidade) : null;
+    const estado: EstadoParte = p.parte === atual ? 'AGORA'
+      : minhas.length ? 'PENDENTE'
+        : indiceFase >= 0 && ORDEM_FASE.indexOf(p.fase) > indiceFase ? 'DEPOIS' : 'LIVRE';
+    return { ...p, estado, pendencias: minhas.length, gravidade };
+  });
+};
+
+/** Pendências que não são de uma parte (dados da obra, ficha do poço, ficha do cliente): marcam os botões do topo. */
+export const pendenciasFora = (pendencias: { acao: AcaoPendencia }[]) => ({
+  dados: pendencias.filter(p => p.acao === 'DADOS_OBRA').length,
+  poco: pendencias.filter(p => p.acao === 'POCO').length,
+  cliente: pendencias.filter(p => p.acao === 'CLIENTE').length,
+});
+
+const ORDEM_SITUACAO: SituacaoObra[] = ['ORCAMENTO', 'AGUARDANDO_SINAL', 'EM_EXECUCAO', 'CONCLUIDA'];
+
+/**
+ * Passagens possíveis separadas: o avanço (a próxima etapa adiante, botão principal) e o resto (voltar uma etapa,
+ * cancelar, reabrir), que fica no menu "Mais". Do orçamento, o avanço é aguardar o sinal (ou iniciar, se não houver).
+ */
+export const separarPassagens = (situacao: SituacaoObra, proximas: SituacaoObra[]) => {
+  const daqui = ORDEM_SITUACAO.indexOf(situacao);
+  // obra cancelada não "avança": reabrir fica no menu
+  if (daqui < 0) return { avancar: null, outras: proximas.filter(s => s !== situacao) };
+  const adiante = proximas.filter(s => s !== situacao && s !== 'CANCELADA' && ORDEM_SITUACAO.indexOf(s) > daqui)
+    .sort((a, b) => ORDEM_SITUACAO.indexOf(a) - ORDEM_SITUACAO.indexOf(b));
+  const avancar = adiante[0] ?? null;
+  return { avancar, outras: proximas.filter(s => s !== situacao && s !== avancar) };
+};
