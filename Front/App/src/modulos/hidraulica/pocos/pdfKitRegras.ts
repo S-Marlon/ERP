@@ -45,3 +45,9 @@ export const mensagemKit = (titulos: string[], cliente: string | null | undefine
   const docs = lista.length <= 1 ? `a ${lista[0] || 'documentação'}` : `os documentos: ${lista.slice(0, -1).join(', ')} e ${lista[lista.length - 1]}`;
   return `Olá${primeiro ? `, ${primeiro}` : ''}! Segue ${docs}${empresa ? ` da ${empresa}` : ''} para a perfuração do seu poço. Qualquer dúvida, estou à disposição.`;
 };
+
+/**
+ * O documento é um contrato (folhas com visto e paginação)? Procura o elemento da folha do contrato, não o nome da
+ * classe: o estilo comum de todos os documentos também cita "pagina-contrato".
+ */
+export const ehContrato = (html: string) => /class="pagina-contrato"/.test(html);

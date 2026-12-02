@@ -323,5 +323,5 @@ export const juntarPaginas = (htmls: string[]) => {
   const corpo = (h: string) => semImpressao(h).match(/<body[^>]*>([\s\S]*)<\/body>/)?.[1] || '';
   const juntas = htmls.map((h, i) => `<div style="${i ? 'break-before: page; page-break-before: always;' : ''}">${corpo(h)}</div>`).join('');
   // impressos juntos, o contrato mantém o visto em todas as folhas; a paginação contaria o kit inteiro, então fica de fora
-  return pagina(`Kit de visita (${htmls.length} documentos)`, juntas, htmls.some(h => h.includes('pagina-contrato')) ? RODAPE_VISTO : '');
+  return pagina(`Kit de visita (${htmls.length} documentos)`, juntas, htmls.some(h => h.includes('class="pagina-contrato"')) ? RODAPE_VISTO : '');
 };

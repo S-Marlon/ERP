@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { mensagemKit, nomeArquivoKit, planejarCortes } from './pdfKitRegras';
+import { ehContrato, mensagemKit, nomeArquivoKit, planejarCortes } from './pdfKitRegras';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 
@@ -27,4 +27,10 @@ teste('nome do arquivo e mensagem', () => {
   assert.ok(m.startsWith('Olá, José!') && m.includes('a proposta comercial da MAC Poços'));
   assert.ok(mensagemKit(['Proposta comercial', 'Contrato', 'Tabela de preços de referência'], null, null)
     .includes('os documentos: proposta comercial, contrato e tabela de preços de referência'));
+});
+
+teste('contrato pelo elemento, não pelo estilo', () => {
+  const estilo = '<style>.pagina-contrato { page: contrato; }</style>';
+  assert.strictEqual(ehContrato(`${estilo}<div class="compacta folha-unica">Proposta</div>`), false, 'proposta não é contrato');
+  assert.strictEqual(ehContrato(`${estilo}<div class="pagina-contrato">Contrato</div>`), true);
 });

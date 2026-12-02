@@ -4,7 +4,7 @@
 // O texto do PDF é imagem (não dá para selecionar), mas sai igual à folha impressa.
 import { jsPDF } from 'jspdf';
 import { semImpressao } from './documentosEmBranco';
-import { planejarCortes } from './pdfKitRegras';
+import { ehContrato, planejarCortes } from './pdfKitRegras';
 
 const A4 = { largura: 210, altura: 297 };
 const MARGEM = { topo: 13, lado: 14, base: 15, baseContrato: 24 };
@@ -36,6 +36,8 @@ const desenhar = async (html: string) => {
     doc.write(semImpressao(html).replace('</head>', `${ESTILO_CAPTURA}</head>`));
     doc.close();
     await esperarCarregar(doc);
+    // o html2canvas escreve o texto alternativo junto com a imagem ("logo" ao lado do logo)
+    Array.from(doc.images).forEach(i => { i.alt = ''; });
     const corpo = doc.body;
     const topo = corpo.getBoundingClientRect().top;
     const quebras = Array.from(corpo.querySelectorAll<HTMLElement>('*'))
@@ -76,7 +78,7 @@ export const gerarPdfKit = async (htmls: string[]): Promise<Blob> => {
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
   let primeira = true;
   for (const html of htmls) {
-    const contrato = html.includes('pagina-contrato');
+    const contrato = ehContrato(html);
     const base = contrato ? MARGEM.baseContrato : MARGEM.base;
     const { canvas, pxPorMm, quebras } = await desenhar(html);
     const alturaPagina = Math.floor((A4.altura - MARGEM.topo - base) * pxPorMm);
