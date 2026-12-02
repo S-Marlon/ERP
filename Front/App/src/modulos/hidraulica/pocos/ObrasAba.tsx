@@ -2,11 +2,12 @@
 // cadastrado, novo ou criado ao concluir a perfuração), a obra aberta com a situação e o relatório técnico gravando nela,
 // a ficha dos poços e os clientes de poço. "Ver no mapa" leva à aba do mapa (etapa 2) já no ponto.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Col, Collapse, Descriptions, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Badge, Button, Card, Checkbox, Col, Descriptions, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
   AimOutlined, ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
   ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
+import { EtapaForm, etapasDoFormObra, faltaObrigatorio, NivelEtapa } from './etapasFormObra';
 import { avisoMetroExcedente, FASES_OBRA, localDaObra, metragemDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
   centralApi, cobrancaApi, CobrancaObra as CobrancaResumo, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
@@ -36,7 +37,7 @@ import { abrirFichaCliente, abrirFichaPoco, agendarObra, ParteObra, useNavPocos,
 import { DestinoPasso, parteDaSituacao, proximoPasso, rotuloDestino } from './proximoPasso';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 
-const { Text } = Typography;
+const { Text, Paragraph } = Typography;
 const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const ORDEM: SituacaoObra[] = ['ORCAMENTO', 'AGUARDANDO_SINAL', 'EM_EXECUCAO', 'CONCLUIDA'];
 
@@ -218,17 +219,18 @@ const PocoModal: React.FC<{ poco: Poco | 'novo' | null; onFechar: () => void; on
   );
 };
 
-/** Obra nova ou edição dos dados da obra (a situação muda na obra aberta). */
-/** Rótulo do campo com o * de obrigatório e a dica (fora do formulário: recriar a cada render tiraria o foco dos campos). */
-const RotuloCampo: React.FC<{ texto: string; obrigatorio?: boolean; dica?: string }> = ({ texto, obrigatorio, dica }) => (
-  <Tooltip title={dica}><Text>{texto}{obrigatorio && <Text type="danger"> *</Text>}</Text></Tooltip>
-);
-const BlocoForm: React.FC<{ titulo: string; marca: { texto: string; cor: string }; children: React.ReactNode }> = ({ titulo, marca, children }) => (
-  <div style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: '10px 12px' }}>
-    <Flex align="center" gap={8} style={{ marginBottom: 8 }}><Text strong>{titulo}</Text><Tag color={marca.cor} style={{ margin: 0 }}>{marca.texto}</Tag></Flex>
-    <Space direction="vertical" style={{ width: '100%' }} size={8}>{children}</Space>
+/** Um campo do formulário: o rótulo em cima, o campo e, embaixo, a explicação curta (fora do formulário: recriar a cada
+ *  render tiraria o foco dos campos). */
+const CampoForm: React.FC<{ rotulo: string; obrigatorio?: boolean; ajuda?: React.ReactNode; children: React.ReactNode }> = ({ rotulo, obrigatorio, ajuda, children }) => (
+  <div>
+    <div style={{ marginBottom: 4 }}><Text strong style={{ fontSize: 13 }}>{rotulo}</Text>{obrigatorio && <Text type="danger"> *</Text>}</div>
+    {children}
+    {ajuda && <div style={{ marginTop: 4 }}><Text type="secondary" style={{ fontSize: 12 }}>{ajuda}</Text></div>}
   </div>
 );
+const COR_NIVEL: Record<NivelEtapa, string> = { 'obrigatório': 'red', recomendado: 'blue', opcional: 'default' };
+
+/** Obra nova ou edição dos dados da obra (a situação muda na obra aberta): um passo a passo com as etapas à esquerda. */
 const ObraModal: React.FC<{
   obra: Obra | 'nova' | null; onFechar: () => void; onSalva: (o: Obra) => void;
   /** Obra nova vinda da ficha do cliente ou do poço: já com o cliente (e o poço) escolhidos */
@@ -242,9 +244,11 @@ const ObraModal: React.FC<{
   const [novoPoco, setNovoPoco] = useState<Partial<PocoForm>>({ perfuradoPor: 'NOS' });
   const [salvando, setSalvando] = useState(false);
   const [estimativa, setEstimativa] = useState<string | null>(null);
+  const [atual, setAtual] = useState(0);
+  const [tentou, setTentou] = useState(false);
   useEffect(() => {
     if (!obra) return;
-    setEstimativa(null);
+    setEstimativa(null); setAtual(0); setTentou(false);
     if (obra === 'nova') {
       setF({ ...obraVazia(), idPoco: inicial?.idPoco ?? null });
       setCliente(inicial ? { id: inicial.idCliente, nome: inicial.cliente } : null);
@@ -258,7 +262,19 @@ const ObraModal: React.FC<{
   }, [obra]);
   useEffect(() => { if (obra) obrasApi.pocos({ idProprietario: cliente?.id ?? null }).then(setPocos).catch(() => setPocos([])); }, [obra, cliente]);
   const mudar = (x: Partial<ObraForm>) => setF(a => ({ ...a, ...x }));
+  const etapas = etapasDoFormObra({
+    f, cliente: cliente?.nome ?? null, servicos: SERVICOS, modoPoco,
+    nomePoco: pocos.find(x => x.idPoco === f.idPoco)?.identificacao ?? null, novoPocoNome: novoPoco.identificacao || null,
+  });
+  const etapa = etapas[atual];
   const salvar = async () => {
+    const falta = faltaObrigatorio(etapas);
+    if (falta) {
+      setTentou(true);
+      setAtual(etapas.indexOf(falta));
+      message.warning(`Falta preencher: ${falta.titulo.toLowerCase()}.`);
+      return;
+    }
     setSalvando(true);
     try {
       const dados = { ...f, idCliente: cliente?.id ?? null, idPoco: modoPoco === 'EXISTENTE' ? f.idPoco : null };
@@ -290,111 +306,200 @@ const ObraModal: React.FC<{
   const num = (k: 'metrosPrevistos' | 'valorContratado' | 'valorParcelado' | 'valorMetroExcedente' | 'garantiaMeses' | 'valorSinal', props: object) => (
     <CampoNumero min={0} style={{ width: '100%' }} value={f[k] ?? undefined} onChange={v => mudar({ [k]: v === null ? null : Number(v) } as any)} {...props} />
   );
-  // os blocos opcionais começam abertos só quando já têm algo preenchido
-  const temPdf = Boolean(f.escopo || f.prazoExecucaoDias || f.formaPagamento || f.validadeOrcamentoDias);
-  const temOutros = Boolean(f.titulo || f.dataPrevisao || f.observacao);
-  return (
-    <Modal open={!!obra} title={obra === 'nova' ? 'Nova obra (orçamento)' : `Dados da obra nº ${obra && (obra as Obra).idObra}`} okText={obra === 'nova' ? 'Criar obra' : 'Salvar'} cancelText="Voltar"
-      onOk={salvar} confirmLoading={salvando} onCancel={onFechar} width={760} destroyOnHidden>
-      <Space direction="vertical" style={{ width: '100%' }} size={10}>
-        <Text type="secondary" style={{ fontSize: 12 }}><Text type="danger">*</Text> obrigatório · o resto pode ficar para depois.</Text>
-        <BlocoForm titulo="1. Essencial" marca={{ texto: 'obrigatório', cor: 'red' }}>
-          <Row gutter={8}>
-            <Col xs={24} md={12}>
-              <RotuloCampo texto="Cliente" obrigatorio />
-              <Button block icon={<UserOutlined />} onClick={() => setEscolhendo(true)} type={cliente ? 'default' : 'primary'} ghost={!cliente}>{cliente?.nome || 'Escolher cliente de poço (ou cadastrar)'}</Button>
-            </Col>
-            <Col xs={24} md={12}>
-              <RotuloCampo texto="Serviços" obrigatorio />
-              <div><Checkbox.Group value={f.servicos} onChange={v => mudar({ servicos: v as Servico[] })}
-                options={(Object.keys(SERVICOS) as Servico[]).map(s => ({ value: s, label: SERVICOS[s] }))} /></div>
-            </Col>
-          </Row>
-          <div>
-            <RotuloCampo texto="Poço" dica="Pode ficar para depois: na perfuração o poço é criado ao concluir, com o que o relatório mediu." />
-            <Segmented block size="small" value={modoPoco} onChange={v => setModoPoco(v as typeof modoPoco)} options={[
-              { value: 'EXISTENTE', label: `Já cadastrado${pocos.length ? ` (${pocos.length})` : ''}` },
-              ...(obra === 'nova' ? [{ value: 'NOVO', label: 'Cadastrar agora' }] : []),
-              { value: 'DEPOIS', label: 'Criar ao concluir a perfuração' },
-            ]} />
-            {modoPoco === 'EXISTENTE' && (
-              <Select style={{ width: '100%', marginTop: 6 }} showSearch optionFilterProp="label" placeholder={cliente ? 'Poços do cliente' : 'Escolha o cliente para ver os poços dele'}
-                value={f.idPoco ?? undefined} onChange={idPoco => mudar({ idPoco })}
-                options={pocos.map(p => ({ value: p.idPoco, label: `${p.identificacao}${p.cidade ? ` · ${p.cidade}` : ''}${p.profundidadeM ? ` · ${p.profundidadeM} m` : ''}` }))} />
-            )}
-            {modoPoco === 'NOVO' && (
-              <div style={{ marginTop: 6 }}>
-                <Text>Identificação do poço</Text>
-                <Input value={novoPoco.identificacao || ''} onChange={e => setNovoPoco(p => ({ ...p, identificacao: e.target.value }))} placeholder='Vazio = "Poço de <cliente>" (2º poço: #2)' />
-                <CamposLocal p={novoPoco} mudar={x => setNovoPoco(p => ({ ...p, ...x }))} />
-              </div>
-            )}
-            {modoPoco === 'DEPOIS' && <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>Na perfuração, o poço é criado ao concluir a obra, com a profundidade, a vazão e o GPS do relatório.</Text>}
-          </div>
-          <Row gutter={8}>
-            <Col xs={12} md={8}>
-              <RotuloCampo texto="Metros previstos" dica="O botão estima pelos poços da região (raio de 2 km)." />
+  const porMetro = f.valorContratado && f.metrosPrevistos ? f.valorContratado / f.metrosPrevistos : null;
+  const avisoExcedente = avisoMetroExcedente(f.valorContratado, f.metrosPrevistos, f.valorMetroExcedente);
+
+  // os campos de cada etapa
+  const conteudo: Record<EtapaForm, React.ReactNode> = {
+    CLIENTE: (
+      <Space direction="vertical" size={18} style={{ width: '100%' }}>
+        <CampoForm rotulo="Cliente" obrigatorio ajuda="Cliente de poço do módulo (separado do cadastro de clientes da loja). Não achou? Cadastre na mesma janela.">
+          <Button size="large" block icon={<UserOutlined />} onClick={() => setEscolhendo(true)} type={cliente ? 'default' : 'primary'} ghost={!cliente}
+            danger={tentou && !cliente} style={{ justifyContent: 'flex-start' }}>
+            {cliente?.nome || 'Escolher o cliente (ou cadastrar)'}
+          </Button>
+        </CampoForm>
+        <CampoForm rotulo="O que vai ser feito" obrigatorio ajuda="Marque todos os serviços da obra: eles aparecem no orçamento e definem o que o relatório técnico pede.">
+          <Checkbox.Group value={f.servicos} onChange={v => mudar({ servicos: v as Servico[] })} style={{ width: '100%' }}>
+            <Row gutter={[8, 8]}>
+              {(Object.keys(SERVICOS) as Servico[]).map(s => (
+                <Col xs={24} sm={12} key={s}>
+                  <div style={{ border: `1px solid ${f.servicos.includes(s) ? '#91caff' : '#f0f0f0'}`, background: f.servicos.includes(s) ? '#e6f4ff' : undefined, borderRadius: 6, padding: '6px 10px' }}>
+                    <Checkbox value={s}>{SERVICOS[s]}</Checkbox>
+                  </div>
+                </Col>
+              ))}
+            </Row>
+          </Checkbox.Group>
+        </CampoForm>
+      </Space>
+    ),
+    POCO: (
+      <Space direction="vertical" size={18} style={{ width: '100%' }}>
+        <CampoForm rotulo="Como ligar o poço">
+          <Segmented block value={modoPoco} onChange={v => setModoPoco(v as typeof modoPoco)} options={[
+            { value: 'EXISTENTE', label: `Já cadastrado${pocos.length ? ` (${pocos.length})` : ''}` },
+            ...(obra === 'nova' ? [{ value: 'NOVO', label: 'Cadastrar agora' }] : []),
+            { value: 'DEPOIS', label: 'Criar ao concluir' },
+          ]} />
+        </CampoForm>
+        {modoPoco === 'EXISTENTE' && (
+          <CampoForm rotulo="Poço" ajuda={cliente ? 'Os poços deste cliente.' : 'Escolha o cliente primeiro para ver os poços dele.'}>
+            <Select style={{ width: '100%' }} showSearch optionFilterProp="label" placeholder="Escolha o poço"
+              value={f.idPoco ?? undefined} onChange={idPoco => mudar({ idPoco })}
+              options={pocos.map(p => ({ value: p.idPoco, label: `${p.identificacao}${p.cidade ? ` · ${p.cidade}` : ''}${p.profundidadeM ? ` · ${p.profundidadeM} m` : ''}` }))} />
+          </CampoForm>
+        )}
+        {modoPoco === 'NOVO' && (
+          <>
+            <CampoForm rotulo="Identificação do poço" ajuda='Vazio = "Poço de <cliente>" (o 2º poço do mesmo cliente vira #2).'>
+              <Input value={novoPoco.identificacao || ''} onChange={e => setNovoPoco(p => ({ ...p, identificacao: e.target.value }))} placeholder="Ex.: Poço do sítio" />
+            </CampoForm>
+            <CamposLocal p={novoPoco} mudar={x => setNovoPoco(p => ({ ...p, ...x }))} />
+          </>
+        )}
+        {modoPoco === 'DEPOIS' && (
+          <Alert type="info" showIcon message="O poço é criado ao concluir a obra" description="Na perfuração, ao concluir, o sistema cria o poço com a profundidade, a vazão e o GPS que o relatório técnico mediu." />
+        )}
+      </Space>
+    ),
+    VALORES: (
+      <Space direction="vertical" size={18} style={{ width: '100%' }}>
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <CampoForm rotulo="Metros contratados" ajuda="A calculadora estima pelos poços da região (raio de 2 km), se o poço tiver GPS.">
               <Space.Compact style={{ width: '100%' }}>
                 {num('metrosPrevistos', { suffix: 'm' })}
                 <Tooltip title="Estimar pelos poços da região (raio de 2 km)"><Button icon={<CalculatorOutlined />} onClick={estimar} /></Tooltip>
               </Space.Compact>
-            </Col>
-            <Col xs={12} md={8}><RotuloCampo texto="Valor contratado" />{num('valorContratado', { prefix: 'R$', precision: 2 })}</Col>
-            <Col xs={12} md={8}><RotuloCampo texto="Metro excedente (R$/m)" dica="Preço de 1 metro além do previsto (não o total): vai no orçamento, no contrato e na sugestão do adicional." />{num('valorMetroExcedente', { prefix: 'R$', precision: 2 })}</Col>
-          </Row>
-          {estimativa && <Alert type="info" showIcon style={{ padding: '4px 10px' }} message={<Text style={{ fontSize: 12 }}>{estimativa}</Text>} closable onClose={() => setEstimativa(null)} />}
-          {avisoMetroExcedente(f.valorContratado, f.metrosPrevistos, f.valorMetroExcedente) && (
-            <Alert type="warning" showIcon style={{ padding: '4px 10px' }} message={<Text style={{ fontSize: 12 }}>{avisoMetroExcedente(f.valorContratado, f.metrosPrevistos, f.valorMetroExcedente)}</Text>} />
-          )}
-        </BlocoForm>
-        <BlocoForm titulo="2. Pagamento e garantia" marca={{ texto: 'recomendado', cor: 'blue' }}>
-          <Row gutter={8}>
-            <Col xs={12} md={6}><RotuloCampo texto="Sinal" />{num('valorSinal', { prefix: 'R$', precision: 2 })}</Col>
-            <Col xs={12} md={8}><RotuloCampo texto="Quando paga o sinal" />
-              <Select style={{ width: '100%' }} value={f.sinalQuando} onChange={sinalQuando => mudar({ sinalQuando })} disabled={!f.valorSinal}
-                options={[{ value: 'ANTES', label: 'Antes (libera o início)' }, { value: 'NO_ATO', label: 'No ato da perfuração' }]} />
-            </Col>
-            <Col xs={12} md={6}><RotuloCampo texto="Parcelado (cartão)" dica="Total se pago parcelado no cartão; vazio = só à vista" />{num('valorParcelado', { prefix: 'R$', precision: 2 })}</Col>
-            <Col xs={12} md={4}><RotuloCampo texto="Garantia" />{num('garantiaMeses', { suffix: 'meses', max: 120 })}</Col>
-          </Row>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {f.valorSinal ? (f.sinalQuando === 'ANTES' ? 'A obra só começa com o sinal recebido.' : 'O sinal fica cobrando e é recebido no dia.') : 'Sem sinal combinado: a obra pode começar sem receber antes.'}
-          </Text>
-        </BlocoForm>
-        <Collapse size="small" defaultActiveKey={[...(temPdf ? ['pdf'] : []), ...(temOutros ? ['outros'] : [])]} items={[
-          {
-            key: 'pdf', label: <Flex gap={8} align="center"><Text strong>3. Orçamento em PDF</Text><Tag style={{ margin: 0 }}>opcional</Tag><Text type="secondary" style={{ fontSize: 12 }}>escopo, prazo, forma de pagamento e validade</Text></Flex>,
-            children: (
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
-                <div><RotuloCampo texto="Escopo (o que será feito)" />
-                  <Input.TextArea rows={3} maxLength={5000} value={f.escopo || ''} onChange={e => mudar({ escopo: e.target.value || null })}
-                    placeholder={'Ex.: Perfuração de até 120 m em 6"\nRevestimento geomecânico, pré-filtro e laje de proteção\nTeste de vazão de 6 h'} />
-                </div>
-                <Row gutter={8}>
-                  <Col xs={12} md={6}><RotuloCampo texto="Prazo de execução" />
-                    <CampoNumero min={1} max={365} suffix="dias" style={{ width: '100%' }} value={f.prazoExecucaoDias ?? undefined} onChange={v => mudar({ prazoExecucaoDias: v === null ? null : Number(v) })} />
-                  </Col>
-                  <Col xs={24} md={12}><RotuloCampo texto="Forma de pagamento" /><Input maxLength={255} value={f.formaPagamento || ''} onChange={e => mudar({ formaPagamento: e.target.value || null })} placeholder="Vazio = a padrão da configuração" /></Col>
-                  <Col xs={12} md={6}><RotuloCampo texto="Validade" />
-                    <CampoNumero min={1} max={365} suffix="dias" placeholder="padrão" style={{ width: '100%' }} value={f.validadeOrcamentoDias ?? undefined} onChange={v => mudar({ validadeOrcamentoDias: v === null ? null : Number(v) })} />
-                  </Col>
-                </Row>
-              </Space>
-            ),
-          },
-          {
-            key: 'outros', label: <Flex gap={8} align="center"><Text strong>4. Outros</Text><Tag style={{ margin: 0 }}>opcional</Tag><Text type="secondary" style={{ fontSize: 12 }}>título, início previsto e observação</Text></Flex>,
-            children: (
-              <Row gutter={8}>
-                <Col xs={24} md={12}><RotuloCampo texto="Título" /><Input maxLength={150} value={f.titulo || ''} onChange={e => mudar({ titulo: e.target.value || null })} placeholder="Ex.: Perfuração + bomba - Sítio São José" /></Col>
-                <Col xs={24} md={12}><RotuloCampo texto="Início previsto" /><Input type="date" value={f.dataPrevisao || ''} onChange={e => mudar({ dataPrevisao: e.target.value || null })} /></Col>
-                <Col span={24} style={{ marginTop: 8 }}><RotuloCampo texto="Observação" /><Input maxLength={255} value={f.observacao || ''} onChange={e => mudar({ observacao: e.target.value || null })} /></Col>
-              </Row>
-            ),
-          },
-        ]} />
-        {obra === 'nova' && <Text type="secondary" style={{ fontSize: 12 }}>A obra começa como orçamento, com o relatório técnico já preenchido com o cliente, o poço e os valores.</Text>}
+            </CampoForm>
+          </Col>
+          <Col xs={24} md={12}>
+            <CampoForm rotulo="Valor contratado" ajuda={porMetro ? `Sai a ${brl(Math.round(porMetro * 100) / 100)} por metro.` : 'O valor fechado para os metros contratados.'}>
+              {num('valorContratado', { prefix: 'R$', precision: 2 })}
+            </CampoForm>
+          </Col>
+        </Row>
+        {estimativa && <Alert type="info" showIcon message={estimativa} closable onClose={() => setEstimativa(null)} />}
+        <CampoForm rotulo="Preço do metro excedente (R$ por metro)"
+          ajuda="Quanto custa cada metro perfurado além do contratado. É o preço de 1 metro, não o total: o sistema multiplica pelos metros a mais.">
+          <div style={{ maxWidth: 260 }}>{num('valorMetroExcedente', { prefix: 'R$', suffix: '/m', precision: 2 })}</div>
+        </CampoForm>
+        {avisoExcedente && <Alert type="warning" showIcon message="Confira o metro excedente" description={avisoExcedente} />}
       </Space>
+    ),
+    PAGAMENTO: (
+      <Space direction="vertical" size={18} style={{ width: '100%' }}>
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <CampoForm rotulo="Sinal" ajuda="Vazio = sem sinal.">{num('valorSinal', { prefix: 'R$', precision: 2 })}</CampoForm>
+          </Col>
+          <Col xs={24} md={12}>
+            <CampoForm rotulo="Quando o sinal é pago"
+              ajuda={f.valorSinal ? (f.sinalQuando === 'ANTES' ? 'A obra só pode começar com o sinal recebido.' : 'O sinal fica a receber e é pago no dia da perfuração.') : 'Informe o sinal para escolher.'}>
+              <Select style={{ width: '100%' }} value={f.sinalQuando} onChange={sinalQuando => mudar({ sinalQuando })} disabled={!f.valorSinal}
+                options={[{ value: 'ANTES', label: 'Antes de começar (segura o início)' }, { value: 'NO_ATO', label: 'No dia da perfuração' }]} />
+            </CampoForm>
+          </Col>
+        </Row>
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <CampoForm rotulo="Total se parcelado no cartão" ajuda="Vazio = só à vista. Aparece no orçamento ao lado do valor à vista.">{num('valorParcelado', { prefix: 'R$', precision: 2 })}</CampoForm>
+          </Col>
+          <Col xs={24} md={12}>
+            <CampoForm rotulo="Garantia" ajuda="Conta a partir da conclusão da obra.">{num('garantiaMeses', { suffix: 'meses', max: 120 })}</CampoForm>
+          </Col>
+        </Row>
+        <Text type="secondary" style={{ fontSize: 12 }}>As parcelas do saldo (à vista, parcelado, cheques) são lançadas depois, em Sinal e cobrança.</Text>
+      </Space>
+    ),
+    PDF: (
+      <Space direction="vertical" size={18} style={{ width: '100%' }}>
+        <CampoForm rotulo="Escopo (o que será feito)" ajuda="Uma linha por item. Sai no orçamento em PDF como a lista do que está incluso.">
+          <Input.TextArea rows={4} maxLength={5000} value={f.escopo || ''} onChange={e => mudar({ escopo: e.target.value || null })}
+            placeholder={'Ex.: Perfuração de até 120 m em 6"\nRevestimento geomecânico, pré-filtro e laje de proteção\nTeste de vazão de 6 h'} />
+        </CampoForm>
+        <Row gutter={16}>
+          <Col xs={12} md={8}>
+            <CampoForm rotulo="Prazo de execução">
+              <CampoNumero min={1} max={365} suffix="dias" style={{ width: '100%' }} value={f.prazoExecucaoDias ?? undefined} onChange={v => mudar({ prazoExecucaoDias: v === null ? null : Number(v) })} />
+            </CampoForm>
+          </Col>
+          <Col xs={12} md={8}>
+            <CampoForm rotulo="Validade do orçamento" ajuda="Vazio = a padrão.">
+              <CampoNumero min={1} max={365} suffix="dias" style={{ width: '100%' }} value={f.validadeOrcamentoDias ?? undefined} onChange={v => mudar({ validadeOrcamentoDias: v === null ? null : Number(v) })} />
+            </CampoForm>
+          </Col>
+        </Row>
+        <CampoForm rotulo="Forma de pagamento (texto do orçamento)" ajuda="Vazio = a forma padrão da configuração.">
+          <Input maxLength={255} value={f.formaPagamento || ''} onChange={e => mudar({ formaPagamento: e.target.value || null })} placeholder="Ex.: 30% de sinal e o saldo em 3 cheques" />
+        </CampoForm>
+      </Space>
+    ),
+    OUTROS: (
+      <Space direction="vertical" size={18} style={{ width: '100%' }}>
+        <CampoForm rotulo="Título" ajuda="Para achar a obra na lista (vazio = os serviços).">
+          <Input maxLength={150} value={f.titulo || ''} onChange={e => mudar({ titulo: e.target.value || null })} placeholder="Ex.: Perfuração + bomba - Sítio São José" />
+        </CampoForm>
+        <CampoForm rotulo="Início previsto">
+          <Input type="date" style={{ maxWidth: 220 }} value={f.dataPrevisao || ''} onChange={e => mudar({ dataPrevisao: e.target.value || null })} />
+        </CampoForm>
+        <CampoForm rotulo="Observação interna" ajuda="Só para a equipe; não sai no orçamento.">
+          <Input.TextArea rows={2} maxLength={255} value={f.observacao || ''} onChange={e => mudar({ observacao: e.target.value || null })} />
+        </CampoForm>
+      </Space>
+    ),
+  };
+
+  const ultimo = atual === etapas.length - 1;
+  return (
+    <Modal open={!!obra} width={980} onCancel={onFechar} destroyOnHidden styles={{ body: { paddingTop: 8 } }}
+      title={
+        <div>
+          <div>{obra === 'nova' ? 'Nova obra (orçamento)' : `Dados da obra nº ${obra && (obra as Obra).idObra}`}</div>
+          <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+            {obra === 'nova' ? 'A obra começa como orçamento. Só o cliente e o serviço são obrigatórios; o resto pode ficar para depois.' : 'Mude o que precisar e salve. As etapas com ✓ já estão preenchidas.'}
+          </Text>
+        </div>
+      }
+      footer={
+        <Flex justify="space-between" align="center" wrap gap={8}>
+          <Text type="secondary" style={{ fontSize: 12 }}>Etapa {atual + 1} de {etapas.length} · <Text type="danger">*</Text> obrigatório</Text>
+          <Space>
+            <Button onClick={onFechar}>Cancelar</Button>
+            <Button disabled={atual === 0} onClick={() => setAtual(a => a - 1)}>Anterior</Button>
+            {!ultimo && <Button onClick={() => setAtual(a => a + 1)}>Próximo</Button>}
+            <Button type="primary" loading={salvando} onClick={() => void salvar()}>{obra === 'nova' ? 'Criar obra' : 'Salvar'}</Button>
+          </Space>
+        </Flex>
+      }>
+      <Row gutter={24}>
+        {/* etapas: o que já está preenchido (✓), o que falta e o nível de cada uma */}
+        <Col xs={24} md={8} style={{ borderRight: '1px solid #f0f0f0' }}>
+          <Steps orientation="vertical" size="small" current={atual} onChange={setAtual}
+            items={etapas.map((e, i) => ({
+              title: <Text strong={i === atual}>{e.titulo}</Text>,
+              status: i === atual ? 'process' : e.completa ? 'finish' : tentou && e.nivel === 'obrigatório' ? 'error' : 'wait',
+              description: (
+                <div style={{ paddingBottom: 6 }}>
+                  <Tag color={COR_NIVEL[e.nivel]} style={{ margin: 0, fontSize: 11 }}>{e.nivel}</Tag>
+                  {e.resumo && <div><Text type="secondary" style={{ fontSize: 12 }}>{e.resumo}</Text></div>}
+                </div>
+              ),
+            }))} />
+        </Col>
+        {/* a etapa atual: para que serve e os campos */}
+        <Col xs={24} md={16}>
+          <div style={{ minHeight: 360 }}>
+            <Flex align="center" gap={8}>
+              <Text strong style={{ fontSize: 16 }}>{atual + 1}. {etapa.titulo}</Text>
+              <Tag color={COR_NIVEL[etapa.nivel]} style={{ margin: 0 }}>{etapa.nivel}</Tag>
+            </Flex>
+            <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 16 }}>{etapa.ajuda}</Paragraph>
+            {conteudo[etapa.etapa]}
+          </div>
+        </Col>
+      </Row>
       <ClientePocoModal open={escolhendo} onFechar={() => setEscolhendo(false)}
         onSelecionar={c => { setEscolhendo(false); setCliente({ id: c.idCliente, nome: c.nome }); mudar({ idPoco: null }); }} />
     </Modal>
