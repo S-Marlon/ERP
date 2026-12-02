@@ -8,7 +8,7 @@ import { validarConjunto } from './conjuntos';
 import { bloqueioDoSinal } from './cobranca';
 import { acertarSinal, parcelaDoSinal } from './cobrancaBanco';
 import {
-  ErroObra, validarDatasObra, garantiaAte, lerServicos, podeIrPara, pocoDoRelatorio, proximasSituacoes, relatorioInicial, SituacaoObra, SITUACOES_OBRA, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, validarObra, validarPoco,
+  ErroObra, validarProfundidade, validarDatasObra, garantiaAte, lerServicos, podeIrPara, pocoDoRelatorio, proximasSituacoes, relatorioInicial, SituacaoObra, SITUACOES_OBRA, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, validarObra, validarPoco,
 } from './obras';
 
 const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
@@ -118,6 +118,18 @@ export const salvarPoco = async (req: Request, res: Response) => {
     await gravarPoco(pool, tenant, req.body, id, operadorDe(req));
     return res.json(formatarPoco(await carregarPoco(tenant, id)));
   } catch (e) { return responderErro(res, e, 'Erro ao salvar o poço.'); }
+};
+
+// PUT /pocos/:id/profundidade { profundidadeM } — correção da conferência (relatório, ficha e etapas de perfuração)
+export const salvarProfundidadePoco = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const id = Number(req.params.id);
+    await carregarPoco(tenant, id);
+    const prof = validarProfundidade(req.body?.profundidadeM);
+    await pool.execute(`UPDATE modulo_hidraulica_pocos_pocos SET profundidade_m = ?, operador = ? WHERE id_poco = ? AND tenant_id = ?`, [prof, operadorDe(req), id, tenant]);
+    return res.json(formatarPoco(await carregarPoco(tenant, id)));
+  } catch (e) { return responderErro(res, e, 'Erro ao corrigir a profundidade do poço.'); }
 };
 
 // ------------------------------------------------------------------ obras

@@ -11,7 +11,7 @@
 // Central: contratos a finalizar, informações a completar e a prévia do plano mensal.
 // Orçamento rápido (itens), duplicar, termos aditivos e a ficha completa do cliente.
 import { Router } from 'express';
-import { salvarDatasObra, criarObra, criarPoco, definirContrato, detalheObra, listarObras, listarPocos, mudarSituacao, salvarObra, salvarPoco, salvarRelatorio } from './obras.controller';
+import { salvarProfundidadePoco, salvarDatasObra, criarObra, criarPoco, definirContrato, detalheObra, listarObras, listarPocos, mudarSituacao, salvarObra, salvarPoco, salvarRelatorio } from './obras.controller';
 import { criarCliente, detalheCliente, listarClientes, salvarCliente } from './clientes.controller';
 import {
   aReceberDeObras, cancelarParcela, cobrancaDaObra, criarAdicional, estornarRecebimento, lancarParcelas, mudarAdicional, receberParcela, salvarAdicional,
@@ -118,6 +118,7 @@ router.post('/iot/comandos/:id/cancelar', cancelarComando);
 router.get('/pocos', listarPocos);
 router.post('/pocos', criarPoco);
 router.put('/pocos/:id', salvarPoco);
+router.put('/pocos/:id/profundidade', salvarProfundidadePoco);
 router.get('/clientes', listarClientes);
 router.post('/clientes', criarCliente);
 router.get('/clientes/:id', detalheCliente);

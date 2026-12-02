@@ -29,6 +29,7 @@ import { OrcamentoEContrato, OrcamentoRapido } from './OrcamentoContrato';
 import { CustosResultadoObra } from './CustosResultadoObra';
 import { ConcluirObraModal } from './ConcluirObraModal';
 import { DatasObraModal } from './DatasObraModal';
+import { ConferenciaPoco } from './ConferenciaPoco';
 import { DocumentosDaObra } from './DocumentosObra';
 import { lerGpsTexto, textoRaio } from './mapaRegional';
 import { abrirFichaCliente, abrirFichaPoco, agendarObra, ParteObra, useNavPocos, useNivelPocos, verNoMapa, VistaObras } from './navPocos';
@@ -551,6 +552,13 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+            {/* conferência da metragem: contrato, relatório, ficha do poço e etapas de perfuração */}
+            {!cancelada && (
+              <div style={{ marginTop: 10 }}>
+                <ConferenciaPoco idPoco={obra.idPoco} contratadoM={obra.metrosPrevistos} relatorioM={Number(obra.relatorio?.profundidade) || null}
+                  excedenteCobrado={!metragem.naoCobrado} onCobrarExcedente={() => setParte('COBRANCA')} onCorrigido={carregar} versao={versao + versaoCobranca} />
               </div>
             )}
           </Card>

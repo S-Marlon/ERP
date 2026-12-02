@@ -233,3 +233,10 @@ export const garantiaAte = (dataTermino: string | null, meses: number | null) =>
   d.setUTCDate(Math.min(dia, ultimo));
   return d.toISOString().slice(0, 10);
 };
+
+/** Profundidade do poço corrigida pela conferência (relatório x ficha x etapas de perfuração): de 1 a 2000 m. */
+export const validarProfundidade = (v: unknown) => {
+  const n = Number(String(v ?? '').replace(',', '.'));
+  if (!Number.isFinite(n) || n < 1 || n > 2000) throw new ErroObra('Profundidade: de 1 a 2000 m.');
+  return Math.round(n * 100) / 100;
+};

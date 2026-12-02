@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { validarDatasObra, garantiaAte, lerGps, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, lerServicos, podeIrPara, pocoDoRelatorio, relatorioInicial, validarCliente, validarObra, validarPoco } from './obras';
+import { validarProfundidade, validarDatasObra, garantiaAte, lerGps, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, lerServicos, podeIrPara, pocoDoRelatorio, relatorioInicial, validarCliente, validarObra, validarPoco } from './obras';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 
@@ -108,4 +108,11 @@ teste('obras de poços: datas reais (obra já feita lançada depois)', () => {
   falha({ dataInicio: '2026-03-10', dataTermino: '2026-03-12' }, 'EM_EXECUCAO', 'Só obra concluída');
   falha({ dataInicio: '2026-03-10' }, 'ORCAMENTO', 'Só obra iniciada');
   falha({ dataInicio: '10/03/2026' }, 'EM_EXECUCAO', 'data inválida');
+});
+
+teste('obras de poços: profundidade corrigida pela conferência', () => {
+  assert.strictEqual(validarProfundidade('120,5'), 120.5);
+  assert.strictEqual(validarProfundidade(60), 60);
+  assert.throws(() => validarProfundidade(0), /1 a 2000/);
+  assert.throws(() => validarProfundidade('abc'), /1 a 2000/);
 });

@@ -16,6 +16,7 @@ import { resumoEstrutura, svgPerfil, temEstrutura } from './estruturaPoco';
 import { EstruturaEditor } from './EstruturaEditor';
 import { RelatorioClienteModal } from './RelatorioClienteModal';
 import { FichaCampoPocoModal } from './FichaCampoPocoModal';
+import { ConferenciaPoco } from './ConferenciaPoco';
 
 const { Text } = Typography;
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -103,6 +104,9 @@ export const FichaPoco: React.FC<{ idPoco: number | null; aba?: string; onFechar
     },
     {
       key: 'DADOS', label: 'Dados e localização', children: (
+        <>
+        {/* profundidade da ficha x etapas de perfuração e perfil geológico (só aparece se houver divergência) */}
+        <div style={{ marginBottom: 10 }}><ConferenciaPoco idPoco={p.idPoco} mostrarOk={false} onCorrigido={recarregar} /></div>
         <Descriptions size="small" bordered column={{ xs: 1, md: 2 }} items={[
           {
             key: 'dono', label: 'Proprietário', children: dono
@@ -128,6 +132,7 @@ export const FichaPoco: React.FC<{ idPoco: number | null; aba?: string; onFechar
           { key: 'perf', label: 'Perfurado', children: <>{p.perfuradoPor === 'NOS' ? 'por nós' : p.perfuradoPor === 'TERCEIRO' ? `por ${p.perfuradoPorNome || 'terceiro'}` : 'não se sabe por quem'}{p.dataPerfuracao ? ` em ${dataBr(p.dataPerfuracao)}` : ''}</> },
           { key: 'obs', label: 'Observação', span: 2, children: p.observacao || '—' },
         ]} />
+        </>
       ),
     },
     {

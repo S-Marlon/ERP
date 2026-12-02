@@ -146,6 +146,8 @@ export const obrasApi = {
   clienteCompleto: (id: number) => pedir<ClienteCompleto>(`${API}/clientes/${id}/completo?tenant_id=1`, undefined, 'Erro ao abrir a ficha do cliente.'),
   busca: (texto: string) => pedir<ResultadoBusca>(`${API}/busca?${q({ q: texto })}`, undefined, 'Erro na busca.'),
   pocoCompleto: (id: number) => pedir<PocoCompleto>(`${API}/pocos/${id}/completo?tenant_id=1`, undefined, 'Erro ao abrir a ficha do poço.'),
+  /** Correção da conferência: só a profundidade do poço. */
+  salvarProfundidadePoco: (id: number, profundidadeM: number) => pedir<Poco>(`${API}/pocos/${id}/profundidade?tenant_id=1`, corpo('PUT', { profundidadeM }), 'Erro ao corrigir a profundidade do poço.'),
   salvarEstruturaPoco: (id: number, dados: Dados) => pedir<{ ok: true }>(`${API}/pocos/${id}/estrutura?tenant_id=1`, corpo('PUT', { dados }), 'Erro ao salvar a estrutura do poço.'),
   cliente: (id: number) => pedir<ClientePoco>(`${API}/clientes/${id}?tenant_id=1`, undefined, 'Erro ao abrir o cliente.'),
   criarCliente: (c: Partial<ClientePocoForm>) => pedir<ClientePoco>(`${API}/clientes?tenant_id=1`, corpo('POST', c), 'Erro ao cadastrar o cliente.'),
