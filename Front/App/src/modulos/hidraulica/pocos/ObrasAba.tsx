@@ -456,11 +456,11 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
     const dica = `${p.dica}${p.estado === 'AGORA' ? ' · É o trabalho desta etapa.' : p.estado === 'DEPOIS' ? ' · É de uma etapa mais adiante (dá para adiantar).' : ''}${p.pendencias ? ` · ${p.pendencias} pendência(s).` : ''}`;
     return (
       <Tooltip key={p.parte} title={dica}>
-        <Badge count={p.pendencias} size="small" color={corGravidade(p.gravidade)} offset={[-4, 2]}>
-          <Button size="small" type={ativa ? 'primary' : 'default'} onClick={() => setParte(p.parte)}
+        <Badge count={p.pendencias} size="small" color={corGravidade(p.gravidade)} offset={[-6, 4]} style={{ display: 'block' }}>
+          <Button block type={ativa ? 'primary' : 'default'} onClick={() => setParte(p.parte)}
             icon={p.estado === 'AGORA' ? <ArrowRightOutlined /> : undefined}
-            style={!ativa ? (p.estado === 'AGORA' ? { borderColor: '#1677ff', color: '#1677ff', fontWeight: 600 }
-              : p.estado === 'DEPOIS' ? { borderStyle: 'dashed', color: '#8c8c8c' } : undefined) : undefined}>
+            style={{ justifyContent: 'flex-start', ...(!ativa ? (p.estado === 'AGORA' ? { borderColor: '#1677ff', color: '#1677ff', fontWeight: 600 }
+              : p.estado === 'DEPOIS' ? { borderStyle: 'dashed', color: '#8c8c8c' } : {}) : {}) }}>
             {p.titulo}
           </Button>
         </Badge>
@@ -578,43 +578,46 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
           </Card>
         </Col>
       </Row>
-      {/* partes da obra pela fase do trabalho: a da etapa (seta azul), com pendência (número) e para depois (tracejada) */}
-      <Card size="small" style={{ marginBottom: 8 }} styles={{ body: { padding: '8px 12px' } }}>
-        <Flex justify="space-between" align="end" wrap gap={12}>
-          <Flex gap={20} wrap>
-            {FASES_OBRA.map(f => (
-              <div key={f.fase}>
-                <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>{f.titulo}</Text>
-                <Flex gap={8} wrap style={{ marginTop: 3 }}>{partes.filter(p => p.fase === f.fase).map(botaoParte)}</Flex>
-              </div>
-            ))}
-          </Flex>
-          <Space size={12} wrap>
-            <Text type="secondary" style={{ fontSize: 11 }}>
-              <ArrowRightOutlined style={{ color: '#1677ff' }} /> desta etapa · <Badge color="#fa8c16" /> com pendência · <span style={{ borderBottom: '1px dashed #8c8c8c' }}>tracejado</span> = para depois
-            </Text>
-            {parte !== 'RELATORIO' && <Button size="small" onClick={onVoltar}>Voltar para as obras</Button>}
-          </Space>
-        </Flex>
-      </Card>
-      {parte === 'RELATORIO'
-        ? (
-          <div style={{ margin: '0 -16px' }}>
-            <RelatorioPocoPage key={versao} titulo={`Relatório técnico · obra ${obra.idObra}`} onVoltar={onVoltar}
-              obra={{ idObra: obra.idObra, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados) }} />
-          </div>
-        )
-        : parte === 'ORCAMENTO'
-          ? <OrcamentoEContrato obra={obra} onMudou={() => { carregar(); setVersaoCobranca(v => v + 1); }} />
-        : parte === 'PROCESSO'
-          ? <ProcessoDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
-        : parte === 'COBRANCA'
-          ? <CobrancaDaObra key={versaoCobranca} idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
-        : parte === 'DOCUMENTOS'
-          ? <DocumentosDaObra idObra={obra.idObra} />
-        : parte === 'CUSTOS'
-          ? <CustosResultadoObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
-          : <MateriaisDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />}
+      {/* partes da obra numa coluna à esquerda, por fase: a da etapa (seta azul), com pendência (número) e para depois
+          (tracejada); o conteúdo da parte fica à direita, sem esticar pela largura toda */}
+      <Row gutter={[12, 12]} align="top">
+        <Col xs={24} lg={6} xxl={5}>
+          <Card size="small" title="Partes da obra" style={{ position: 'sticky', top: 8 }}
+            extra={<Button size="small" type="link" onClick={onVoltar} style={{ padding: 0 }}>Voltar às obras</Button>}>
+            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+              {FASES_OBRA.map(f => (
+                <div key={f.fase}>
+                  <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>{f.titulo}</Text>
+                  <Space direction="vertical" size={6} style={{ width: '100%', marginTop: 4 }}>{partes.filter(p => p.fase === f.fase).map(botaoParte)}</Space>
+                </div>
+              ))}
+              <Text type="secondary" style={{ fontSize: 11 }}>
+                <ArrowRightOutlined style={{ color: '#1677ff' }} /> desta etapa · <Badge color="#fa8c16" /> com pendência · <span style={{ borderBottom: '1px dashed #8c8c8c' }}>tracejado</span> = para depois
+              </Text>
+            </Space>
+          </Card>
+        </Col>
+        <Col xs={24} lg={18} xxl={19}>
+            {parte === 'RELATORIO'
+              ? (
+                <div>
+                  <RelatorioPocoPage key={versao} titulo={`Relatório técnico · obra ${obra.idObra}`} onVoltar={onVoltar}
+                    obra={{ idObra: obra.idObra, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados) }} />
+                </div>
+              )
+              : parte === 'ORCAMENTO'
+                ? <OrcamentoEContrato obra={obra} onMudou={() => { carregar(); setVersaoCobranca(v => v + 1); }} />
+              : parte === 'PROCESSO'
+                ? <ProcessoDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
+              : parte === 'COBRANCA'
+                ? <CobrancaDaObra key={versaoCobranca} idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
+              : parte === 'DOCUMENTOS'
+                ? <DocumentosDaObra idObra={obra.idObra} />
+              : parte === 'CUSTOS'
+                ? <CustosResultadoObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
+                : <MateriaisDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />}
+        </Col>
+      </Row>
       <DatasObraModal obra={corrigindoDatas ? obra : null} onFechar={() => setCorrigindoDatas(false)} onSalvo={setObra} />
       <ConcluirObraModal aberto={concluindo} idObra={obra.idObra} perfuracao={obra.servicos.includes('PERFURACAO')}
         onFechar={() => setConcluindo(false)} onVerMateriais={() => { setConcluindo(false); setParte('MATERIAIS'); }}
