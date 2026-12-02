@@ -2,7 +2,7 @@
 // sinal, os adicionais com a aprovação do cliente, as parcelas do saldo e os recebimentos. E a lista "a receber de
 // obras". Tudo fica só no módulo: não passa pelo caixa nem pelo financeiro da loja.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Empty, Flex, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CheckOutlined, CloseOutlined, DollarOutlined, PlusOutlined, ReloadOutlined, RollbackOutlined, StopOutlined } from '@ant-design/icons';
 import {
   Adicional, AdicionalForm, AReceberObra, cobrancaApi, CobrancaObra as Cobranca, dataBr, foneBr, FORMAS_RECEBIMENTO, FormaRecebimento, MEIOS_APROVACAO,
@@ -11,6 +11,7 @@ import {
 import { abrirObra } from './navPocos';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { previaParcelas } from './previaParcelas';
+import { contaSaldo } from './contaSaldoObra';
 
 const { Text } = Typography;
 const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -198,6 +199,41 @@ const SaldoModal: React.FC<{ aberto: boolean; idObra: number; semParcela: number
   );
 };
 
+/** A conta do saldo montada: valor da obra − o que entrou (por forma) = o que falta (cheques a compensar, outras parcelas, sem parcela). */
+const QuadroSaldo: React.FC<{ c: Cobranca }> = ({ c }) => {
+  const s = contaSaldo(c.resumo, c.recebimentos, c.parcelas, FORMAS_RECEBIMENTO);
+  const linha = (rotulo: React.ReactNode, valor: React.ReactNode, estilo?: React.CSSProperties) => (
+    <Flex justify="space-between" gap={12} style={{ padding: '3px 0', ...estilo }}><span>{rotulo}</span><span style={{ whiteSpace: 'nowrap' }}>{valor}</span></Flex>
+  );
+  return (
+    <Card size="small" title="Conta do saldo">
+      <div style={{ maxWidth: 560 }}>
+        {linha(<Text>Valor do contrato</Text>, brl(s.contratado))}
+        {s.adicionais > 0 && linha(<Text>+ Adicionais aprovados <Text type="secondary" style={{ fontSize: 12 }}>(ex.: metro excedente)</Text></Text>, `+ ${brl(s.adicionais)}`)}
+        {linha(<Text strong>= Valor da obra</Text>, <Text strong>{brl(s.valorObra)}</Text>, { borderTop: '1px solid #f0f0f0', marginTop: 2 })}
+        {s.adicionaisPendentes > 0 && linha(<Text type="secondary" style={{ fontSize: 12 }}>(+ {brl(s.adicionaisPendentes)} em adicionais aguardando o cliente, fora da conta)</Text>, '')}
+        <div style={{ marginTop: 8 }}><Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>Já entrou</Text></div>
+        {s.recebidoPorForma.length ? s.recebidoPorForma.map(x => linha(<Text>− {x.rotulo}</Text>, <Text type="success">− {brl(x.valor)}</Text>, undefined))
+          : linha(<Text type="secondary">nada recebido ainda</Text>, '—')}
+        {s.excesso > 0
+          ? <Alert style={{ marginTop: 8 }} type="warning" showIcon message={`Recebeu ${brl(s.excesso)} a mais que o valor da obra: confira os recebimentos ou os valores.`} />
+          : s.quitado
+            ? linha(<Text strong style={{ color: '#389e0d' }}>= Tudo pago</Text>, <Tag color="green" style={{ margin: 0 }}>quitado</Tag>, { borderTop: '1px solid #f0f0f0', marginTop: 4 })
+            : (
+              <>
+                {linha(<Text strong>= Falta receber</Text>, <Text strong style={{ color: '#d48806', fontSize: 15 }}>{brl(s.falta)}</Text>, { borderTop: '1px solid #f0f0f0', marginTop: 4 })}
+                <div style={{ paddingLeft: 12 }}>
+                  {s.chequesACompensar.quantidade > 0 && linha(<Text type="secondary">em {s.chequesACompensar.quantidade} cheque(s) a compensar</Text>, <Text type="secondary">{brl(s.chequesACompensar.valor)}</Text>)}
+                  {s.outrasParcelas.quantidade > 0 && linha(<Text type="secondary">em {s.outrasParcelas.quantidade} outra(s) parcela(s) em aberto</Text>, <Text type="secondary">{brl(s.outrasParcelas.valor)}</Text>)}
+                  {s.semParcela > 0 && linha(<Text type="warning">sem parcela lançada (use "Lançar o saldo")</Text>, <Text type="warning">{brl(s.semParcela)}</Text>)}
+                </div>
+              </>
+            )}
+      </div>
+    </Card>
+  );
+};
+
 /** A cobrança de uma obra (fica dentro da obra aberta). */
 export const CobrancaDaObra: React.FC<{ idObra: number; cancelada: boolean; onMudou?: () => void }> = ({ idObra, cancelada, onMudou }) => {
   const [c, setC] = useState<Cobranca | null>(null);
@@ -230,6 +266,7 @@ export const CobrancaDaObra: React.FC<{ idObra: number; cancelada: boolean; onMu
         <Col xs={12} md={6}><Card size="small"><Statistic title="Falta parcelar" value={r.semParcela} precision={2} prefix="R$" decimalSeparator="," groupSeparator="." />
           {r.adicionaisPendentes > 0 && <Text type="secondary" style={{ fontSize: 12 }}>+ {brl(r.adicionaisPendentes)} aguardando o cliente</Text>}</Card></Col>
       </Row>
+      <QuadroSaldo c={c} />
       {r.sinal > 0 && (
         <Alert showIcon type={sinal?.status === 'PAGO' ? 'success' : c.sinalQuando === 'NO_ATO' ? 'info' : 'warning'}
           message={sinal?.status === 'PAGO' ? `Sinal de ${brl(r.sinal)} recebido.`

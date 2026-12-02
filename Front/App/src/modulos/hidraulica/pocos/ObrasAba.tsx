@@ -8,6 +8,7 @@ import {
   ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { EtapaForm, etapasDoFormObra, faltaObrigatorio, NivelEtapa } from './etapasFormObra';
+import { contaMetragem } from './contaSaldoObra';
 import { avisoMetroExcedente, FASES_OBRA, localDaObra, metragemDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
   centralApi, cobrancaApi, CobrancaObra as CobrancaResumo, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
@@ -235,8 +236,12 @@ const ObraModal: React.FC<{
   obra: Obra | 'nova' | null; onFechar: () => void; onSalva: (o: Obra) => void;
   /** Obra nova vinda da ficha do cliente ou do poço: já com o cliente (e o poço) escolhidos */
   inicial?: { idCliente: number; cliente: string; idPoco?: number | null } | null;
-}> = ({ obra, onFechar, onSalva, inicial }) => {
+  /** O excedente já virou adicional (pendente ou aprovado) na cobrança */
+  excedenteLancado?: boolean;
+}> = ({ obra, onFechar, onSalva, inicial, excedenteLancado = false }) => {
   const [f, setF] = useState(obraVazia());
+  // metros perfurados no total: ficam no relatório técnico (a profundidade); aqui dá para conferir e corrigir
+  const [perfurado, setPerfurado] = useState<number | null>(null);
   const [cliente, setCliente] = useState<{ id: number; nome: string } | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
   const [modoPoco, setModoPoco] = useState<'EXISTENTE' | 'NOVO' | 'DEPOIS'>('DEPOIS');
@@ -259,6 +264,7 @@ const ObraModal: React.FC<{
     setF({ ...obra });
     setCliente({ id: obra.idCliente, nome: obra.cliente });
     setModoPoco(obra.idPoco ? 'EXISTENTE' : 'DEPOIS');
+    setPerfurado(Number(obra.relatorio?.profundidade) || null);
   }, [obra]);
   useEffect(() => { if (obra) obrasApi.pocos({ idProprietario: cliente?.id ?? null }).then(setPocos).catch(() => setPocos([])); }, [obra, cliente]);
   const mudar = (x: Partial<ObraForm>) => setF(a => ({ ...a, ...x }));
@@ -281,6 +287,11 @@ const ObraModal: React.FC<{
       const r = obra === 'nova'
         ? await obrasApi.criarObra(modoPoco === 'NOVO' ? { ...dados, novoPoco: novoPoco } : dados)
         : await obrasApi.salvarObra((obra as Obra).idObra, dados);
+      // metros perfurados mudados aqui vão para o relatório técnico (a profundidade medida)
+      const existente = obra !== 'nova' ? (obra as Obra) : null;
+      if (existente && perfurado !== (Number(existente.relatorio?.profundidade) || null)) {
+        await obrasApi.salvarRelatorio(existente.idObra, { ...(existente.relatorio || {}), profundidade: perfurado });
+      }
       message.success(obra === 'nova' ? `Obra ${r.idObra} criada.` : 'Obra salva.');
       onSalva(r);
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro.'); }
@@ -308,6 +319,7 @@ const ObraModal: React.FC<{
   );
   const porMetro = f.valorContratado && f.metrosPrevistos ? f.valorContratado / f.metrosPrevistos : null;
   const avisoExcedente = avisoMetroExcedente(f.valorContratado, f.metrosPrevistos, f.valorMetroExcedente);
+  const conta = contaMetragem(f.metrosPrevistos, perfurado, avisoExcedente ? null : f.valorMetroExcedente);
 
   // os campos de cada etapa
   const conteudo: Record<EtapaForm, React.ReactNode> = {
@@ -381,11 +393,39 @@ const ObraModal: React.FC<{
           </Col>
         </Row>
         {estimativa && <Alert type="info" showIcon message={estimativa} closable onClose={() => setEstimativa(null)} />}
-        <CampoForm rotulo="Preço do metro excedente (R$ por metro)"
-          ajuda="Quanto custa cada metro perfurado além do contratado. É o preço de 1 metro, não o total: o sistema multiplica pelos metros a mais.">
-          <div style={{ maxWidth: 260 }}>{num('valorMetroExcedente', { prefix: 'R$', suffix: '/m', precision: 2 })}</div>
-        </CampoForm>
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <CampoForm rotulo="Preço do metro excedente (R$ por metro)"
+              ajuda="Preço de 1 metro além do contratado (não o total): o sistema multiplica pelos metros a mais.">
+              {num('valorMetroExcedente', { prefix: 'R$', suffix: '/m', precision: 2 })}
+            </CampoForm>
+          </Col>
+          {obra !== 'nova' && (
+            <Col xs={24} md={12}>
+              <CampoForm rotulo="Metros perfurados no total" ajuda="É a profundidade do relatório técnico; mudando aqui, o relatório recebe o novo valor ao salvar.">
+                <CampoNumero min={0} suffix="m" style={{ width: '100%' }} value={perfurado ?? undefined} placeholder="ainda não informado"
+                  onChange={v => setPerfurado(v === null || v === undefined ? null : Number(v))} />
+              </CampoForm>
+            </Col>
+          )}
+        </Row>
         {avisoExcedente && <Alert type="warning" showIcon message="Confira o metro excedente" description={avisoExcedente} />}
+        {/* a conta montada: contratado + a mais = perfurado, e quanto o excedente vale */}
+        {conta && (
+          <div style={{ background: '#fafafa', border: '1px solid #f0f0f0', borderRadius: 6, padding: '8px 12px' }}>
+            <Text>
+              <b>{conta.contratadoM} m</b> contratados {conta.faltou ? <>− <b>{Math.round((conta.contratadoM - conta.perfuradoM) * 100) / 100} m</b> que não precisou</> : <>+ <b>{conta.excedenteM} m</b> a mais</>} = <b>{conta.perfuradoM} m</b> perfurados
+            </Text>
+            {conta.excedenteM > 0 && (
+              <div style={{ marginTop: 4 }}>
+                <Text>Excedente: {conta.excedenteM} m × {f.valorMetroExcedente && !avisoExcedente ? brl(f.valorMetroExcedente) : 'R$ ?'} = <b>{conta.valorExcedente !== null ? brl(conta.valorExcedente) : 'informe o preço do metro'}</b></Text>
+                {' '}{excedenteLancado
+                  ? <Tag color="green" style={{ marginLeft: 6 }}>já lançado como adicional</Tag>
+                  : <Tag color="red" style={{ marginLeft: 6 }}>ainda não cobrado: lance em Sinal e cobrança</Tag>}
+              </div>
+            )}
+          </div>
+        )}
       </Space>
     ),
     PAGAMENTO: (
@@ -787,6 +827,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
           catch (e) { message.error(e instanceof Error ? e.message : 'Erro.'); }
         }} />
       <ObraModal obra={editando ? obra : null} onFechar={() => setEditando(false)}
+        excedenteLancado={!!cobranca?.adicionais.some(a => a.tipo === 'METRO_EXCEDENTE' && (a.situacao === 'PENDENTE' || a.situacao === 'APROVADO'))}
         onSalva={() => { setEditando(false); carregar(); setVersao(v => v + 1); setVersaoCobranca(v => v + 1); }} />
     </Space>
   );
