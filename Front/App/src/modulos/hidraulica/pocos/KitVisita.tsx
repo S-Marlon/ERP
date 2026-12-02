@@ -4,7 +4,8 @@
 // todos os modelos da visita. Marca os que vai levar e imprime todos de uma vez (ou só o que está vendo).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Col, Flex, Input, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd';
-import { ClearOutlined, PrinterOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { ClearOutlined, FilePdfOutlined, PrinterOutlined, SendOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import EnviarKit, { baixarPdfKit, PedidoEnvioKit } from './EnviarKit';
 import { ConfigProcesso, ITENS_PRONTOS, processoApi, urlArquivo } from './obrasApi';
 import { camposDoModelo, comPadroes, rotuloValorProposta, ESPACO_SECOES_PADRAO, excedenteReferencia, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, ParteProposta, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { campoDe, camposVazios, destaquePrevia, ValoresKit } from './camposKit';
@@ -68,6 +69,7 @@ const KitVisita: React.FC = () => {
   const [valores, setValores] = useState<ValoresKit>({});
   const [ativo, setAtivo] = useState<string | null>(null);
   const [partes, setPartes] = useState<OpcoesProposta>(lerPartes);
+  const [envio, setEnvio] = useState<PedidoEnvioKit | null>(null);
   const mudarPartes = (p: Partial<OpcoesProposta>) => setPartes(a => { const n = { ...a, ...p }; guardarPartes(n); return n; });
   const mudarParte = (id: ParteProposta, sim: boolean) => mudarPartes({ [id]: sim });
   const quadro = useRef<HTMLIFrameElement>(null);
@@ -104,6 +106,14 @@ const KitVisita: React.FC = () => {
   const mudar = (k: string, v: ValoresKit[string]) => setValores(a => ({ ...a, [k]: v }));
   const chavesDe = (id: ModeloBranco) => camposDoModelo(id, partes).flatMap(g => g.chaves);
   const titulo = MODELOS_BRANCO.find(m => m.id === vendo)?.titulo;
+  const tituloDe = (id: ModeloBranco) => MODELOS_BRANCO.find(m => m.id === id)?.titulo || id;
+  // cliente e telefone só quando algum dos documentos sai preenchido (em branco não tem cliente)
+  const doCliente = (ids: ModeloBranco[]) => (ids.some(id => modos[id] === 'PREENCHIDA') ? valores : {});
+  const baixarPdf = (ids: ModeloBranco[]) => void baixarPdfKit(ids.map(html), ids.map(tituloDe), String(doCliente(ids).cliente_nome || '') || null);
+  const enviar = (ids: ModeloBranco[]) => setEnvio({
+    htmls: ids.map(html), titulos: ids.map(tituloDe), empresa: cfg.empresaNome || null,
+    cliente: String(doCliente(ids).cliente_nome || '') || null, telefone: String(doCliente(ids).cliente_tel || '') || null,
+  });
 
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
@@ -159,12 +169,20 @@ const KitVisita: React.FC = () => {
             <Button type="primary" block icon={<PrinterOutlined />} disabled={!marcados.length} onClick={() => imprimir(juntarPaginas(marcados.map(html)))}>
               Imprimir os marcados ({marcados.length})
             </Button>
+            <Flex gap={8}>
+              <Button block icon={<FilePdfOutlined />} disabled={!marcados.length} onClick={() => baixarPdf(marcados)}>PDF dos marcados</Button>
+              <Button block icon={<SendOutlined />} disabled={!marcados.length} onClick={() => enviar(marcados)}>Enviar</Button>
+            </Flex>
           </Space>
         </Col>
         <Col xs={24} lg={preenchida ? 12 : 17}>
           <Card size="small"
             title={<Space wrap>{`Pré-visualização (A4) · ${titulo}`}{preenchida && <Tag color="gold" style={{ margin: 0 }}>amarelo = falta · clique para preencher</Tag>}</Space>}
-            extra={<Button icon={<PrinterOutlined />} onClick={() => imprimir(html(vendo))}>Imprimir este</Button>}
+            extra={<Space size={6} wrap>
+              <Button icon={<PrinterOutlined />} onClick={() => imprimir(html(vendo))}>Imprimir</Button>
+              <Button icon={<FilePdfOutlined />} onClick={() => baixarPdf([vendo])}>Baixar PDF</Button>
+              <Button type="primary" icon={<SendOutlined />} onClick={() => enviar([vendo])}>Enviar</Button>
+            </Space>}
             styles={{ body: { padding: 8, background: '#e5e7eb' } }}>
             <iframe ref={quadro} title="Pré-visualização do modelo"
               style={{ width: '100%', maxWidth: 860, height: '80vh', display: 'block', margin: '0 auto', border: '1px solid #d1d5db', background: '#e5e7eb' }} />
@@ -205,6 +223,7 @@ const KitVisita: React.FC = () => {
           </Col>
         )}
       </Row>
+      <EnviarKit pedido={envio} onFechar={() => setEnvio(null)} />
     </Space>
   );
 };
