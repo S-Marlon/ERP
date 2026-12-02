@@ -8,6 +8,8 @@ export const PASTA_UPLOADS = path.join(__dirname, '..', '..', 'uploads');
 const TIPOS: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf',
 };
+// XML só quando quem grava pede (nota fiscal anexada): fotos e anexos de itens continuam sem aceitar
+const TIPOS_XML: Record<string, string> = { 'application/xml': 'xml', 'text/xml': 'xml' };
 export const TAMANHO_MAXIMO = 10 * 1024 * 1024; // 10 MB
 
 export class ErroArquivo extends Error {}
@@ -21,11 +23,11 @@ export const nomeSeguro = (nome: string) => String(nome || 'arquivo')
  * Grava um arquivo vindo como data URL ("data:image/jpeg;base64,...") ou base64 puro + tipo.
  * Devolve o caminho relativo a /uploads (ex.: itens/1/123/abc-foto.jpg).
  */
-export const salvarArquivo = (subpasta: string, nome: string, conteudo: string, tipoInformado?: string) => {
+export const salvarArquivo = (subpasta: string, nome: string, conteudo: string, tipoInformado?: string, opcoes: { permitirXml?: boolean } = {}) => {
   const m = /^data:([^;]+);base64,(.*)$/s.exec(String(conteudo || ''));
   const tipo = (m ? m[1] : tipoInformado || '').toLowerCase();
-  const ext = TIPOS[tipo];
-  if (!ext) throw new ErroArquivo('Tipo de arquivo não aceito (use JPG, PNG, WEBP, GIF ou PDF).');
+  const ext = TIPOS[tipo] ?? (opcoes.permitirXml ? TIPOS_XML[tipo] : undefined);
+  if (!ext) throw new ErroArquivo(`Tipo de arquivo não aceito (use JPG, PNG, WEBP, GIF${opcoes.permitirXml ? ', PDF ou XML' : ' ou PDF'}).`);
   const dados = Buffer.from(m ? m[2] : String(conteudo || ''), 'base64');
   if (!dados.length) throw new ErroArquivo('Arquivo vazio.');
   if (dados.length > TAMANHO_MAXIMO) throw new ErroArquivo('Arquivo maior que 10 MB.');

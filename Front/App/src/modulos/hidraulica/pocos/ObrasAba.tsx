@@ -28,6 +28,7 @@ import { OrcamentoEContrato, OrcamentoRapido } from './OrcamentoContrato';
 import { CustosResultadoObra } from './CustosResultadoObra';
 import { ConcluirObraModal } from './ConcluirObraModal';
 import { DatasObraModal } from './DatasObraModal';
+import { DocumentosDaObra } from './DocumentosObra';
 import { lerGpsTexto, textoRaio } from './mapaRegional';
 import { abrirFichaCliente, abrirFichaPoco, agendarObra, ParteObra, useNavPocos, useNivelPocos, verNoMapa, VistaObras } from './navPocos';
 import { DestinoPasso, parteDaSituacao, proximoPasso, rotuloDestino } from './proximoPasso';
@@ -485,7 +486,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
         <Segmented value={parte} onChange={v => setParte(v as ParteObra)}
           options={[{ value: 'ORCAMENTO', label: 'Orçamento e contrato' }, { value: 'RELATORIO', label: 'Relatório técnico' }, { value: 'PROCESSO', label: 'Processo e fotos' },
             { value: 'COBRANCA', label: 'Sinal e cobrança' },
-            { value: 'MATERIAIS', label: 'Materiais' }, { value: 'CUSTOS', label: 'Custos e resultado' }]} />
+            { value: 'MATERIAIS', label: 'Materiais' }, { value: 'CUSTOS', label: 'Custos e resultado' }, { value: 'DOCUMENTOS', label: 'Documentos e NFS-e' }]} />
         {parte !== 'RELATORIO' && <Button onClick={onVoltar}>Voltar para as obras</Button>}
       </Flex>
       {parte === 'RELATORIO'
@@ -501,6 +502,8 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
           ? <ProcessoDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
         : parte === 'COBRANCA'
           ? <CobrancaDaObra key={versaoCobranca} idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
+        : parte === 'DOCUMENTOS'
+          ? <DocumentosDaObra idObra={obra.idObra} />
         : parte === 'CUSTOS'
           ? <CustosResultadoObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
           : <MateriaisDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />}

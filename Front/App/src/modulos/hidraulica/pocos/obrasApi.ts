@@ -100,6 +100,28 @@ const q = (f: Record<string, string | number | null | undefined>) => {
   return s.toString();
 };
 
+// ------------------------------------------------------------------ documentos da obra (NFS-e, contrato, comprovantes)
+export type TipoDocumentoObra = 'NFSE' | 'CONTRATO' | 'COMPROVANTE' | 'ART' | 'OUTRO';
+export const TIPOS_DOCUMENTO_OBRA: Record<TipoDocumentoObra, { texto: string; cor: string }> = {
+  NFSE: { texto: 'NFS-e', cor: 'blue' }, CONTRATO: { texto: 'Contrato', cor: 'green' }, COMPROVANTE: { texto: 'Comprovante', cor: 'gold' },
+  ART: { texto: 'ART', cor: 'purple' }, OUTRO: { texto: 'Outro', cor: 'default' },
+};
+export interface AnexoObra {
+  idDocumento: number; tipo: TipoDocumentoObra; descricao: string | null; arquivo: string | null; arquivoXml: string | null;
+  nfse: { numero: string; emitidaEm: string | null; valor: number | null; tomadorDocumento: string | null; tomadorNome: string | null } | null;
+  operador: string; criadoEm: string;
+  /** Tomador ou valor da nota diferentes do cliente e do contratado da obra (só aviso) */
+  avisos: string[];
+}
+export interface ArquivoDocumento { nome: string; conteudo: string }
+export const documentosObraApi = {
+  listar: (idObra: number) => pedir<AnexoObra[]>(`${API}/obras/${idObra}/documentos?tenant_id=1`, undefined, 'Erro ao listar os documentos.'),
+  anexar: (idObra: number, d: { tipo: TipoDocumentoObra; descricao: string | null; arquivo: ArquivoDocumento | null; xml: ArquivoDocumento | null }) =>
+    pedir<AnexoObra>(`${API}/obras/${idObra}/documentos?tenant_id=1`, corpo('POST', d), 'Erro ao anexar o documento.'),
+  salvar: (id: number, d: { tipo: TipoDocumentoObra; descricao: string | null }) => pedir(`${API}/documentos/${id}?tenant_id=1`, corpo('PUT', d), 'Erro ao salvar o documento.'),
+  apagar: (id: number) => pedir(`${API}/documentos/${id}?tenant_id=1`, { method: 'DELETE' }, 'Erro ao apagar o documento.'),
+};
+
 export const obrasApi = {
   obras: (f: { situacao?: string; busca?: string } = {}) => pedir<Obra[]>(`${API}/obras?${q(f)}`, undefined, 'Erro ao listar as obras.'),
   obra: (id: number) => pedir<Obra>(`${API}/obras/${id}?tenant_id=1`, undefined, 'Erro ao abrir a obra.'),

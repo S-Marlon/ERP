@@ -36,6 +36,7 @@ import {
   processoDaObra, salvarConfig, salvarFoto, salvarLead, verConfig, verIndicadores,
 } from './processo.controller';
 import { central } from './central.controller';
+import { anexarDocumento, apagarDocumento, documentosDaObra, salvarDocumento } from './documentosObra.controller';
 import { clienteCompleto } from './clienteCompleto.controller';
 import { buscar, pocoCompleto, salvarEstruturaPoco } from './busca.controller';
 import { analisarCarteira, apagarNivel, salvarCustos, salvarNivel, simular, verPlanoMensal } from './planoMensal.controller';
@@ -56,6 +57,10 @@ router.get('/obras/:id', detalheObra);
 router.put('/obras/:id', salvarObra);
 router.put('/obras/:id/relatorio', salvarRelatorio);
 router.put('/obras/:id/datas', salvarDatasObra);
+router.get('/obras/:id/documentos', documentosDaObra);
+router.post('/obras/:id/documentos', anexarDocumento);
+router.put('/documentos/:id', salvarDocumento);
+router.delete('/documentos/:id', apagarDocumento);
 router.post('/obras/:id/situacao', mudarSituacao);
 router.put('/obras/:id/contrato', definirContrato);
 router.get('/obras/:id/cobranca', cobrancaDaObra);
