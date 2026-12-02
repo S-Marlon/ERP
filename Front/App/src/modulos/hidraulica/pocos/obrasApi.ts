@@ -208,7 +208,8 @@ export const cobrancaApi = {
   salvarAdicional: (id: number, a: AdicionalForm) => pedir<{ ok: boolean }>(`${API}/adicionais/${id}?tenant_id=1`, corpo('PUT', a), 'Erro ao salvar o adicional.'),
   mudarAdicional: (id: number, situacao: SituacaoAdicional, aprovacao?: { meio: MeioAprovacao; observacao?: string | null }) =>
     pedir<{ ok: boolean }>(`${API}/adicionais/${id}/situacao?tenant_id=1`, corpo('POST', { situacao, ...aprovacao }), 'Erro ao mudar o adicional.'),
-  lancarParcelas: (idObra: number, p: { valor?: number | null; quantidade?: number; primeiroVencimento?: string | null; intervaloDias?: number; semPrazo?: boolean }) =>
+  /** mensal = todo mês no mesmo dia; cheques = nº/banco do cheque pré-datado de cada parcela, na ordem */
+  lancarParcelas: (idObra: number, p: { valor?: number | null; quantidade?: number; primeiroVencimento?: string | null; intervaloDias?: number; semPrazo?: boolean; mensal?: boolean; cheques?: string[] }) =>
     pedir<{ parcelas: number }>(`${API}/obras/${idObra}/parcelas?tenant_id=1`, corpo('POST', p), 'Erro ao lançar as parcelas.'),
   cancelarParcela: (id: number) => pedir<{ ok: boolean }>(`${API}/parcelas/${id}/cancelar?tenant_id=1`, corpo('POST', {}), 'Erro ao cancelar a parcela.'),
   receber: (id: number, r: { forma: FormaRecebimento; valor: number; observacao?: string | null }) =>

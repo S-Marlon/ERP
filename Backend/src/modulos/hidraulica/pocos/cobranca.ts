@@ -118,6 +118,17 @@ export const sugestaoExcedente = (metrosPrevistos: number | null, metrosPerfurad
 export const descricaoParcela = (idObra: number, tipo: 'SINAL' | 'SALDO', parcela: number, total: number) =>
   `Obra ${idObra} · ${tipo === 'SINAL' ? 'sinal' : total > 1 ? `saldo ${parcela}/${total}` : 'saldo'}`;
 
+/**
+ * Cheque pré-datado dado pelo cliente para a parcela: vai na descrição ("Obra 5 · saldo 1/3 · cheque nº 000123 · Itaú")
+ * e, ao receber, a forma já vem como cheque. Vazio = a parcela fica como estava.
+ */
+export const descricaoComCheque = (descricao: string, cheque: unknown) => {
+  const c = String(cheque ?? '').replace(/\s+/g, ' ').trim();
+  if (!c) return descricao;
+  const texto = /^cheque\b/i.test(c) ? c : `cheque ${/^\d/.test(c) ? `nº ${c}` : c}`;
+  return `${descricao} · ${texto}`.slice(0, 150);
+};
+
 // ------------------------------------------------------------------ parcelas, recebimento e estorno (próprios do módulo)
 export const FORMAS_RECEBIMENTO = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA', 'CHEQUE', 'BOLETO'] as const;
 export interface ParcelaPlanejada { parcela: number; totalParcelas: number; vencimento: string | null; valor: number }
@@ -131,7 +142,21 @@ const lerData = (s: string): Date | null => {
 };
 
 /** Parcelas iguais (os centavos que sobram vão para a primeira), a cada `intervaloDias` a partir do 1º vencimento. */
-export const planejarParcelas = (total: number, quantidade: number, hoje: Date, intervaloDias = 30, primeiroVencimento?: string | null): ParcelaPlanejada[] => {
+/** Mesmo dia do mês, `meses` adiante; dia que o mês não tem (31 em fevereiro) vira o último dia do mês. */
+export const somarMeses = (d: Date, meses: number) => {
+  const alvo = new Date(d.getFullYear(), d.getMonth() + meses, 1);
+  const ultimo = new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate();
+  alvo.setDate(Math.min(d.getDate(), ultimo));
+  return alvo;
+};
+
+/**
+ * Parcelas iguais (a sobra dos centavos na 1ª). `mensal`: todo mês no mesmo dia do 1º vencimento (cheques para todo dia
+ * 15); sem ele, a cada `intervaloDias` dias.
+ */
+export const planejarParcelas = (
+  total: number, quantidade: number, hoje: Date, intervaloDias = 30, primeiroVencimento?: string | null, mensal = false,
+): ParcelaPlanejada[] => {
   const n = Math.floor(Number(quantidade ?? 1));
   if (!Number.isFinite(n) || n < 1 || n > 36) throw new ErroObra('Número de parcelas inválido (1 a 36).');
   const intervalo = Math.floor(Number(intervaloDias) || 30);
@@ -146,14 +171,14 @@ export const planejarParcelas = (total: number, quantidade: number, hoje: Date, 
     if (d < hojeSemHora) throw new ErroObra('O primeiro vencimento não pode ser antes de hoje.');
     primeiro = d;
   } else {
-    primeiro = new Date(hojeSemHora);
-    primeiro.setDate(primeiro.getDate() + intervalo);
+    primeiro = mensal ? somarMeses(hojeSemHora, 1) : new Date(hojeSemHora);
+    if (!mensal) primeiro.setDate(primeiro.getDate() + intervalo);
   }
   const base = Math.floor(totalC / n);
   const sobra = totalC - base * n;
   return Array.from({ length: n }, (_, i) => {
-    const venc = new Date(primeiro);
-    venc.setDate(venc.getDate() + intervalo * i);
+    const venc = mensal ? somarMeses(primeiro, i) : new Date(primeiro);
+    if (!mensal) venc.setDate(venc.getDate() + intervalo * i);
     return { parcela: i + 1, totalParcelas: n, vencimento: dataIso(venc), valor: r(base + (i === 0 ? sobra : 0)) };
   });
 };

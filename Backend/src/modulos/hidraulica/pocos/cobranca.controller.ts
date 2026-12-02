@@ -7,7 +7,7 @@ import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
 import { ErroObra, pocoDoRelatorio } from './obras';
 import { responderErro } from './obras.controller';
 import {
-  adicionalPodeIr, aplicarRecebimento, descricaoParcela, diasAtraso, estornarRecebimento as estornarValor, parcelaUnicaSemPrazo, planejarParcelas,
+  adicionalPodeIr, aplicarRecebimento, descricaoComCheque, descricaoParcela, diasAtraso, estornarRecebimento as estornarValor, parcelaUnicaSemPrazo, planejarParcelas,
   resumoCobranca, SituacaoAdicional, SITUACOES_ADICIONAL, situacaoParcela, sugestaoExcedente, validarAdicional, validarAprovacao,
 } from './cobranca';
 
@@ -149,13 +149,16 @@ export const lancarParcelas = async (req: Request, res: Response) => {
       throw new ErroObra(`O valor passa do saldo que falta parcelar (R$ ${resumo.semParcela.toFixed(2).replace('.', ',')}).`);
     }
     const plano = req.body?.semPrazo ? parcelaUnicaSemPrazo(valor)
-      : planejarParcelas(valor, Number(req.body?.quantidade ?? 1), new Date(), Number(req.body?.intervaloDias || 30), req.body?.primeiroVencimento || null);
+      : planejarParcelas(valor, Number(req.body?.quantidade ?? 1), new Date(), Number(req.body?.intervaloDias || 30), req.body?.primeiroVencimento || null,
+        req.body?.mensal === true);
+    // cheques pré-datados: um por parcela, na ordem (nº e banco vão na descrição)
+    const cheques: unknown[] = Array.isArray(req.body?.cheques) ? req.body.cheques : [];
     const operador = operadorDe(req);
     for (const p of plano) {
       await conn.execute(
         `INSERT INTO modulo_hidraulica_pocos_parcelas (tenant_id, id_obra, tipo, parcela, total_parcelas, descricao, vencimento, valor, operador)
          VALUES (?, ?, 'SALDO', ?, ?, ?, ?, ?, ?)`,
-        [tenant, id, p.parcela, p.totalParcelas, descricaoParcela(id, 'SALDO', p.parcela, p.totalParcelas), p.vencimento, p.valor, operador]);
+        [tenant, id, p.parcela, p.totalParcelas, descricaoComCheque(descricaoParcela(id, 'SALDO', p.parcela, p.totalParcelas), cheques[p.parcela - 1]), p.vencimento, p.valor, operador]);
     }
     await conn.commit();
     return res.status(201).json({ parcelas: plano.length });

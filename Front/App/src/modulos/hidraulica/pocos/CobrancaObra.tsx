@@ -10,6 +10,7 @@ import {
 } from './obrasApi';
 import { abrirObra } from './navPocos';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { previaParcelas } from './previaParcelas';
 
 const { Text } = Typography;
 const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -83,7 +84,7 @@ const ReceberModal: React.FC<{ parcela: ParcelaObra | null; onFechar: () => void
   const [valor, setValor] = useState<number>(0);
   const [obs, setObs] = useState('');
   const [salvando, setSalvando] = useState(false);
-  useEffect(() => { if (parcela) { setValor(parcela.saldo); setObs(''); } }, [parcela]);
+  useEffect(() => { if (parcela) { setValor(parcela.saldo); setObs(''); if (/\bcheque\b/i.test(parcela.descricao || '')) setForma('CHEQUE'); } }, [parcela]);
   const receber = async () => {
     if (!parcela) return;
     setSalvando(true);
@@ -115,22 +116,29 @@ const ReceberModal: React.FC<{ parcela: ParcelaObra | null; onFechar: () => void
 };
 
 type ModoSaldo = 'VISTA' | 'PARCELADO' | 'SEM_PRAZO';
+type PagoCom = 'COMBINAR' | 'CHEQUE';
 const SaldoModal: React.FC<{ aberto: boolean; idObra: number; semParcela: number; onFechar: () => void; onFeito: () => void }> = ({ aberto, idObra, semParcela, onFechar, onFeito }) => {
   const [modo, setModo] = useState<ModoSaldo>('VISTA');
   const [valor, setValor] = useState(0);
   const [qtd, setQtd] = useState(3);
   const [venc, setVenc] = useState('');
-  useEffect(() => { if (aberto) { setValor(semParcela); setModo('VISTA'); setQtd(3); setVenc(''); } }, [aberto, semParcela]);
+  // todo mês no mesmo dia (cheques para todo dia 15) ou a cada 30 dias
+  const [mensal, setMensal] = useState(true);
+  const [pagoCom, setPagoCom] = useState<PagoCom>('COMBINAR');
+  const [cheques, setCheques] = useState<string[]>([]);
+  useEffect(() => { if (aberto) { setValor(semParcela); setModo('VISTA'); setQtd(3); setVenc(''); setMensal(true); setPagoCom('COMBINAR'); setCheques([]); } }, [aberto, semParcela]);
+  const quantidade = modo === 'VISTA' ? 1 : modo === 'PARCELADO' ? qtd : 1;
+  const previa = modo === 'SEM_PRAZO' ? [] : previaParcelas(valor, quantidade, new Date(), venc || null, mensal);
   const lancar = async () => {
     try {
       const r = await cobrancaApi.lancarParcelas(idObra, modo === 'SEM_PRAZO' ? { valor, semPrazo: true }
-        : { valor, quantidade: modo === 'VISTA' ? 1 : qtd, primeiroVencimento: venc || null });
+        : { valor, quantidade, primeiroVencimento: venc || null, mensal, cheques: pagoCom === 'CHEQUE' ? cheques.slice(0, quantidade) : [] });
       message.success(`${r.parcelas} parcela(s) lançada(s).`);
       onFeito();
     } catch (e) { erro(e); }
   };
   return (
-    <Modal open={aberto} title="Lançar o saldo da obra" okText="Lançar" cancelText="Voltar" onOk={lancar} onCancel={onFechar} destroyOnHidden>
+    <Modal open={aberto} title="Lançar o saldo da obra" okText="Lançar" cancelText="Voltar" onOk={lancar} onCancel={onFechar} destroyOnHidden width={600}>
       <Space direction="vertical" style={{ width: '100%' }} size={10}>
         <Segmented block value={modo} onChange={v => setModo(v as ModoSaldo)}
           options={[{ value: 'VISTA', label: 'À vista' }, { value: 'PARCELADO', label: 'Parcelado' }, { value: 'SEM_PRAZO', label: 'Sem prazo' }]} />
@@ -145,10 +153,45 @@ const SaldoModal: React.FC<{ aberto: boolean; idObra: number; semParcela: number
             </Col>
           )}
         </Row>
+        {modo === 'PARCELADO' && (
+          <Row gutter={8}>
+            <Col span={12}><Text>Vencimentos</Text>
+              <Segmented block size="small" value={mensal ? 'MENSAL' : 'DIAS'} onChange={v => setMensal(v === 'MENSAL')}
+                options={[{ value: 'MENSAL', label: 'Todo mês no mesmo dia' }, { value: 'DIAS', label: 'A cada 30 dias' }]} />
+            </Col>
+            <Col span={12}><Text>Pago com</Text>
+              <Segmented block size="small" value={pagoCom} onChange={v => setPagoCom(v as PagoCom)}
+                options={[{ value: 'COMBINAR', label: 'Combinar depois' }, { value: 'CHEQUE', label: 'Cheques pré-datados' }]} />
+            </Col>
+          </Row>
+        )}
+        {modo === 'VISTA' && (
+          <div><Text>Pago com</Text>
+            <Segmented block size="small" value={pagoCom} onChange={v => setPagoCom(v as PagoCom)}
+              options={[{ value: 'COMBINAR', label: 'Combinar depois' }, { value: 'CHEQUE', label: 'Cheque pré-datado' }]} />
+          </div>
+        )}
+        {previa.length > 0 && (
+          <div style={{ background: '#fafafa', border: '1px solid #f0f0f0', borderRadius: 6, padding: '6px 10px' }}>
+            {previa.map((p, i) => (
+              <Row key={p.parcela} gutter={8} align="middle" style={{ padding: '3px 0' }}>
+                <Col span={pagoCom === 'CHEQUE' ? 9 : 24}>
+                  <Text>{previa.length > 1 ? `${p.parcela}ª · ` : ''}<b>{dataBr(p.vencimento)}</b> · {brl(p.valor)}</Text>
+                </Col>
+                {pagoCom === 'CHEQUE' && (
+                  <Col span={15}>
+                    <Input size="small" maxLength={80} placeholder="Nº do cheque e banco (ex.: 000123 Itaú)" value={cheques[i] || ''}
+                      onChange={e => setCheques(c => { const n = [...c]; n[i] = e.target.value; return n; })} />
+                  </Col>
+                )}
+              </Row>
+            ))}
+          </div>
+        )}
         <Text type="secondary" style={{ fontSize: 12 }}>
           {modo === 'SEM_PRAZO' ? 'Uma parcela sem vencimento: o cliente paga quando puder e ela nunca fica vencida.'
-            : modo === 'PARCELADO' ? `Parcelas iguais a cada 30 dias${venc ? '' : ' (o 1º vencimento fica para daqui a 30 dias se ficar vazio)'}.`
-            : `${venc ? '' : 'Sem data, vence em 30 dias. '}Falta parcelar ${brl(semParcela)}.`}
+            : pagoCom === 'CHEQUE' ? 'Cada cheque fica na sua parcela, com a data de "bom para" como vencimento. Quando compensar, é só receber a parcela (a forma já vem como cheque).'
+            : `${venc ? '' : `Sem data, o 1º vence ${mensal || modo === 'VISTA' ? 'daqui a 30 dias / um mês' : 'daqui a 30 dias'}. `}Falta parcelar ${brl(semParcela)}.`}
         </Text>
       </Space>
     </Modal>

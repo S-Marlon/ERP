@@ -1,6 +1,6 @@
 import assert from 'assert';
 import {
-  acertoDoSinal, adicionalPodeIr, aplicarRecebimento, bloqueioDoSinal, descricaoParcela, diasAtraso, estornarRecebimento, parcelaUnicaSemPrazo, planejarParcelas,
+  acertoDoSinal, adicionalPodeIr, aplicarRecebimento, bloqueioDoSinal, descricaoComCheque, descricaoParcela, somarMeses, diasAtraso, estornarRecebimento, parcelaUnicaSemPrazo, planejarParcelas,
   resumoCobranca, situacaoParcela, sugestaoExcedente, validarAdicional, validarAprovacao,
 } from './cobranca';
 
@@ -70,6 +70,15 @@ teste('cobrança de obra: parcelas, recebimento e estorno (regras do próprio m�
   assert.strictEqual(planejarParcelas(100, 1, hoje, 30, '2026-10-30')[0].vencimento, '2026-10-30');
   assert.throws(() => planejarParcelas(100, 1, hoje, 30, '2026-10-01'), /antes de hoje/);
   assert.throws(() => planejarParcelas(100, 40, hoje), /1 a 36/);
+  // três cheques de 3.500 para todo dia 15 (mensal: não escorrega como a cada 30 dias)
+  assert.deepStrictEqual(planejarParcelas(10500, 3, new Date(2026, 11, 2), 30, '2027-01-15', true).map(p => `${p.vencimento}=${p.valor}`),
+    ['2027-01-15=3500', '2027-02-15=3500', '2027-03-15=3500']);
+  assert.deepStrictEqual(planejarParcelas(300, 3, hoje, 30, '2027-01-31', true).map(p => p.vencimento), ['2027-01-31', '2027-02-28', '2027-03-31'], 'dia 31');
+  assert.strictEqual(planejarParcelas(100, 1, new Date(2026, 11, 2), 30, null, true)[0].vencimento, '2027-01-02', 'mensal sem data: daqui a um mês');
+  assert.strictEqual(somarMeses(new Date(2027, 0, 30), 1).getDate(), 28);
+  assert.strictEqual(descricaoComCheque('Obra 5 · saldo 1/3', '000123 Itaú'), 'Obra 5 · saldo 1/3 · cheque nº 000123 Itaú');
+  assert.strictEqual(descricaoComCheque('Obra 5 · saldo 1/3', 'Cheque 12 BB'), 'Obra 5 · saldo 1/3 · Cheque 12 BB');
+  assert.strictEqual(descricaoComCheque('Obra 5 · saldo 1/3', '  '), 'Obra 5 · saldo 1/3');
   assert.deepStrictEqual(parcelaUnicaSemPrazo(99.999), [{ parcela: 1, totalParcelas: 1, vencimento: null, valor: 100 }]);
   assert.deepStrictEqual(aplicarRecebimento(5000, 1000, 4000, 'pix', 'ABERTO'), { forma: 'PIX', valor: 4000, valorPago: 5000, status: 'PAGO' });
   assert.strictEqual(aplicarRecebimento(5000, 0, 1000, 'CHEQUE', 'ABERTO').status, 'ABERTO');
