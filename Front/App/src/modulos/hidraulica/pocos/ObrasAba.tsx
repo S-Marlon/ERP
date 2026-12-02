@@ -41,6 +41,8 @@ import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 const { Text, Paragraph } = Typography;
 const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const ORDEM: SituacaoObra[] = ['ORCAMENTO', 'AGUARDANDO_SINAL', 'EM_EXECUCAO', 'CONCLUIDA'];
+/** Largura máxima da área de obras (em monitor largo o resto vira margem dos dois lados). */
+const LARGURA_MAXIMA = 1360;
 
 const pocoVazio = (): PocoForm => ({
   identificacao: '', idProprietario: null, endereco: null, bairro: null, cidade: null, uf: null, cep: null, gps: null, profundidadeM: null, diametro: null,
@@ -973,15 +975,21 @@ const ObrasAba: React.FC = () => {
     setAberta(nav.abrirObra ?? null);
     setParte(nav.parteObra);
   }, [nav.pedido]);   // eslint-disable-line react-hooks/exhaustive-deps
-  if (aberta) return <ObraAberta key={`${aberta}-${nav.pedido}`} idObra={aberta} parte={parte} onVoltar={() => setAberta(null)} />;
+  // largura limitada e centralizada (margem dos dois lados): em tela larga as linhas e os quadros não esticam
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      {vista === 'OBRAS' && <ListaObras onAbrir={setAberta} novaPara={nav.novaObra ?? null} pedido={nav.pedido} />}
-      {vista === 'POCOS' && <ListaPocos abrir={nav.abrirPoco} pedido={nav.pedido} />}
-      {vista === 'CLIENTES' && <ListaClientes abrir={nav.abrirCliente} pedido={nav.pedido} />}
-      {vista === 'RECEBER' && <AReceberObras />}
-      {vista === 'MATERIAIS' && <CadastroMateriais />}
-    </Space>
+    <div style={{ maxWidth: LARGURA_MAXIMA, margin: '0 auto', padding: '0 16px' }}>
+      {aberta
+        ? <ObraAberta key={`${aberta}-${nav.pedido}`} idObra={aberta} parte={parte} onVoltar={() => setAberta(null)} />
+        : (
+          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            {vista === 'OBRAS' && <ListaObras onAbrir={setAberta} novaPara={nav.novaObra ?? null} pedido={nav.pedido} />}
+            {vista === 'POCOS' && <ListaPocos abrir={nav.abrirPoco} pedido={nav.pedido} />}
+            {vista === 'CLIENTES' && <ListaClientes abrir={nav.abrirCliente} pedido={nav.pedido} />}
+            {vista === 'RECEBER' && <AReceberObras />}
+            {vista === 'MATERIAIS' && <CadastroMateriais />}
+          </Space>
+        )}
+    </div>
   );
 };
 
