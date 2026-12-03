@@ -81,7 +81,7 @@ const KitVisita: React.FC = () => {
   const html = (id: ModeloBranco) => htmlEmBranco(id, cfg!, logo, modos[id] === 'PREENCHIDA' ? valores : null, partes);
   const preenchida = modos[vendo] === 'PREENCHIDA';
   // título e abas numa coluna estreita à esquerda da faixa; a pré-visualização sobe pela direita
-  useFaixaEstreita(preenchida ? 5 / 24 : 7 / 24);
+  useFaixaEstreita(preenchida ? 5 / 24 : 10 / 24);
   const previa = useMemo(() => (cfg ? destaquePrevia(semImpressao(htmlEmBranco(vendo, cfg, logo, preenchida ? valores : null, partes)), preenchida ? ativo : null, preenchida) : ''),
     [cfg, vendo, logo, preenchida, valores, ativo, partes]);
 
@@ -122,7 +122,7 @@ const KitVisita: React.FC = () => {
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
       <Row gutter={[12, 12]} align="top">
-        <Col xs={24} lg={preenchida ? 5 : 7}>
+        <Col xs={24} lg={preenchida ? 5 : 10}>
           <Space direction="vertical" size={8} style={{ width: '100%' }}>
             {!cfg.configurado && (
               <CaixaAvisos titulo="Falta a empresa" itens={[{
@@ -181,7 +181,7 @@ const KitVisita: React.FC = () => {
             </Flex>
           </Space>
         </Col>
-        <Col xs={24} lg={preenchida ? 12 : 17}>
+        <Col xs={24} lg={preenchida ? 12 : 14}>
           {/* a pré-visualização sobe até o topo da faixa escura, no espaço vazio da direita */}
           <SobeAteAFaixa>
           <Card size="small"

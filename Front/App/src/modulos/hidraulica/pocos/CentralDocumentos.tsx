@@ -49,7 +49,7 @@ const documentosDaObra = (d: DocumentoObra, aditivos: Aditivo[], cob: CobrancaOb
 
 /** pedida: obra que chegou escolhida (ficha do poço, busca); pedido muda a cada atalho para reagir mesmo se repetir. */
 const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedida, pedido }) => {
-  useFaixaEstreita(7 / 24);   // título e abas à esquerda da faixa; a pré-visualização sobe pela direita
+  useFaixaEstreita(10 / 24);   // título e abas à esquerda da faixa; a pré-visualização sobe pela direita
   const [obras, setObras] = useState<Obra[]>([]);
   const [idObra, setIdObra] = useState<number | null>(pedida ?? null);
   useEffect(() => { if (pedida) setIdObra(pedida); }, [pedida, pedido]);
@@ -74,7 +74,7 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
 
   return (
     <Row gutter={[12, 12]} align="top">
-      <Col xs={24} lg={7}>
+      <Col xs={24} lg={10}>
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
           <Text type="secondary">Escolha a obra para ver e imprimir os documentos dela.</Text>
           <Select showSearch allowClear placeholder="Obra (nº, cliente ou título)" style={{ width: '100%' }} value={idObra ?? undefined} onChange={v => setIdObra(v ?? null)}
@@ -97,7 +97,7 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
           {!doc && !carregando && obras.length === 0 && <Alert type="info" showIcon message="Nenhuma obra cadastrada ainda." />}
         </Space>
       </Col>
-      <Col xs={24} lg={17}>
+      <Col xs={24} lg={14}>
         {/* a pré-visualização sobe até o topo da faixa escura, no espaço vazio da direita */}
         <SobeAteAFaixa>
         <Card size="small" loading={carregando} title={atual ? `Pré-visualização (A4) · ${atual.titulo}` : 'Pré-visualização (A4)'}
