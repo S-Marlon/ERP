@@ -2,17 +2,17 @@
 // cadastrado, novo ou criado ao concluir a perfuração), a obra aberta com a situação e o relatório técnico gravando nela,
 // a ficha dos poços e os clientes de poço. "Ver no mapa" leva à aba do mapa (etapa 2) já no ponto.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Col, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Badge, Button, Card, Checkbox, Col, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
-  ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
+  ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, CheckOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
   ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { EtapaForm, etapasDoFormObra, faltaObrigatorio } from './etapasFormObra';
 import { contaMetragem } from './contaSaldoObra';
-import { AreaPocos, BarraFiltros, CampoForm, ItemLista, ListaEtapas, QuadroValores, TituloSecao } from './uiPocos';
+import { AreaPocos, BarraFiltros, CampoForm, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
 import { avisoMetroExcedente, FASES_OBRA, localDaObra, metragemDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
-  centralApi, cobrancaApi, CobrancaObra as CobrancaResumo, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
+  centralApi, cobrancaApi, CobrancaObra as CobrancaResumo, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
 } from './obrasApi';
 import RelatorioPocoPage from './RelatorioPocoPage';
 import { CampoCep, CampoUf } from '../../../shared/formularios/Campos';
@@ -33,6 +33,7 @@ import { CustosResultadoObra } from './CustosResultadoObra';
 import { ConcluirObraModal } from './ConcluirObraModal';
 import { DatasObraModal } from './DatasObraModal';
 import { ConferenciaPoco } from './ConferenciaPoco';
+import { NaFaixa } from './faixaPocos';
 import { DocumentosDaObra } from './DocumentosObra';
 import { lerGpsTexto, textoRaio } from './mapaRegional';
 import { abrirFichaCliente, abrirFichaPoco, agendarObra, ParteObra, useNavPocos, useNivelPocos, verNoMapa, VistaObras } from './navPocos';
@@ -587,195 +588,227 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
     !!cobranca?.adicionais.some(a => a.tipo === 'METRO_EXCEDENTE' && (a.situacao === 'PENDENTE' || a.situacao === 'APROVADO')));
   const resumo = cobranca?.resumo;
   const excedenteRuim = avisoMetroExcedente(obra.valorContratado, obra.metrosPrevistos, obra.valorMetroExcedente);
-  const corGravidade = (g: ParteNaObra['gravidade']) => (g === 'ALTA' ? 'red' : g === 'MEDIA' ? 'orange' : 'default');
-  const itemParte = (p: ParteNaObra): ItemLista => ({
-    chave: p.parte, titulo: p.titulo, destaque: p.estado === 'AGORA', estado: p.estado === 'DEPOIS' ? 'depois' : 'normal',
-    contagem: p.pendencias ? { n: p.pendencias, cor: corGravidade(p.gravidade), dica: `${p.pendencias} pendência(s)` } : undefined,
-  });
   const infoParte = partes.find(p => p.parte === parte);
+  const corBarra = (g: ParteNaObra['gravidade'] | 'ALTA' | 'MEDIA' | 'BAIXA') => (g === 'ALTA' ? 'var(--p-vermelho)' : g === 'MEDIA' ? 'var(--p-laranja)' : 'var(--p-cinza)');
+  const valores = [
+    { key: 'v', label: 'Contratado', children: <>{brl(obra.valorContratado)}{obra.metrosPrevistos ? <Text type="secondary" style={{ fontSize: 13 }}> · {obra.metrosPrevistos} m</Text> : null}</> },
+    // metros perfurados além do contratado (relatório técnico): o excedente precisa virar adicional cobrado
+    ...(metragem.excedente > 0 ? [{
+      key: 'pf', label: 'Perfurado', children: (
+        <Space size={6} wrap>
+          <Text>{metragem.perfurados} m <Text type="warning">(+{metragem.excedente} m)</Text></Text>
+          {metragem.naoCobrado && (
+            <Tooltip title={excedenteRuim || (obra.valorMetroExcedente ? 'Lance o adicional sugerido em Sinal e cobrança.' : 'Informe o preço do metro excedente em Dados da obra para o sistema calcular.')}>
+              <a onClick={() => (excedenteRuim || !obra.valorMetroExcedente ? setEditando(true) : setParte('COBRANCA'))}><span className="p-selo s-conflito">não cobrado</span></a>
+            </Tooltip>
+          )}
+        </Space>
+      ),
+    }] : []),
+    ...(obra.valorMetroExcedente ? [{
+      key: 'ex', label: 'Metro excedente', children: excedenteRuim
+        ? <Tooltip title={excedenteRuim}><a onClick={() => setEditando(true)}><Text type="danger">{brl(obra.valorMetroExcedente)}/m</Text> <span className="p-selo s-conflito">conferir</span></a></Tooltip>
+        : `${brl(obra.valorMetroExcedente)}/m`,
+    }] : []),
+    ...(resumo && (resumo.adicionaisAprovados || resumo.adicionaisPendentes) ? [{
+      key: 'tf', label: 'Valor final', children: (
+        <Space direction="vertical" size={0}>
+          <Text strong>{brl(resumo.total)}</Text>
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            {resumo.adicionaisAprovados ? `+ ${brl(resumo.adicionaisAprovados)} adicionais` : ''}
+            {resumo.adicionaisPendentes ? `${resumo.adicionaisAprovados ? ' · ' : ''}${brl(resumo.adicionaisPendentes)} aguardando aprovação` : ''}
+          </Text>
+        </Space>
+      ),
+    }] : []),
+    ...(obra.valorSinal ? [{ key: 's', label: 'Sinal', children: <>{brl(obra.valorSinal)} <Text type="secondary" style={{ fontSize: 13 }}>{obra.sinalQuando === 'ANTES' ? 'antes do início' : 'no ato'}</Text></> }] : []),
+    { key: 'p', label: 'Início previsto', children: dataBr(obra.dataPrevisao) },
+    {
+      key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
+        ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataInicio)} <EditOutlined /></a></Tooltip>
+        : dataBr(obra.dataInicio),
+    },
+    {
+      key: 't', label: 'Conclusão', children: obra.situacao === 'CONCLUIDA'
+        ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataTermino)} <EditOutlined /></a></Tooltip>
+        : dataBr(obra.dataTermino),
+    },
+    { key: 'g', label: 'Garantia até', children: dataBr(obra.garantiaAte) },
+    {
+      key: 'k', label: 'Contrato', children: obra.formaContrato
+        ? <Tooltip title={obra.combinadoComo || undefined}>
+            <a onClick={() => setFechando({})}>
+              <span className={`p-selo ${obra.formaContrato === 'ESCRITO' ? 's-ok' : 's-manut'}`}>{obra.formaContrato === 'ESCRITO' ? 'escrito' : 'informal'}</span>
+              {obra.fechadoEm ? ` ${dataBr(obra.fechadoEm)}` : ''}
+            </a>
+          </Tooltip>
+        : obra.situacao === 'ORCAMENTO' || cancelada ? '—' : <a onClick={() => setFechando({})}>registrar</a>,
+    },
+  ];
+  const kpi = (rotulo: string, valor: React.ReactNode, det: React.ReactNode, estado: '' | 'ok' | 'ruim', ir: () => void) => (
+    <div className="p-kpi" onClick={ir} role="button">
+      <div className="p-rotulo">{rotulo}</div><div className="p-v p-num">{valor}</div><div className={`p-det ${estado}`}>{det}</div>
+    </div>
+  );
+  const totalFinal = resumo?.total || obra.valorContratado || 0;
   return (
-    <Space direction="vertical" size={0} style={{ width: '100%' }}>
-      {/* cabeçalho em duas colunas: à esquerda quem/onde, a etapa e o próximo passo; à direita valores e datas */}
-      <Row gutter={[12, 12]} style={{ marginBottom: 8 }}>
-        <Col xs={24} xl={16}>
-          <Card size="small" style={{ height: '100%' }}>
-            <Flex justify="space-between" wrap gap={12} align="start">
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <Space size={8} wrap align="center">
-                  <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>Obra nº {obra.idObra}</Text>
-                  <Tag color={SITUACOES_OBRA[obra.situacao].cor} style={{ margin: 0 }}>{SITUACOES_OBRA[obra.situacao].texto}</Tag>
-                </Space>
-                {/* o operador pensa no cliente e no lugar: "o poço do bairro X, na cidade Y, do cliente Z" */}
-                <div style={{ marginTop: 2 }}>
-                  <Badge dot={fora.cliente > 0} offset={[6, 4]}>
-                    <Tooltip title={fora.cliente ? 'Falta dado no cadastro do cliente' : 'Ficha do cliente'}>
-                      <a onClick={() => abrirFichaCliente(obra.idCliente)} style={{ fontSize: 18, fontWeight: 600, color: 'inherit' }}>{obra.cliente}</a>
-                    </Tooltip>
-                  </Badge>
-                  {obra.telefone && <Text type="secondary" style={{ marginLeft: 10 }}>{foneBr(obra.telefone)}</Text>}
-                </div>
-                <Flex gap={6} wrap align="center" style={{ marginTop: 2 }}>
-                  <EnvironmentOutlined style={{ color: '#8c8c8c' }} />
-                  {obra.idPoco
-                    ? <Badge dot={fora.poco > 0} offset={[4, 2]}><Tooltip title={fora.poco ? 'Falta dado na ficha do poço' : 'Ficha do poço'}><a onClick={() => abrirFichaPoco(obra.idPoco!)}>{obra.poco}</a></Tooltip></Badge>
-                    : <Text type="secondary">poço: criado ao concluir</Text>}
-                  {localDaObra(obra) && <Text>· {localDaObra(obra)}</Text>}
-                </Flex>
-                <div style={{ marginTop: 6 }}>
-                  {obra.servicos.map(s => <Tag key={s} style={{ marginInlineEnd: 4 }}>{SERVICOS[s]}</Tag>)}
-                  {obra.titulo && <Text type="secondary" style={{ fontSize: 12 }}>{obra.titulo}</Text>}
-                </div>
+    <>
+      {/* cabeçalho da obra na faixa escura: quem e onde, a etapa, o botão principal, os números e as partes como abas */}
+      <NaFaixa>
+        <div className="p-obra">
+          <div className="p-obra-topo">
+            <div style={{ minWidth: 0 }}>
+              <div className="p-sobre">
+                <span>Obra nº {obra.idObra}</span>
+                <span className="p-situacao">{SITUACOES_OBRA[obra.situacao].texto}</span>
+                {obra.servicos.map(s => <span key={s} className="p-chip">{SERVICOS[s]}</span>)}
               </div>
-              <Space wrap>
-                {avancar && <Button type="primary" icon={<ArrowRightOutlined />} onClick={() => passar(avancar)}>{SITUACOES_OBRA[avancar].acao}</Button>}
-                <Dropdown trigger={['click']} menu={{
-                  items: [
-                    ...outrasPassagens.map(s => ({ key: s, label: SITUACOES_OBRA[s].acao, danger: s === 'CANCELADA', onClick: () => passar(s) })),
-                    ...(outrasPassagens.length ? [{ type: 'divider' as const }] : []),
-                    { key: 'agendar', icon: <CalendarOutlined />, label: 'Agendar', disabled: cancelada, onClick: () => agendarObra(obra.idObra) },
-                    { key: 'mapa', icon: <EnvironmentOutlined />, label: obra.latitude === null ? 'Ver no mapa (o poço não tem GPS)' : 'Ver no mapa',
-                      disabled: obra.latitude === null || obra.longitude === null, onClick: () => verNoMapa(obra.latitude!, obra.longitude!, obra.idPoco ?? undefined) },
-                  ],
-                }}>
-                  <Button icon={<MoreOutlined />}>Mais</Button>
-                </Dropdown>
-              </Space>
-            </Flex>
-            {cancelada
-              ? <Alert type="warning" showIcon style={{ marginTop: 10 }} message="Obra cancelada. Para retomar, use Mais › Voltar para orçamento." />
-              : <Steps size="small" style={{ marginTop: 12 }} current={indice} items={ORDEM.map(s => ({ title: SITUACOES_OBRA[s].texto }))} />}
-            {/* próximo passo logo abaixo da etapa: o que fazer agora e o que mais falta */}
-            {!cancelada && (
-              <div style={{
-                marginTop: 10, padding: '8px 12px', borderRadius: 6,
-                background: passo.destino ? '#e6f4ff' : '#f6ffed', border: `1px solid ${passo.destino ? '#91caff' : '#b7eb8f'}`,
+              <h1>
+                <Tooltip title={fora.cliente ? 'Falta dado no cadastro do cliente' : 'Ficha do cliente'}>
+                  <a onClick={() => abrirFichaCliente(obra.idCliente)}>{obra.cliente}</a>
+                </Tooltip>
+                {fora.cliente > 0 && <span className="p-ponto" />}
+                {obra.telefone && <span className="p-fone">{foneBr(obra.telefone)}</span>}
+              </h1>
+              <div className="p-sub">
+                <EnvironmentOutlined />{' '}
+                {obra.idPoco
+                  ? <Tooltip title={fora.poco ? 'Falta dado na ficha do poço' : 'Ficha do poço'}><a onClick={() => abrirFichaPoco(obra.idPoco!)}>{obra.poco}</a></Tooltip>
+                  : 'poço: criado ao concluir'}
+                {fora.poco > 0 && <span className="p-ponto" />}
+                {localDaObra(obra) && <> · {localDaObra(obra)}</>}
+                {obra.titulo && <> · {obra.titulo}</>}
+              </div>
+            </div>
+            <Space size={8} wrap>
+              <Badge count={fora.dados} size="small">
+                <button type="button" className="p-btn fantasma" onClick={() => setEditando(true)}><EditOutlined />Dados da obra</button>
+              </Badge>
+              <Dropdown trigger={['click']} menu={{
+                items: [
+                  ...outrasPassagens.map(s => ({ key: s, label: SITUACOES_OBRA[s].acao, danger: s === 'CANCELADA', onClick: () => passar(s) })),
+                  ...(outrasPassagens.length ? [{ type: 'divider' as const }] : []),
+                  { key: 'agendar', icon: <CalendarOutlined />, label: 'Agendar', disabled: cancelada, onClick: () => agendarObra(obra.idObra) },
+                  { key: 'mapa', icon: <EnvironmentOutlined />, label: obra.latitude === null ? 'Ver no mapa (o poço não tem GPS)' : 'Ver no mapa',
+                    disabled: obra.latitude === null || obra.longitude === null, onClick: () => verNoMapa(obra.latitude!, obra.longitude!, obra.idPoco ?? undefined) },
+                ],
               }}>
-                <Flex justify="space-between" align="center" wrap gap={8}>
-                  <span>
-                    {passo.destino ? <ArrowRightOutlined style={{ color: '#1677ff' }} /> : <CheckCircleOutlined style={{ color: '#52c41a' }} />}
-                    <Text strong style={{ marginLeft: 6 }}>Próximo passo:</Text> {passo.texto}
-                  </span>
-                  {passo.destino && passo.botao && <Button size="small" type="primary" onClick={() => irPara(passo.destino!)}>{passo.botao}</Button>}
-                </Flex>
-                {outras.length > 0 && (
-                  <div style={{ marginTop: 6 }}>
-                    <Text type="secondary" style={{ fontSize: 12, marginRight: 6 }}>Também falta:</Text>
-                    {outras.map((p, i) => (
-                      <Tooltip key={i} title={`Abrir ${rotuloDestino(p.acao).toLowerCase()}`}>
-                        <Tag color={GRAVIDADES[p.gravidade]} style={{ cursor: 'pointer', marginBottom: 3, whiteSpace: 'normal' }} onClick={() => irPara(p.acao)}>{p.texto}</Tag>
-                      </Tooltip>
-                    ))}
+                <button type="button" className="p-btn fantasma"><MoreOutlined />Mais</button>
+              </Dropdown>
+              {avancar && <button type="button" className="p-btn prim" onClick={() => passar(avancar)}><ArrowRightOutlined />{SITUACOES_OBRA[avancar].acao}</button>}
+            </Space>
+          </div>
+          {cancelada
+            ? <div className="p-sub" style={{ color: '#fbbf24', marginTop: 12 }}>Obra cancelada. Para retomar, use Mais › Voltar para orçamento.</div>
+            : (
+              <div className="p-etapas">
+                {ORDEM.map((s, i) => (
+                  <div key={s} className={`p-etapa ${i < indice ? 'feita' : i === indice ? 'atual' : ''}`}>
+                    <span className="p-bola">{i < indice ? <CheckOutlined /> : i + 1}</span>{SITUACOES_OBRA[s].texto}
                   </div>
-                )}
+                ))}
               </div>
             )}
+          <div className="p-kpis">
+            {kpi('Contratado', brl(obra.valorContratado), obra.metrosPrevistos ? `${obra.metrosPrevistos} m previstos` : 'sem metragem', '', () => setEditando(true))}
+            {metragem.perfurados
+              ? kpi('Perfurado', `${metragem.perfurados} m`, metragem.excedente > 0 ? `+${metragem.excedente} m${metragem.naoCobrado ? ' · excedente não cobrado' : ' · excedente lançado'}` : 'dentro do contratado',
+                metragem.naoCobrado ? 'ruim' : metragem.excedente > 0 ? 'ok' : '', () => setParte(metragem.naoCobrado ? 'COBRANCA' : 'RELATORIO'))
+              : kpi('Perfurado', '—', 'preencha o relatório técnico', '', () => setParte('RELATORIO'))}
+            {kpi('Recebido', brl(resumo?.recebido ?? 0),
+              !totalFinal ? 'sem valor ainda' : resumo && resumo.aReceber <= 0.004 ? 'quitado' : `falta ${brl(resumo?.aReceber ?? totalFinal)}`,
+              resumo && totalFinal && resumo.aReceber <= 0.004 ? 'ok' : '', () => setParte('COBRANCA'))}
+            {kpi(obra.situacao === 'CONCLUIDA' ? 'Garantia até' : 'Início',
+              obra.situacao === 'CONCLUIDA' ? dataBr(obra.garantiaAte) : dataBr(obra.dataInicio || obra.dataPrevisao),
+              obra.situacao === 'CONCLUIDA' ? `concluída em ${dataBr(obra.dataTermino)}` : obra.dataInicio ? `previsto ${dataBr(obra.dataPrevisao)}` : 'início previsto', '',
+              () => (obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA' ? setCorrigindoDatas(true) : setEditando(true)))}
+          </div>
+          {/* partes da obra como abas, por fase: a da etapa com um ponto, com pendência (número) e para depois (apagada) */}
+          <div className="p-partes">
+            {FASES_OBRA.map(f => (
+              <div key={f.fase} className="p-fase">
+                <span className="p-fase-nome">{f.titulo}</span>
+                <div className="p-fase-abas">
+                  {partes.filter(p => p.fase === f.fase).map(p => (
+                    <Tooltip key={p.parte} title={p.dica} mouseEnterDelay={0.5}>
+                      <button type="button" onClick={() => setParte(p.parte)}
+                        className={`p-parte${p.parte === parte ? ' ativa' : ''}${p.estado === 'DEPOIS' ? ' depois' : ''}`}>
+                        {p.estado === 'AGORA' && <span className="p-agora" />}{p.titulo}
+                        {p.pendencias > 0 && <span className="p-conta" style={{ background: corBarra(p.gravidade) }}>{p.pendencias}</span>}
+                      </button>
+                    </Tooltip>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </NaFaixa>
+
+      {/* o que falta (próximo passo e pendências, cada um com o botão que resolve) e os valores e datas */}
+      <Row gutter={[14, 14]} style={{ marginBottom: 14 }}>
+        <Col xs={24} xl={15} xxl={16}>
+          <div className="p-cartao" style={{ height: '100%' }}>
+            <div className="p-cab"><h2>O que falta</h2><span className="p-extra">{cancelada ? 'obra cancelada' : SITUACOES_OBRA[obra.situacao].texto.toLowerCase()}</span></div>
+            <div className="p-grupo">
+              {!cancelada && (
+                <div className="p-tarefa">
+                  <span className="p-barra" style={{ background: passo.destino ? 'var(--p-cor)' : 'var(--p-verde)' }} />
+                  <div>
+                    <div className="p-rotulo" style={{ marginBottom: 2 }}>{passo.destino ? 'Próximo passo' : 'Tudo em dia'}</div>
+                    <div className="p-oque">{passo.texto}</div>
+                  </div>
+                  {passo.destino && passo.botao ? <button type="button" className="p-btn peq prim" onClick={() => irPara(passo.destino!)}>{passo.botao}</button> : <CheckCircleOutlined style={{ color: 'var(--p-verde)', fontSize: 18 }} />}
+                </div>
+              )}
+              {outras.map((p, i) => (
+                <div className="p-tarefa" key={i}>
+                  <span className="p-barra" style={{ background: corBarra(p.gravidade) }} />
+                  <div className="p-oque" style={{ fontWeight: 500 }}>{p.texto}</div>
+                  <button type="button" className="p-btn peq" onClick={() => irPara(p.acao)}>{rotuloDestino(p.acao)}</button>
+                </div>
+              ))}
+            </div>
             {/* conferência da metragem: contrato, relatório, ficha do poço e etapas de perfuração */}
             {!cancelada && (
-              <div style={{ marginTop: 10 }}>
+              <div style={{ padding: '0 20px 16px' }}>
                 <ConferenciaPoco idPoco={obra.idPoco} contratadoM={obra.metrosPrevistos} relatorioM={Number(obra.relatorio?.profundidade) || null}
                   excedenteCobrado={!metragem.naoCobrado} onCobrarExcedente={() => setParte('COBRANCA')} onCorrigido={carregar} versao={versao + versaoCobranca} />
               </div>
             )}
-          </Card>
+          </div>
         </Col>
-        <Col xs={24} xl={8}>
-          <QuadroValores altura100 titulo="Valores e datas"
-            extra={<Badge count={fora.dados} size="small"><Button size="small" icon={<EditOutlined />} onClick={() => setEditando(true)}>Dados da obra</Button></Badge>}
-            itens={[
-              { key: 'v', label: 'Contratado', children: <>{brl(obra.valorContratado)}{obra.metrosPrevistos ? <Text type="secondary" style={{ fontSize: 12 }}> · {obra.metrosPrevistos} m</Text> : null}</> },
-              // metros perfurados além do contratado (relatório técnico): o excedente precisa virar adicional cobrado
-              ...(metragem.excedente > 0 ? [{
-                key: 'pf', label: 'Perfurado', children: (
-                  <Space direction="vertical" size={0}>
-                    <Text>{metragem.perfurados} m <Text type="warning">(+{metragem.excedente} m)</Text></Text>
-                    {metragem.naoCobrado && (
-                      <Tooltip title={excedenteRuim || (obra.valorMetroExcedente ? 'Lance o adicional sugerido em Sinal e cobrança.' : 'Informe o preço do metro excedente em Dados da obra para o sistema calcular.')}>
-                        <a onClick={() => (excedenteRuim || !obra.valorMetroExcedente ? setEditando(true) : setParte('COBRANCA'))}>
-                          <Tag color="red" style={{ margin: 0 }}>excedente não cobrado</Tag>
-                        </a>
-                      </Tooltip>
-                    )}
-                  </Space>
-                ),
-              }] : []),
-              ...(obra.valorMetroExcedente ? [{
-                key: 'ex', label: 'Metro excedente', children: excedenteRuim
-                  ? <Tooltip title={excedenteRuim}><a onClick={() => setEditando(true)}><Text type="danger">{brl(obra.valorMetroExcedente)}/m</Text> <Tag color="red" style={{ margin: 0 }}>conferir</Tag></a></Tooltip>
-                  : `${brl(obra.valorMetroExcedente)}/m`,
-              }] : []),
-              ...(resumo && (resumo.adicionaisAprovados || resumo.adicionaisPendentes) ? [{
-                key: 'tf', label: 'Valor final', children: (
-                  <Space direction="vertical" size={0}>
-                    <Text strong>{brl(resumo.total)}</Text>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {resumo.adicionaisAprovados ? `+ ${brl(resumo.adicionaisAprovados)} adicionais` : ''}
-                      {resumo.adicionaisPendentes ? `${resumo.adicionaisAprovados ? ' · ' : ''}${brl(resumo.adicionaisPendentes)} aguardando aprovação` : ''}
-                    </Text>
-                  </Space>
-                ),
-              }] : []),
-              ...(resumo && resumo.total > 0 ? [{
-                key: 'rc', label: 'Recebido', children: <>{brl(resumo.recebido)} {resumo.aReceber > 0.004 ? <Text type="secondary" style={{ fontSize: 12 }}>· falta {brl(resumo.aReceber)}</Text> : <Tag color="green" style={{ margin: 0 }}>quitado</Tag>}</>,
-              }] : []),
-              ...(obra.valorSinal ? [{ key: 's', label: 'Sinal', children: <>{brl(obra.valorSinal)} <Text type="secondary" style={{ fontSize: 12 }}>{obra.sinalQuando === 'ANTES' ? 'antes do início' : 'no ato'}</Text></> }] : []),
-              { key: 'p', label: 'Início previsto', children: dataBr(obra.dataPrevisao) },
-              {
-                key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
-                  ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataInicio)} <EditOutlined /></a></Tooltip>
-                  : dataBr(obra.dataInicio),
-              },
-              {
-                key: 't', label: 'Conclusão', children: obra.situacao === 'CONCLUIDA'
-                  ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataTermino)} <EditOutlined /></a></Tooltip>
-                  : dataBr(obra.dataTermino),
-              },
-              { key: 'g', label: 'Garantia até', children: dataBr(obra.garantiaAte) },
-              {
-                key: 'k', label: 'Contrato', children: obra.formaContrato
-                  ? <Tooltip title={obra.combinadoComo || undefined}>
-                      <a onClick={() => setFechando({})}>
-                        <Tag color={obra.formaContrato === 'ESCRITO' ? 'green' : 'orange'} style={{ margin: 0 }}>{obra.formaContrato === 'ESCRITO' ? 'escrito' : 'informal'}</Tag>
-                        {obra.fechadoEm ? ` ${dataBr(obra.fechadoEm)}` : ''}
-                      </a>
-                    </Tooltip>
-                  : obra.situacao === 'ORCAMENTO' || cancelada ? '—' : <a onClick={() => setFechando({})}>registrar</a>,
-              },
-            ].map(i => ({ chave: i.key, rotulo: i.label, valor: i.children }))} />
+        <Col xs={24} xl={9} xxl={8}>
+          <div className="p-cartao" style={{ height: '100%' }}>
+            <div className="p-cab"><h2>Valores e datas</h2>
+              <button type="button" className="p-link" onClick={() => setEditando(true)}><EditOutlined /> editar</button></div>
+            <div className="p-valores">
+              {valores.map(v => (
+                <React.Fragment key={v.key}><span className="p-chave">{v.label}</span><span className="p-num">{v.children}</span></React.Fragment>
+              ))}
+            </div>
+          </div>
         </Col>
       </Row>
-      {/* partes da obra numa coluna à esquerda, por fase: a da etapa (seta azul), com pendência (número) e para depois
-          (tracejada); o conteúdo da parte fica à direita, sem esticar pela largura toda */}
-      <Row gutter={[12, 12]} align="top">
-        <Col xs={24} lg={6} xxl={5}>
-          <Card size="small" title="Partes da obra" style={{ position: 'sticky', top: 8 }}
-            extra={<Button size="small" type="link" onClick={onVoltar} style={{ padding: 0 }}>Voltar às obras</Button>}>
-            <ListaEtapas atual={parte} onEscolher={k => setParte(k as ParteObra)}
-              grupos={FASES_OBRA.map(f => ({ titulo: f.titulo, itens: partes.filter(p => p.fase === f.fase).map(itemParte) }))} />
-          </Card>
-        </Col>
-        <Col xs={24} lg={18} xxl={19}>
-          {/* cada parte abre com o mesmo título: o nome e para que serve */}
-          {infoParte && <TituloSecao titulo={infoParte.titulo} ajuda={infoParte.dica} />}
-            {parte === 'RELATORIO'
-              ? (
-                <div>
-                  <RelatorioPocoPage key={versao}
-                    obra={{ idObra: obra.idObra, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados) }} />
-                </div>
-              )
-              : parte === 'ORCAMENTO'
-                ? <OrcamentoEContrato obra={obra} onMudou={() => { carregar(); setVersaoCobranca(v => v + 1); }} />
-              : parte === 'PROCESSO'
-                ? <ProcessoDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
-              : parte === 'COBRANCA'
-                ? <CobrancaDaObra key={versaoCobranca} idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} onMudou={carregar} />
-              : parte === 'DOCUMENTOS'
-                ? <DocumentosDaObra idObra={obra.idObra} />
-              : parte === 'CUSTOS'
-                ? <CustosResultadoObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
-                : <MateriaisDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />}
-        </Col>
-      </Row>
+
+      {/* a parte escolhida: o mesmo título (o nome e para que serve) e o conteúdo na largura toda */}
+      {infoParte && <TituloSecao titulo={infoParte.titulo} ajuda={infoParte.dica} />}
+      {parte === 'RELATORIO'
+        ? (
+          <RelatorioPocoPage key={versao}
+            obra={{ idObra: obra.idObra, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados) }} />
+        )
+        : parte === 'ORCAMENTO'
+          ? <OrcamentoEContrato obra={obra} onMudou={() => { carregar(); setVersaoCobranca(v => v + 1); }} />
+        : parte === 'PROCESSO'
+          ? <ProcessoDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
+        : parte === 'COBRANCA'
+          ? <CobrancaDaObra key={versaoCobranca} idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} onMudou={carregar} />
+        : parte === 'DOCUMENTOS'
+          ? <DocumentosDaObra idObra={obra.idObra} />
+        : parte === 'CUSTOS'
+          ? <CustosResultadoObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />
+          : <MateriaisDaObra idObra={obra.idObra} cancelada={obra.situacao === 'CANCELADA'} />}
       <DatasObraModal obra={corrigindoDatas ? obra : null} onFechar={() => setCorrigindoDatas(false)} onSalvo={setObra} />
       <ConcluirObraModal aberto={concluindo} idObra={obra.idObra} perfuracao={obra.servicos.includes('PERFURACAO')}
         onFechar={() => setConcluindo(false)} onVerMateriais={() => { setConcluindo(false); setParte('MATERIAIS'); }}
@@ -791,7 +824,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
       <ObraModal obra={editando ? obra : null} onFechar={() => setEditando(false)}
         excedenteLancado={!!cobranca?.adicionais.some(a => a.tipo === 'METRO_EXCEDENTE' && (a.situacao === 'PENDENTE' || a.situacao === 'APROVADO'))}
         onSalva={() => { setEditando(false); carregar(); setVersao(v => v + 1); setVersaoCobranca(v => v + 1); }} />
-    </Space>
+    </>
   );
 };
 

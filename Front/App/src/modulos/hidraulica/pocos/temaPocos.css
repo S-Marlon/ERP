@@ -121,6 +121,44 @@
 .pocos-tema .pocos-conteudo .ant-table-thead > tr > th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--p-texto2); background: #f8fafc; }
 .pocos-tema .pocos-conteudo .ant-statistic-content { font-variant-numeric: tabular-nums; }
 
+/* ---------- obra aberta: cabeçalho na faixa (quem e onde, etapas, números e as partes como abas) ---------- */
+.pocos-faixa .p-obra-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.pocos-faixa .p-sobre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #94a3b8; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.pocos-faixa .p-situacao { background: var(--p-cor); color: #fff; border-radius: 999px; padding: 2px 10px; letter-spacing: 0; text-transform: none; font-size: 12.5px; }
+.pocos-faixa .p-chip { background: rgba(255, 255, 255, .08); color: #cbd5e1; border-radius: 6px; padding: 2px 8px; letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12.5px; }
+.pocos-faixa .p-obra h1 { margin-top: 6px; }
+.pocos-faixa .p-obra h1 a, .pocos-faixa .p-obra .p-sub a { color: inherit; }
+.pocos-faixa .p-obra h1 a:hover, .pocos-faixa .p-obra .p-sub a:hover { text-decoration: underline; }
+.pocos-faixa .p-obra .p-sub a { color: #e2e8f0; }
+.pocos-faixa .p-fone { color: #94a3b8; font-size: 16px; font-weight: 500; margin-left: 12px; }
+.pocos-faixa .p-ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f87171; margin-left: 4px; vertical-align: super; }
+.pocos-faixa .p-etapas { display: flex; align-items: center; margin-top: 18px; flex-wrap: wrap; row-gap: 8px; }
+.pocos-faixa .p-etapa { display: flex; align-items: center; gap: 8px; color: #64748b; font-weight: 500; }
+.pocos-faixa .p-etapa + .p-etapa::before { content: ""; width: 56px; height: 2px; background: rgba(255, 255, 255, .12); margin: 0 12px; }
+.pocos-faixa .p-etapa.feita + .p-etapa::before { background: var(--p-cor); }
+.pocos-faixa .p-bola { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; border: 2px solid rgba(255, 255, 255, .16); }
+.pocos-faixa .p-etapa.feita { color: #cbd5e1; }
+.pocos-faixa .p-etapa.feita .p-bola { background: var(--p-cor); border-color: var(--p-cor); color: #fff; }
+.pocos-faixa .p-etapa.atual { color: #fff; font-weight: 700; }
+.pocos-faixa .p-etapa.atual .p-bola { border-color: #22d3ee; color: #fff; box-shadow: 0 0 0 4px rgba(34, 211, 238, .15); }
+.pocos-faixa .p-obra .p-kpis { margin-top: 18px; }
+.pocos-faixa .p-partes { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 18px; }
+.pocos-faixa .p-fase { display: flex; flex-direction: column; gap: 6px; }
+.pocos-faixa .p-fase-nome { color: #64748b; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.pocos-faixa .p-fase-abas { display: flex; gap: 6px; flex-wrap: wrap; }
+.pocos-faixa .p-parte { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .06);
+  color: #e2e8f0; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.pocos-faixa .p-parte:hover { background: rgba(255, 255, 255, .12); }
+.pocos-faixa .p-parte.ativa { background: #fff; border-color: #fff; color: var(--p-texto); }
+.pocos-faixa .p-parte.depois { color: #94a3b8; border-style: dashed; }
+.pocos-faixa .p-parte.ativa.depois { color: var(--p-texto); }
+.pocos-faixa .p-agora { width: 7px; height: 7px; border-radius: 50%; background: #22d3ee; }
+.pocos-faixa .p-conta { min-width: 20px; height: 20px; border-radius: 10px; padding: 0 6px; color: #fff; font-size: 12px; display: inline-grid; place-items: center; }
+
+/* valores e datas: rótulo e valor em duas colunas */
+.pocos-tema .p-valores { display: grid; grid-template-columns: max-content 1fr; column-gap: 18px; row-gap: 9px; padding: 2px 20px 18px; align-items: baseline; }
+.pocos-tema .p-valores .p-chave { color: var(--p-texto2); }
+
 @media (max-width: 1199px) {
   .pocos-sobe { grid-template-columns: 1fr 1fr; }
   .pocos-sobe > :first-child { grid-column: 1 / -1; }

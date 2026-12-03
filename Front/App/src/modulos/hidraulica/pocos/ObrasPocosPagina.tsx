@@ -25,6 +25,7 @@ import { FichasPocos } from './FichaPoco';
 import ClientesEPocos from './ClientesEPocos';
 import CabecalhoPocos, { TEMA_POCOS } from './CabecalhoPocos';
 import './temaPocos.css';
+import { faixaPocos, useFaixaPocos } from './faixaPocos';
 
 const TELAS: Record<string, React.ReactNode> = {
   atendimento: <AtendimentoPocos />, obras: <ObrasAba />, agenda: <AgendaPocos />, manutencao: <ManutencoesPocos />,
@@ -93,6 +94,8 @@ const ObrasPocosPagina: React.FC = () => {
     return () => window.removeEventListener('keydown', tecla);
   }, []);
 
+  // uma tela aberta (ex.: a obra) pode pôr o próprio cabeçalho na faixa, no lugar do título e das abas do grupo
+  const faixa = useFaixaPocos();
   const selecionados = [atual.grupo === 'clientes' ? 'clientes' : atual.secao || 'central', `grupo:${atual.grupo}`];
   const irPara = (key: string) => navigate(enderecoDaSecao({ secao: key === 'central' ? '' : key }));
 
@@ -114,9 +117,10 @@ const ObrasPocosPagina: React.FC = () => {
               </React.Fragment>
             ))}
           </div>
-          <h1>{tituloGrupo}</h1>
-          {atual.descricao && <div className="p-sub">{atual.descricao}</div>}
-          {doGrupo.length > 1 && (
+          {!faixa.usos && <h1>{tituloGrupo}</h1>}
+          {!faixa.usos && atual.descricao && <div className="p-sub">{atual.descricao}</div>}
+          <div ref={faixaPocos.definirLugar} />
+          {!faixa.usos && doGrupo.length > 1 && (
             <div className="p-abas">
               <Segmented size="large" value={atual.secao} onChange={v => navigate(enderecoDaSecao({ secao: String(v) }))}
                 options={doGrupo.map(s => ({ value: s.secao, label: s.titulo }))} />
