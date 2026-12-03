@@ -145,7 +145,7 @@ const ObrasPocosPagina: React.FC = () => {
 
   return (
     <ConfigProvider theme={TEMA_POCOS}>
-      <div className="pocos-tema">
+      <div className={`pocos-tema${faixa.estreita ? ' p-mesa' : ''}`}>
         <CabecalhoPocos itens={menuTopo} selecionados={selecionados} onEscolher={irPara} onInicio={() => irPara('central')} />
         {tela}
         <FichasPocos />
