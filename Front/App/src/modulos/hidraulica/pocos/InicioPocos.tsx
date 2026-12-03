@@ -15,8 +15,8 @@ const { Text } = Typography;
 const IR: Record<Exclude<ChavePasso, 'ORCAMENTO'>, () => void> = {
   EMPRESA: () => navPocos.ir({ aba: 'atendimento', subvista: 'CONFIG:EMPRESA' }),
   CONTRATO: () => navPocos.ir({ aba: 'atendimento', subvista: 'CONFIG:CONTRATO' }),
-  EQUIPE: () => navPocos.ir({ aba: 'agenda', subvista: 'EQUIPE' }),
-  EQUIPAMENTOS: () => navPocos.ir({ aba: 'agenda', subvista: 'EQUIPAMENTOS' }),
+  EQUIPE: () => navPocos.ir({ aba: 'agenda', subvista: 'NOVA_PESSOA' }),
+  EQUIPAMENTOS: () => navPocos.ir({ aba: 'agenda', subvista: 'NOVA_MAQUINA' }),
   MATERIAIS: () => navPocos.ir({ aba: 'obras', vista: 'MATERIAIS' }),
   CLIENTE: () => navPocos.ir({ aba: 'obras', vista: 'CLIENTES' }),
 };

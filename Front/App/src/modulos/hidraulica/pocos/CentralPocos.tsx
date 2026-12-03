@@ -77,7 +77,7 @@ const EquipeEMaquinas: React.FC<{ equipe: Membro[] | null; maquinas: Equipamento
   const recursos = equipe && maquinas ? recursosDeHoje(equipe, maquinas, agenda, m => FUNCOES_EQUIPE[m.funcao].toLowerCase()) : null;
   return (
     <div className="p-cartao">
-      <div className="p-cab"><h2>Equipe e máquinas</h2><button type="button" className="p-link" onClick={() => navPocos.ir({ aba: 'agenda', subvista: 'EQUIPE' })}>ajustar</button></div>
+      <div className="p-cab"><h2>Equipe e máquinas</h2><button type="button" className="p-link" onClick={() => navPocos.ir({ aba: 'agenda' })}>ajustar</button></div>
       {recursos === null && <div className="p-vazio">carregando...</div>}
       {recursos && !recursos.length && <div className="p-vazio">Cadastre a equipe e as máquinas para ver aqui quem está livre e o que está parado.</div>}
       {recursos?.slice(0, 8).map(r => (
@@ -89,7 +89,7 @@ const EquipeEMaquinas: React.FC<{ equipe: Membro[] | null; maquinas: Equipamento
       ))}
       <div className="p-rodape">
         <Btn tipo="peq" icone={<TeamOutlined />} onClick={() => navPocos.ir({ aba: 'agenda' })}>Designar</Btn>
-        <Btn tipo="peq" icone={<ToolOutlined />} onClick={() => navPocos.ir({ aba: 'agenda', subvista: 'EQUIPAMENTOS' })}>Máquinas</Btn>
+        <Btn tipo="peq" icone={<ToolOutlined />} onClick={() => navPocos.ir({ aba: 'agenda' })}>Máquinas</Btn>
       </div>
     </div>
   );
@@ -288,7 +288,7 @@ const CentralPocos: React.FC = () => {
             {rapido('Kit de visita', <PrinterOutlined />, () => navPocos.ir({ aba: 'documentos', subvista: 'KIT' }))}
             {rapido('Registrar recebimento', <DollarOutlined />, () => navPocos.ir({ aba: 'obras', vista: 'RECEBER' }))}
             {rapido('Lançar material', <InboxOutlined />, () => navPocos.ir({ aba: 'obras', vista: 'MATERIAIS' }))}
-            {rapido('Máquinas', <ToolOutlined />, () => navPocos.ir({ aba: 'agenda', subvista: 'EQUIPAMENTOS' }))}
+            {rapido('Máquinas', <ToolOutlined />, () => navPocos.ir({ aba: 'agenda' }))}
           </div>
         </div>
       </div>
