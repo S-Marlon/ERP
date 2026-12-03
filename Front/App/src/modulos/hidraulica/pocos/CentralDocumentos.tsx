@@ -2,7 +2,7 @@
 // preenchidos), os documentos de uma obra (orçamento, contrato, aditivos, laudo e adesivo, com a mesma pré-visualização
 // A4) e o relatório técnico avulso (sem obra cadastrada).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Flex, List, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Empty, Flex, Row, Segmented, Select, Space, Typography, message } from 'antd';
 import { FileTextOutlined, FolderOpenOutlined, PrinterOutlined, ToolOutlined } from '@ant-design/icons';
 import KitVisita from './KitVisita';
 import RelatorioPocoPage from './RelatorioPocoPage';
@@ -10,6 +10,7 @@ import { Aditivo, cobrancaApi, CobrancaObra, DocumentoObra, Obra, obrasApi, orca
 import { htmlAditivo, htmlAdesivo, htmlContrato, htmlContratoInterno, htmlLaudo, htmlOrcamento } from './documentosPocos';
 import { semImpressao } from './documentosEmBranco';
 import { abrirObra, navPocos, useNavPocos } from './navPocos';
+import { ListaEtapas } from './uiPocos';
 
 const { Text } = Typography;
 type Aba = 'KIT' | 'OBRA' | 'RELATORIO';
@@ -78,13 +79,15 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
             optionFilterProp="label" loading={!obras.length && carregando}
             options={obras.map(o => ({ value: o.idObra, label: `${o.idObra} · ${o.cliente}${o.titulo ? ` · ${o.titulo}` : ''} (${SITUACOES_OBRA[o.situacao].texto.toLowerCase()})` }))} />
           {doc && (
-            <List size="small" bordered dataSource={itens} renderItem={i => (
-              <List.Item onClick={() => setVendo(i.chave)} style={{ cursor: 'pointer', background: atual?.chave === i.chave ? '#f0f7ff' : undefined }}
-                actions={[<Button key="p" size="small" type="text" icon={<PrinterOutlined />} onClick={e => { e.stopPropagation(); imprimir(i.html()); }} />]}>
-                <List.Item.Meta title={<Space size={4} wrap>{i.titulo}{i.aviso && <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>{i.aviso}</Tag>}</Space>}
-                  description={<Text type="secondary" style={{ fontSize: 12 }}>{i.descricao}</Text>} />
-              </List.Item>
-            )} />
+            <Card size="small" title="Documentos da obra">
+              <ListaEtapas atual={atual?.chave || ''} onEscolher={setVendo}
+                grupos={[{ itens: itens.map(i => ({
+                  chave: i.chave, titulo: i.titulo, resumo: i.descricao,
+                  contagem: i.aviso ? { n: 1, cor: 'orange', dica: i.aviso } : undefined,
+                  estado: i.aviso ? 'normal' as const : 'concluido' as const,
+                })) }]} />
+              {atual?.aviso && <Text type="warning" style={{ fontSize: 12 }}>{atual.titulo}: {atual.aviso}.</Text>}
+            </Card>
           )}
           {doc && (
             <Button block icon={<FolderOpenOutlined />} onClick={() => abrirObra(doc.obra.idObra, 'ORCAMENTO')}>Abrir a obra (editar itens, contrato, aditivos)</Button>

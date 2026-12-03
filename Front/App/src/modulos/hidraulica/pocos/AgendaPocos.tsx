@@ -3,7 +3,7 @@
 // avisos de conflito (pessoa ou equipamento em dois lugares, equipamento parado) aparecem sem bloquear.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Button, Calendar, Card, Col, Empty, Input, List, Modal, Popconfirm, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message,
+  Button, Calendar, Card, Col, Empty, Input, List, Modal, Popconfirm, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message,
 } from 'antd';
 import { CalendarOutlined, PlusOutlined, ReloadOutlined, WarningOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
@@ -13,6 +13,7 @@ import {
 } from './obrasApi';
 import { abrirObra, navPocos, useNavPocos, useNivelPocos } from './navPocos';
 import { CampoTelefone } from '../../../shared/formularios/Campos';
+import { BarraFiltros, CaixaAvisos, CampoForm } from './uiPocos';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -78,37 +79,39 @@ const CompromissoModal: React.FC<{
         </Space>
       )}>
       <Space direction="vertical" style={{ width: '100%' }} size={10}>
-        {existente?.avisos.length ? <Alert type="warning" showIcon message={existente.avisos.map(a => a.texto).join(' ')} /> : null}
-        <Row gutter={8}>
-          <Col span={14}><Text>Obra (opcional)</Text>
+        {existente?.avisos.length
+          ? <CaixaAvisos titulo="Atenção neste compromisso" itens={existente.avisos.map((a, i) => ({ chave: String(i), gravidade: 'MEDIA' as const, texto: a.texto }))} />
+          : null}
+        <Row gutter={[12, 12]}>
+          <Col span={14}><CampoForm rotulo="Obra (opcional)">
             <Select allowClear showSearch optionFilterProp="label" style={{ width: '100%' }} placeholder="Sem obra (ex.: visita de orçamento)" value={f.idObra ?? undefined}
               onChange={escolherObra} options={obras.map(o => ({ value: o.idObra, label: `Nº ${o.idObra} · ${o.titulo || o.cliente}${o.cidade ? ` · ${o.cidade}` : ''}` }))} />
-          </Col>
-          <Col span={10}><Text>Tipo</Text>
+          </CampoForm></Col>
+          <Col span={10}><CampoForm rotulo="Tipo">
             <Select style={{ width: '100%' }} value={f.tipo} onChange={tipo => mudar({ tipo })}
               options={(Object.keys(TIPOS_AGENDA) as TipoAgenda[]).map(t => ({ value: t, label: TIPOS_AGENDA[t].texto }))} />
-          </Col>
+          </CampoForm></Col>
         </Row>
-        <Row gutter={8}>
-          <Col span={14}><Text>Título</Text><Input maxLength={150} value={f.titulo} onChange={e => mudar({ titulo: e.target.value })} placeholder="Ex.: Perfuração - Sítio São José" /></Col>
-          <Col span={10}><Text>Local</Text><Input maxLength={150} value={f.local || ''} onChange={e => mudar({ local: e.target.value || null })} placeholder="Cidade / endereço" /></Col>
+        <Row gutter={[12, 12]}>
+          <Col span={14}><CampoForm rotulo="Título"><Input maxLength={150} value={f.titulo} onChange={e => mudar({ titulo: e.target.value })} placeholder="Ex.: Perfuração - Sítio São José" /></CampoForm></Col>
+          <Col span={10}><CampoForm rotulo="Local"><Input maxLength={150} value={f.local || ''} onChange={e => mudar({ local: e.target.value || null })} placeholder="Cidade / endereço" /></CampoForm></Col>
         </Row>
-        <Row gutter={8}>
-          <Col span={8}><Text>Início</Text><Input type="date" value={f.dataInicio} onChange={e => mudar({ dataInicio: e.target.value, dataFim: f.dataFim < e.target.value ? e.target.value : f.dataFim })} /></Col>
-          <Col span={8}><Text>Fim</Text><Input type="date" value={f.dataFim} min={f.dataInicio} onChange={e => mudar({ dataFim: e.target.value })} /></Col>
-          <Col span={8}><Text>Hora (opcional)</Text><Input type="time" value={f.horaInicio || ''} onChange={e => mudar({ horaInicio: e.target.value || null })} /></Col>
+        <Row gutter={[12, 12]}>
+          <Col span={8}><CampoForm rotulo="Início"><Input type="date" value={f.dataInicio} onChange={e => mudar({ dataInicio: e.target.value, dataFim: f.dataFim < e.target.value ? e.target.value : f.dataFim })} /></CampoForm></Col>
+          <Col span={8}><CampoForm rotulo="Fim"><Input type="date" value={f.dataFim} min={f.dataInicio} onChange={e => mudar({ dataFim: e.target.value })} /></CampoForm></Col>
+          <Col span={8}><CampoForm rotulo="Hora (opcional)"><Input type="time" value={f.horaInicio || ''} onChange={e => mudar({ horaInicio: e.target.value || null })} /></CampoForm></Col>
         </Row>
-        <div><Text>Quem vai</Text>
+        <CampoForm rotulo="Quem vai">
           <Select mode="multiple" style={{ width: '100%' }} placeholder="Equipe" value={f.equipe} onChange={v => mudar({ equipe: v })} optionFilterProp="label"
             options={equipe.map(m => ({ value: m.idMembro, label: `${m.nome} (${FUNCOES_EQUIPE[m.funcao].toLowerCase()})` }))} />
-        </div>
-        <div><Text>Equipamentos</Text>
+        </CampoForm>
+        <CampoForm rotulo="Equipamentos">
           <Select mode="multiple" style={{ width: '100%' }} placeholder="Sonda, caminhão, compressor..." value={f.equipamentos} onChange={v => mudar({ equipamentos: v })} optionFilterProp="label"
             options={equipamentos.map(e => ({
               value: e.idEquipamento, label: `${e.nome}${e.identificacao ? ` · ${e.identificacao}` : ''}${e.situacao !== 'ATIVO' ? ` (${SITUACOES_EQUIPAMENTO[e.situacao].texto.toLowerCase()})` : ''}`,
             }))} />
-        </div>
-        <div><Text>Observação</Text><Input maxLength={255} value={f.observacao || ''} onChange={e => mudar({ observacao: e.target.value || null })} /></div>
+        </CampoForm>
+        <CampoForm rotulo="Observação"><Input maxLength={255} value={f.observacao || ''} onChange={e => mudar({ observacao: e.target.value || null })} /></CampoForm>
         {existente?.idObra && (
           <Button size="small" type="link" style={{ padding: 0 }} onClick={() => { onFechar(); abrirObra(existente.idObra!); }}>
             Abrir a obra Nº {existente.idObra}{existente.cliente ? ` · ${existente.cliente}` : ''}{existente.clienteTelefone ? ` · ${foneBr(existente.clienteTelefone)}` : ''}
@@ -171,24 +174,22 @@ const Calendario: React.FC = () => {
   const comAviso = lista.filter(c => c.avisos.length && c.dataFim >= hoje);
   return (
     <Space direction="vertical" size={10} style={{ width: '100%' }}>
-      <Card size="small" styles={{ body: { padding: '8px 12px' } }}>
-        <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
-          <Space wrap>
-            <Segmented value={vista} onChange={v => setVista(v as 'MES' | 'PROXIMOS')} options={[{ value: 'MES', label: 'Mês' }, { value: 'PROXIMOS', label: 'Próximos' }]} />
-            {(Object.keys(TIPOS_AGENDA) as TipoAgenda[]).map(t => <Tag key={t} color={TIPOS_AGENDA[t].cor}>{TIPOS_AGENDA[t].texto}</Tag>)}
-          </Space>
-          <Space>
-            <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} onClick={carregar} /></Tooltip>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto(vazio(iso(dayjs())))}>Agendar</Button>
-          </Space>
-        </Space>
-      </Card>
-      {!!comAviso.length && (
-        <Alert type="warning" showIcon message={`${comAviso.length} compromisso(s) com aviso`}
-          description={comAviso.slice(0, 5).map(c => <div key={c.idAgenda}><a onClick={() => setAberto(c)}>{dataBr(c.dataInicio)} · {c.titulo}</a>: {c.avisos.map(a => a.texto).join(' ')}</div>)} />
-      )}
+      <BarraFiltros
+        filtros={<>
+          <Segmented value={vista} onChange={v => setVista(v as 'MES' | 'PROXIMOS')} options={[{ value: 'MES', label: 'Mês' }, { value: 'PROXIMOS', label: 'Próximos' }]} />
+          {(Object.keys(TIPOS_AGENDA) as TipoAgenda[]).map(t => <Tag key={t} color={TIPOS_AGENDA[t].cor} style={{ margin: 0 }}>{TIPOS_AGENDA[t].texto}</Tag>)}
+        </>}
+        acoes={<>
+          <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} onClick={carregar} /></Tooltip>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto(vazio(iso(dayjs())))}>Agendar</Button>
+        </>} />
+      <CaixaAvisos titulo={`${comAviso.length} compromisso(s) com aviso`} itens={comAviso.slice(0, 5).map(c => ({
+        chave: String(c.idAgenda), gravidade: 'MEDIA' as const,
+        texto: <><b>{dataBr(c.dataInicio)} · {c.titulo}</b>: {c.avisos.map(a => a.texto).join(' ')}</>,
+        acao: { rotulo: 'Abrir', onClick: () => setAberto(c) },
+      }))} />
       {(!equipe.length || !equipamentos.length) && (
-        <Alert type="info" showIcon closable message="Cadastre a equipe e os equipamentos (sonda, caminhão, compressor) nas abas ao lado para escalar nos compromissos." />
+        <Text type="secondary" style={{ fontSize: 12 }}>Cadastre a equipe e os equipamentos (sonda, caminhão, compressor) em Equipe e Equipamentos, no topo, para escalar nos compromissos.</Text>
       )}
       {vista === 'MES'
         ? (
@@ -243,7 +244,7 @@ const ListaEquipe: React.FC = () => {
     catch (e) { erro(e); }
   };
   return (
-    <Card size="small" title="Equipe de campo" extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto('novo')}>Nova pessoa</Button>}>
+    <Card size="small" title={`Equipe de campo (${lista.length})`} extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto('novo')}>Nova pessoa</Button>}>
       <Table<Membro> size="small" rowKey="idMembro" dataSource={lista} pagination={false} locale={{ emptyText: 'Ninguém cadastrado' }}
         onRow={m => ({ onClick: () => setAberto(m), style: { cursor: 'pointer', opacity: m.ativo ? 1 : 0.55 } })}
         columns={[
@@ -254,15 +255,15 @@ const ListaEquipe: React.FC = () => {
         ]} />
       <Modal open={!!aberto} title={aberto === 'novo' ? 'Nova pessoa da equipe' : 'Pessoa da equipe'} okText="Salvar" cancelText="Voltar" onOk={salvar} onCancel={() => setAberto(null)} destroyOnHidden>
         <Space direction="vertical" style={{ width: '100%' }} size={10}>
-          <div><Text>Nome</Text><Input maxLength={100} value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} /></div>
-          <Row gutter={8}>
-            <Col span={12}><Text>Função</Text>
+          <CampoForm rotulo="Nome"><Input maxLength={100} value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} /></CampoForm>
+          <Row gutter={[12, 12]}>
+            <Col span={12}><CampoForm rotulo="Função">
               <Select style={{ width: '100%' }} value={f.funcao} onChange={funcao => setF({ ...f, funcao })}
                 options={(Object.keys(FUNCOES_EQUIPE) as FuncaoEquipe[]).map(x => ({ value: x, label: FUNCOES_EQUIPE[x] }))} />
-            </Col>
-            <Col span={12}><Text>Telefone</Text><CampoTelefone value={f.telefone} onChange={t => setF({ ...f, telefone: t || null })} /></Col>
+            </CampoForm></Col>
+            <Col span={12}><CampoForm rotulo="Telefone"><CampoTelefone value={f.telefone} onChange={t => setF({ ...f, telefone: t || null })} /></CampoForm></Col>
           </Row>
-          <div><Text>Observação</Text><Input maxLength={255} value={f.observacao || ''} onChange={e => setF({ ...f, observacao: e.target.value || null })} /></div>
+          <CampoForm rotulo="Observação"><Input maxLength={255} value={f.observacao || ''} onChange={e => setF({ ...f, observacao: e.target.value || null })} /></CampoForm>
           <Space><Switch checked={f.ativo} onChange={ativo => setF({ ...f, ativo })} /><Text>{f.ativo ? 'Ativo' : 'Inativo (some da escala)'}</Text></Space>
         </Space>
       </Modal>
@@ -282,7 +283,7 @@ const ListaEquipamentos: React.FC = () => {
     catch (e) { erro(e); }
   };
   return (
-    <Card size="small" title="Equipamentos" extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto('novo')}>Novo equipamento</Button>}>
+    <Card size="small" title={`Equipamentos (${lista.length})`} extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto('novo')}>Novo equipamento</Button>}>
       <Table<Equipamento> size="small" rowKey="idEquipamento" dataSource={lista} pagination={false} locale={{ emptyText: 'Nenhum equipamento cadastrado' }}
         onRow={e => ({ onClick: () => setAberto(e), style: { cursor: 'pointer' } })}
         columns={[
@@ -293,19 +294,19 @@ const ListaEquipamentos: React.FC = () => {
         ]} />
       <Modal open={!!aberto} title={aberto === 'novo' ? 'Novo equipamento' : 'Equipamento'} okText="Salvar" cancelText="Voltar" onOk={salvar} onCancel={() => setAberto(null)} destroyOnHidden>
         <Space direction="vertical" style={{ width: '100%' }} size={10}>
-          <div><Text>Nome</Text><Input maxLength={100} value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} placeholder="Ex.: Sonda roto-pneumática 1" /></div>
-          <Row gutter={8}>
-            <Col span={12}><Text>Tipo</Text>
+          <CampoForm rotulo="Nome"><Input maxLength={100} value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} placeholder="Ex.: Sonda roto-pneumática 1" /></CampoForm>
+          <Row gutter={[12, 12]}>
+            <Col span={12}><CampoForm rotulo="Tipo">
               <Select style={{ width: '100%' }} value={f.tipo} onChange={tipo => setF({ ...f, tipo })}
                 options={(Object.keys(TIPOS_EQUIPAMENTO) as TipoEquipamento[]).map(x => ({ value: x, label: TIPOS_EQUIPAMENTO[x] }))} />
-            </Col>
-            <Col span={12}><Text>Placa / nº de série</Text><Input maxLength={30} value={f.identificacao || ''} onChange={e => setF({ ...f, identificacao: e.target.value || null })} /></Col>
+            </CampoForm></Col>
+            <Col span={12}><CampoForm rotulo="Placa / nº de série"><Input maxLength={30} value={f.identificacao || ''} onChange={e => setF({ ...f, identificacao: e.target.value || null })} /></CampoForm></Col>
           </Row>
-          <div><Text>Situação</Text>
+          <CampoForm rotulo="Situação">
             <Select style={{ width: '100%' }} value={f.situacao} onChange={situacao => setF({ ...f, situacao })}
               options={(Object.keys(SITUACOES_EQUIPAMENTO) as SituacaoEquipamento[]).map(x => ({ value: x, label: SITUACOES_EQUIPAMENTO[x].texto }))} />
-          </div>
-          <div><Text>Observação</Text><Input maxLength={255} value={f.observacao || ''} onChange={e => setF({ ...f, observacao: e.target.value || null })} placeholder="Ex.: na oficina até dia 30" /></div>
+          </CampoForm>
+          <CampoForm rotulo="Observação"><Input maxLength={255} value={f.observacao || ''} onChange={e => setF({ ...f, observacao: e.target.value || null })} placeholder="Ex.: na oficina até dia 30" /></CampoForm>
         </Space>
       </Modal>
     </Card>

@@ -33,7 +33,10 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
   esquerda, mapa com os poços da lista à direita; um clica e o outro acompanha).
 - Listas (Obras e orçamentos, A receber, Materiais e Clientes e poços): `BarraFiltros` em cima (busca e filtro à
   esquerda, ações à direita); a contagem/total de cada situação vai no próprio filtro, sem cartões grandes.
+- Central: `BarraAcoes` no topo, os atalhos do dia como cartões (é a tela de painel) e os totais dos contratos no título do quadro.
+- Atendimento (contatos com `BarraFiltros` e atrasados em `CaixaAvisos`; indicadores em `QuadroValores` ao lado da tabela),
+  Agenda e Manutenção (`BarraFiltros`, avisos com "Abrir"), Documentos de uma obra (`ListaEtapas`) e Configuração
+  (`ListaETrabalho` com as seções e o que falta em cada uma). Cadastros (lead, compromisso, equipe, equipamento) com `CampoForm`.
 
 ## Ainda fora do padrão (próximas fases)
-- Central, Atendimento, Agenda,
-  Documentos e Configurações; Monitoramento, Plano, Mapa e Resultado.
+- Monitoramento, Plano, Mapa e Resultado.

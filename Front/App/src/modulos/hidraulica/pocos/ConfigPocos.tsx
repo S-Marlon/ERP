@@ -1,9 +1,9 @@
 // Atendimento › Configuração do módulo Poços: menu de seções à esquerda (com o que falta em cada uma) e uma seção por
 // vez à direita. Os modelos de contrato e aditivo abrem num editor à parte; a barra de salvar avisa o que não foi salvo.
 import React, { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Col, Collapse, Empty, Flex, Form, Input, Modal, Row, Space, Switch, Tag, TimePicker, Tooltip, Typography, Upload, message } from 'antd';
+import { Alert, Button, Card, Col, Collapse, Empty, Flex, Form, Input, Modal, Row, Space, Switch, Tag, TimePicker, Tooltip, Typography, Upload, message } from 'antd';
 import {
-  AppstoreOutlined, CheckCircleFilled, ClockCircleOutlined, EditOutlined, FileProtectOutlined, FileTextOutlined, MessageOutlined, ShopOutlined, UndoOutlined,
+  AppstoreOutlined, ClockCircleOutlined, EditOutlined, FileProtectOutlined, FileTextOutlined, MessageOutlined, ShopOutlined, UndoOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { ConfigProcesso, processoApi, urlArquivo } from './obrasApi';
@@ -12,6 +12,7 @@ import { reduzirImagem } from './ProcessoObra';
 import { CAMPOS_MODELO, MODELO_ADITIVO_PADRAO, MODELO_CONTRATO_PADRAO } from './documentosPocos';
 import { contarClausulas, faltasDaSecao, SecaoConfig, SECOES_CONFIG, secaoDoPedido, temAlteracao } from './secoesConfig';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { CaixaAvisos, ItemLista, ListaEtapas, ListaETrabalho, TituloSecao } from './uiPocos';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -281,29 +282,24 @@ const ConfigPocos: React.FC<{ pedido?: string }> = ({ pedido }) => {
     HORARIO: <Horario c={c} mudar={mudar} />, TELAS: <Telas c={c} mudar={mudar} />,
   };
   return (
-    <Row gutter={[16, 16]}>
-      <Col xs={24} md={7} lg={6}>
-        <Card size="small" styles={{ body: { padding: 6 } }}>
-          {SECOES_CONFIG.map(s => {
-            const f = faltasDaSecao(s.id, c);
-            const ativo = s.id === secao;
-            return (
-              <div key={s.id} onClick={() => setSecao(s.id)}
-                style={{ cursor: 'pointer', padding: '9px 12px', borderRadius: 6, background: ativo ? '#e6f4ff' : undefined, color: ativo ? '#1677ff' : undefined }}>
-                <Flex justify="space-between" align="center" gap={8}>
-                  <Space size={8}>{ICONES[s.id]}<span style={{ fontWeight: ativo ? 600 : 400 }}>{s.titulo}</span></Space>
-                  {f.length ? <Tooltip title={`Falta: ${f.join(', ')}`}><Badge count={f.length} color="#faad14" size="small" /></Tooltip>
-                    : ['EMPRESA', 'CONTRATO', 'POSVENDA'].includes(s.id) ? <CheckCircleFilled style={{ color: '#52c41a' }} /> : null}
-                </Flex>
-              </div>
-            );
-          })}
-        </Card>
-      </Col>
-      <Col xs={24} md={17} lg={18}>
-        <Card size="small" title={<Space>{ICONES[secao]}{atual.titulo}</Space>} styles={{ body: { paddingBottom: 0 } }}>
-          <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>{atual.descricao}</Text>
-          {faltas.length > 0 && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={`Falta preencher: ${faltas.join(', ')}.`} />}
+    <ListaETrabalho tituloLista="Configuração"
+      lista={<ListaEtapas atual={secao} onEscolher={k => setSecao(k as SecaoConfig)} grupos={[{
+        itens: SECOES_CONFIG.map((s): ItemLista => {
+          const f = faltasDaSecao(s.id, c);
+          return {
+            chave: s.id, titulo: <span>{ICONES[s.id]} {s.titulo}</span>,
+            estado: f.length ? 'normal' : ['EMPRESA', 'CONTRATO', 'POSVENDA'].includes(s.id) ? 'concluido' : 'normal',
+            resumo: f.length ? `falta ${f.join(', ')}` : undefined,
+            contagem: f.length ? { n: f.length, cor: 'orange', dica: `Falta: ${f.join(', ')}` } : undefined,
+          };
+        }),
+      }]} />}>
+          <TituloSecao titulo={atual.titulo} ajuda={atual.descricao} />
+          {faltas.length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <CaixaAvisos titulo="Falta preencher" itens={[{ chave: 'f', gravidade: 'MEDIA', texto: `${faltas.join(', ')}.` }]} />
+            </div>
+          )}
           <Form layout="vertical" component="div">{corpo[secao] || <Empty />}</Form>
           <div style={{ position: 'sticky', bottom: 0, background: '#fff', borderTop: '1px solid #f0f0f0', margin: '8px -12px 0', padding: '10px 12px', zIndex: 2 }}>
             <Flex justify="space-between" align="center" gap={8} wrap>
@@ -316,9 +312,7 @@ const ConfigPocos: React.FC<{ pedido?: string }> = ({ pedido }) => {
               </Space>
             </Flex>
           </div>
-        </Card>
-      </Col>
-    </Row>
+    </ListaETrabalho>
   );
 };
 

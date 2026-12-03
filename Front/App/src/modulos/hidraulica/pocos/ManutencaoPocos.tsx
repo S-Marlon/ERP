@@ -2,7 +2,7 @@
 // plano de manutenção de cada poço (dentro da ficha do poço), e a lista de manutenções vencidas/a vencer e garantias
 // vencendo, com o cliente para oferecer o serviço e o atalho para criar a obra (e agendar).
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Col, Empty, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Switch, Table, Tag, Timeline, Tooltip, Typography, message } from 'antd';
+import { Button, Card, Checkbox, Col, Empty, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Switch, Table, Tag, Timeline, Tooltip, Typography, message } from 'antd';
 import { CalendarOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined, ToolOutlined } from '@ant-design/icons';
 import GraficoBarras from '../../../shared/components/graficos/GraficoBarras';
 import {
@@ -10,6 +10,7 @@ import {
   ServicoPlano, SITUACOES_OBRA, SITUACOES_PLANO, TipoRegistro, TIPOS_REGISTRO,
 } from './obrasApi';
 import { abrirFichaPoco, abrirObra, agendarObra } from './navPocos';
+import { BarraFiltros } from './uiPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { GRUPOS_OCORRENCIA, GrupoOcorrencia, itensDosGrupos } from './ocorrencias';
 
@@ -205,12 +206,13 @@ export const ManutencoesPocos: React.FC = () => {
   useEffect(() => { carregar(); }, [carregar]);
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Alert type="info" showIcon message="Os planos ficam na ficha de cada poço (aba Obras e poços › Poços › Histórico). A última vez vem sozinha da última obra concluída com o serviço." />
-      <Card size="small" title={<Space><ToolOutlined />Manutenções para oferecer</Space>}
-        extra={<Space>
+      <BarraFiltros
+        filtros={<>
           <Checkbox checked={todas} onChange={e => setTodas(e.target.checked)}>mostrar todos os planos</Checkbox>
-          <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-        </Space>}>
+          <Text type="secondary" style={{ fontSize: 12 }}>Os planos ficam na ficha de cada poço (Histórico e manutenção); a última vez vem da última obra concluída com o serviço.</Text>
+        </>}
+        acoes={<Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>} />
+      <Card size="small" title={<Space><ToolOutlined />Manutenções para oferecer ({dados?.planos.length ?? 0})</Space>}>
         <Table<ManutencaoAOferecer> size="small" rowKey="idPlano" loading={carregando} dataSource={dados?.planos || []} pagination={{ pageSize: 50, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={todas ? 'Nenhum plano cadastrado' : 'Nenhuma manutenção vencida ou vencendo em 30 dias'} /> }}
           columns={[
@@ -235,7 +237,7 @@ export const ManutencoesPocos: React.FC = () => {
             },
           ]} />
       </Card>
-      <Card size="small" title="Garantias vencendo nos próximos 30 dias" extra={<Text type="secondary" style={{ fontSize: 12 }}>Boa hora para oferecer uma revisão</Text>}>
+      <Card size="small" title={`Garantias vencendo nos próximos 30 dias (${dados?.garantias.length ?? 0})`} extra={<Text type="secondary" style={{ fontSize: 12 }}>Boa hora para oferecer uma revisão</Text>}>
         <Table<GarantiaVencendo> size="small" rowKey="idObra" loading={carregando} dataSource={dados?.garantias || []} pagination={false}
           locale={{ emptyText: 'Nenhuma garantia vencendo' }} onRow={g => ({ onClick: () => abrirObra(g.idObra), style: { cursor: 'pointer' } })}
           columns={[

@@ -3,7 +3,7 @@
 // (quem tem mais chance de assinar e quanto ficaria). Cada pendência leva direto ao lugar de resolver.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Badge, Button, Card, Col, Empty, Flex, Popover, Progress, Row, Segmented, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message,
+  Badge, Button, Card, Col, Empty, Flex, Popover, Progress, Row, Segmented, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message,
 } from 'antd';
 import {
   ApiOutlined, CalculatorOutlined, CalendarOutlined, CustomerServiceOutlined, DollarOutlined, FileTextOutlined, ReloadOutlined, WhatsAppOutlined,
@@ -14,6 +14,7 @@ import {
 import { abrirFichaCliente, abrirFichaPoco, abrirObra, navPocos } from './navPocos';
 import { OrcamentoRapido } from './OrcamentoContrato';
 import { PrimeirosPassos } from './InicioPocos';
+import { BarraAcoes } from './uiPocos';
 
 const { Text } = Typography;
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -58,8 +59,16 @@ const CartaoContrato: React.FC<{ c: ContratoCentral }> = ({ c }) => {
 const Contratos: React.FC<{ lista: ContratoCentral[] }> = ({ lista }) => {
   const [soGraves, setSoGraves] = useState(false);
   const visiveis = lista.filter(c => !soGraves || c.gravidade === 'ALTA');
+  const abertos = lista.filter(c => c.fase !== 'FECHAMENTO');
   return (
-    <Card size="small" title={`Contratos a finalizar (${lista.length})`}
+    <Card size="small"
+      title={<Space size={8} wrap>
+        <span>Contratos a finalizar ({lista.length})</span>
+        <Text type="secondary" style={{ fontSize: 12, fontWeight: 'normal' }}>
+          {abertos.length} em aberto · {brl0(abertos.reduce((s, c) => s + c.total, 0))} em negociação e execução
+          {lista.length > abertos.length ? ` · ${lista.length - abertos.length} concluído(s) com pendência` : ''}
+        </Text>
+      </Space>}
       extra={<Space size={6}><Switch size="small" checked={soGraves} onChange={setSoGraves} /><Text style={{ fontSize: 12 }}>só o urgente</Text></Space>}>
       {!lista.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum contrato pendente: tudo fechado" /> : (
         <Row gutter={10}>
@@ -90,8 +99,9 @@ const Completar: React.FC<{ d: Central['completar'] }> = ({ d }) => (
   <Card size="small" title="Informações a completar"
     extra={<Tooltip title="Média de quanto as fichas de clientes e poços estão preenchidas"><Space size={6}><Text style={{ fontSize: 12 }}>base completa</Text>
       <Progress type="circle" size={34} percent={d.pct} /></Space></Tooltip>}>
-    <Alert type="info" showIcon style={{ marginBottom: 8 }}
-      message="Ficha completa é o que permite oferecer o plano mensal certo: telefone para o contato, GPS para o mapa e a visita, profundidade/vazão/nível para o preço e o acompanhamento." />
+    <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+      Ficha completa é o que permite oferecer o plano mensal certo: telefone para o contato, GPS para o mapa e a visita, profundidade/vazão/nível para o preço e o acompanhamento.
+    </Text>
     <Row gutter={12}>
       <Col xs={24} lg={12}>
         <Table size="small" rowKey="idCliente" dataSource={d.clientes} pagination={{ pageSize: 8, hideOnSinglePage: true, size: 'small' }}
@@ -132,9 +142,10 @@ export const PlanoMensal: React.FC<{ d: Central['plano']; naTelaDoPlano?: boolea
         <Col xs={12} md={6}><Statistic title="Visita de manutenção (média)" value={d.visitaEmpresa ? brl0(d.visitaEmpresa) : '—'} /></Col>
       </Row>
       {!naTelaDoPlano && (
-        <Alert type="info" showIcon style={{ marginBottom: 8 }}
-          message="O valor é o do plano que mais vale para cada cliente, pelos custos e planos de Mais ferramentas › Plano mensal. A chance de assinar é estimada."
-          action={<Button size="small" onClick={() => navPocos.ir({ aba: 'plano' })}>Ajustar o plano</Button>} />
+        <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+          O valor é o do plano que mais vale para cada cliente, pelos custos e planos de Mais ferramentas › Plano mensal. A chance de assinar é estimada.{' '}
+          <a onClick={() => navPocos.ir({ aba: 'plano' })}>Ajustar o plano</a>
+        </Text>
       )}
       <Table<ClientePlano> size="small" rowKey="idCliente" dataSource={lista} pagination={{ pageSize: 20, hideOnSinglePage: true }}
         locale={{ emptyText: 'Nenhum cliente com poço ou obra ainda' }}
@@ -196,7 +207,6 @@ const CentralPocos: React.FC = () => {
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
   if (!d) return <Card loading />;
-  const abertos = d.contratos.filter(c => c.fase !== 'FECHAMENTO');
   const atalho = (titulo: string, valor: React.ReactNode, icone: React.ReactNode, aba: string, cor?: string, extra?: React.ReactNode, vista?: 'RECEBER') => (
     <Col xs={12} md={6}>
       <Card size="small" hoverable onClick={() => navPocos.ir(vista ? { aba, vista } : { aba })} style={{ height: '100%' }}>
@@ -207,14 +217,11 @@ const CentralPocos: React.FC = () => {
   );
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Flex justify="space-between" align="center">
-        <Text type="secondary">Comece por aqui: o que precisa da sua atenção hoje e o que falta para fechar cada contrato.</Text>
-        <Space>
-          <Button icon={<FileTextOutlined />} onClick={() => navPocos.ir({ aba: 'documentos', subvista: 'KIT' })}>Kit de visita</Button>
-          <Button type="primary" icon={<CalculatorOutlined />} onClick={() => setOrcamento(true)}>Orçamento rápido</Button>
-          <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-        </Space>
-      </Flex>
+      <BarraAcoes estado="Comece por aqui: o que precisa da sua atenção hoje e o que falta para fechar cada contrato.">
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
+        <Button icon={<FileTextOutlined />} onClick={() => navPocos.ir({ aba: 'documentos', subvista: 'KIT' })}>Kit de visita</Button>
+        <Button type="primary" icon={<CalculatorOutlined />} onClick={() => setOrcamento(true)}>Orçamento rápido</Button>
+      </BarraAcoes>
       <OrcamentoRapido aberto={orcamento} onFechar={() => setOrcamento(false)} />
       <PrimeirosPassos onOrcamento={() => setOrcamento(true)} />
       <Row gutter={[12, 12]}>
@@ -222,12 +229,6 @@ const CentralPocos: React.FC = () => {
         {atalho('Contatos sem resposta', d.hoje.contatosSemResposta, <CustomerServiceOutlined />, 'atendimento', d.hoje.contatosSemResposta ? '#cf1322' : undefined)}
         {atalho('Alertas dos sensores', d.hoje.alertasIot, <ApiOutlined />, 'iot', d.hoje.alertasIot ? '#d48806' : undefined)}
         {atalho('A receber', brl0(d.hoje.aReceber), <DollarOutlined />, 'obras', d.hoje.vencido ? '#cf1322' : undefined, d.hoje.vencido ? `${brl(d.hoje.vencido)} vencido` : 'nada vencido', 'RECEBER')}
-      </Row>
-      <Row gutter={[12, 12]}>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Contratos em aberto" value={abertos.length} /><Text type="secondary" style={{ fontSize: 11 }}>{brl0(abertos.reduce((s, c) => s + c.total, 0))} em negociação e execução</Text></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Concluídos com pendência" value={d.contratos.length - abertos.length} valueStyle={d.contratos.length - abertos.length ? { color: '#d48806' } : undefined} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Base completa" value={d.completar.pct} suffix="%" /><Text type="secondary" style={{ fontSize: 11 }}>{d.completar.clientes.length + d.completar.pocos.length} ficha(s) a completar</Text></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Plano mensal: chance alta" value={d.plano.alta} suffix={`· ${brl0(d.plano.potencialAlta)}/mês`} valueStyle={{ color: '#389e0d' }} /></Card></Col>
       </Row>
       <Contratos lista={d.contratos} />
       <Completar d={d.completar} />

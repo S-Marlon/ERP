@@ -3,7 +3,7 @@
 // propaganda e a configuração (ConfigPocos.tsx).
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Button, Card, Checkbox, Col, Empty, Image, Input, Modal, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography,
+  Button, Card, Checkbox, Col, Empty, Image, Input, Modal, Row, Segmented, Select, Space, Table, Tag, Tooltip, Typography,
   message,
 } from 'antd';
 import { CheckOutlined, FileSearchOutlined, PlusOutlined, ReloadOutlined, WhatsAppOutlined } from '@ant-design/icons';
@@ -15,6 +15,7 @@ import { abrirObra, navPocos, useNivelPocos } from './navPocos';
 import { CampoTelefone } from '../../../shared/formularios/Campos';
 import { OrcamentoRapido } from './OrcamentoContrato';
 import ConfigPocos from './ConfigPocos';
+import { BarraFiltros, CaixaAvisos, CampoForm, QuadroValores } from './uiPocos';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -41,21 +42,21 @@ const LeadModal: React.FC<{ aberto: Lead | 'novo' | null; onFechar: () => void; 
   return (
     <Modal open={!!aberto} title={aberto === 'novo' ? 'Novo contato (lead)' : 'Lead'} okText="Salvar" cancelText="Voltar" onOk={salvar} onCancel={onFechar} width={640} destroyOnHidden>
       <Space direction="vertical" style={{ width: '100%' }} size={10}>
-        <Row gutter={8}>
-          <Col span={12}><Text>Nome</Text><Input maxLength={120} value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} /></Col>
-          <Col span={12}><Text>Telefone / WhatsApp</Text><CampoTelefone value={f.telefone} onChange={t => setF({ ...f, telefone: t || null })} /></Col>
+        <Row gutter={[12, 12]}>
+          <Col span={12}><CampoForm rotulo="Nome"><Input maxLength={120} value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} /></CampoForm></Col>
+          <Col span={12}><CampoForm rotulo="Telefone / WhatsApp"><CampoTelefone value={f.telefone} onChange={t => setF({ ...f, telefone: t || null })} /></CampoForm></Col>
         </Row>
-        <Row gutter={8}>
-          <Col span={8}><Text>Origem</Text>
+        <Row gutter={[12, 12]}>
+          <Col span={8}><CampoForm rotulo="Origem">
             <Select style={{ width: '100%' }} value={f.origem} onChange={origem => setF({ ...f, origem })} options={(Object.keys(ORIGENS_LEAD) as OrigemLead[]).map(o => ({ value: o, label: ORIGENS_LEAD[o] }))} />
-          </Col>
-          {f.origem === 'INDICACAO' && <Col span={8}><Text>Indicado por</Text><Input maxLength={120} value={f.indicadoPor || ''} onChange={e => setF({ ...f, indicadoPor: e.target.value || null })} /></Col>}
-          <Col span={8}><Text>Cidade</Text><Input maxLength={60} value={f.cidade || ''} onChange={e => setF({ ...f, cidade: e.target.value || null })} /></Col>
+          </CampoForm></Col>
+          {f.origem === 'INDICACAO' && <Col span={8}><CampoForm rotulo="Indicado por"><Input maxLength={120} value={f.indicadoPor || ''} onChange={e => setF({ ...f, indicadoPor: e.target.value || null })} /></CampoForm></Col>}
+          <Col span={8}><CampoForm rotulo="Cidade"><Input maxLength={60} value={f.cidade || ''} onChange={e => setF({ ...f, cidade: e.target.value || null })} /></CampoForm></Col>
         </Row>
-        <div><Text>O que precisa</Text><Input maxLength={255} value={f.necessidade || ''} onChange={e => setF({ ...f, necessidade: e.target.value || null })} placeholder="Ex.: poço novo no sítio, bomba parou, limpeza" /></div>
-        <Row gutter={8}>
-          <Col span={10}><Text>Quando chegou</Text><Input type="datetime-local" value={f.recebidoEm || ''} onChange={e => setF({ ...f, recebidoEm: e.target.value || null })} /></Col>
-          <Col span={14}><Text>Observação</Text><Input maxLength={255} value={f.observacao || ''} onChange={e => setF({ ...f, observacao: e.target.value || null })} /></Col>
+        <CampoForm rotulo="O que precisa"><Input maxLength={255} value={f.necessidade || ''} onChange={e => setF({ ...f, necessidade: e.target.value || null })} placeholder="Ex.: poço novo no sítio, bomba parou, limpeza" /></CampoForm>
+        <Row gutter={[12, 12]}>
+          <Col span={10}><CampoForm rotulo="Quando chegou"><Input type="datetime-local" value={f.recebidoEm || ''} onChange={e => setF({ ...f, recebidoEm: e.target.value || null })} /></CampoForm></Col>
+          <Col span={14}><CampoForm rotulo="Observação"><Input maxLength={255} value={f.observacao || ''} onChange={e => setF({ ...f, observacao: e.target.value || null })} /></CampoForm></Col>
         </Row>
         <Text type="secondary" style={{ fontSize: 12 }}>O prazo de resposta conta do "quando chegou", só em horário comercial (configurável).</Text>
       </Space>
@@ -88,17 +89,23 @@ const Leads: React.FC = () => {
     } catch (e) { erro(e); }
   };
   const semResposta = lista.filter(l => !l.respondidoEm && l.situacao !== 'PERDIDO');
+  const atrasados = semResposta.filter(l => l.estadoResposta === 'ATRASADO');
   return (
-    <Card size="small"
-      title={<Space wrap><Input allowClear placeholder="Nome, telefone, cidade ou o que precisa" style={{ width: 280 }} value={busca} onChange={e => setBusca(e.target.value)} />
-        <Checkbox checked={todos} onChange={e => setTodos(e.target.checked)}>mostrar antigos</Checkbox></Space>}
-      extra={<Space>
+    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <BarraFiltros
+      filtros={<>
+        <Input allowClear placeholder="Nome, telefone, cidade ou o que precisa" style={{ width: 280 }} value={busca} onChange={e => setBusca(e.target.value)} />
+        <Checkbox checked={todos} onChange={e => setTodos(e.target.checked)}>mostrar antigos</Checkbox>
+      </>}
+      acoes={<>
         <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto('novo')}>Novo contato</Button>
-      </Space>}>
-      {semResposta.some(l => l.estadoResposta === 'ATRASADO') && (
-        <Alert type="error" showIcon style={{ marginBottom: 8 }} message={`${semResposta.filter(l => l.estadoResposta === 'ATRASADO').length} contato(s) passaram do prazo de resposta.`} />
-      )}
+      </>} />
+    <CaixaAvisos titulo="Passaram do prazo de resposta" itens={atrasados.slice(0, 5).map(l => ({
+      chave: String(l.idLead), gravidade: 'ALTA' as const, texto: <>{l.nome}{l.telefone ? <Text type="secondary"> · {foneBr(l.telefone)}</Text> : null}</>,
+      acao: l.whatsapp ? { rotulo: 'WhatsApp', onClick: () => window.open(l.whatsapp!, '_blank') } : undefined,
+    }))} />
+    <Card size="small" title={`${lista.length} contato(s)${semResposta.length ? ` · ${semResposta.length} sem resposta` : ''}`}>
       <Table<Lead> size="small" rowKey="idLead" loading={carregando} dataSource={lista} pagination={{ pageSize: 50, hideOnSinglePage: true }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum contato. Todo contato (Google, indicação, placa, Instagram) entra aqui." /> }}
         onRow={l => ({ onClick: () => setAberto(l), style: { cursor: 'pointer' } })}
@@ -155,11 +162,11 @@ const Leads: React.FC = () => {
         {obraDe && (
           <Space direction="vertical" style={{ width: '100%' }}>
             <Text type="secondary" style={{ fontSize: 12 }}>Usa o cliente de poço com o mesmo telefone ou cadastra um novo com o nome, telefone e cidade do contato.</Text>
-            <div><Text>Serviços</Text>
+            <CampoForm rotulo="Serviços">
               <Checkbox.Group value={obraDe.servicos} onChange={v => setObraDe({ ...obraDe, servicos: v as Servico[] })}
                 options={(Object.keys(SERVICOS) as Servico[]).map(s => ({ value: s, label: SERVICOS[s] }))} />
-            </div>
-            <div><Text>Título (opcional)</Text><Input maxLength={150} value={obraDe.titulo} onChange={e => setObraDe({ ...obraDe, titulo: e.target.value })} placeholder={`${obraDe.lead.necessidade || 'Orçamento'} - ${obraDe.lead.nome}`} /></div>
+            </CampoForm>
+            <CampoForm rotulo="Título (opcional)"><Input maxLength={150} value={obraDe.titulo} onChange={e => setObraDe({ ...obraDe, titulo: e.target.value })} placeholder={`${obraDe.lead.necessidade || 'Orçamento'} - ${obraDe.lead.nome}`} /></CampoForm>
           </Space>
         )}
       </Modal>
@@ -170,6 +177,7 @@ const Leads: React.FC = () => {
         <Input maxLength={150} placeholder="Ou escreva o motivo" value={perder?.motivo || ''} onChange={e => perder && setPerder({ ...perder, motivo: e.target.value })} />
       </Modal>
     </Card>
+    </Space>
   );
 };
 
@@ -232,12 +240,17 @@ const Indicadores: React.FC = () => {
     <Space direction="vertical" size={10} style={{ width: '100%' }}>
       <Segmented value={dias} onChange={v => setDias(Number(v))} options={[{ value: 30, label: '30 dias' }, { value: 90, label: '90 dias' }, { value: 365, label: '12 meses' }]} />
       {!d ? <Card loading /> : <>
-        <Row gutter={[12, 12]}>
-          <Col xs={12} md={6}><Card size="small"><Statistic title="Contatos (leads)" value={d.leads} /></Card></Col>
-          <Col xs={12} md={6}><Card size="small"><Statistic title="Respondidos no prazo" value={pct(d.respostaNoPrazo)} valueStyle={cor(d.respostaNoPrazo)} /><Text type="secondary" style={{ fontSize: 12 }}>de {d.respostaMedidos} já vencidos ou respondidos</Text></Card></Col>
-          <Col xs={12} md={6}><Card size="small"><Statistic title="Orçamentos no prazo" value={pct(d.orcamentoNoPrazo)} valueStyle={cor(d.orcamentoNoPrazo)} /><Text type="secondary" style={{ fontSize: 12 }}>{d.orcamentos} enviado(s)</Text></Card></Col>
-          <Col xs={12} md={6}><Card size="small"><Statistic title="Obras com as 3 fotos" value={pct(d.fotosCompletas)} valueStyle={cor(d.fotosCompletas)} /><Text type="secondary" style={{ fontSize: 12 }}>{d.concluidas} concluída(s) · avaliações {d.avaliacoesRecebidas}/{d.avaliacoesPedidas}</Text></Card></Col>
-        </Row>
+        <Row gutter={[12, 12]} align="top">
+        <Col xs={24} lg={8}>
+          <QuadroValores titulo="No período" itens={[
+            { chave: 'l', rotulo: 'Contatos', valor: <Text strong>{d.leads}</Text> },
+            { chave: 'r', rotulo: 'Respondidos no prazo', valor: <><Text strong style={cor(d.respostaNoPrazo)}>{pct(d.respostaNoPrazo)}</Text><div><Text type="secondary" style={{ fontSize: 12 }}>de {d.respostaMedidos} já vencidos ou respondidos</Text></div></> },
+            { chave: 'o', rotulo: 'Orçamentos no prazo', valor: <><Text strong style={cor(d.orcamentoNoPrazo)}>{pct(d.orcamentoNoPrazo)}</Text><div><Text type="secondary" style={{ fontSize: 12 }}>{d.orcamentos} enviado(s)</Text></div></> },
+            { chave: 'f', rotulo: 'Obras com as 3 fotos', valor: <><Text strong style={cor(d.fotosCompletas)}>{pct(d.fotosCompletas)}</Text><div><Text type="secondary" style={{ fontSize: 12 }}>{d.concluidas} concluída(s)</Text></div></> },
+            { chave: 'a', rotulo: 'Avaliações', valor: `${d.avaliacoesRecebidas} de ${d.avaliacoesPedidas} pedidas` },
+          ]} />
+        </Col>
+        <Col xs={24} lg={16}>
         <Card size="small" title="De onde vêm os clientes">
           <Table size="small" rowKey="origem" pagination={false} dataSource={d.porOrigem} locale={{ emptyText: 'Sem contatos no período' }}
             columns={[
@@ -249,6 +262,8 @@ const Indicadores: React.FC = () => {
               { title: 'Valor fechado', align: 'right', render: (_, o: IndicadoresProcesso['porOrigem'][number]) => brl(o.valorFechado) },
             ]} />
         </Card>
+        </Col>
+        </Row>
       </>}
     </Space>
   );
