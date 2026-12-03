@@ -120,9 +120,7 @@
 .pocos-tema.p-mesa .pocos-conteudo { max-width: none; padding-left: 52px; padding-right: 52px; }
 .pocos-tema.p-mesa .pocos-conteudo > .p-folha { padding: 12px; }
 
-/* faixa estreita (Documentos): abas em lista vertical na coluna da esquerda */
-.pocos-faixa .p-faixa-estreita .p-fase-abas { flex-direction: column; align-items: stretch; }
-.pocos-faixa .p-faixa-estreita .p-parte { justify-content: flex-start; }
+/* faixa estreita (Documentos): o texto quebra dentro da coluna da esquerda */
 .pocos-faixa .p-faixa-estreita .p-trilha { flex-wrap: wrap; }
 
 /* os componentes antd das telas antigas ganham o mesmo acabamento dos cartões novos */

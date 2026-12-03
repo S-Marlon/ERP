@@ -1,9 +1,9 @@
-// Documentos: um lugar só para gerar e imprimir o que é institucional. Três abas: o kit de visita (modelos em branco ou
-// preenchidos), os documentos de uma obra (orçamento, contrato, aditivos, laudo e adesivo, com a mesma pré-visualização
-// A4) e o relatório técnico avulso (sem obra cadastrada).
+// Documentos: um lugar só para gerar e imprimir o que é institucional. Duas abas: o kit de visita (modelos em branco ou
+// preenchidos) e os documentos de obra (orçamento, contrato, aditivos, laudo e adesivo, com a mesma pré-visualização A4);
+// a primeira opção da obra é "Sem obra", que abre o relatório técnico avulso (sem obra cadastrada).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Row, Select, Space, Typography, message } from 'antd';
-import { FileTextOutlined, FolderOpenOutlined, PrinterOutlined, ToolOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Col, Empty, Flex, Row, Select, Space, Typography, message } from 'antd';
+import { FileTextOutlined, FolderOpenOutlined, PrinterOutlined } from '@ant-design/icons';
 import KitVisita from './KitVisita';
 import RelatorioPocoPage from './RelatorioPocoPage';
 import { Aditivo, cobrancaApi, CobrancaObra, DocumentoObra, Obra, obrasApi, orcamentoApi, processoApi, SITUACOES_OBRA, urlArquivo } from './obrasApi';
@@ -14,8 +14,9 @@ import { ListaEtapas } from './uiPocos';
 import { AbasNaFaixa, SobeAteAFaixa, useFaixaEstreita } from './faixaPocos';
 
 const { Text } = Typography;
-type Aba = 'KIT' | 'OBRA' | 'RELATORIO';
-const ABAS: Aba[] = ['KIT', 'OBRA', 'RELATORIO'];
+type Aba = 'KIT' | 'OBRA';
+/** "Sem obra" na escolha da obra: o relatório técnico avulso */
+const AVULSO = -1;
 
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const imprimir = (html: string) => {
@@ -49,10 +50,11 @@ const documentosDaObra = (d: DocumentoObra, aditivos: Aditivo[], cob: CobrancaOb
 
 /** pedida: obra que chegou escolhida (ficha do poço, busca); pedido muda a cada atalho para reagir mesmo se repetir. */
 const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedida, pedido }) => {
-  useFaixaEstreita(10 / 24);   // título e abas à esquerda da faixa; a pré-visualização sobe pela direita
   const [obras, setObras] = useState<Obra[]>([]);
   const [idObra, setIdObra] = useState<number | null>(pedida ?? null);
   useEffect(() => { if (pedida) setIdObra(pedida); }, [pedida, pedido]);
+  // título e abas à esquerda da faixa e a pré-visualização subindo pela direita; o relatório avulso usa a largura toda
+  useFaixaEstreita(idObra === AVULSO ? null : 10 / 24);
   const [doc, setDoc] = useState<DocumentoObra | null>(null);
   const [aditivos, setAditivos] = useState<Aditivo[]>([]);
   const [cob, setCob] = useState<CobrancaObra | null>(null);
@@ -61,7 +63,7 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
   useEffect(() => { obrasApi.obras().then(setObras).catch(e => message.error(e.message)); }, []);
   useEffect(() => {
     setDoc(null); setAditivos([]);
-    if (!idObra) return;
+    if (!idObra || idObra === AVULSO) return;
     setCarregando(true);
     Promise.all([processoApi.documento(idObra), orcamentoApi.aditivos(idObra).catch(() => ({ aditivos: [] as Aditivo[] })), cobrancaApi.daObra(idObra).catch(() => null)])
       .then(([d, a, c]) => { setDoc(d); setAditivos(a.aditivos); setCob(c); setVendo('ORCAMENTO'); })
@@ -72,14 +74,30 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
   const atual = itens.find(i => i.chave === vendo) || itens[0];
   const previa = useMemo(() => (atual ? semImpressao(atual.html()) : ''), [atual]);
 
+  const escolha = (
+    <Select showSearch allowClear placeholder="Obra (nº, cliente ou título) ou sem obra" style={{ width: '100%' }} value={idObra ?? undefined} onChange={v => setIdObra(v ?? null)}
+      optionFilterProp="label" loading={!obras.length && carregando}
+      options={[
+        { value: AVULSO, label: 'Sem obra · relatório técnico avulso (rascunho neste computador)' },
+        ...obras.map(o => ({ value: o.idObra, label: `${o.idObra} · ${o.cliente}${o.titulo ? ` · ${o.titulo}` : ''} (${SITUACOES_OBRA[o.situacao].texto.toLowerCase()})` })),
+      ]} />
+  );
+  if (idObra === AVULSO) return (
+    <Space direction="vertical" size={10} style={{ width: '100%' }}>
+      <Flex gap={10} align="center" wrap>
+        <div style={{ width: 520, maxWidth: '100%' }}>{escolha}</div>
+        <Text type="secondary">Relatório técnico sem obra cadastrada: fica como rascunho neste computador.</Text>
+      </Flex>
+      <RelatorioPocoPage />
+    </Space>
+  );
+
   return (
     <Row gutter={[12, 12]} align="top">
       <Col xs={24} lg={10}>
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
-          <Text type="secondary">Escolha a obra para ver e imprimir os documentos dela.</Text>
-          <Select showSearch allowClear placeholder="Obra (nº, cliente ou título)" style={{ width: '100%' }} value={idObra ?? undefined} onChange={v => setIdObra(v ?? null)}
-            optionFilterProp="label" loading={!obras.length && carregando}
-            options={obras.map(o => ({ value: o.idObra, label: `${o.idObra} · ${o.cliente}${o.titulo ? ` · ${o.titulo}` : ''} (${SITUACOES_OBRA[o.situacao].texto.toLowerCase()})` }))} />
+          <Text type="secondary">Escolha a obra para ver e imprimir os documentos dela (ou "Sem obra" para o relatório técnico avulso).</Text>
+          {escolha}
           {doc && (
             <Card size="small" title="Documentos da obra">
               <ListaEtapas atual={atual?.chave || ''} onEscolher={setVendo}
@@ -116,20 +134,19 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
 
 const CentralDocumentos: React.FC = () => {
   const nav = useNavPocos();
-  const pedida = navPocos.get().subvista as Aba | undefined;
-  const [aba, setAba] = useState<Aba>(pedida && ABAS.includes(pedida) ? pedida : 'KIT');
-  // atalhos de outras telas (ex.: "Kit de visita" na Central, endereço antigo do Relatório avulso)
-  useEffect(() => { if (nav.aba === 'documentos' && nav.subvista && ABAS.includes(nav.subvista as Aba)) setAba(nav.subvista as Aba); }, [nav.pedido]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // atalhos de outras telas (ex.: "Kit de visita" na Central); o endereço antigo do Relatório avulso abre a obra "Sem obra"
+  const abaDe = (sub?: string): Aba | null => (sub === 'KIT' ? 'KIT' : sub === 'OBRA' || sub === 'RELATORIO' ? 'OBRA' : null);
+  const [aba, setAba] = useState<Aba>(abaDe(navPocos.get().subvista) || 'KIT');
+  useEffect(() => { const a = nav.aba === 'documentos' ? abaDe(nav.subvista) : null; if (a) setAba(a); }, [nav.pedido]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const obraPedida = nav.aba !== 'documentos' ? undefined : nav.subvista === 'RELATORIO' ? AVULSO : nav.subvista === 'OBRA' ? nav.abrirObra : undefined;
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
       <AbasNaFaixa<Aba> valor={aba} onChange={setAba} opcoes={[
         { valor: 'KIT', rotulo: <><FileTextOutlined /> Kit de visita</>, dica: 'Modelos para levar ao cliente, em branco ou preenchidos.' },
-        { valor: 'OBRA', rotulo: <><FolderOpenOutlined /> Documentos de uma obra</>, dica: 'Os documentos já preenchidos com os dados de uma obra.' },
-        { valor: 'RELATORIO', rotulo: <><ToolOutlined /> Relatório técnico avulso</>, dica: 'Relatório técnico sem obra cadastrada (rascunho neste computador).' },
+        { valor: 'OBRA', rotulo: <><FolderOpenOutlined /> Documentos de obra</>, dica: 'Os documentos preenchidos com os dados de uma obra, ou o relatório técnico avulso (sem obra).' },
       ]} />
       {aba === 'KIT' && <KitVisita />}
-      {aba === 'OBRA' && <DocumentosDaObra pedida={nav.aba === 'documentos' && nav.subvista === 'OBRA' ? nav.abrirObra : undefined} pedido={nav.pedido} />}
-      {aba === 'RELATORIO' && <RelatorioPocoPage />}
+      {aba === 'OBRA' && <DocumentosDaObra pedida={obraPedida} pedido={nav.pedido} />}
     </Space>
   );
 };
