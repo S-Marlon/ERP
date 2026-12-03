@@ -2,7 +2,7 @@
 // sinal, os adicionais com a aprovação do cliente, as parcelas do saldo e os recebimentos. E a lista "a receber de
 // obras". Tudo fica só no módulo: não passa pelo caixa nem pelo financeiro da loja.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Flex, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Empty, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CheckOutlined, CloseOutlined, DollarOutlined, PlusOutlined, ReloadOutlined, RollbackOutlined, StopOutlined } from '@ant-design/icons';
 import {
   Adicional, AdicionalForm, AReceberObra, cobrancaApi, CobrancaObra as Cobranca, dataBr, foneBr, FORMAS_RECEBIMENTO, FormaRecebimento, MEIOS_APROVACAO,
@@ -12,6 +12,7 @@ import { abrirObra } from './navPocos';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { previaParcelas } from './previaParcelas';
 import { contaSaldo } from './contaSaldoObra';
+import { LinhaConta } from './uiPocos';
 
 const { Text } = Typography;
 const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -202,9 +203,7 @@ const SaldoModal: React.FC<{ aberto: boolean; idObra: number; semParcela: number
 /** A conta do saldo montada: valor da obra − o que entrou (por forma) = o que falta (cheques a compensar, outras parcelas, sem parcela). */
 const QuadroSaldo: React.FC<{ c: Cobranca }> = ({ c }) => {
   const s = contaSaldo(c.resumo, c.recebimentos, c.parcelas, FORMAS_RECEBIMENTO);
-  const linha = (rotulo: React.ReactNode, valor: React.ReactNode, estilo?: React.CSSProperties) => (
-    <Flex justify="space-between" gap={12} style={{ padding: '3px 0', ...estilo }}><span>{rotulo}</span><span style={{ whiteSpace: 'nowrap' }}>{valor}</span></Flex>
-  );
+  const linha = (rotulo: React.ReactNode, valor: React.ReactNode, total?: unknown) => <LinhaConta rotulo={rotulo} valor={valor} total={!!total} />;
   return (
     <Card size="small" title="Conta do saldo">
       <div style={{ maxWidth: 560 }}>
@@ -258,14 +257,6 @@ export const CobrancaDaObra: React.FC<{ idObra: number; cancelada: boolean; onMu
   const sinal = c.parcelas.find(p => p.tipo === 'SINAL' && p.status !== 'CANCELADO');
   return (
     <Space direction="vertical" size={10} style={{ width: '100%' }}>
-      <Row gutter={[10, 10]}>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Total da obra" value={r.total} precision={2} prefix="R$" decimalSeparator="," groupSeparator="." />
-          <Text type="secondary" style={{ fontSize: 12 }}>{brl(r.contratado)} contrato{r.adicionaisAprovados ? ` + ${brl(r.adicionaisAprovados)} adicionais` : ''}</Text></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Recebido" value={r.recebido} precision={2} prefix="R$" decimalSeparator="," groupSeparator="." valueStyle={{ color: '#389e0d' }} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="A receber" value={r.aReceber} precision={2} prefix="R$" decimalSeparator="," groupSeparator="." valueStyle={r.aReceber > 0 ? { color: '#d48806' } : undefined} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Falta parcelar" value={r.semParcela} precision={2} prefix="R$" decimalSeparator="," groupSeparator="." />
-          {r.adicionaisPendentes > 0 && <Text type="secondary" style={{ fontSize: 12 }}>+ {brl(r.adicionaisPendentes)} aguardando o cliente</Text>}</Card></Col>
-      </Row>
       <QuadroSaldo c={c} />
       {r.sinal > 0 && (
         <Alert showIcon type={sinal?.status === 'PAGO' ? 'success' : c.sinalQuando === 'NO_ATO' ? 'info' : 'warning'}

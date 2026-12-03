@@ -2,13 +2,14 @@
 // cadastrado, novo ou criado ao concluir a perfuração), a obra aberta com a situação e o relatório técnico gravando nela,
 // a ficha dos poços e os clientes de poço. "Ver no mapa" leva à aba do mapa (etapa 2) já no ponto.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Col, Descriptions, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Badge, Button, Card, Checkbox, Col, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
   AimOutlined, ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
   ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
-import { EtapaForm, etapasDoFormObra, faltaObrigatorio, NivelEtapa } from './etapasFormObra';
+import { EtapaForm, etapasDoFormObra, faltaObrigatorio } from './etapasFormObra';
 import { contaMetragem } from './contaSaldoObra';
+import { AreaPocos, CampoForm, ItemLista, ListaEtapas, QuadroValores, TituloSecao } from './uiPocos';
 import { avisoMetroExcedente, FASES_OBRA, localDaObra, metragemDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
   centralApi, cobrancaApi, CobrancaObra as CobrancaResumo, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
@@ -38,11 +39,10 @@ import { abrirFichaCliente, abrirFichaPoco, agendarObra, ParteObra, useNavPocos,
 import { DestinoPasso, parteDaSituacao, proximoPasso, rotuloDestino } from './proximoPasso';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 
-const { Text, Paragraph } = Typography;
+const { Text } = Typography;
 const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const ORDEM: SituacaoObra[] = ['ORCAMENTO', 'AGUARDANDO_SINAL', 'EM_EXECUCAO', 'CONCLUIDA'];
 /** Largura máxima da área de obras (em monitor largo o resto vira margem dos dois lados). */
-const LARGURA_MAXIMA = 1360;
 
 const pocoVazio = (): PocoForm => ({
   identificacao: '', idProprietario: null, endereco: null, bairro: null, cidade: null, uf: null, cep: null, gps: null, profundidadeM: null, diametro: null,
@@ -221,17 +221,6 @@ const PocoModal: React.FC<{ poco: Poco | 'novo' | null; onFechar: () => void; on
     </Modal>
   );
 };
-
-/** Um campo do formulário: o rótulo em cima, o campo e, embaixo, a explicação curta (fora do formulário: recriar a cada
- *  render tiraria o foco dos campos). */
-const CampoForm: React.FC<{ rotulo: string; obrigatorio?: boolean; ajuda?: React.ReactNode; children: React.ReactNode }> = ({ rotulo, obrigatorio, ajuda, children }) => (
-  <div>
-    <div style={{ marginBottom: 4 }}><Text strong style={{ fontSize: 13 }}>{rotulo}</Text>{obrigatorio && <Text type="danger"> *</Text>}</div>
-    {children}
-    {ajuda && <div style={{ marginTop: 4 }}><Text type="secondary" style={{ fontSize: 12 }}>{ajuda}</Text></div>}
-  </div>
-);
-const COR_NIVEL: Record<NivelEtapa, string> = { 'obrigatório': 'red', recomendado: 'blue', opcional: 'default' };
 
 /** Obra nova ou edição dos dados da obra (a situação muda na obra aberta): um passo a passo com as etapas à esquerda. */
 const ObraModal: React.FC<{
@@ -518,26 +507,16 @@ const ObraModal: React.FC<{
       <Row gutter={24}>
         {/* etapas: o que já está preenchido (✓), o que falta e o nível de cada uma */}
         <Col xs={24} md={8} style={{ borderRight: '1px solid #f0f0f0' }}>
-          <Steps orientation="vertical" size="small" current={atual} onChange={setAtual}
-            items={etapas.map((e, i) => ({
-              title: <Text strong={i === atual}>{e.titulo}</Text>,
-              status: i === atual ? 'process' : e.completa ? 'finish' : tentou && e.nivel === 'obrigatório' ? 'error' : 'wait',
-              description: (
-                <div style={{ paddingBottom: 6 }}>
-                  <Tag color={COR_NIVEL[e.nivel]} style={{ margin: 0, fontSize: 11 }}>{e.nivel}</Tag>
-                  {e.resumo && <div><Text type="secondary" style={{ fontSize: 12 }}>{e.resumo}</Text></div>}
-                </div>
-              ),
-            }))} />
+          <ListaEtapas atual={etapa.etapa} onEscolher={k => setAtual(etapas.findIndex(e => e.etapa === k))}
+            grupos={[{ itens: etapas.map((e): ItemLista => ({
+              chave: e.etapa, titulo: e.titulo, nivel: e.nivel, resumo: e.resumo,
+              estado: e.completa ? 'concluido' : tentou && e.nivel === 'obrigatório' ? 'erro' : 'normal',
+            })) }]} />
         </Col>
         {/* a etapa atual: para que serve e os campos */}
         <Col xs={24} md={16}>
           <div style={{ minHeight: 360 }}>
-            <Flex align="center" gap={8}>
-              <Text strong style={{ fontSize: 16 }}>{atual + 1}. {etapa.titulo}</Text>
-              <Tag color={COR_NIVEL[etapa.nivel]} style={{ margin: 0 }}>{etapa.nivel}</Tag>
-            </Flex>
-            <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 16 }}>{etapa.ajuda}</Paragraph>
+            <TituloSecao numero={atual + 1} titulo={etapa.titulo} nivel={etapa.nivel} ajuda={etapa.ajuda} />
             {conteudo[etapa.etapa]}
           </div>
         </Col>
@@ -608,23 +587,12 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
     !!cobranca?.adicionais.some(a => a.tipo === 'METRO_EXCEDENTE' && (a.situacao === 'PENDENTE' || a.situacao === 'APROVADO')));
   const resumo = cobranca?.resumo;
   const excedenteRuim = avisoMetroExcedente(obra.valorContratado, obra.metrosPrevistos, obra.valorMetroExcedente);
-  const corGravidade = (g: ParteNaObra['gravidade']) => (g === 'ALTA' ? '#ff4d4f' : g === 'MEDIA' ? '#fa8c16' : '#8c8c8c');
-  const botaoParte = (p: ParteNaObra) => {
-    const ativa = parte === p.parte;
-    const dica = `${p.dica}${p.estado === 'AGORA' ? ' · É o trabalho desta etapa.' : p.estado === 'DEPOIS' ? ' · É de uma etapa mais adiante (dá para adiantar).' : ''}${p.pendencias ? ` · ${p.pendencias} pendência(s).` : ''}`;
-    return (
-      <Tooltip key={p.parte} title={dica}>
-        <Badge count={p.pendencias} size="small" color={corGravidade(p.gravidade)} offset={[-6, 4]} style={{ display: 'block' }}>
-          <Button block type={ativa ? 'primary' : 'default'} onClick={() => setParte(p.parte)}
-            icon={p.estado === 'AGORA' ? <ArrowRightOutlined /> : undefined}
-            style={{ justifyContent: 'flex-start', ...(!ativa ? (p.estado === 'AGORA' ? { borderColor: '#1677ff', color: '#1677ff', fontWeight: 600 }
-              : p.estado === 'DEPOIS' ? { borderStyle: 'dashed', color: '#8c8c8c' } : {}) : {}) }}>
-            {p.titulo}
-          </Button>
-        </Badge>
-      </Tooltip>
-    );
-  };
+  const corGravidade = (g: ParteNaObra['gravidade']) => (g === 'ALTA' ? 'red' : g === 'MEDIA' ? 'orange' : 'default');
+  const itemParte = (p: ParteNaObra): ItemLista => ({
+    chave: p.parte, titulo: p.titulo, destaque: p.estado === 'AGORA', estado: p.estado === 'DEPOIS' ? 'depois' : 'normal',
+    contagem: p.pendencias ? { n: p.pendencias, cor: corGravidade(p.gravidade), dica: `${p.pendencias} pendência(s)` } : undefined,
+  });
+  const infoParte = partes.find(p => p.parte === parte);
   return (
     <Space direction="vertical" size={0} style={{ width: '100%' }}>
       {/* cabeçalho em duas colunas: à esquerda quem/onde, a etapa e o próximo passo; à direita valores e datas */}
@@ -711,9 +679,9 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
           </Card>
         </Col>
         <Col xs={24} xl={8}>
-          <Card size="small" style={{ height: '100%' }} title="Valores e datas"
-            extra={<Badge count={fora.dados} size="small"><Button size="small" icon={<EditOutlined />} onClick={() => setEditando(true)}>Dados da obra</Button></Badge>}>
-            <Descriptions size="small" column={1} colon={false} styles={{ label: { width: 110, color: '#8c8c8c' } }} items={[
+          <QuadroValores altura100 titulo="Valores e datas"
+            extra={<Badge count={fora.dados} size="small"><Button size="small" icon={<EditOutlined />} onClick={() => setEditando(true)}>Dados da obra</Button></Badge>}
+            itens={[
               { key: 'v', label: 'Contratado', children: <>{brl(obra.valorContratado)}{obra.metrosPrevistos ? <Text type="secondary" style={{ fontSize: 12 }}> · {obra.metrosPrevistos} m</Text> : null}</> },
               // metros perfurados além do contratado (relatório técnico): o excedente precisa virar adicional cobrado
               ...(metragem.excedente > 0 ? [{
@@ -772,8 +740,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
                     </Tooltip>
                   : obra.situacao === 'ORCAMENTO' || cancelada ? '—' : <a onClick={() => setFechando({})}>registrar</a>,
               },
-            ]} />
-          </Card>
+            ].map(i => ({ chave: i.key, rotulo: i.label, valor: i.children }))} />
         </Col>
       </Row>
       {/* partes da obra numa coluna à esquerda, por fase: a da etapa (seta azul), com pendência (número) e para depois
@@ -782,24 +749,17 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
         <Col xs={24} lg={6} xxl={5}>
           <Card size="small" title="Partes da obra" style={{ position: 'sticky', top: 8 }}
             extra={<Button size="small" type="link" onClick={onVoltar} style={{ padding: 0 }}>Voltar às obras</Button>}>
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
-              {FASES_OBRA.map(f => (
-                <div key={f.fase}>
-                  <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>{f.titulo}</Text>
-                  <Space direction="vertical" size={6} style={{ width: '100%', marginTop: 4 }}>{partes.filter(p => p.fase === f.fase).map(botaoParte)}</Space>
-                </div>
-              ))}
-              <Text type="secondary" style={{ fontSize: 11 }}>
-                <ArrowRightOutlined style={{ color: '#1677ff' }} /> desta etapa · <Badge color="#fa8c16" /> com pendência · <span style={{ borderBottom: '1px dashed #8c8c8c' }}>tracejado</span> = para depois
-              </Text>
-            </Space>
+            <ListaEtapas atual={parte} onEscolher={k => setParte(k as ParteObra)}
+              grupos={FASES_OBRA.map(f => ({ titulo: f.titulo, itens: partes.filter(p => p.fase === f.fase).map(itemParte) }))} />
           </Card>
         </Col>
         <Col xs={24} lg={18} xxl={19}>
+          {/* cada parte abre com o mesmo título: o nome e para que serve */}
+          {infoParte && <TituloSecao titulo={infoParte.titulo} ajuda={infoParte.dica} />}
             {parte === 'RELATORIO'
               ? (
                 <div>
-                  <RelatorioPocoPage key={versao} titulo={`Relatório técnico · obra ${obra.idObra}`} onVoltar={onVoltar}
+                  <RelatorioPocoPage key={versao}
                     obra={{ idObra: obra.idObra, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados) }} />
                 </div>
               )
@@ -977,7 +937,7 @@ const ObrasAba: React.FC = () => {
   }, [nav.pedido]);   // eslint-disable-line react-hooks/exhaustive-deps
   // largura limitada e centralizada (margem dos dois lados): em tela larga as linhas e os quadros não esticam
   return (
-    <div style={{ maxWidth: LARGURA_MAXIMA, margin: '0 auto', padding: '0 16px' }}>
+    <AreaPocos>
       {aberta
         ? <ObraAberta key={`${aberta}-${nav.pedido}`} idObra={aberta} parte={parte} onVoltar={() => setAberta(null)} />
         : (
@@ -989,7 +949,7 @@ const ObrasAba: React.FC = () => {
             {vista === 'MATERIAIS' && <CadastroMateriais />}
           </Space>
         )}
-    </div>
+    </AreaPocos>
   );
 };
 

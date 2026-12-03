@@ -20,4 +20,13 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
 8. **Cliente e lugar primeiro:** em listas e cabeçalhos, o cliente em destaque e o poço com bairro e cidade logo abaixo; o serviço por último.
 
 ## Telas já no padrão
-- Obra aberta (cabeçalho, partes da obra, valores e datas, conferência do poço), Dados da obra, relatório técnico dentro da obra.
+- Obra aberta: partes da obra em `ListaEtapas` (agrupadas em Venda / Execução / Fechamento), `TituloSecao` em cada parte,
+  "Valores e datas" em `QuadroValores`, conferência do poço em `CaixaAvisos`.
+- Dados da obra (passo a passo com `ListaEtapas` e `TituloSecao numero`).
+- Relatório técnico (dentro da obra e avulso): seções à esquerda, a escolhida à direita com a chave "no impresso",
+  `BarraAcoes` com um só botão principal (Imprimir) e o resto em "Mais".
+- Sinal e cobrança: a conta do saldo em `LinhaConta` (sem os cartões de estatística, que repetiam a conta).
+
+## Ainda fora do padrão (próximas fases)
+- Fichas do cliente e do poço; listas (obras, poços, clientes, a receber, materiais); Central, Atendimento, Agenda,
+  Documentos e Configurações; Monitoramento, Plano, Mapa e Resultado.

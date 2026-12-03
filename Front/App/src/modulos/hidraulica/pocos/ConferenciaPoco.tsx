@@ -1,14 +1,14 @@
 // Conferência do poço: aponta as divergências de metragem (contrato, relatório, ficha do poço, etapas de perfuração,
 // perfil geológico) com o botão da correção. Fica na obra aberta e na ficha do poço. Regras em conferenciaPoco.ts.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Flex, Space, Tag, Typography, message } from 'antd';
-import { CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
+import { Typography, message } from 'antd';
+import { CheckCircleOutlined } from '@ant-design/icons';
 import { obrasApi, PocoCompleto } from './obrasApi';
 import { comEtapaNova, conferirPoco, Correcao, Divergencia, etapasDaEstrutura, perfilAte } from './conferenciaMetragem';
 import { abrirFichaPoco } from './navPocos';
+import { CaixaAvisos } from './uiPocos';
 
 const { Text } = Typography;
-const COR = { ALTA: 'red', MEDIA: 'orange', BAIXA: 'default' } as const;
 
 export const ConferenciaPoco: React.FC<{
   idPoco: number | null;
@@ -62,17 +62,11 @@ export const ConferenciaPoco: React.FC<{
     return <Text type="secondary" style={{ fontSize: 12 }}><CheckCircleOutlined style={{ color: '#52c41a' }} /> Metragem confere{partes ? `: ${partes}` : ''}.</Text>;
   }
   return (
-    <div style={{ border: '1px solid #ffd591', background: '#fff7e6', borderRadius: 6, padding: '8px 12px' }}>
-      <Text strong><WarningOutlined style={{ color: '#fa8c16' }} /> Conferência do poço: {lista.length} divergência(s)</Text>
-      <Space direction="vertical" size={6} style={{ width: '100%', marginTop: 6 }}>
-        {lista.map(d => (
-          <Flex key={d.codigo + d.texto} justify="space-between" align="center" gap={8} wrap>
-            <span><Tag color={COR[d.gravidade]} style={{ marginInlineEnd: 6 }}>{d.gravidade === 'ALTA' ? 'importante' : d.gravidade === 'MEDIA' ? 'corrigir' : 'conferir'}</Tag>{d.texto}</span>
-            <Button size="small" type={d.gravidade === 'BAIXA' ? 'default' : 'primary'} loading={corrigindo === d.codigo} onClick={() => void corrigir(d)}>{d.botao}</Button>
-          </Flex>
-        ))}
-      </Space>
-    </div>
+    <CaixaAvisos titulo={`Conferência do poço: ${lista.length} divergência(s)`}
+      itens={lista.map(d => ({
+        chave: d.codigo + d.texto, gravidade: d.gravidade, texto: d.texto,
+        acao: { rotulo: d.botao, carregando: corrigindo === d.codigo, onClick: () => void corrigir(d) },
+      }))} />
   );
 };
 
