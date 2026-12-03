@@ -104,29 +104,32 @@ const ObrasPocosPagina: React.FC = () => {
     <>
       <div className="pocos-faixa p-secao">
         <div className="p-dentro">
-          <div className="p-trilha">
-            {acima && (
-              <Tooltip title={`Subir para ${acima.titulo} (Alt+↑)`}>
-                <button type="button" className="p-btn peq fantasma" onClick={acima.ir}><ArrowUpOutlined />{acima.titulo}</button>
-              </Tooltip>
-            )}
-            {degraus.map((d, i) => (
-              <React.Fragment key={i}>
-                {i > 0 && <span>›</span>}
-                {i < degraus.length - 1 ? <a onClick={d.ir}>{d.titulo}</a> : <b>{d.titulo}</b>}
-              </React.Fragment>
-            ))}
-          </div>
-          {!faixa.usos && <h1>{tituloGrupo}</h1>}
-          {!faixa.usos && atual.descricao && <div className="p-sub">{atual.descricao}</div>}
-          {!faixa.usos && doGrupo.length > 1 && (
-            <div className="p-abas">
-              <Segmented size="large" value={atual.secao} onChange={v => navigate(enderecoDaSecao({ secao: String(v) }))}
-                options={doGrupo.map(s => ({ value: s.secao, label: s.titulo }))} />
+          {/* com a faixa estreita (ex.: Documentos), o texto fica numa coluna à esquerda e o conteúdo sobe pela direita */}
+          <div className={faixa.estreita ? 'p-faixa-estreita' : undefined} style={faixa.estreita ? { maxWidth: `calc(${(faixa.estreita * 100).toFixed(2)}% - 4px)` } : undefined}>
+            <div className="p-trilha">
+              {acima && (
+                <Tooltip title={`Subir para ${acima.titulo} (Alt+↑)`}>
+                  <button type="button" className="p-btn peq fantasma" onClick={acima.ir}><ArrowUpOutlined />{acima.titulo}</button>
+                </Tooltip>
+              )}
+              {degraus.map((d, i) => (
+                <React.Fragment key={i}>
+                  {i > 0 && <span>›</span>}
+                  {i < degraus.length - 1 ? <a onClick={d.ir}>{d.titulo}</a> : <b>{d.titulo}</b>}
+                </React.Fragment>
+              ))}
             </div>
-          )}
-          {/* lugar das telas: o cabeçalho da obra (no lugar do título) ou as abas internas e os números de uma tela */}
-          <div ref={faixaPocos.definirLugar} className="p-lugar" />
+            {!faixa.usos && <h1>{tituloGrupo}</h1>}
+            {!faixa.usos && atual.descricao && <div className="p-sub">{atual.descricao}</div>}
+            {!faixa.usos && doGrupo.length > 1 && (
+              <div className="p-abas">
+                <Segmented size="large" value={atual.secao} onChange={v => navigate(enderecoDaSecao({ secao: String(v) }))}
+                  options={doGrupo.map(s => ({ value: s.secao, label: s.titulo }))} />
+              </div>
+            )}
+            {/* lugar das telas: o cabeçalho da obra (no lugar do título) ou as abas internas e os números de uma tela */}
+            <div ref={faixaPocos.definirLugar} className="p-lugar" />
+          </div>
         </div>
       </div>
       <div className="pocos-conteudo">

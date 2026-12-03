@@ -3,14 +3,16 @@
 // forte o campo que está sendo editado; o que ficar vazio sai como linha para preencher à mão. Os valores valem para
 // todos os modelos da visita. Marca os que vai levar e imprime todos de uma vez (ou só o que está vendo).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Col, Flex, Input, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd';
-import { ClearOutlined, FilePdfOutlined, PrinterOutlined, SendOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { Button, Card, Checkbox, Col, Flex, Input, Row, Segmented, Select, Space, Tag, Typography, message } from 'antd';
+import { ClearOutlined, FilePdfOutlined, PrinterOutlined, SendOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import EnviarKit, { baixarPdfKit, PedidoEnvioKit } from './EnviarKit';
 import { ConfigProcesso, ITENS_PRONTOS, processoApi, urlArquivo } from './obrasApi';
 import { camposDoModelo, comPadroes, rotuloValorProposta, ESPACO_SECOES_PADRAO, excedenteReferencia, htmlEmBranco, juntarPaginas, ModeloBranco, MODELOS_BRANCO, OpcoesProposta, PADRAO_PROPOSTA, ParteProposta, PARTES_PROPOSTA, semImpressao } from './documentosEmBranco';
 import { campoDe, camposVazios, destaquePrevia, ValoresKit } from './camposKit';
 import { navPocos } from './navPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { SobeAteAFaixa, useFaixaEstreita } from './faixaPocos';
+import { CaixaAvisos } from './uiPocos';
 
 const { Text } = Typography;
 type Modo = 'BRANCO' | 'PREENCHIDA';
@@ -78,6 +80,8 @@ const KitVisita: React.FC = () => {
   const logo = cfg ? urlArquivo(cfg.logo) : null;
   const html = (id: ModeloBranco) => htmlEmBranco(id, cfg!, logo, modos[id] === 'PREENCHIDA' ? valores : null, partes);
   const preenchida = modos[vendo] === 'PREENCHIDA';
+  // título e abas numa coluna estreita à esquerda da faixa; a pré-visualização sobe pela direita
+  useFaixaEstreita(preenchida ? 5 / 24 : 7 / 24);
   const previa = useMemo(() => (cfg ? destaquePrevia(semImpressao(htmlEmBranco(vendo, cfg, logo, preenchida ? valores : null, partes)), preenchida ? ativo : null, preenchida) : ''),
     [cfg, vendo, logo, preenchida, valores, ativo, partes]);
 
@@ -117,19 +121,21 @@ const KitVisita: React.FC = () => {
 
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      {!cfg.configurado && (
-        <Alert type="info" showIcon message="Os modelos saem com o logo e os dados da empresa da configuração."
-          action={<Button size="small" icon={<SettingOutlined />} onClick={() => navPocos.ir({ aba: 'atendimento', subvista: 'CONFIG:EMPRESA' })}>Preencher</Button>} />
-      )}
-      <Row gutter={[12, 12]}>
+      <Row gutter={[12, 12]} align="top">
         <Col xs={24} lg={preenchida ? 5 : 7}>
           <Space direction="vertical" size={8} style={{ width: '100%' }}>
+            {!cfg.configurado && (
+              <CaixaAvisos titulo="Falta a empresa" itens={[{
+                chave: 'empresa', gravidade: 'MEDIA', texto: 'Os modelos saem com o logo e os dados da empresa da configuração.',
+                acao: { rotulo: 'Preencher', onClick: () => navPocos.ir({ aba: 'atendimento', subvista: 'CONFIG:EMPRESA' }) },
+              }]} />
+            )}
             <Text type="secondary">Marque o que vai levar. Cada modelo sai em branco ou preenchido com o que você já sabe; o que ficar vazio sai em linha para preencher à mão.</Text>
             {MODELOS_BRANCO.map(m => {
               const faltam = modos[m.id] === 'PREENCHIDA' ? camposVazios(chavesDe(m.id), comPadroes(m.id, valores) || {}) : 0;
               return (
                 <Card key={m.id} size="small" hoverable onClick={() => setVendo(m.id)} styles={{ body: { padding: 10 } }}
-                  style={{ borderColor: vendo === m.id ? '#1677ff' : undefined, background: vendo === m.id ? '#f0f7ff' : undefined }}>
+                  style={vendo === m.id ? { boxShadow: '0 0 0 2px var(--p-cor)', background: '#f0fdff' } : undefined}>
                   <Flex gap={10} align="start">
                     <Checkbox checked={marcados.includes(m.id)} onClick={e => e.stopPropagation()} onChange={e => marcar(m.id, e.target.checked)} />
                     <div style={{ flex: 1 }}>
@@ -176,6 +182,8 @@ const KitVisita: React.FC = () => {
           </Space>
         </Col>
         <Col xs={24} lg={preenchida ? 12 : 17}>
+          {/* a pré-visualização sobe até o topo da faixa escura, no espaço vazio da direita */}
+          <SobeAteAFaixa>
           <Card size="small"
             title={<Space wrap>{`Pré-visualização (A4) · ${titulo}`}{preenchida && <Tag color="gold" style={{ margin: 0 }}>amarelo = falta · clique para preencher</Tag>}</Space>}
             extra={<Space size={6} wrap>
@@ -185,13 +193,15 @@ const KitVisita: React.FC = () => {
             </Space>}
             styles={{ body: { padding: 8, background: '#e5e7eb' } }}>
             <iframe ref={quadro} title="Pré-visualização do modelo"
-              style={{ width: '100%', maxWidth: 860, height: '80vh', display: 'block', margin: '0 auto', border: '1px solid #d1d5db', background: '#e5e7eb' }} />
+              style={{ width: '100%', maxWidth: 900, height: 'calc(100vh - 130px)', minHeight: 560, display: 'block', margin: '0 auto', border: 'none', background: '#e5e7eb' }} />
           </Card>
+          </SobeAteAFaixa>
         </Col>
         {preenchida && (
           <Col xs={24} lg={7}>
+              <SobeAteAFaixa>
               <Card size="small" title={`Preencher · ${titulo}`} style={{ position: 'sticky', top: 8 }}
-                styles={{ body: { maxHeight: 'calc(80vh + 40px)', overflowY: 'auto' } }}
+                styles={{ body: { maxHeight: 'calc(100vh - 130px)', overflowY: 'auto' } }}
                 extra={<Space size={4}>
                   {vendo === 'PROPOSTA' && (
                     <Button size="small" icon={<ThunderboltOutlined />} onClick={() => setValores(a => ({ ...a, ...PADRAO_PROPOSTA }))}>Padrão 60 m · R$ 18.000</Button>
@@ -220,6 +230,7 @@ const KitVisita: React.FC = () => {
                   <Text type="secondary" style={{ fontSize: 12 }}>O que você preenche vale para todos os modelos desta visita (o cliente da proposta já aparece no contrato).</Text>
                 </Space>
               </Card>
+              </SobeAteAFaixa>
           </Col>
         )}
       </Row>

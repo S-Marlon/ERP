@@ -1,9 +1,9 @@
 // Obras de poços › faixa escura da página: uma tela aberta (ex.: a obra) pode pôr o próprio cabeçalho na faixa, no lugar
 // do título e das abas do grupo. A página guarda o lugar (o elemento) e esconde o título enquanto alguém usa a faixa.
-import React, { useEffect, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
-let estado: { lugar: HTMLElement | null; usos: number } = { lugar: null, usos: 0 };
+let estado: { lugar: HTMLElement | null; usos: number; estreita: number | null } = { lugar: null, usos: 0, estreita: null };
 const ouvintes = new Set<() => void>();
 const avisar = (novo: Partial<typeof estado>) => { estado = { ...estado, ...novo }; ouvintes.forEach(f => f()); };
 
@@ -57,3 +57,37 @@ export const NumerosNaFaixa: React.FC<{ numeros: NumeroFaixa[] }> = ({ numeros }
     </div>
   </NaFaixa>
 );
+
+/** A tela pede a faixa estreita: o título, a explicação e as abas ficam numa coluna à esquerda (fração da largura, ex.:
+ *  7/24 = a coluna lg={7}) e a direita da faixa fica livre para o conteúdo que sobe (SobeAteAFaixa). */
+export const useFaixaEstreita = (fracao: number | null) => {
+  useEffect(() => {
+    avisar({ estreita: fracao });
+    return () => avisar({ estreita: null });
+  }, [fracao]);
+};
+
+/** Sobe o conteúdo até o topo da faixa escura (ex.: a pré-visualização do documento ocupando o espaço vazio da direita).
+ *  Mede a distância até a faixa e usa margem negativa; em tela estreita (colunas empilhadas) não sobe. */
+export const SobeAteAFaixa: React.FC<{ children: React.ReactNode; folga?: number }> = ({ children, folga = 18 }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const atual = useRef(0);
+  const [sobe, setSobe] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const tema = el?.closest('.pocos-tema');
+    const faixa = tema?.querySelector('.pocos-faixa') as HTMLElement | null;
+    if (!el || !faixa) return;
+    const medir = () => {
+      const novo = window.innerWidth < 992 ? 0 : Math.max(0, Math.round(el.getBoundingClientRect().top + atual.current - faixa.getBoundingClientRect().top - folga));
+      if (novo !== atual.current) { atual.current = novo; setSobe(novo); }
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(faixa);
+    const folha = el.closest('.p-folha'); if (folha) ro.observe(folha);
+    window.addEventListener('resize', medir);
+    return () => { ro.disconnect(); window.removeEventListener('resize', medir); };
+  }, [folga]);
+  return <div ref={ref} style={{ marginTop: -sobe, position: 'relative', zIndex: 2 }}>{children}</div>;
+};

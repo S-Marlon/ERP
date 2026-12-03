@@ -115,6 +115,11 @@
 .pocos-conteudo { max-width: var(--p-largura); margin: -48px auto 0; padding: 0 12px 48px; position: relative; }
 .pocos-conteudo > .p-folha { background: var(--p-fundo); border-radius: 14px; padding: 12px; box-shadow: 0 -2px 10px rgba(15, 23, 42, .12); }
 
+/* faixa estreita (Documentos): abas em lista vertical na coluna da esquerda */
+.pocos-faixa .p-faixa-estreita .p-fase-abas { flex-direction: column; align-items: stretch; }
+.pocos-faixa .p-faixa-estreita .p-parte { justify-content: flex-start; }
+.pocos-faixa .p-faixa-estreita .p-trilha { flex-wrap: wrap; }
+
 /* os componentes antd das telas antigas ganham o mesmo acabamento dos cartões novos */
 .pocos-tema .pocos-conteudo .ant-card { border: none; border-radius: 12px; box-shadow: var(--p-sombra); }
 .pocos-tema .pocos-conteudo .ant-card .ant-card-head { min-height: 50px; font-size: 16px; }

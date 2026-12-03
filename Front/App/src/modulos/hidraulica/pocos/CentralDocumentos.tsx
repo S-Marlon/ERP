@@ -11,7 +11,7 @@ import { htmlAditivo, htmlAdesivo, htmlContrato, htmlContratoInterno, htmlLaudo,
 import { semImpressao } from './documentosEmBranco';
 import { abrirObra, navPocos, useNavPocos } from './navPocos';
 import { ListaEtapas } from './uiPocos';
-import { AbasNaFaixa } from './faixaPocos';
+import { AbasNaFaixa, SobeAteAFaixa, useFaixaEstreita } from './faixaPocos';
 
 const { Text } = Typography;
 type Aba = 'KIT' | 'OBRA' | 'RELATORIO';
@@ -49,6 +49,7 @@ const documentosDaObra = (d: DocumentoObra, aditivos: Aditivo[], cob: CobrancaOb
 
 /** pedida: obra que chegou escolhida (ficha do poço, busca); pedido muda a cada atalho para reagir mesmo se repetir. */
 const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedida, pedido }) => {
+  useFaixaEstreita(7 / 24);   // título e abas à esquerda da faixa; a pré-visualização sobe pela direita
   const [obras, setObras] = useState<Obra[]>([]);
   const [idObra, setIdObra] = useState<number | null>(pedida ?? null);
   useEffect(() => { if (pedida) setIdObra(pedida); }, [pedida, pedido]);
@@ -72,7 +73,7 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
   const previa = useMemo(() => (atual ? semImpressao(atual.html()) : ''), [atual]);
 
   return (
-    <Row gutter={[12, 12]}>
+    <Row gutter={[12, 12]} align="top">
       <Col xs={24} lg={7}>
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
           <Text type="secondary">Escolha a obra para ver e imprimir os documentos dela.</Text>
@@ -97,14 +98,17 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
         </Space>
       </Col>
       <Col xs={24} lg={17}>
+        {/* a pré-visualização sobe até o topo da faixa escura, no espaço vazio da direita */}
+        <SobeAteAFaixa>
         <Card size="small" loading={carregando} title={atual ? `Pré-visualização (A4) · ${atual.titulo}` : 'Pré-visualização (A4)'}
           extra={atual && <Button type="primary" icon={<PrinterOutlined />} onClick={() => imprimir(atual.html())}>Imprimir</Button>}
           styles={{ body: { padding: 8, background: '#e5e7eb' } }}>
           {previa
             ? <iframe title="Pré-visualização do documento" srcDoc={previa}
-              style={{ width: '100%', maxWidth: 860, height: '80vh', display: 'block', margin: '0 auto', border: '1px solid #d1d5db', background: '#e5e7eb' }} />
+              style={{ width: '100%', maxWidth: 900, height: 'calc(100vh - 130px)', minHeight: 560, display: 'block', margin: '0 auto', border: 'none', background: '#e5e7eb' }} />
             : <Empty style={{ padding: 60, background: '#fff' }} description="Escolha uma obra" />}
         </Card>
+        </SobeAteAFaixa>
       </Col>
     </Row>
   );
