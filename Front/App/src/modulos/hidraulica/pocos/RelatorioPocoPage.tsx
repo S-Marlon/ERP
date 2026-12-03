@@ -2,14 +2,14 @@
 // impressão (completo, cobrança, teste de vazão, garantia, em branco) com pré-visualização e arquivo XML para guardar/reabrir.
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AutoComplete, Button, Card, Checkbox, Col, Collapse, DatePicker, Descriptions, Drawer, Dropdown, Flex, Form, Input, message, Row, Segmented, Select, Space, Statistic, Switch, Tag, Tooltip, Typography, Upload, theme } from 'antd';
+import { AutoComplete, Button, Card, Checkbox, Col, DatePicker, Drawer, Dropdown, Flex, Form, Input, message, Row, Segmented, Select, Space, Statistic, Switch, Tag, Tooltip, Typography, Upload, theme } from 'antd';
 import {
-  ArrowLeftOutlined, BuildOutlined, CompassOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, DownloadOutlined, ExperimentOutlined, EyeOutlined,
+  ArrowLeftOutlined, BuildOutlined, CompassOutlined, MoreOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, DownloadOutlined, ExperimentOutlined, EyeOutlined,
   FileAddOutlined, LineChartOutlined, PlusOutlined, PrinterOutlined, SettingOutlined, UnorderedListOutlined, UploadOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { RelatorioDaObra, useRelatorioPoco } from './useRelatorioPoco';
 import {
-  ANOMALIAS, brl, calcularFinanceiro, dataGarantia, FORMAS_PAGAMENTO, progresso, resumoTeste, SecaoId, TEXTO_GARANTIA_PADRAO,
+  brl, calcularFinanceiro, dataGarantia, FORMAS_PAGAMENTO, progresso, resumoTeste, SecaoId, TEXTO_GARANTIA_PADRAO,
 } from './relatorioPoco';
 import { MODELOS, ModeloId } from './templatesPoco';
 import { GRUPOS_OCORRENCIA, GrupoOcorrencia, itensDosGrupos } from './ocorrencias';
@@ -17,6 +17,7 @@ import { CAMADAS_GEOLOGICAS, resumoEstrutura, revestimentosDe, svgPerfil, temEst
 import { CampoMaterial, useCatalogoMateriais } from './CampoMaterial';
 import { barrasDoTrecho, caboSugerido, corDoMaterial, diametroEmNumero, textoBarras } from './materiaisPoco';
 import { LancarMateriais } from './LancarMateriais';
+import { BarraAcoes, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
 import { LUVAS } from './desenhoConjunto';
 import type { MaterialPoco } from './obrasApi';
 import { mascaraCep, mascaraCnpj, mascaraCpfCnpj, mascaraTelefone, UFS } from '../../../shared/formularios/documentos';
@@ -30,12 +31,26 @@ const UNIDADES = [{ value: '"', label: 'pol (")' }, { value: 'mm', label: 'mm' }
 const SOLOS = ['Arenoso', 'Argiloso', 'Silte (caxeta)', 'Rocha alterada', 'Rocha sã (cristalino)', 'Sedimentar (misto)'];
 const ROTULO_CURTO: Record<ModeloId, string> = { completo: 'Completo', cobranca: 'Cobrança', vazao: 'Teste de vazão', garantia: 'Garantia', branco: 'Em branco' };
 
+/** Seções do relatório na lista da esquerda: nome e para que servem (padrão das telas do módulo). */
+const INFO_SECOES: Record<string, { titulo: string; ajuda: string }> = {
+  cliente: { titulo: 'Cliente', ajuda: 'Quem é o dono do poço e onde ele fica. Na obra, já vem preenchido.' },
+  dadosPoco: { titulo: 'Dados do poço', ajuda: 'Localização, profundidade, vazão e níveis medidos. Ao concluir a obra, viram a ficha do poço.' },
+  perfuracao: { titulo: 'Perfuração e revestimento', ajuda: 'As etapas de perfuração (de, até e diâmetro), o revestimento e o perfil geológico.' },
+  diagnostico: { titulo: 'Diagnóstico técnico', ajuda: 'O que foi encontrado e as ocorrências da obra.' },
+  bombeamento: { titulo: 'Bombeamento', ajuda: 'A bomba instalada: motor, cabo, tubulação e profundidade.' },
+  testeVazao: { titulo: 'Teste de vazão', ajuda: 'As leituras do bombeamento e da recuperação, e a vazão estabilizada.' },
+  financeiro: { titulo: 'Financeiro', ajuda: 'Valores e pagamento que saem no relatório de cobrança.' },
+  empresa: { titulo: 'Empresa e garantia', ajuda: 'Dados da empresa no cabeçalho, chave PIX, texto da garantia e assinaturas. Ficam neste computador e saem em todos os relatórios.' },
+};
+
 export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: RelatorioDaObra; titulo?: string; onVoltar?: () => void } = {}) {
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const p = useRelatorioPoco(obra);
   const { form, valores } = p;
   const [previa, setPrevia] = useState<ModeloId | null>(null);
+  // seção aberta à direita (as outras ficam montadas e escondidas: o formulário é um só e grava tudo)
+  const [secaoAtual, setSecaoAtual] = useState('cliente');
 
   const unidade = (name: string | Array<string | number>) => (
     <Form.Item name={name} noStyle initialValue={'"'}><Select style={{ width: 82 }} options={UNIDADES} /></Form.Item>
@@ -536,80 +551,120 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
     },
   ];
 
+  // lista da esquerda: cada seção com o quanto já foi preenchido e se entra no relatório impresso
+  const itensLista: ItemLista[] = [
+    ...secoes.map(sec => {
+      const pr = progresso(valores, sec.key);
+      const id = sec.key === 'cliente' ? undefined : (sec.key as SecaoId);
+      const fora = id && !p.secoes[id];
+      return {
+        chave: sec.key, titulo: INFO_SECOES[sec.key]?.titulo || sec.key,
+        estado: (pr.total && pr.feitos === pr.total ? 'concluido' : 'normal') as ItemLista['estado'],
+        resumo: pr.total ? `${pr.feitos} de ${pr.total} preenchidos${fora ? ' · fora do impresso' : ''}` : (fora ? 'fora do impresso' : undefined),
+      };
+    }),
+    { chave: 'empresa', titulo: INFO_SECOES.empresa.titulo, resumo: p.empresa.nome || 'nome da empresa no cabeçalho' },
+  ];
+  const chaveNoImpresso = (id: SecaoId) => (
+    <Tooltip title="Incluir esta seção no relatório impresso">
+      <Space size={4}><Switch size="small" checked={p.secoes[id]} onChange={v => p.alternarSecao(id, v)} /><Text type="secondary" style={{ fontSize: 12 }}>no impresso</Text></Space>
+    </Tooltip>
+  );
+  const empresa = (
+    <Flex vertical gap={8}>
+      <Row gutter={[12, 8]}>
+        <Col xs={24} md={12}><Input placeholder="Nome da empresa" value={p.empresa.nome} onChange={e => p.setEmpresa({ nome: e.target.value })} /></Col>
+        <Col xs={24} md={12}><Input placeholder="CNPJ" value={p.empresa.documento} onChange={e => p.setEmpresa({ documento: mascaraCnpj(e.target.value) })} /></Col>
+        <Col xs={24} md={12}><Input placeholder="Telefone" value={p.empresa.telefone} onChange={e => p.setEmpresa({ telefone: mascaraTelefone(e.target.value) })} /></Col>
+        <Col xs={24} md={12}><Input placeholder="Cidade / UF" value={p.empresa.cidade} onChange={e => p.setEmpresa({ cidade: e.target.value })} /></Col>
+        <Col xs={24} md={12}><Input placeholder="Chave PIX (sai na cobrança)" value={p.empresa.pix} onChange={e => p.setEmpresa({ pix: e.target.value })} /></Col>
+        <Col xs={24} md={12}><TextArea autoSize={{ minRows: 1, maxRows: 3 }} placeholder="Outros dados para pagamento (banco, agência...)"
+          value={p.empresa.dadosPagamento} onChange={e => p.setEmpresa({ dadosPagamento: e.target.value })} /></Col>
+      </Row>
+      <div>
+        <Text strong style={{ fontSize: 13 }}>Condições da garantia</Text>
+        <TextArea style={{ marginTop: 4 }} autoSize={{ minRows: 3, maxRows: 8 }} value={p.empresa.textoGarantia ?? TEXTO_GARANTIA_PADRAO} onChange={e => p.setEmpresa({ textoGarantia: e.target.value })} />
+      </div>
+      <Space size={6}><Switch size="small" checked={p.secoes.assinaturas} onChange={v => p.alternarSecao('assinaturas', v)} /> Campos de assinatura no fim do relatório</Space>
+    </Flex>
+  );
+  const estado = obra
+    ? (p.salvoEm ? `Salvo na obra às ${p.salvoEm}.` : 'Grava sozinho na obra a cada alteração.')
+    : (p.salvoEm ? `Rascunho salvo neste computador às ${p.salvoEm}. Para guardar de vez, use "Salvar arquivo".` : 'O rascunho é salvo sozinho neste computador.');
+  const botaoImprimir = (
+    <Dropdown.Button type="primary" icon={<PrinterOutlined />} onClick={() => p.imprimir('completo')}
+      menu={{
+        items: MODELOS.map(m => ({
+          key: m.id,
+          icon: m.id === 'cobranca' ? <DollarOutlined /> : m.id === 'vazao' ? <LineChartOutlined /> : <PrinterOutlined />,
+          label: <div><div>{m.nome}</div><Text type="secondary" style={{ fontSize: 11 }}>{m.descricao}</Text></div>,
+        })),
+        onClick: ({ key }) => p.imprimir(key as ModeloId),
+      }}>
+      Imprimir
+    </Dropdown.Button>
+  );
+  const menuArquivo = (
+    <Dropdown trigger={['click']} menu={{
+      items: [
+        ...(!obra ? [{ key: 'novo', icon: <FileAddOutlined />, label: 'Novo relatório', onClick: p.novo }] : []),
+        { key: 'abrir', icon: <UploadOutlined />, label: <Upload accept=".xml" showUploadList={false} beforeUpload={p.importar}><span>Abrir arquivo (.xml)</span></Upload> },
+        { key: 'salvar', icon: <DownloadOutlined />, label: 'Salvar arquivo (.xml)', onClick: p.exportar },
+      ],
+    }}>
+      <Button icon={<MoreOutlined />}>Mais</Button>
+    </Dropdown>
+  );
+
   return (
-    <div style={{ padding: 16, background: token.colorBgLayout, minHeight: '100vh' }}>
-      <Card size="small" style={{ marginBottom: 12 }} styles={{ body: { padding: '10px 16px' } }}>
-        <Flex justify="space-between" align="center" wrap gap={8}>
-          <Space>
-            <Button icon={<ArrowLeftOutlined />} onClick={() => (onVoltar ? onVoltar() : navigate('/relatorios'))}>Voltar</Button>
-            <Title level={4} style={{ margin: 0 }}>{titulo || 'Poços · relatório avulso'}</Title>
-          </Space>
-          <Space wrap>
-            {!obra && <Button icon={<FileAddOutlined />} onClick={p.novo}>Novo</Button>}
-            <Upload accept=".xml" showUploadList={false} beforeUpload={p.importar}><Button icon={<UploadOutlined />}>Abrir arquivo</Button></Upload>
-            <Button icon={<DownloadOutlined />} onClick={p.exportar}>Salvar arquivo</Button>
-            <Button icon={<EyeOutlined />} onClick={() => setPrevia('completo')}>Pré-visualizar</Button>
-            {obra?.idObra && (
-              <Tooltip title="Barras de revestimento e filtro, tubo edutor, cabo, corda, pré-filtro e cimento do relatório em Materiais da obra">
-                <Button icon={<UnorderedListOutlined />} onClick={() => setLancando(true)}>Lançar materiais na obra</Button>
-              </Tooltip>
-            )}
-            <Dropdown.Button type="primary" icon={<PrinterOutlined />} onClick={() => p.imprimir('completo')}
-              menu={{
-                items: MODELOS.map(m => ({
-                  key: m.id,
-                  icon: m.id === 'cobranca' ? <DollarOutlined /> : m.id === 'vazao' ? <LineChartOutlined /> : <PrinterOutlined />,
-                  label: <div><div>{m.nome}</div><Text type="secondary" style={{ fontSize: 11 }}>{m.descricao}</Text></div>,
-                })),
-                onClick: ({ key }) => p.imprimir(key as ModeloId),
-              }}>
-              Imprimir relatório
-            </Dropdown.Button>
-          </Space>
+    <div style={obra ? undefined : { padding: 16, background: token.colorBgLayout, minHeight: '100vh' }}>
+      {/* avulso (Documentos): a tela inteira, com o voltar e o título; dentro da obra, só a barra de ações */}
+      {!obra && (
+        <Flex align="center" gap={8} style={{ marginBottom: 12 }}>
+          <Button icon={<ArrowLeftOutlined />} onClick={() => (onVoltar ? onVoltar() : navigate('/relatorios'))}>Voltar</Button>
+          <Title level={4} style={{ margin: 0 }}>{titulo || 'Relatório técnico avulso'}</Title>
         </Flex>
-      </Card>
+      )}
+      <BarraAcoes estado={estado}>
+        <Button icon={<EyeOutlined />} onClick={() => setPrevia('completo')}>Pré-visualizar</Button>
+        {obra?.idObra && (
+          <Tooltip title="Barras de revestimento e filtro, tubo edutor, cabo, corda, pré-filtro e cimento do relatório em Materiais da obra">
+            <Button icon={<UnorderedListOutlined />} onClick={() => setLancando(true)}>Lançar materiais</Button>
+          </Tooltip>
+        )}
+        {menuArquivo}
+        {botaoImprimir}
+      </BarraAcoes>
 
       {obra?.idObra && <LancarMateriais aberto={lancando} idObra={obra.idObra} dados={valores} catalogo={catalogo} onFechar={() => setLancando(false)} />}
       <Form form={form} layout="vertical" onValuesChange={p.aoMudar}>
-        <Row gutter={12}>
-          <Col xs={24} xl={18}>
-            <Collapse items={secoes} defaultActiveKey={secoes.map(s => s.key)} style={{ background: token.colorBgContainer }} />
-          </Col>
-          <Col xs={24} xl={6}>
-            <Flex vertical gap={12} style={{ position: 'sticky', top: 12 }}>
-              <Card size="small" title="Resumo">
-                <Descriptions size="small" column={1} items={[
-                  { key: 'c', label: 'Cliente', children: valores.cliente || <Text type="secondary">—</Text> },
-                  { key: 'p', label: 'Profundidade', children: valores.profundidade ? `${valores.profundidade} m` : <Text type="secondary">—</Text> },
-                  { key: 'g', label: 'Garantia até', children: garantiaAte || <Text type="secondary">—</Text> },
-                  { key: 'a', label: 'Anomalias', children: ANOMALIAS.filter(([k]) => valores[k]).length || 'nenhuma' },
-                ]} />
-                <Text type="secondary" style={{ fontSize: 11 }}>
-                  {obra
-                    ? (p.salvoEm ? `Salvo na obra em ${p.salvoEm}.` : 'Grava sozinho na obra a cada alteração.')
-                    : <>{p.salvoEm ? `Rascunho salvo neste computador em ${p.salvoEm}.` : 'O rascunho é salvo sozinho neste computador.'} Para guardar de vez, use "Salvar arquivo" (ou crie uma obra).</>}
+        <Row gutter={[12, 12]} align="top">
+          <Col xs={24} md={8} xl={7}>
+            <Card size="small" title="Seções do relatório" style={{ position: 'sticky', top: 8 }}>
+              <ListaEtapas grupos={[{ itens: itensLista }]} atual={secaoAtual} onEscolher={setSecaoAtual} />
+              {!obra && (
+                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
+                  {valores.cliente || 'Sem cliente'} · {valores.profundidade ? `${valores.profundidade} m` : 'sem profundidade'}{garantiaAte ? ` · garantia até ${garantiaAte}` : ''}
                 </Text>
-              </Card>
-              <Card size="small" title="Empresa no cabeçalho">
-                <Flex vertical gap={6}>
-                  <Input size="small" placeholder="Nome da empresa" value={p.empresa.nome} onChange={e => p.setEmpresa({ nome: e.target.value })} />
-                  <Input size="small" placeholder="CNPJ" value={p.empresa.documento} onChange={e => p.setEmpresa({ documento: mascaraCnpj(e.target.value) })} />
-                  <Input size="small" placeholder="Telefone" value={p.empresa.telefone} onChange={e => p.setEmpresa({ telefone: mascaraTelefone(e.target.value) })} />
-                  <Input size="small" placeholder="Cidade / UF" value={p.empresa.cidade} onChange={e => p.setEmpresa({ cidade: e.target.value })} />
-                  <Input size="small" placeholder="Chave PIX (sai na cobrança)" value={p.empresa.pix} onChange={e => p.setEmpresa({ pix: e.target.value })} />
-                  <TextArea size="small" autoSize={{ minRows: 1, maxRows: 3 }} placeholder="Outros dados para pagamento (banco, agência...)"
-                    value={p.empresa.dadosPagamento} onChange={e => p.setEmpresa({ dadosPagamento: e.target.value })} />
-                  <Collapse size="small" items={[{
-                    key: 'g', label: 'Condições da garantia',
-                    children: <TextArea autoSize={{ minRows: 3, maxRows: 8 }} value={p.empresa.textoGarantia ?? TEXTO_GARANTIA_PADRAO} onChange={e => p.setEmpresa({ textoGarantia: e.target.value })} />,
-                  }]} />
-                  <Text type="secondary" style={{ fontSize: 11 }}>Fica guardado neste computador e sai em todos os relatórios.</Text>
-                </Flex>
-              </Card>
-              <Card size="small" title="Assinaturas">
-                <Space size={4}><Switch size="small" checked={p.secoes.assinaturas} onChange={v => p.alternarSecao('assinaturas', v)} /> Campos de assinatura no fim</Space>
-              </Card>
-            </Flex>
+              )}
+            </Card>
+          </Col>
+          <Col xs={24} md={16} xl={17}>
+            <Card size="small">
+              {secoes.map(sec => {
+                const id = sec.key === 'cliente' ? undefined : (sec.key as SecaoId);
+                return (
+                  <div key={sec.key} style={{ display: sec.key === secaoAtual ? 'block' : 'none' }}>
+                    <TituloSecao titulo={INFO_SECOES[sec.key]?.titulo || sec.key} ajuda={INFO_SECOES[sec.key]?.ajuda} extra={id ? chaveNoImpresso(id) : undefined} />
+                    {sec.children}
+                  </div>
+                );
+              })}
+              <div style={{ display: secaoAtual === 'empresa' ? 'block' : 'none' }}>
+                <TituloSecao titulo={INFO_SECOES.empresa.titulo} ajuda={INFO_SECOES.empresa.ajuda} />
+                {empresa}
+              </div>
+            </Card>
           </Col>
         </Row>
       </Form>
