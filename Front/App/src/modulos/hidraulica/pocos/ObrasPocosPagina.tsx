@@ -3,9 +3,9 @@
 // "ver no mapa", os cartões da Central) mudam a seção pelo navPocos e o endereço acompanha; as partes de cobrança,
 // materiais, processo e orçamento/contrato vivem dentro da obra.
 import React, { useEffect, useRef } from 'react';
-import { Breadcrumb, Button, Flex, Menu, Segmented, Tooltip, Typography } from 'antd';
+import { ConfigProvider, Segmented, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
-import { AimOutlined, ArrowUpOutlined } from '@ant-design/icons';
+import { ArrowUpOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import CentralPocos from './CentralPocos';
 import ObrasAba from './ObrasAba';
@@ -21,12 +21,11 @@ import { MaisFerramentas } from './InicioPocos';
 import CentralDocumentos from './CentralDocumentos';
 import PlanoMensalPocos from './PlanoMensalPocos';
 import { secaoLigada, useRecursosPocos } from './recursosPocos';
-import BuscaPocos from './BuscaPocos';
 import { FichasPocos } from './FichaPoco';
 import ClientesEPocos from './ClientesEPocos';
-import CabecalhoPocos from './CabecalhoPocos';
+import CabecalhoPocos, { TEMA_POCOS } from './CabecalhoPocos';
+import './temaPocos.css';
 
-const { Title, Text } = Typography;
 const TELAS: Record<string, React.ReactNode> = {
   atendimento: <AtendimentoPocos />, obras: <ObrasAba />, agenda: <AgendaPocos />, manutencao: <ManutencoesPocos />,
   iot: <MonitoramentoPocos />, mapa: <MapaPocos />, resultado: <PainelPocos />, ferramentas: <MaisFerramentas />, documentos: <CentralDocumentos />,
@@ -97,45 +96,53 @@ const ObrasPocosPagina: React.FC = () => {
   const selecionados = [atual.grupo === 'clientes' ? 'clientes' : atual.secao || 'central', `grupo:${atual.grupo}`];
   const irPara = (key: string) => navigate(enderecoDaSecao({ secao: key === 'central' ? '' : key }));
 
-  // visual novo (topo escuro, azul petróleo): por enquanto só na Central; as outras telas passam depois de aprovado
-  if (atual.aba === 'central') return (
-    <div className="pocos-tema">
-      <CabecalhoPocos itens={menuTopo} selecionados={selecionados} onEscolher={irPara} onInicio={() => irPara('central')} />
-      <CentralPocos />
-      <FichasPocos />
-    </div>
+  // visual do módulo (topo escuro, faixa com o resumo ou o título e o conteúdo subindo por cima, azul petróleo)
+  const tela = atual.aba === 'central' ? <CentralPocos /> : (
+    <>
+      <div className="pocos-faixa p-secao">
+        <div className="p-dentro">
+          <div className="p-trilha">
+            {acima && (
+              <Tooltip title={`Subir para ${acima.titulo} (Alt+↑)`}>
+                <button type="button" className="p-btn peq fantasma" onClick={acima.ir}><ArrowUpOutlined />{acima.titulo}</button>
+              </Tooltip>
+            )}
+            {degraus.map((d, i) => (
+              <React.Fragment key={i}>
+                {i > 0 && <span>›</span>}
+                {i < degraus.length - 1 ? <a onClick={d.ir}>{d.titulo}</a> : <b>{d.titulo}</b>}
+              </React.Fragment>
+            ))}
+          </div>
+          <h1>{tituloGrupo}</h1>
+          {atual.descricao && <div className="p-sub">{atual.descricao}</div>}
+          {doGrupo.length > 1 && (
+            <div className="p-abas">
+              <Segmented size="large" value={atual.secao} onChange={v => navigate(enderecoDaSecao({ secao: String(v) }))}
+                options={doGrupo.map(s => ({ value: s.secao, label: s.titulo }))} />
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="pocos-conteudo">
+        <div className="p-folha">
+          {/* Clientes, Poços e Mapa viraram uma tela só: os três endereços abrem a mesma */}
+          {atual.grupo === 'clientes'
+            ? <ClientesEPocos key="clientes" />
+            : <React.Fragment key={atual.aba}>{TELAS[atual.aba]}</React.Fragment>}
+        </div>
+      </div>
+    </>
   );
 
   return (
-    <div style={{ padding: '16px 12px' }}>
-      <div style={{ marginBottom: 12 }}>
-        <Flex align="center" gap={8} style={{ marginBottom: 4, minHeight: 24 }}>
-          {acima && (
-            <Tooltip title={`Subir para ${acima.titulo} (Alt+↑)`}>
-              <Button size="small" icon={<ArrowUpOutlined />} onClick={acima.ir}>{acima.titulo}</Button>
-            </Tooltip>
-          )}
-          <Breadcrumb items={degraus.map((d, i) => ({
-            title: i < degraus.length - 1 ? <a onClick={d.ir}>{d.titulo}</a> : <Text strong>{d.titulo}</Text>,
-          }))} />
-        </Flex>
-        <Flex justify="space-between" align="center" wrap gap={8}>
-          <Title level={3} style={{ margin: 0 }}><AimOutlined /> Poços artesianos · {tituloGrupo}</Title>
-          <BuscaPocos />
-        </Flex>
-        <Menu mode="horizontal" style={{ marginTop: 6, background: 'transparent' }} items={menuTopo}
-          selectedKeys={selecionados} onClick={({ key }) => irPara(String(key))} />
-        {doGrupo.length > 1 && (
-          <Segmented style={{ marginTop: 10 }} value={atual.secao} onChange={v => navigate(enderecoDaSecao({ secao: String(v) }))}
-            options={doGrupo.map(s => ({ value: s.secao, label: s.titulo }))} />
-        )}
+    <ConfigProvider theme={TEMA_POCOS}>
+      <div className="pocos-tema">
+        <CabecalhoPocos itens={menuTopo} selecionados={selecionados} onEscolher={irPara} onInicio={() => irPara('central')} />
+        {tela}
+        <FichasPocos />
       </div>
-      {/* Clientes, Poços e Mapa viraram uma tela só: os três endereços abrem a mesma */}
-      {atual.grupo === 'clientes'
-        ? <ClientesEPocos key="clientes" />
-        : <React.Fragment key={atual.aba}>{TELAS[atual.aba]}</React.Fragment>}
-      <FichasPocos />
-    </div>
+    </ConfigProvider>
   );
 };
 

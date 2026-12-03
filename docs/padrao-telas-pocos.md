@@ -4,6 +4,16 @@ Toda tela nova ou revisada do módulo `HIDRAULICA_POCOS` segue esta linha, com a
 `Front/App/src/modulos/hidraulica/pocos/uiPocos.tsx`. O modelo é o formulário "Dados da obra" e a obra aberta.
 Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
 
+## Visual (aprovado na Central em 2026-12-03)
+- **Azul petróleo** (`#0e7490`), fundo `#eef1f5`, cartões brancos com canto 12 e sombra leve, números tabulares.
+- A página (`ObrasPocosPagina.tsx`) monta o esqueleto de todas as telas: **topo escuro** (`CabecalhoPocos.tsx`: marca,
+  menu do módulo e busca) → **faixa escura** (na Central, o resumo do dia, os indicadores e os acessos rápidos; nas outras,
+  a trilha, o título do grupo e as abas) → conteúdo **subindo por cima da faixa** (na Central, três colunas; nas outras,
+  uma folha clara com a tela).
+- Estilos em `temaPocos.css` (tudo dentro de `.pocos-tema`, classes `p-*`); tema antd do módulo em `TEMA_POCOS`
+  (fonte 15, controles 36). Letra e espaçamentos um pouco maiores que o padrão do ERP, a pedido do usuário.
+- Regras da Central (o que fazer por urgência, equipe e máquinas de hoje) em `centralHoje.ts`, com teste.
+
 ## Regras
 1. **Lista à esquerda, trabalho à direita.** Tela com várias seções usa `ListaEtapas` à esquerda (nível, ✓ quando completa,
    resumo de uma linha, número de pendências) e mostra só a seção escolhida à direita.

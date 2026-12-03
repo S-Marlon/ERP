@@ -15,7 +15,6 @@ import { abrirFichaCliente, abrirFichaPoco, abrirObra, documentosDaObra, navPoco
 import { OrcamentoRapido } from './OrcamentoContrato';
 import { PrimeirosPassos } from './InicioPocos';
 import { GRUPOS_TAREFA, recursosDeHoje, resumoTarefas, ROTULO_ACAO, SituacaoRecurso, Tarefa, tarefasDoDia } from './centralHoje';
-import './temaPocos.css';
 
 const { Text } = Typography;
 const brl0 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
