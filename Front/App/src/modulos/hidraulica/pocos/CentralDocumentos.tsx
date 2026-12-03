@@ -105,7 +105,7 @@ const DocumentosDaObra: React.FC<{ pedida?: number; pedido?: number }> = ({ pedi
           styles={{ body: { padding: 8, background: '#e5e7eb' } }}>
           {previa
             ? <iframe title="Pré-visualização do documento" srcDoc={previa}
-              style={{ width: '100%', maxWidth: 900, height: 'calc(100vh - 130px)', minHeight: 560, display: 'block', margin: '0 auto', border: 'none', background: '#e5e7eb' }} />
+              style={{ width: '100%', maxWidth: 900, height: 'calc(var(--p-livre, 75vh) - 66px)', minHeight: 360, display: 'block', margin: '0 auto', border: 'none', background: '#e5e7eb' }} />
             : <Empty style={{ padding: 60, background: '#fff' }} description="Escolha uma obra" />}
         </Card>
         </SobeAteAFaixa>

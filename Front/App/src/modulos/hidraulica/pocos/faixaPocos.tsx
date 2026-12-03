@@ -68,11 +68,13 @@ export const useFaixaEstreita = (fracao: number | null) => {
 };
 
 /** Sobe o conteúdo até o topo da faixa escura (ex.: a pré-visualização do documento ocupando o espaço vazio da direita).
- *  Mede a distância até a faixa e usa margem negativa; em tela estreita (colunas empilhadas) não sobe. */
+ *  Mede a distância até a faixa e usa margem negativa; em tela estreita (colunas empilhadas) não sobe. Informa também a
+ *  altura que sobra até o pé da janela (--p-livre), para o conteúdo caber sem rolar a página (só ele rola por dentro). */
 export const SobeAteAFaixa: React.FC<{ children: React.ReactNode; folga?: number }> = ({ children, folga = 18 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const atual = useRef(0);
   const [sobe, setSobe] = useState(0);
+  const [livre, setLivre] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     const tema = el?.closest('.pocos-tema');
@@ -81,6 +83,9 @@ export const SobeAteAFaixa: React.FC<{ children: React.ReactNode; folga?: number
     const medir = () => {
       const novo = window.innerWidth < 992 ? 0 : Math.max(0, Math.round(el.getBoundingClientRect().top + atual.current - faixa.getBoundingClientRect().top - folga));
       if (novo !== atual.current) { atual.current = novo; setSobe(novo); }
+      // do topo do conteúdo (já subido) até o pé da janela, descontando o espaço de baixo da folha (12 + 48) e uma folga
+      const topo = (window.innerWidth < 992 ? el.getBoundingClientRect().top : faixa.getBoundingClientRect().top + folga) + window.scrollY;
+      setLivre(Math.max(420, Math.round(window.innerHeight - topo - 72)));
     };
     medir();
     const ro = new ResizeObserver(medir);
@@ -89,5 +94,5 @@ export const SobeAteAFaixa: React.FC<{ children: React.ReactNode; folga?: number
     window.addEventListener('resize', medir);
     return () => { ro.disconnect(); window.removeEventListener('resize', medir); };
   }, [folga]);
-  return <div ref={ref} style={{ marginTop: -sobe, position: 'relative', zIndex: 2 }}>{children}</div>;
+  return <div ref={ref} style={{ marginTop: -sobe, position: 'relative', zIndex: 2, ...(livre ? { '--p-livre': `${livre}px` } : {}) } as React.CSSProperties}>{children}</div>;
 };

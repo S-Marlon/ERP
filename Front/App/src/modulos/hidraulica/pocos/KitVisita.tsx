@@ -193,7 +193,7 @@ const KitVisita: React.FC = () => {
             </Space>}
             styles={{ body: { padding: 8, background: '#e5e7eb' } }}>
             <iframe ref={quadro} title="Pré-visualização do modelo"
-              style={{ width: '100%', maxWidth: 900, height: 'calc(100vh - 130px)', minHeight: 560, display: 'block', margin: '0 auto', border: 'none', background: '#e5e7eb' }} />
+              style={{ width: '100%', maxWidth: 900, height: 'calc(var(--p-livre, 75vh) - 66px)', minHeight: 360, display: 'block', margin: '0 auto', border: 'none', background: '#e5e7eb' }} />
           </Card>
           </SobeAteAFaixa>
         </Col>
@@ -201,7 +201,7 @@ const KitVisita: React.FC = () => {
           <Col xs={24} lg={7}>
               <SobeAteAFaixa>
               <Card size="small" title={`Preencher · ${titulo}`} style={{ position: 'sticky', top: 8 }}
-                styles={{ body: { maxHeight: 'calc(100vh - 130px)', overflowY: 'auto' } }}
+                styles={{ body: { maxHeight: 'calc(var(--p-livre, 75vh) - 50px)', overflowY: 'auto' } }}
                 extra={<Space size={4}>
                   {vendo === 'PROPOSTA' && (
                     <Button size="small" icon={<ThunderboltOutlined />} onClick={() => setValores(a => ({ ...a, ...PADRAO_PROPOSTA }))}>Padrão 60 m · R$ 18.000</Button>
