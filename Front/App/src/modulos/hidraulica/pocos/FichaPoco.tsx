@@ -1,8 +1,8 @@
 // Obras de poços › ficha completa do poço (abre por cima de qualquer tela: busca, mapa, ficha do cliente): dados e
 // localização, proprietário, os contratos/obras do poço (formal ou informal, relatório, documentos, garantia) e o
-// histórico com a manutenção. Também o "hospedeiro" das fichas globais (poço e cliente), montado uma vez na página.
+// histórico com a manutenção, no visual das fichas (FichaVisual). Também o "hospedeiro" das fichas globais (poço e cliente), montado uma vez na página.
 import React, { useEffect, useState } from 'react';
-import { Button, Col, Drawer, Dropdown, Empty, Flex, Row, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Button, Col, Dropdown, Empty, Row, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
   CopyOutlined, EditOutlined, EnvironmentOutlined, FileTextOutlined, FolderOpenOutlined, GlobalOutlined, MoreOutlined, PlusOutlined, PrinterOutlined, ToolOutlined, UserOutlined, WarningOutlined, WhatsAppOutlined,
 } from '@ant-design/icons';
@@ -17,7 +17,8 @@ import { EstruturaEditor } from './EstruturaEditor';
 import { RelatorioClienteModal } from './RelatorioClienteModal';
 import { FichaCampoPocoModal } from './FichaCampoPocoModal';
 import { ConferenciaPoco } from './ConferenciaPoco';
-import { CaixaAvisos, ItemLista, ListaEtapas, ListaETrabalho, QuadroValores, TituloSecao } from './uiPocos';
+import { CaixaAvisos, ItemLista, QuadroValores } from './uiPocos';
+import { COR_CONTA, FichaVisual } from './FichaVisual';
 
 const { Text } = Typography;
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -195,72 +196,82 @@ export const FichaPoco: React.FC<{ idPoco: number | null; aba?: string; onFechar
         ] : []),
       ],
     }}>
-      <Button icon={<MoreOutlined />}>Mais</Button>
+      <button type="button" className="p-btn fantasma"><MoreOutlined />Mais</button>
     </Dropdown>
   );
+  const situacao = p ? SITUACAO_POCO[p.situacao] : null;
+  const bomba = d?.conjunto
+    ? `${d.conjunto.resumo}${d.conjunto.anosDeUso !== null ? ` · ${d.conjunto.anosDeUso < 1 ? 'menos de 1 ano' : `${d.conjunto.anosDeUso} ano(s)`} de uso` : ''}`
+    : 'bomba não registrada';
 
   return (
-    <Drawer open={!!idPoco} onClose={onFechar} width={1100} destroyOnHidden loading={!!idPoco && !d}
-      title={p ? <Space wrap size={6}><EnvironmentOutlined />{p.identificacao}<Tag color={SITUACAO_POCO[p.situacao]?.cor} style={{ margin: 0 }}>{SITUACAO_POCO[p.situacao]?.texto || p.situacao}</Tag>
-        {d?.resumo.sensores && <Tag color="purple" style={{ margin: 0 }}>sensores</Tag>}</Space> : 'Poço'}
-      extra={p && <Space wrap size={6}>
-        {dono && <Button icon={<UserOutlined />} onClick={() => abrirFichaCliente(dono.idCliente)}>Cliente</Button>}
-        {fone.length >= 10 && <Button icon={<WhatsAppOutlined />} onClick={() => window.open(`https://wa.me/55${fone}`, '_blank')}>WhatsApp</Button>}
-        <Button icon={<EditOutlined />} onClick={() => ir(() => abrirPoco(p.idPoco))}>Editar dados</Button>
+    <FichaVisual aberta={!!idPoco} carregando={!!idPoco && !d} onFechar={onFechar}
+      sobre={p && <>
+        <span>Poço</span>
+        <span className="p-situacao" style={p.situacao === 'ATIVO' ? undefined : { background: '#475569' }}>{situacao?.texto || p.situacao}</span>
+        {d?.resumo.sensores && <span className="p-chip">sensores</span>}
+      </>}
+      titulo={p ? p.identificacao : 'Poço'}
+      linhas={d && p ? [
+        <>
+          <UserOutlined />{' '}
+          {dono ? <a onClick={() => abrirFichaCliente(dono.idCliente)}>{dono.nome}</a> : 'sem proprietário'}
+          {dono?.telefone && <> · {foneBr(dono.telefone)}</>}
+          {' · '}<EnvironmentOutlined /> {local || 'sem endereço'}
+        </>,
+        <><ToolOutlined /> <a onClick={() => setSecao('BOMBA')}>{bomba}</a></>,
+        // ocorrências do checklist dos relatórios: o que já deu problema neste poço (o que se repete fica em vermelho)
+        d.ocorrencias?.length ? (
+          <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <WarningOutlined /> já registrado:
+            {d.ocorrencias.map(o => (
+              <Tooltip key={o.codigo} title={`${GRUPOS_OCORRENCIA[o.grupo]?.titulo || ''} · ${o.vezes > 1 ? `${o.vezes} vezes, a última` : 'marcada'} em ${o.ultimaVez ? dataBr(o.ultimaVez) : 'data não informada'} (${o.origem})`}>
+                <span className="p-chip" style={o.vezes > 1 ? { background: 'rgba(248,113,113,.22)', color: '#fecaca' } : undefined}>{o.rotulo}{o.vezes > 1 ? ` ×${o.vezes}` : ''}</span>
+              </Tooltip>
+            ))}
+          </span>
+        ) : null,
+      ] : []}
+      acoes={p && <>
+        {dono && <button type="button" className="p-btn fantasma" onClick={() => abrirFichaCliente(dono.idCliente)}><UserOutlined />Cliente</button>}
+        {fone.length >= 10 && <button type="button" className="p-btn fantasma" onClick={() => window.open(`https://wa.me/55${fone}`, '_blank')}><WhatsAppOutlined />WhatsApp</button>}
+        <button type="button" className="p-btn fantasma" onClick={() => ir(() => abrirPoco(p.idPoco))}><EditOutlined />Editar dados</button>
         {menuMais}
         <Tooltip title="Relatório com os dados do poço, a estrutura, a bomba, a garantia e as fotos, para mandar ao cliente (confere antes o que falta)">
-          <Button type="primary" icon={<FileTextOutlined />} disabled={!d} onClick={() => setRelatorioCliente(true)}>Relatório para o cliente</Button>
+          <button type="button" className="p-btn prim" disabled={!d} onClick={() => setRelatorioCliente(true)}><FileTextOutlined />Relatório para o cliente</button>
         </Tooltip>
-      </Space>}>
+      </>}
+      numeros={d && p ? [
+        { chave: 'prof', rotulo: 'Profundidade', valor: p.profundidadeM ? `${p.profundidadeM} m` : '—', det: p.diametro ? `diâmetro ${p.diametro}` : 'diâmetro não informado', onClick: () => setSecao('ESTRUTURA') },
+        { chave: 'vaz', rotulo: 'Vazão', valor: p.vazaoLh ? `${p.vazaoLh.toLocaleString('pt-BR')} L/h` : '—', det: 'medida no teste', onClick: () => setSecao('DADOS') },
+        {
+          chave: 'niv', rotulo: 'Nível estático / dinâmico', valor: p.nivelEstaticoM !== null || p.nivelDinamicoM !== null ? `${p.nivelEstaticoM ?? '—'} / ${p.nivelDinamicoM ?? '—'} m` : '—',
+          det: p.tipoSolo || 'solo não informado', onClick: () => setSecao('DADOS'),
+        },
+        {
+          chave: 'g', rotulo: 'Garantia', valor: d.resumo.garantiaAte ? dataBr(d.resumo.garantiaAte) : '—',
+          det: d.resumo.garantiaAte ? (d.resumo.emGarantia ? 'em garantia' : 'garantia vencida') : `${d.resumo.contratos} contrato(s)`,
+          estado: d.resumo.garantiaAte ? (d.resumo.emGarantia ? 'ok' : 'ruim') : '', onClick: () => setSecao('CONTRATOS'),
+        },
+      ] : []}
+      abas={itens.map(i => ({ chave: i.chave, titulo: i.titulo, dica: typeof i.resumo === 'string' ? i.resumo : undefined, conta: i.contagem ? { n: i.contagem.n, cor: COR_CONTA.laranja } : undefined }))}
+      atual={secao} onAba={k => setSecao(k as SecaoPoco)}
+      avisos={d && p && (
+        <>
+          {/* avisos que pedem ação: metragem divergente e poço sem GPS */}
+          <ConferenciaPoco idPoco={p.idPoco} mostrarOk={false} onCorrigido={recarregar} />
+          {!gps && (
+            <CaixaAvisos titulo="Poço sem GPS" itens={[{
+              chave: 'gps', gravidade: 'MEDIA', texto: 'Sem a localização ele não aparece no mapa. Cole o GPS (do WhatsApp ou do Google Maps) nos dados do poço.',
+              acao: { rotulo: 'Editar dados', onClick: () => ir(() => abrirPoco(p.idPoco)) },
+            }]} />
+          )}
+        </>
+      )}
+      tituloParte={INFO_SECAO_POCO[secao].titulo} ajudaParte={INFO_SECAO_POCO[secao].ajuda} extraParte={extraSecao()}>
       {d && p && (
         <>
-          {/* cabeçalho: o cliente em destaque e o lugar logo abaixo; a bomba e o que já deu problema */}
-          <Flex vertical gap={4} style={{ marginBottom: 12 }}>
-            <Text strong style={{ fontSize: 16 }}>
-              {dono ? <a onClick={() => abrirFichaCliente(dono.idCliente)}>{dono.nome}</a> : <Text type="secondary">sem proprietário</Text>}
-              {dono?.telefone && <Text type="secondary" style={{ fontSize: 13, fontWeight: 'normal' }}> · {foneBr(dono.telefone)}</Text>}
-            </Text>
-            <Text type="secondary"><EnvironmentOutlined /> {local || 'sem endereço'}</Text>
-            <Text type="secondary"><ToolOutlined /> <a onClick={() => setSecao('BOMBA')}>{d.conjunto
-              ? `${d.conjunto.resumo}${d.conjunto.anosDeUso !== null ? ` · ${d.conjunto.anosDeUso < 1 ? 'menos de 1 ano' : `${d.conjunto.anosDeUso} ano(s)`} de uso` : ''}`
-              : 'bomba não registrada'}</a></Text>
-            {/* ocorrências do checklist dos relatórios: o que já deu problema neste poço (o que se repete fica em vermelho) */}
-            {!!d.ocorrencias?.length && (
-              <Flex wrap gap={4} align="center">
-                <Text type="secondary" style={{ fontSize: 12 }}><WarningOutlined /> Já registrado:</Text>
-                {d.ocorrencias.map(o => (
-                  <Tooltip key={o.codigo} title={`${GRUPOS_OCORRENCIA[o.grupo]?.titulo || ''} · ${o.vezes > 1 ? `${o.vezes} vezes, a última` : 'marcada'} em ${o.ultimaVez ? dataBr(o.ultimaVez) : 'data não informada'} (${o.origem})`}>
-                    <Tag color={o.vezes > 1 ? 'red' : GRUPOS_OCORRENCIA[o.grupo]?.cor} style={{ margin: 0 }}>{o.rotulo}{o.vezes > 1 ? ` ×${o.vezes}` : ''}</Tag>
-                  </Tooltip>
-                ))}
-              </Flex>
-            )}
-          </Flex>
-          {/* avisos que pedem ação: metragem divergente e poço sem GPS */}
-          <Flex vertical gap={8} style={{ marginBottom: 12 }}>
-            <ConferenciaPoco idPoco={p.idPoco} mostrarOk={false} onCorrigido={recarregar} />
-            {!gps && (
-              <CaixaAvisos titulo="Poço sem GPS" itens={[{
-                chave: 'gps', gravidade: 'MEDIA', texto: 'Sem a localização ele não aparece no mapa. Cole o GPS (do WhatsApp ou do Google Maps) nos dados do poço.',
-                acao: { rotulo: 'Editar dados', onClick: () => ir(() => abrirPoco(p.idPoco)) },
-              }]} />
-            )}
-          </Flex>
-          <ListaETrabalho tituloLista="Ficha do poço"
-            lista={<ListaEtapas grupos={[{ itens }]} atual={secao} onEscolher={k => setSecao(k as SecaoPoco)} />}
-            abaixo={<QuadroValores titulo="O poço em números" itens={[
-              { chave: 'prof', rotulo: 'Profundidade', valor: p.profundidadeM ? `${p.profundidadeM} m` : '—' },
-              { chave: 'vaz', rotulo: 'Vazão', valor: p.vazaoLh ? `${p.vazaoLh.toLocaleString('pt-BR')} L/h` : '—' },
-              { chave: 'ne', rotulo: 'Nível estático', valor: p.nivelEstaticoM !== null ? `${p.nivelEstaticoM} m` : '—' },
-              { chave: 'ct', rotulo: 'Contratos', valor: d.resumo.contratos },
-              {
-                chave: 'g', rotulo: 'Garantia', valor: d.resumo.garantiaAte
-                  ? <Text style={{ color: d.resumo.emGarantia ? '#389e0d' : '#8c8c8c' }}>até {dataBr(d.resumo.garantiaAte)}</Text> : '—',
-              },
-            ]} />}>
-            <TituloSecao titulo={INFO_SECAO_POCO[secao].titulo} ajuda={INFO_SECAO_POCO[secao].ajuda} extra={extraSecao()} />
-            {conteudo()}
-          </ListaETrabalho>
+          {conteudo()}
           <RelatorioClienteModal aberto={relatorioCliente} ficha={d} onFechar={() => setRelatorioCliente(false)} />
           <FichaCampoPocoModal aberto={fichaCampo} ficha={d} onFechar={() => setFichaCampo(false)} />
           <EstruturaEditor idPoco={editandoEstrutura ? p.idPoco : null}
@@ -269,7 +280,7 @@ export const FichaPoco: React.FC<{ idPoco: number | null; aba?: string; onFechar
             onFechar={() => setEditandoEstrutura(false)} onSalvo={() => { setEditandoEstrutura(false); recarregar(); }} />
         </>
       )}
-    </Drawer>
+    </FichaVisual>
   );
 };
 

@@ -13,6 +13,8 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
 - Estilos em `temaPocos.css` (tudo dentro de `.pocos-tema`, classes `p-*`); tema antd do módulo em `TEMA_POCOS`
   (fonte 15, controles 36). Letra e espaçamentos um pouco maiores que o padrão do ERP, a pedido do usuário.
 - Regras da Central (o que fazer por urgência, equipe e máquinas de hoje) em `centralHoje.ts`, com teste.
+- Tela aberta (obra) põe o próprio cabeçalho na faixa com `NaFaixa` (`faixaPocos.tsx`): quem e onde, etapas, números e
+  as partes como abas. Fichas (cliente e poço) usam a moldura `FichaVisual.tsx` na gaveta, com a mesma lógica.
 
 ## Regras
 1. **Lista à esquerda, trabalho à direita.** Tela com várias seções usa `ListaEtapas` à esquerda (nível, ✓ quando completa,

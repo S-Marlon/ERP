@@ -3,9 +3,9 @@
 // contrato (PF/PJ, RG, estado civil, representante), contratos, poços, financeiro, linha do tempo e a prévia do plano mensal.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Button, Card, Col, Drawer, Empty, Flex, Input, List, Modal, Row, Segmented, Select, Space, Table, Tag, Timeline, Typography, message,
+  Button, Card, Col, Empty, Input, List, Modal, Row, Segmented, Select, Space, Table, Tag, Timeline, Typography, message,
 } from 'antd';
-import { CalculatorOutlined, EnvironmentOutlined, PlusOutlined, UserAddOutlined, WhatsAppOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, EnvironmentOutlined, PlusOutlined, SaveOutlined, UserAddOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import {
   ClienteCompleto, ClientePoco, ClientePocoForm, dataBr, ESTADOS_CIVIS, foneBr, obrasApi, SERVICOS, SITUACOES_OBRA,
 } from './obrasApi';
@@ -13,7 +13,8 @@ import { abrirFichaPoco, abrirObra, novaObraPara, verClienteNoMapa } from './nav
 import { CampoCep, CampoCpfCnpj, CampoTelefone, CampoUf } from '../../../shared/formularios/Campos';
 import { formatarDocumento } from '../../../shared/formularios/documentos';
 import { OrcamentoRapido } from './OrcamentoContrato';
-import { CaixaAvisos, CampoForm, ItemLista, ListaEtapas, ListaETrabalho, QuadroValores, TituloSecao } from './uiPocos';
+import { CaixaAvisos, CampoForm, ItemLista, QuadroValores } from './uiPocos';
+import { COR_CONTA, FichaVisual } from './FichaVisual';
 
 const { Text } = Typography;
 
@@ -271,50 +272,50 @@ export const ClienteFicha: React.FC<{ idCliente: number | 'novo' | null; onFecha
   const local = [f.endereco, f.bairro, f.cidade && `${f.cidade}${f.uf ? `/${f.uf}` : ''}`].filter(Boolean).join(' · ');
 
   return (
-    <Drawer open={!!idCliente} onClose={onFechar} width={1100} destroyOnHidden loading={!!idCliente && idCliente !== 'novo' && !d}
-      title={idCliente === 'novo' ? 'Novo cliente de poço' : <Space size={6}>{d?.cliente.nome || 'Cliente'}{f.tipoPessoa === 'PJ' && <Tag style={{ margin: 0 }}>empresa</Tag>}</Space>}
-      extra={<Space wrap size={6}>
-        {whats && <Button icon={<WhatsAppOutlined />} onClick={() => window.open(whats, '_blank')}>WhatsApp</Button>}
-        {d && <Button icon={<EnvironmentOutlined />} disabled={!d.pocos.some(p => p.latitude !== null)} onClick={() => ir(() => verClienteNoMapa(d.cliente.idCliente))}>Mapa</Button>}
-        {d && <Button icon={<CalculatorOutlined />} onClick={() => setOrcamento(true)}>Novo orçamento</Button>}
-        <Button type="primary" loading={salvando} onClick={salvar}>Salvar dados</Button>
-      </Space>}>
-      {/* cabeçalho: o telefone e o lugar do cliente */}
-      {d && (
-        <Flex vertical gap={4} style={{ marginBottom: 12 }}>
-          <Text type="secondary">
-            {[foneBr(f.telefone) || 'sem telefone', f.documento && docBr(f.documento)].filter(Boolean).join(' · ')}
-          </Text>
-          <Text type="secondary"><EnvironmentOutlined /> {local || 'sem endereço'}</Text>
-        </Flex>
+    <FichaVisual aberta={!!idCliente} carregando={!!idCliente && idCliente !== 'novo' && !d} onFechar={onFechar}
+      sobre={<><span>Cliente de poço</span>{f.tipoPessoa === 'PJ' && <span className="p-chip">empresa</span>}</>}
+      titulo={idCliente === 'novo' ? 'Novo cliente de poço' : d?.cliente.nome || 'Cliente'}
+      linhas={d ? [
+        <>{[foneBr(f.telefone) || 'sem telefone', f.documento && docBr(f.documento)].filter(Boolean).join(' · ')}</>,
+        <><EnvironmentOutlined /> {local || 'sem endereço'}</>,
+      ] : []}
+      acoes={<>
+        {whats && <button type="button" className="p-btn fantasma" onClick={() => window.open(whats, '_blank')}><WhatsAppOutlined />WhatsApp</button>}
+        {d && d.pocos.some(p => p.latitude !== null) && (
+          <button type="button" className="p-btn fantasma" onClick={() => ir(() => verClienteNoMapa(d.cliente.idCliente))}><EnvironmentOutlined />Mapa</button>
+        )}
+        {d && <button type="button" className="p-btn fantasma" onClick={() => setOrcamento(true)}><CalculatorOutlined />Novo orçamento</button>}
+        <button type="button" className="p-btn prim" disabled={salvando} onClick={salvar}><SaveOutlined />{salvando ? 'Salvando...' : 'Salvar dados'}</button>
+      </>}
+      numeros={r ? [
+        { chave: 'ct', rotulo: 'Contratos', valor: r.contratos, det: r.abertos ? `${r.abertos} em aberto` : 'nenhum em aberto', onClick: () => setSecao('CONTRATOS') },
+        { chave: 'vt', rotulo: 'Contratado', valor: brl(r.valorTotal), det: `${brl(r.recebido)} recebido`, onClick: () => setSecao('FINANCEIRO') },
+        {
+          chave: 'ar', rotulo: 'A receber', valor: brl(r.aReceber), det: r.vencido ? 'tem parcela vencida' : r.aReceber ? 'nada vencido' : 'tudo pago',
+          estado: r.vencido ? 'ruim' : 'ok', onClick: () => setSecao('FINANCEIRO'),
+        },
+        { chave: 'pc', rotulo: 'Poços', valor: r.pocos, det: d?.plano ? `plano: chance ${FAIXA[d.plano.faixa]}` : 'sem plano estimado', onClick: () => setSecao('POCOS') },
+      ] : []}
+      abas={itens.map(i => ({
+        chave: i.chave, titulo: i.titulo, dica: typeof i.resumo === 'string' ? i.resumo : undefined,
+        conta: i.contagem ? { n: i.contagem.n, cor: COR_CONTA.vermelho } : i.estado === 'erro' ? { n: 1, cor: COR_CONTA.vermelho } : undefined,
+      }))}
+      atual={secao} onAba={k => setSecao(k as SecaoCliente)}
+      avisos={d && semTelefone && (
+        <CaixaAvisos titulo="Falta o telefone" itens={[{
+          chave: 'fone', gravidade: 'ALTA', texto: 'É o mínimo para registrar o contrato, mesmo o informal.',
+          acao: { rotulo: 'Preencher', onClick: () => setSecao('DADOS') },
+        }]} />
       )}
-      {d && semTelefone && (
-        <div style={{ marginBottom: 12 }}>
-          <CaixaAvisos titulo="Falta o telefone" itens={[{
-            chave: 'fone', gravidade: 'ALTA', texto: 'É o mínimo para registrar o contrato, mesmo o informal.',
-            acao: { rotulo: 'Preencher', onClick: () => setSecao('DADOS') },
-          }]} />
-        </div>
-      )}
-      <ListaETrabalho tituloLista="Ficha do cliente"
-        lista={<ListaEtapas grupos={[{ itens }]} atual={secao} onEscolher={k => setSecao(k as SecaoCliente)} />}
-        abaixo={r && <QuadroValores titulo="O cliente em números" itens={[
-          { chave: 'ct', rotulo: 'Contratos', valor: <>{r.contratos}{r.abertos ? <Text type="secondary"> · {r.abertos} em aberto</Text> : null}</> },
-          { chave: 'vt', rotulo: 'Contratado', valor: brl(r.valorTotal) },
-          { chave: 'rc', rotulo: 'Recebido', valor: <Text style={{ color: '#389e0d' }}>{brl(r.recebido)}</Text> },
-          { chave: 'ar', rotulo: 'A receber', valor: r.aReceber ? <Text type={r.vencido ? 'danger' : 'warning'}>{brl(r.aReceber)}</Text> : '—' },
-          { chave: 'pc', rotulo: 'Poços', valor: r.pocos },
-        ]} />}>
-        <TituloSecao titulo={INFO_SECAO_CLIENTE[secao].titulo} ajuda={INFO_SECAO_CLIENTE[secao].ajuda}
-          extra={secao === 'CONTRATOS' && d
-            ? <Button size="small" icon={<PlusOutlined />} onClick={() => ir(() => novaObraPara({ idCliente: d.cliente.idCliente, cliente: d.cliente.nome }))}>Nova obra</Button>
-            : undefined} />
-        {conteudo()}
-      </ListaETrabalho>
+      tituloParte={INFO_SECAO_CLIENTE[secao].titulo} ajudaParte={INFO_SECAO_CLIENTE[secao].ajuda}
+      extraParte={secao === 'CONTRATOS' && d
+        ? <Button size="small" icon={<PlusOutlined />} onClick={() => ir(() => novaObraPara({ idCliente: d.cliente.idCliente, cliente: d.cliente.nome }))}>Nova obra</Button>
+        : undefined}>
+      {conteudo()}
       {d && (
         <OrcamentoRapido aberto={orcamento} cliente={{ idCliente: d.cliente.idCliente, nome: d.cliente.nome }} onFechar={() => setOrcamento(false)}
           onCriado={id => { onFechar(); abrirObra(id, 'ORCAMENTO'); }} />
       )}
-    </Drawer>
+    </FichaVisual>
   );
 };

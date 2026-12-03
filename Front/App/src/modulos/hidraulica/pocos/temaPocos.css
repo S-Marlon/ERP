@@ -172,6 +172,15 @@
 .pocos-tema .p-compacta .p-oque { font-size: 14px; }
 .pocos-tema .p-compacta .p-cab { padding-bottom: 4px; }
 
+/* ---------- fichas (cliente e poço) na gaveta: faixa escura, avisos e a parte num cartão subindo por cima ---------- */
+.pocos-faixa.p-ficha { padding: 20px 0 60px; }
+.pocos-faixa.p-ficha .p-dentro { padding: 0 24px; }
+.pocos-faixa .p-ficha-acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.pocos-tema .p-ficha-corpo { margin-top: -44px; padding: 0 24px 24px; position: relative; }
+.pocos-tema .p-ficha-avisos { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.pocos-tema .p-ficha-parte { padding: 4px 20px 20px; }
+.pocos-tema .p-cab .p-ajuda { color: var(--p-texto2); font-size: 13.5px; margin-top: 2px; font-weight: 400; }
+
 @media (max-width: 1199px) {
   .pocos-sobe { grid-template-columns: 1fr 1fr; }
   .pocos-sobe > :first-child { grid-column: 1 / -1; }
