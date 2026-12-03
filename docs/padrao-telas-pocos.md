@@ -27,7 +27,7 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
    Cartões grandes de estatística só na Central e no Painel.
 7. **Avisos só quando pedem ação**, em `CaixaAvisos`, cada um com o botão que resolve (laranja = conferir, vermelho = importante).
    Informação que não pede ação vai em texto cinza, não em caixa colorida.
-8. **Compacto:** área com `AreaPocos` (até 1520 px, centralizada), espaçamentos de 8 / 12 / 16 px, componentes `size="small"`.
+8. **Compacto:** área com `AreaPocos` (até 1760 px, centralizada, margem lateral de 12 px), espaçamentos de 8 / 12 / 16 px, componentes `size="small"`.
 9. **Cliente e lugar primeiro:** em listas e cabeçalhos, o cliente em destaque e o poço com bairro e cidade logo abaixo; o serviço por último.
 
 ## Telas já no padrão

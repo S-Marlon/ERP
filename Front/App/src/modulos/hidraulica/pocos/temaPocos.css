@@ -7,11 +7,11 @@
   --p-cor: #0e7490; --p-cor-escura: #155e75; --p-cor-clara: #cffafe; --p-cor-texto: #155e75;
   --p-vermelho: #dc2626; --p-laranja: #d97706; --p-verde: #16a34a; --p-cinza: #cbd5e1;
   --p-sombra: 0 1px 2px rgba(15, 23, 42, .05), 0 2px 6px rgba(15, 23, 42, .06);
-  --p-largura: 1520px;
+  --p-largura: 1760px;
   background: var(--p-fundo); color: var(--p-texto); min-height: 100%; font-size: 14.5px;
 }
 .pocos-tema .p-num { font-variant-numeric: tabular-nums; }
-.pocos-tema .p-dentro { max-width: var(--p-largura); margin: 0 auto; padding: 0 24px; }
+.pocos-tema .p-dentro { max-width: var(--p-largura); margin: 0 auto; padding: 0 12px; }
 
 /* ---------- topo escuro: marca, menu do módulo e busca ---------- */
 .pocos-topo { background: var(--p-escuro); position: relative; z-index: 20; }
@@ -57,7 +57,7 @@
 .pocos-tema .p-link:hover { text-decoration: underline; }
 
 /* ---------- colunas que sobem por cima da faixa ---------- */
-.pocos-sobe { max-width: var(--p-largura); margin: -48px auto 0; padding: 0 24px 48px; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 18px; align-items: start; }
+.pocos-sobe { max-width: var(--p-largura); margin: -48px auto 0; padding: 0 12px 48px; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 18px; align-items: start; }
 .pocos-sobe > .p-largo { grid-column: 1 / -1; }
 .pocos-tema .p-cartao { background: var(--p-cartao); border-radius: 12px; box-shadow: var(--p-sombra); overflow: hidden; }
 .pocos-tema .p-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px 10px; }
@@ -72,6 +72,7 @@
 .pocos-tema .s-uso { background: var(--p-cor-clara); color: var(--p-cor-texto); }
 .pocos-tema .s-manut { background: #fef3c7; color: #92400e; }
 .pocos-tema .s-livre { background: #f1f5f9; color: #475569; }
+.pocos-tema .s-conflito { background: #fee2e2; color: #991b1b; }
 
 /* o que fazer */
 .pocos-tema .p-grupo { padding: 2px 20px 10px; }
@@ -111,8 +112,8 @@
 .pocos-faixa .ant-segmented { background: rgba(255, 255, 255, .08); color: #cbd5e1; padding: 3px; }
 .pocos-faixa .ant-segmented .ant-segmented-item:hover:not(.ant-segmented-item-selected) { color: #fff; background: rgba(255, 255, 255, .06); }
 .pocos-faixa .ant-segmented .ant-segmented-item-selected, .pocos-faixa .ant-segmented .ant-segmented-thumb { background: var(--p-cor); color: #fff; }
-.pocos-conteudo { max-width: var(--p-largura); margin: -48px auto 0; padding: 0 24px 48px; position: relative; }
-.pocos-conteudo > .p-folha { background: var(--p-fundo); border-radius: 14px; padding: 16px; box-shadow: 0 -2px 10px rgba(15, 23, 42, .12); }
+.pocos-conteudo { max-width: var(--p-largura); margin: -48px auto 0; padding: 0 12px 48px; position: relative; }
+.pocos-conteudo > .p-folha { background: var(--p-fundo); border-radius: 14px; padding: 12px; box-shadow: 0 -2px 10px rgba(15, 23, 42, .12); }
 
 /* os componentes antd das telas antigas ganham o mesmo acabamento dos cartões novos */
 .pocos-tema .pocos-conteudo .ant-card { border: none; border-radius: 12px; box-shadow: var(--p-sombra); }
