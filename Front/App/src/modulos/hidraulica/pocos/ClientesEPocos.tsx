@@ -11,6 +11,7 @@ import { PocoModal } from './ObrasAba';
 import MapaPocos, { MapaEmbutido } from './MapaPocos';
 import { useRecursosPocos } from './recursosPocos';
 import { filtrarClientesEPocos } from './clientesEPocosFiltro';
+import { BarraFiltros } from './uiPocos';
 
 const { Text } = Typography;
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -129,20 +130,17 @@ const ClientesEPocos: React.FC = () => {
 
   return (
     <Flex vertical gap={12}>
-      <Card size="small" styles={{ body: { padding: '8px 12px' } }}>
-        <Flex justify="space-between" align="center" gap={8} wrap>
-          <Space wrap size={8}>
-            <Input allowClear placeholder="Cliente, telefone, CPF/CNPJ ou poço" style={{ width: 280 }} value={busca} onChange={e => setBusca(e.target.value)} />
-            <Input allowClear placeholder="Cidade" style={{ width: 140 }} value={cidade} onChange={e => setCidade(e.target.value)} />
-            <Segmented value={filtro} onChange={v => setFiltro(v as typeof filtro)} options={FILTROS} />
-          </Space>
-          <Space size={6}>
-            <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-            <Button icon={<PlusOutlined />} onClick={() => setEditandoPoco('novo')}>Novo poço</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setFichaCliente('novo')}>Novo cliente</Button>
-          </Space>
-        </Flex>
-      </Card>
+      <BarraFiltros
+        filtros={<>
+          <Input allowClear placeholder="Cliente, telefone, CPF/CNPJ ou poço" style={{ width: 280 }} value={busca} onChange={e => setBusca(e.target.value)} />
+          <Input allowClear placeholder="Cidade" style={{ width: 140 }} value={cidade} onChange={e => setCidade(e.target.value)} />
+          <Segmented value={filtro} onChange={v => setFiltro(v as typeof filtro)} options={FILTROS} />
+        </>}
+        acoes={<>
+          <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
+          <Button icon={<PlusOutlined />} onClick={() => setEditandoPoco('novo')}>Novo poço</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setFichaCliente('novo')}>Novo cliente</Button>
+        </>} />
       <Row gutter={[12, 12]} align="top">
         <Col xs={24} lg={!recursos.usaMapa ? 24 : mapaGrande ? 10 : 13} xxl={!recursos.usaMapa ? 24 : mapaGrande ? 9 : 14}>
           <Card size="small" title={`${r.grupos.length} cliente(s) · ${r.idsPocos.length} poço(s)`}

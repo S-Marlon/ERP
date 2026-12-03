@@ -2,14 +2,14 @@
 // cadastrado, novo ou criado ao concluir a perfuração), a obra aberta com a situação e o relatório técnico gravando nela,
 // a ficha dos poços e os clientes de poço. "Ver no mapa" leva à aba do mapa (etapa 2) já no ponto.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Col, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Badge, Button, Card, Checkbox, Col, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
   ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
   ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { EtapaForm, etapasDoFormObra, faltaObrigatorio } from './etapasFormObra';
 import { contaMetragem } from './contaSaldoObra';
-import { AreaPocos, CampoForm, ItemLista, ListaEtapas, QuadroValores, TituloSecao } from './uiPocos';
+import { AreaPocos, BarraFiltros, CampoForm, ItemLista, ListaEtapas, QuadroValores, TituloSecao } from './uiPocos';
 import { avisoMetroExcedente, FASES_OBRA, localDaObra, metragemDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
   centralApi, cobrancaApi, CobrancaObra as CobrancaResumo, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, GRAVIDADES, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
@@ -815,22 +815,26 @@ const ListaObras: React.FC<{ onAbrir: (id: number) => void; novaPara?: { idClien
   const visiveis = obras.filter(o => situacao === 'TODAS' || o.situacao === situacao);
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Row gutter={[12, 12]}>
-        {(['ORCAMENTO', 'AGUARDANDO_SINAL', 'EM_EXECUCAO', 'CONCLUIDA'] as SituacaoObra[]).map(s => (
-          <Col xs={12} md={6} key={s}>
-            <Card size="small" hoverable onClick={() => setSituacao(situacao === s ? 'TODAS' : s)} style={situacao === s ? { borderColor: '#1677ff' } : undefined}>
-              <Statistic title={SITUACOES_OBRA[s].texto} value={c[s]} valueStyle={s === 'AGUARDANDO_SINAL' && c[s] ? { color: '#d48806' } : undefined} />
-            </Card>
-          </Col>
-        ))}
-      </Row>
-      <Card size="small"
-        title={<Input allowClear placeholder="Cliente, título, poço, cidade ou nº da obra" style={{ width: 320 }} value={busca} onChange={e => setBusca(e.target.value)} />}
-        extra={<Space>
+      <BarraFiltros
+        filtros={<>
+          <Input allowClear placeholder="Cliente, título, poço, cidade ou nº da obra" style={{ width: 300 }} value={busca} onChange={e => setBusca(e.target.value)} />
+          <Segmented value={situacao} onChange={v => setSituacao(v as typeof situacao)}
+            options={[
+              { value: 'TODAS', label: `Todas (${obras.length})` },
+              ...(['ORCAMENTO', 'AGUARDANDO_SINAL', 'EM_EXECUCAO', 'CONCLUIDA', 'CANCELADA'] as SituacaoObra[])
+                .filter(s => s !== 'CANCELADA' || c.CANCELADA)
+                .map(s => ({
+                  value: s,
+                  label: <span style={s === 'AGUARDANDO_SINAL' && c[s] ? { color: '#d48806' } : undefined}>{SITUACOES_OBRA[s].texto} ({c[s]})</span>,
+                })),
+            ]} />
+        </>}
+        acoes={<>
           <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
           <Button icon={<PlusOutlined />} onClick={() => setNova(true)}>Nova obra</Button>
           <Button type="primary" icon={<CalculatorOutlined />} onClick={() => setOrcamento(true)}>Orçamento rápido</Button>
-        </Space>}>
+        </>} />
+      <Card size="small" title={`${visiveis.length} obra(s)${situacao === 'TODAS' ? '' : ` · ${SITUACOES_OBRA[situacao].texto.toLowerCase()}`}`}>
         <Table<Obra>
           size="small" rowKey="idObra" loading={carregando} dataSource={visiveis} pagination={{ pageSize: 50, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma obra ainda" /> }}

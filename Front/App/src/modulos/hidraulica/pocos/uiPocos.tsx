@@ -160,6 +160,16 @@ export const CaixaAvisos: React.FC<{
   );
 };
 
+/** Barra de filtros das listas: busca e filtros à esquerda, ações à direita (um só botão principal). */
+export const BarraFiltros: React.FC<{ filtros: React.ReactNode; acoes?: React.ReactNode }> = ({ filtros, acoes }) => (
+  <Card size="small" styles={{ body: { padding: '8px 12px' } }}>
+    <Flex justify="space-between" align="center" gap={8} wrap>
+      <Space wrap size={8}>{filtros}</Space>
+      {acoes && <Space wrap size={6}>{acoes}</Space>}
+    </Flex>
+  </Card>
+);
+
 /** Barra de ações compacta: o estado à esquerda (ex.: "salvo às 10:32") e os botões à direita (um só principal). */
 export const BarraAcoes: React.FC<{ estado?: React.ReactNode; children: React.ReactNode }> = ({ estado, children }) => (
   <Flex justify="space-between" align="center" gap={8} wrap style={{ marginBottom: 12 }}>

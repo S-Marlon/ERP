@@ -1,7 +1,7 @@
 // Obras de poços › materiais (etapa 4): os materiais de cada obra (previsto, usado e o custo real) e o cadastro de
 // materiais do módulo. Não usa o catálogo nem o estoque da loja. Material cobrado à parte vira adicional da obra.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Col, ColorPicker, Empty, Input, Modal, Popconfirm, Row, Select, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Button, Card, Checkbox, Col, ColorPicker, Empty, Input, Modal, Popconfirm, Row, Select, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CopyOutlined, DeleteOutlined, DollarOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import {
   CATEGORIAS_MATERIAL, CategoriaMaterial, LinhaMaterialObra, MaterialForm, MaterialPoco, materiaisApi, obrasApi, ResumoMateriais, SITUACOES_ADICIONAL,
@@ -10,6 +10,7 @@ import {
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { Bolinha, catalogoMateriais } from './CampoMaterial';
 import { corDoMaterial, corPadrao, sugerirDadosTecnicos } from './materiaisPoco';
+import { BarraFiltros, CampoForm } from './uiPocos';
 
 const { Text } = Typography;
 const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -204,10 +205,13 @@ export const CadastroMateriais: React.FC = () => {
     } catch (e) { erro(e); } finally { setCompletando(false); }
   };
   return (
-    <Card size="small"
-      title={<Space><Input allowClear placeholder="Buscar material" style={{ width: 260 }} value={busca} onChange={e => setBusca(e.target.value)} />
-        <Checkbox checked={todos} onChange={e => setTodos(e.target.checked)}>mostrar inativos</Checkbox></Space>}
-      extra={<Space>
+    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <BarraFiltros
+      filtros={<>
+        <Input allowClear placeholder="Buscar material" style={{ width: 260 }} value={busca} onChange={e => setBusca(e.target.value)} />
+        <Checkbox checked={todos} onChange={e => setTodos(e.target.checked)}>mostrar inativos</Checkbox>
+      </>}
+      acoes={<>
         <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
         {faltando.length > 0 && (
           <Tooltip title="Diâmetro, comprimento da barra, classe (PN80) e cor tirados do nome, só onde está vazio (ex.: Tubo geomecânico 6&quot; (barra) → 6&quot;, barra de 6 m, azul)">
@@ -215,8 +219,9 @@ export const CadastroMateriais: React.FC = () => {
           </Tooltip>
         )}
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto('novo')}>Novo material</Button>
-      </Space>}>
-      <Alert type="info" showIcon style={{ marginBottom: 8 }} message="Materiais do módulo de poços: separados do catálogo e do estoque da loja. O custo daqui é o sugerido ao lançar na obra." />
+      </>} />
+    <Card size="small" title={`${lista.length} material(is)`}
+      extra={<Text type="secondary" style={{ fontSize: 12 }}>Só do módulo de poços (fora do catálogo e do estoque da loja). O custo daqui é o sugerido ao lançar na obra.</Text>}>
       <Table<MaterialPoco> size="small" rowKey="idMaterial" loading={carregando} dataSource={lista} pagination={{ pageSize: 50, hideOnSinglePage: true }}
         onRow={m => ({ onClick: () => setAberto(m), style: { cursor: 'pointer', opacity: m.ativo ? 1 : 0.55 } })}
         columns={[
@@ -233,32 +238,32 @@ export const CadastroMateriais: React.FC = () => {
         ]} />
       <Modal open={!!aberto} title={aberto === 'novo' ? 'Novo material' : 'Material'} okText="Salvar" cancelText="Voltar" onOk={salvar} onCancel={() => setAberto(null)} destroyOnHidden>
         <Space direction="vertical" style={{ width: '100%' }} size={10}>
-          <div><Text>Nome</Text><Input maxLength={120} value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} placeholder='Ex.: Tubo geomecânico 6" (barra)' /></div>
-          <Row gutter={8}>
-            <Col span={14}><Text>Categoria</Text>
+          <CampoForm rotulo="Nome" obrigatorio><Input maxLength={120} value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} placeholder='Ex.: Tubo geomecânico 6" (barra)' /></CampoForm>
+          <Row gutter={[12, 12]}>
+            <Col span={14}><CampoForm rotulo="Categoria">
               <Select style={{ width: '100%' }} value={f.categoria} onChange={categoria => setF({ ...f, categoria })}
                 options={(Object.keys(CATEGORIAS_MATERIAL) as CategoriaMaterial[]).map(c => ({ value: c, label: CATEGORIAS_MATERIAL[c] }))} />
-            </Col>
-            <Col span={10}><Text>Unidade</Text>
+            </CampoForm></Col>
+            <Col span={10}><CampoForm rotulo="Unidade">
               <Select style={{ width: '100%' }} value={f.unidade} onChange={unidade => setF({ ...f, unidade })} options={UNIDADES_MATERIAL.map(u => ({ value: u, label: u }))} />
-            </Col>
+            </CampoForm></Col>
           </Row>
-          <Row gutter={8}>
-            <Col span={12}><Text>Custo por {f.unidade}</Text>
+          <Row gutter={[12, 12]}>
+            <Col span={12}><CampoForm rotulo={`Custo por ${f.unidade}`}>
               <CampoDinheiro min={0} precision={4} style={{ width: '100%' }} value={f.custo} onChange={v => setF({ ...f, custo: Number(v) || 0 })} />
-            </Col>
-            <Col span={12}><Text>Preço quando cobrado à parte</Text>
+            </CampoForm></Col>
+            <Col span={12}><CampoForm rotulo="Preço quando cobrado à parte">
               <CampoDinheiro min={0} precision={2} style={{ width: '100%' }} value={f.precoVenda ?? undefined} onChange={v => setF({ ...f, precoVenda: v === null ? null : Number(v) })} />
-            </Col>
+            </CampoForm></Col>
           </Row>
           {/* Dados técnicos: desenho do poço (cor) e contas de barras (comprimento) */}
-          <Row gutter={8}>
-            <Col span={6}><Text>Diâmetro</Text><Input maxLength={20} placeholder='6"' value={f.diametro || ''} onChange={e => setF({ ...f, diametro: e.target.value || null })} /></Col>
-            <Col span={6}><Text>Barra (m)</Text>
+          <Row gutter={[12, 12]}>
+            <Col span={6}><CampoForm rotulo="Diâmetro"><Input maxLength={20} placeholder='6"' value={f.diametro || ''} onChange={e => setF({ ...f, diametro: e.target.value || null })} /></CampoForm></Col>
+            <Col span={6}><CampoForm rotulo="Barra (m)">
               <CampoNumero min={0} max={100} style={{ width: '100%' }} placeholder="6" value={f.comprimentoM ?? undefined} onChange={v => setF({ ...f, comprimentoM: v === null ? null : Number(v) })} />
-            </Col>
-            <Col span={6}><Text>Marca</Text><Input maxLength={60} placeholder="Asperbras" value={f.marca || ''} onChange={e => setF({ ...f, marca: e.target.value || null })} /></Col>
-            <Col span={6}><Text>Classe</Text><Input maxLength={20} placeholder="PN80" value={f.classe || ''} onChange={e => setF({ ...f, classe: e.target.value || null })} /></Col>
+            </CampoForm></Col>
+            <Col span={6}><CampoForm rotulo="Marca"><Input maxLength={60} placeholder="Asperbras" value={f.marca || ''} onChange={e => setF({ ...f, marca: e.target.value || null })} /></CampoForm></Col>
+            <Col span={6}><CampoForm rotulo="Classe"><Input maxLength={20} placeholder="PN80" value={f.classe || ''} onChange={e => setF({ ...f, classe: e.target.value || null })} /></CampoForm></Col>
           </Row>
           <Space align="center" wrap>
             <Text>Cor no desenho do poço</Text>
@@ -269,10 +274,11 @@ export const CadastroMateriais: React.FC = () => {
               Preencher pelo nome
             </Button>
           </Space>
-          <div><Text>Observação</Text><Input maxLength={255} value={f.observacao || ''} onChange={e => setF({ ...f, observacao: e.target.value || null })} /></div>
+          <CampoForm rotulo="Observação"><Input maxLength={255} value={f.observacao || ''} onChange={e => setF({ ...f, observacao: e.target.value || null })} /></CampoForm>
           <Space><Switch checked={f.ativo} onChange={ativo => setF({ ...f, ativo })} /><Text>{f.ativo ? 'Ativo (aparece ao lançar na obra)' : 'Inativo'}</Text></Space>
         </Space>
       </Modal>
     </Card>
+    </Space>
   );
 };

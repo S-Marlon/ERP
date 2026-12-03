@@ -2,7 +2,7 @@
 // sinal, os adicionais com a aprovação do cliente, as parcelas do saldo e os recebimentos. E a lista "a receber de
 // obras". Tudo fica só no módulo: não passa pelo caixa nem pelo financeiro da loja.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Empty, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CheckOutlined, CloseOutlined, DollarOutlined, PlusOutlined, ReloadOutlined, RollbackOutlined, StopOutlined } from '@ant-design/icons';
 import {
   Adicional, AdicionalForm, AReceberObra, cobrancaApi, CobrancaObra as Cobranca, dataBr, foneBr, FORMAS_RECEBIMENTO, FormaRecebimento, MEIOS_APROVACAO,
@@ -12,7 +12,7 @@ import { abrirObra } from './navPocos';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { previaParcelas } from './previaParcelas';
 import { contaSaldo } from './contaSaldoObra';
-import { LinhaConta } from './uiPocos';
+import { BarraFiltros, LinhaConta } from './uiPocos';
 
 const { Text } = Typography;
 const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -367,22 +367,21 @@ export const AReceberObras: React.FC = () => {
   useEffect(() => { carregar(); }, [carregar]);
   const t = totaisAReceber(lista);
   const visiveis = lista.filter(p => filtro === 'TODAS' || (filtro === 'A_VENCER' ? p.situacao === 'A_VENCER' || p.situacao === 'VENCE_HOJE' : p.situacao === filtro));
-  const cartao = (chave: typeof filtro, titulo: string, valor: number, cor?: string) => (
-    <Col xs={12} md={6}>
-      <Card size="small" hoverable onClick={() => setFiltro(filtro === chave ? 'TODAS' : chave)} style={filtro === chave ? { borderColor: '#1677ff' } : undefined}>
-        <Statistic title={titulo} value={valor} precision={2} prefix="R$" decimalSeparator="," groupSeparator="." valueStyle={cor && valor ? { color: cor } : undefined} />
-      </Card>
-    </Col>
-  );
+  const opcao = (chave: typeof filtro, titulo: string, valor: number, cor?: string) => ({
+    value: chave, label: <span>{titulo} <b style={cor && valor ? { color: cor } : undefined}>{brl(valor)}</b></span>,
+  });
+  const totalVisivel = visiveis.reduce((s, p) => s + p.saldo, 0);
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Row gutter={[12, 12]}>
-        {cartao('TODAS', 'Total a receber', t.total)}
-        {cartao('VENCIDO', 'Vencido', t.VENCIDO, '#cf1322')}
-        {cartao('A_VENCER', 'A vencer', t.A_VENCER + t.VENCE_HOJE)}
-        {cartao('SEM_PRAZO', 'Sem prazo', t.SEM_PRAZO, '#722ed1')}
-      </Row>
-      <Card size="small" title="Parcelas em aberto das obras" extra={<Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>}>
+      <BarraFiltros
+        filtros={<Segmented value={filtro} onChange={v => setFiltro(v as typeof filtro)} options={[
+          opcao('TODAS', 'Tudo', t.total),
+          opcao('VENCIDO', 'Vencido', t.VENCIDO, '#cf1322'),
+          opcao('A_VENCER', 'A vencer', t.A_VENCER + t.VENCE_HOJE),
+          opcao('SEM_PRAZO', 'Sem prazo', t.SEM_PRAZO, '#722ed1'),
+        ]} />}
+        acoes={<Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>} />
+      <Card size="small" title={`${visiveis.length} parcela(s) em aberto`} extra={<Text type="secondary">{brl(totalVisivel)}</Text>}>
         <Table<AReceberObra> size="small" rowKey="idParcela" loading={carregando} dataSource={visiveis} pagination={{ pageSize: 50, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nada a receber" /> }}
           onRow={p => ({ onClick: () => abrirObra(p.idObra, 'COBRANCA'), style: { cursor: 'pointer' } })}
