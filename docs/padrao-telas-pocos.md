@@ -16,7 +16,7 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
    Cartões grandes de estatística só na Central e no Painel.
 6. **Avisos só quando pedem ação**, em `CaixaAvisos`, cada um com o botão que resolve (laranja = conferir, vermelho = importante).
    Informação que não pede ação vai em texto cinza, não em caixa colorida.
-7. **Compacto:** área com `AreaPocos` (até 1360 px, centralizada), espaçamentos de 8 / 12 / 16 px, componentes `size="small"`.
+7. **Compacto:** área com `AreaPocos` (até 1520 px, centralizada), espaçamentos de 8 / 12 / 16 px, componentes `size="small"`.
 8. **Cliente e lugar primeiro:** em listas e cabeçalhos, o cliente em destaque e o poço com bairro e cidade logo abaixo; o serviço por último.
 
 ## Telas já no padrão
@@ -28,7 +28,9 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
 - Sinal e cobrança: a conta do saldo em `LinhaConta` (sem os cartões de estatística, que repetiam a conta).
 - Fichas do cliente e do poço: cabeçalho com o cliente e o lugar, avisos em `CaixaAvisos`, as partes da ficha em
   `ListaETrabalho` (lista à esquerda com os números embaixo em `QuadroValores`, a parte escolhida à direita com `TituloSecao`).
+- Clientes e poços: uma tela só no lugar das abas Clientes, Poços e Mapa (lista de clientes com os poços embaixo à
+  esquerda, mapa com os poços da lista à direita; um clica e o outro acompanha).
 
 ## Ainda fora do padrão (próximas fases)
-- Listas (obras, poços, clientes, a receber, materiais); Central, Atendimento, Agenda,
+- Listas (obras, a receber, materiais); Central, Atendimento, Agenda,
   Documentos e Configurações; Monitoramento, Plano, Mapa e Resultado.

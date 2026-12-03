@@ -1,6 +1,6 @@
 // Kit de peças do módulo de poços: a linha de design de todas as telas (ver docs/padrao-telas-pocos.md). Lista à esquerda
 // e trabalho à direita; título de seção com nível e ajuda; campo com rótulo em cima e explicação embaixo; números num
-// quadro de uma coluna; avisos só com a ação que resolve; um botão principal por tela. Compacto: até 1360 px.
+// quadro de uma coluna; avisos só com a ação que resolve; um botão principal por tela. Compacto: até 1520 px.
 import React from 'react';
 import { Button, Card, Col, Descriptions, Flex, Row, Space, Steps, Tag, Typography } from 'antd';
 import { CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
@@ -8,14 +8,14 @@ import { CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
 const { Text, Paragraph } = Typography;
 
 /** Largura máxima das telas do módulo (em monitor largo o resto vira margem dos dois lados). */
-export const LARGURA_MAXIMA_POCOS = 1360;
+export const LARGURA_MAXIMA_POCOS = 1520;
 
 export type Nivel = 'obrigatório' | 'recomendado' | 'opcional';
 export const COR_NIVEL: Record<Nivel, string> = { 'obrigatório': 'red', recomendado: 'blue', opcional: 'default' };
 
 /** Área da tela: largura máxima centralizada, com margem dos dois lados. */
 export const AreaPocos: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ maxWidth: LARGURA_MAXIMA_POCOS, margin: '0 auto', padding: '0 16px' }}>{children}</div>
+  <div style={{ maxWidth: LARGURA_MAXIMA_POCOS, margin: '0 auto', padding: '0 4px' }}>{children}</div>
 );
 
 /** Campo: o rótulo em cima (* quando obrigatório), o campo e, embaixo, a explicação curta. */

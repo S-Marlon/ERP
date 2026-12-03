@@ -23,6 +23,7 @@ import PlanoMensalPocos from './PlanoMensalPocos';
 import { secaoLigada, useRecursosPocos } from './recursosPocos';
 import BuscaPocos from './BuscaPocos';
 import { FichasPocos } from './FichaPoco';
+import ClientesEPocos from './ClientesEPocos';
 
 const { Title, Text } = Typography;
 const TELAS: Record<string, React.ReactNode> = {
@@ -57,12 +58,12 @@ const ObrasPocosPagina: React.FC = () => {
   useEffect(() => () => navPocos.trocarAba('central'), []);   // ao sair do módulo, volta a abrir pela Central
   // as outras telas do mesmo grupo da barra lateral viram abas no topo (ex.: Obras · A receber · Materiais)
   const recursos = useRecursosPocos();
-  const doGrupo = secoesDoGrupo(atual.grupo).filter(s => s.secao === atual.secao || secaoLigada(s.secao, recursos));
+  const doGrupo = atual.grupo === 'clientes' ? [] : secoesDoGrupo(atual.grupo).filter(s => s.secao === atual.secao || secaoLigada(s.secao, recursos));
   const tituloGrupo = GRUPOS_POCOS.find(g => g.grupo === atual.grupo)?.titulo || atual.titulo;
   // Menu do topo: todas as telas do módulo a um clique (o grupo com mais de uma tela abre as irmãs; clicar no nome do
   // grupo abre a primeira), para não depender da barra lateral
   const menuTopo: MenuProps['items'] = GRUPOS_POCOS.map(g => {
-    const telas = secoesDoGrupo(g.grupo).filter(s => secaoLigada(s.secao, recursos));
+    const telas = secoesDoGrupo(g.grupo).filter(s => secaoLigada(s.secao, recursos)).slice(0, g.grupo === 'clientes' ? 1 : undefined);
     const primeira = telas[0];
     if (!primeira) return null;
     if (telas.length === 1) return { key: primeira.secao || 'central', label: g.titulo };
@@ -93,7 +94,7 @@ const ObrasPocosPagina: React.FC = () => {
   }, []);
 
   return (
-    <div style={{ padding: 24 }}>
+    <div style={{ padding: '16px 12px' }}>
       <div style={{ marginBottom: 12 }}>
         <Flex align="center" gap={8} style={{ marginBottom: 4, minHeight: 24 }}>
           {acima && (
@@ -110,7 +111,7 @@ const ObrasPocosPagina: React.FC = () => {
           <BuscaPocos />
         </Flex>
         <Menu mode="horizontal" style={{ marginTop: 6, background: 'transparent' }} items={menuTopo}
-          selectedKeys={[atual.secao || 'central', `grupo:${atual.grupo}`]}
+          selectedKeys={[atual.grupo === 'clientes' ? 'clientes' : atual.secao || 'central', `grupo:${atual.grupo}`]}
           onClick={({ key }) => navigate(enderecoDaSecao({ secao: key === 'central' ? '' : String(key) }))} />
         {atual.aba === 'central' && <Text type="secondary">Do primeiro contato à manutenção: contratos, obras, poços, agenda, monitoramento e pós-venda.</Text>}
         {doGrupo.length > 1 && (
@@ -118,7 +119,10 @@ const ObrasPocosPagina: React.FC = () => {
             options={doGrupo.map(s => ({ value: s.secao, label: s.titulo }))} />
         )}
       </div>
-      <React.Fragment key={atual.aba}>{TELAS[atual.aba]}</React.Fragment>
+      {/* Clientes, Poços e Mapa viraram uma tela só: os três endereços abrem a mesma */}
+      {atual.grupo === 'clientes'
+        ? <ClientesEPocos key="clientes" />
+        : <React.Fragment key={atual.aba}>{TELAS[atual.aba]}</React.Fragment>}
       <FichasPocos />
     </div>
   );

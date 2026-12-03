@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Col, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Steps, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
-  AimOutlined, ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
+  ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
   ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { EtapaForm, etapasDoFormObra, faltaObrigatorio } from './etapasFormObra';
@@ -16,7 +16,7 @@ import {
 } from './obrasApi';
 import RelatorioPocoPage from './RelatorioPocoPage';
 import { CampoCep, CampoUf } from '../../../shared/formularios/Campos';
-import { ClientePocoModal, ListaClientes } from './ClientesPoco';
+import { ClientePocoModal } from './ClientesPoco';
 import { FechamentoModal } from './FechamentoContrato';
 import { Bloco, CamposConjunto } from './ConjuntoPoco';
 import { conferirConjunto, svgConjunto } from './desenhoConjunto';
@@ -80,7 +80,7 @@ const CamposLocal: React.FC<{ p: Partial<PocoForm>; mudar: (x: Partial<PocoForm>
   );
 };
 
-const PocoModal: React.FC<{ poco: Poco | 'novo' | null; onFechar: () => void; onSalvo: () => void }> = ({ poco, onFechar, onSalvo }) => {
+export const PocoModal: React.FC<{ poco: Poco | 'novo' | null; onFechar: () => void; onSalvo: () => void }> = ({ poco, onFechar, onSalvo }) => {
   const [p, setP] = useState(pocoVazio());
   const [cliente, setCliente] = useState<{ id: number; nome: string } | null>(null);
   const [escolhendo, setEscolhendo] = useState(false);
@@ -864,65 +864,6 @@ const ListaObras: React.FC<{ onAbrir: (id: number) => void; novaPara?: { idClien
   );
 };
 
-const ListaPocos: React.FC<{ abrir?: number; pedido?: number }> = ({ abrir, pedido }) => {
-  const [pocos, setPocos] = useState<Poco[]>([]);
-  const [carregando, setCarregando] = useState(false);
-  const [busca, setBusca] = useState('');
-  const [editando, setEditando] = useState<Poco | 'novo' | null>(null);
-  const carregar = useCallback(async () => {
-    setCarregando(true);
-    try { setPocos(await obrasApi.pocos({ busca })); }
-    catch (e) { message.error(e instanceof Error ? e.message : 'Erro.'); }
-    finally { setCarregando(false); }
-  }, [busca]);
-  useEffect(() => { const t = setTimeout(carregar, 250); return () => clearTimeout(t); }, [carregar]);
-  useEffect(() => {
-    if (!abrir) return;
-    const achado = pocos.find(p => p.idPoco === abrir);
-    if (achado) setEditando(achado);
-    else obrasApi.pocos({}).then(l => { const p = l.find(x => x.idPoco === abrir); if (p) setEditando(p); }).catch(() => undefined);
-  }, [abrir, pedido]);   // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <Card size="small"
-      title={<Input allowClear placeholder="Identificação, cidade, endereço ou proprietário" style={{ width: 320 }} value={busca} onChange={e => setBusca(e.target.value)} />}
-      extra={<Space>
-        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditando('novo')}>Novo poço</Button>
-      </Space>}>
-      <Table<Poco>
-        size="small" rowKey="idPoco" loading={carregando} dataSource={pocos} pagination={{ pageSize: 50, hideOnSinglePage: true }}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum poço ainda: eles nascem das obras de perfuração ou cadastre os que vocês atendem" /> }}
-        onRow={p => ({ onClick: () => abrirFichaPoco(p.idPoco), style: { cursor: 'pointer' } })}
-        columns={[
-          {
-            title: 'Poço', render: (_, p) => (
-              <div style={{ lineHeight: 1.35 }}>
-                <Text strong><AimOutlined /> {p.identificacao}</Text>
-                <div><Text type="secondary" style={{ fontSize: 12 }}>{[p.proprietario, p.cidade && `${p.cidade}${p.uf ? `/${p.uf}` : ''}`].filter(Boolean).join(' · ')}</Text></div>
-              </div>
-            ),
-          },
-          { title: 'Profundidade', width: 110, align: 'right', render: (_, p) => (p.profundidadeM ? `${p.profundidadeM} m` : '—') },
-          { title: 'Vazão', width: 110, align: 'right', render: (_, p) => (p.vazaoLh ? `${Number(p.vazaoLh).toLocaleString('pt-BR')} L/h` : '—') },
-          { title: 'NE / ND', width: 110, align: 'right', render: (_, p) => (p.nivelEstaticoM || p.nivelDinamicoM ? `${p.nivelEstaticoM ?? '—'} / ${p.nivelDinamicoM ?? '—'} m` : '—') },
-          {
-            title: 'Mapa', width: 70, align: 'center', render: (_, p) => (p.latitude !== null && p.longitude !== null
-              ? <Tooltip title={`Ver no mapa (${p.latitude}, ${p.longitude})`}>
-                  <Button size="small" type="text" icon={<EnvironmentOutlined style={{ color: '#389e0d' }} />}
-                    onClick={e => { e.stopPropagation(); verNoMapa(p.latitude!, p.longitude!, p.idPoco); }} />
-                </Tooltip>
-              : <Tooltip title="Sem GPS"><Text type="secondary">—</Text></Tooltip>),
-          },
-          { title: 'Perfurado por', width: 130, render: (_, p) => (p.perfuradoPor === 'NOS' ? <Tag color="blue">nós</Tag> : p.perfuradoPor === 'TERCEIRO' ? <Tag>{p.perfuradoPorNome || 'terceiro'}</Tag> : <Tag>não sei</Tag>) },
-          { title: 'Obras', dataIndex: 'obras', width: 70, align: 'center' },
-          { title: 'Situação', width: 100, render: (_, p) => <Tag color={p.situacao === 'ATIVO' ? 'green' : 'default'}>{p.situacao === 'ATIVO' ? 'Ativo' : p.situacao === 'SECO' ? 'Seco' : 'Desativado'}</Tag> },
-        ]}
-      />
-      <PocoModal poco={editando} onFechar={() => setEditando(null)} onSalvo={() => { setEditando(null); carregar(); }} />
-    </Card>
-  );
-};
-
 const ObrasAba: React.FC = () => {
   const nav = useNavPocos();
   const [vista, setVista] = useState<VistaObras>(nav.vista || 'OBRAS');
@@ -943,8 +884,6 @@ const ObrasAba: React.FC = () => {
         : (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             {vista === 'OBRAS' && <ListaObras onAbrir={setAberta} novaPara={nav.novaObra ?? null} pedido={nav.pedido} />}
-            {vista === 'POCOS' && <ListaPocos abrir={nav.abrirPoco} pedido={nav.pedido} />}
-            {vista === 'CLIENTES' && <ListaClientes abrir={nav.abrirCliente} pedido={nav.pedido} />}
             {vista === 'RECEBER' && <AReceberObras />}
             {vista === 'MATERIAIS' && <CadastroMateriais />}
           </Space>

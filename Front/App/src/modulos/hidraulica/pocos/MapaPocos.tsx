@@ -72,7 +72,16 @@ const ArquivosModal: React.FC<{ open: boolean; resumo: ResumoMapa | null; onFech
   );
 };
 
-const MapaPocos: React.FC = () => {
+/** Embutido na tela "Clientes e poços": a lista ao lado manda o foco e recebe o poço clicado. */
+export interface MapaEmbutido {
+  /** Só estes poços dos clientes aparecem (os da lista filtrada); null = todos */
+  visiveis: Set<number> | null;
+  /** Pedido de foco vindo da lista: um poço (com GPS) ou os poços de um cliente */
+  foco: { pedido: number; idPoco?: number; idCliente?: number } | null;
+  onEscolherPoco: (p: PocoNoMapa) => void;
+}
+
+const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
   const nav = useNavPocos();
   const [camadas, setCamadas] = useState<Camadas>(lerCamadasSalvas);
   const [resumo, setResumo] = useState<ResumoMapa | null>(null);
@@ -133,6 +142,18 @@ const MapaPocos: React.FC = () => {
     }
   }, [nav.pedido, nossos.length]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // pedidos de foco da lista ao lado (tela "Clientes e poços")
+  useEffect(() => {
+    const f = embutido?.foco;
+    if (!f) return;
+    const alvos = nossos.filter(p => (f.idPoco ? p.idPoco === f.idPoco : p.idProprietario === f.idCliente));
+    if (!alvos.length) return;
+    setFocoLocal(x => ({ pedido: x.pedido + 1, alvo: null, limites: alvos.map(p => [p.latitude, p.longitude] as [number, number]) }));
+    setSelecionado(alvos.length === 1 ? alvos[0] : null);
+    setReferencia(null);
+  }, [embutido?.foco?.pedido, nossos.length]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const visiveis = embutido?.visiveis ? nossos.filter(p => embutido.visiveis!.has(p.idPoco)) : nossos;
+
   const inicio = useMemo(() => enquadramento(nossos, nav.foco), []);   // eslint-disable-line react-hooks/exhaustive-deps
   // quando os poços chegam depois do mapa abrir (sem foco pedido), enquadra neles
   useEffect(() => {
@@ -162,7 +183,7 @@ const MapaPocos: React.FC = () => {
           <Col>
             <Space wrap size={[16, 4]}>
               <Checkbox checked={camadas.nossos} onChange={e => mudarCamada('nossos', e.target.checked)}>
-                <Tag color="green" style={{ marginRight: 4 }}>●</Tag>Poços dos clientes ({nossos.length}{resumo && resumo.nossos.total > resumo.nossos.comGps ? ` de ${resumo.nossos.total}` : ''})
+                <Tag color="green" style={{ marginRight: 4 }}>●</Tag>Poços dos clientes ({visiveis.length}{resumo && resumo.nossos.total > resumo.nossos.comGps ? ` de ${resumo.nossos.total}` : ''})
               </Checkbox>
               <Checkbox checked={camadas.referencias} onChange={e => mudarCamada('referencias', e.target.checked)} disabled={!totalRef}>
                 <span style={{ color: COR_REFERENCIA }}>•</span> Referência pública ({totalRef.toLocaleString('pt-BR')})
@@ -190,8 +211,8 @@ const MapaPocos: React.FC = () => {
           description={`O servidor não achou os GeoJSON do maperf em ${resumo.pasta} (subpastas get_pocos_with_center e get_hydric_potential_raster_with_center). Também dá para apontar MAPERF_DIR no .env do backend para a pasta do maperf.`} />
       )}
       <Row gutter={10}>
-        <Col xs={24} lg={17}>
-          <div style={{ height: 'calc(100vh - 330px)', minHeight: 460, borderRadius: 8, overflow: 'hidden', border: '1px solid #f0f0f0', position: 'relative' }}>
+        <Col xs={24} lg={embutido ? 24 : 17}>
+          <div style={{ height: embutido ? 'calc(100vh - 420px)' : 'calc(100vh - 330px)', minHeight: embutido ? 380 : 460, borderRadius: 8, overflow: 'hidden', border: '1px solid #f0f0f0', position: 'relative' }}>
             <MapContainer center={inicio.centro} zoom={inicio.zoom} preferCanvas style={{ height: '100%', width: '100%' }}>
               {camadas.satelite
                 ? <TileLayer key="sat" attribution="Imagens &copy; Esri" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" maxZoom={19} />
@@ -208,10 +229,10 @@ const MapaPocos: React.FC = () => {
                   pathOptions={{ color: COR_REFERENCIA, weight: 1, fillColor: referencia?.[0] === r[0] ? '#ffd666' : '#a7b4c6', fillOpacity: 0.9 }}
                   eventHandlers={{ click: () => { setReferencia(r); setSelecionado(null); } }} />
               ))}
-              {camadas.nossos && nossos.map(p => (
+              {camadas.nossos && visiveis.map(p => (
                 <CircleMarker key={`n${p.idPoco}`} center={[p.latitude, p.longitude]} radius={selecionado?.idPoco === p.idPoco ? 11 : 8} bubblingMouseEvents={false}
                   pathOptions={{ color: selecionado?.idPoco === p.idPoco ? '#000' : '#fff', weight: 3, fillColor: corDoPoco(p), fillOpacity: 1 }}
-                  eventHandlers={{ click: () => { setSelecionado(p); setReferencia(null); } }} />
+                  eventHandlers={{ click: () => { setSelecionado(p); setReferencia(null); embutido?.onEscolherPoco(p); } }} />
               ))}
             </MapContainer>
             <div style={{ position: 'absolute', left: 10, bottom: 22, zIndex: 500, background: 'rgba(255,255,255,0.92)', padding: '6px 8px', borderRadius: 6, fontSize: 11, lineHeight: 1.6 }}>
@@ -227,8 +248,11 @@ const MapaPocos: React.FC = () => {
             </div>
           </div>
         </Col>
-        <Col xs={24} lg={7}>
-          <Space direction="vertical" size={10} style={{ width: '100%' }}>
+        <Col xs={24} lg={embutido ? 24 : 7} style={embutido ? { marginTop: 10 } : undefined}>
+          {/* embutido: os quadros embaixo do mapa, lado a lado */}
+          <div style={embutido
+            ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 10, alignItems: 'start' }
+            : { display: 'flex', flexDirection: 'column', gap: 10 }}>
             {selecionado && (
               <Card size="small" title={<Space><EnvironmentOutlined />{selecionado.identificacao}</Space>}
                 extra={<Button size="small" type="link" onClick={() => analisar(selecionado.latitude, selecionado.longitude)}>Analisar aqui</Button>}>
@@ -268,7 +292,7 @@ const MapaPocos: React.FC = () => {
                   </>
                 : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Clique no mapa para ver os poços em volta: quantos, a profundidade e a vazão" />}
             </Card>
-          </Space>
+          </div>
         </Col>
       </Row>
       <ArquivosModal open={verArquivos} resumo={resumo} onFechar={() => setVerArquivos(false)} />

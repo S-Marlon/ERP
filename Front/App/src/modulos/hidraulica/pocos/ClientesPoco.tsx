@@ -3,11 +3,11 @@
 // contrato (PF/PJ, RG, estado civil, representante), contratos, poços, financeiro, linha do tempo e a prévia do plano mensal.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Button, Card, Col, Drawer, Empty, Flex, Input, List, Modal, Row, Segmented, Select, Space, Table, Tag, Timeline, Tooltip, Typography, message,
+  Button, Card, Col, Drawer, Empty, Flex, Input, List, Modal, Row, Segmented, Select, Space, Table, Tag, Timeline, Typography, message,
 } from 'antd';
-import { CalculatorOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined, UserAddOutlined, WhatsAppOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, EnvironmentOutlined, PlusOutlined, UserAddOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import {
-  ClienteCompleto, ClientePoco, ClientePocoForm, dataBr, ESTADOS_CIVIS, FiltroClientes, foneBr, obrasApi, SERVICOS, SITUACOES_OBRA,
+  ClienteCompleto, ClientePoco, ClientePocoForm, dataBr, ESTADOS_CIVIS, foneBr, obrasApi, SERVICOS, SITUACOES_OBRA,
 } from './obrasApi';
 import { abrirFichaPoco, abrirObra, novaObraPara, verClienteNoMapa } from './navPocos';
 import { CampoCep, CampoCpfCnpj, CampoTelefone, CampoUf } from '../../../shared/formularios/Campos';
@@ -316,68 +316,5 @@ export const ClienteFicha: React.FC<{ idCliente: number | 'novo' | null; onFecha
           onCriado={id => { onFechar(); abrirObra(id, 'ORCAMENTO'); }} />
       )}
     </Drawer>
-  );
-};
-
-const FILTROS: { value: FiltroClientes | 'TODOS'; label: string }[] = [
-  { value: 'TODOS', label: 'Todos' }, { value: 'ABERTA', label: 'Com obra aberta' }, { value: 'VENCIDO', label: 'Com vencido' }, { value: 'SEM_TELEFONE', label: 'Sem telefone' },
-];
-
-export const ListaClientes: React.FC<{ abrir?: number; pedido?: number }> = ({ abrir, pedido }) => {
-  const [lista, setLista] = useState<ClientePoco[]>([]);
-  const [carregando, setCarregando] = useState(false);
-  const [busca, setBusca] = useState('');
-  const [cidade, setCidade] = useState('');
-  const [filtro, setFiltro] = useState<FiltroClientes | 'TODOS'>('TODOS');
-  const [aberto, setAberto] = useState<number | 'novo' | null>(null);
-  const carregar = useCallback(async () => {
-    setCarregando(true);
-    try { setLista(await obrasApi.clientes(busca, { cidade, filtro: filtro === 'TODOS' ? null : filtro })); }
-    catch (e) { message.error(e instanceof Error ? e.message : 'Erro.'); }
-    finally { setCarregando(false); }
-  }, [busca, cidade, filtro]);
-  useEffect(() => { const t = setTimeout(carregar, 250); return () => clearTimeout(t); }, [carregar]);
-  useEffect(() => { if (abrir) setAberto(abrir); }, [abrir, pedido]);
-  return (
-    <Card size="small"
-      title={<Space wrap>
-        <Input allowClear placeholder="Nome, telefone, CPF/CNPJ ou representante" style={{ width: 280 }} value={busca} onChange={e => setBusca(e.target.value)} />
-        <Input allowClear placeholder="Cidade" style={{ width: 140 }} value={cidade} onChange={e => setCidade(e.target.value)} />
-        <Segmented size="small" value={filtro} onChange={v => setFiltro(v as typeof filtro)} options={FILTROS} />
-      </Space>}
-      extra={<Space>
-        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setAberto('novo')}>Novo cliente</Button>
-      </Space>}>
-      <Alert type="info" showIcon style={{ marginBottom: 8 }}
-        message="Os clientes de poço têm cadastro próprio, separado dos clientes da loja. Clique num cliente para ver contratos, poços, financeiro e a linha do tempo." />
-      <Table<ClientePoco>
-        size="small" rowKey="idCliente" loading={carregando} dataSource={lista} pagination={{ pageSize: 50, hideOnSinglePage: true }}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum cliente de poço com esse filtro" /> }}
-        onRow={c => ({ onClick: () => setAberto(c.idCliente), style: { cursor: 'pointer' } })}
-        columns={[
-          {
-            title: 'Cliente', render: (_, c) => (
-              <><Text strong>{c.nome}</Text>{c.tipoPessoa === 'PJ' && <Tag style={{ marginLeft: 6 }}>empresa</Tag>}
-                {c.documento ? <Text type="secondary" style={{ fontSize: 12 }}> · {docBr(c.documento)}</Text> : null}</>
-            ),
-          },
-          { title: 'Telefone', width: 150, render: (_, c) => foneBr(c.telefone) || '—' },
-          { title: 'Cidade', width: 160, render: (_, c) => (c.cidade ? `${c.cidade}${c.uf ? `/${c.uf}` : ''}` : '—') },
-          { title: 'Poços', dataIndex: 'pocos', width: 70, align: 'center' },
-          { title: 'Obras', width: 110, align: 'center', render: (_, c) => <>{c.obras}{c.obrasAbertas ? <Tag color="processing" style={{ marginLeft: 6 }}>{c.obrasAbertas} aberta(s)</Tag> : null}</> },
-          { title: 'A receber', width: 120, align: 'right', render: (_, c) => (c.aReceber ? <Text type={c.vencido ? 'danger' : undefined}>{brl(c.aReceber)}</Text> : '—') },
-          {
-            title: '', width: 60, align: 'center', render: (_, c) => (
-              <Tooltip title={c.pocosComGps ? 'Ver os poços no mapa' : 'Nenhum poço com GPS'}>
-                <Button size="small" type="text" icon={<EnvironmentOutlined />} disabled={!c.pocosComGps}
-                  onClick={e => { e.stopPropagation(); verClienteNoMapa(c.idCliente); }} />
-              </Tooltip>
-            ),
-          },
-        ]}
-      />
-      <ClienteFicha idCliente={aberto} onFechar={() => setAberto(null)} onSalvo={() => { carregar(); if (aberto === 'novo') setAberto(null); }} />
-    </Card>
   );
 };
