@@ -34,6 +34,18 @@ const Foco: React.FC<{ alvo: { centro: [number, number]; zoom: number } | null; 
   return null;
 };
 
+/** O Leaflet não percebe sozinho quando a caixa do mapa muda de tamanho (ampliar/reduzir): avisa a cada mudança. */
+const AjustaTamanho: React.FC = () => {
+  const map = useMap();
+  useEffect(() => {
+    const caixa = map.getContainer();
+    const obs = new ResizeObserver(() => map.invalidateSize());
+    obs.observe(caixa);
+    return () => obs.disconnect();
+  }, [map]);
+  return null;
+};
+
 const CliqueNoMapa: React.FC<{ onClique: (lat: number, lon: number) => void }> = ({ onClique }) => {
   useMapEvents({ click: e => onClique(e.latlng.lat, e.latlng.lng) });
   return null;
@@ -79,6 +91,10 @@ export interface MapaEmbutido {
   /** Pedido de foco vindo da lista: um poço (com GPS) ou os poços de um cliente */
   foco: { pedido: number; idPoco?: number; idCliente?: number } | null;
   onEscolherPoco: (p: PocoNoMapa) => void;
+  /** Mapa grande (o tamanho da tela inteira) ou pequeno, ao lado da lista */
+  grande: boolean;
+  /** Botão de ampliar/reduzir, na barra das camadas */
+  botaoTamanho: React.ReactNode;
 }
 
 const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
@@ -196,12 +212,16 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
           </Col>
           <Col>
             <Space wrap>
-              <Text type="secondary">Raio</Text>
-              <Select size="small" style={{ width: 90 }} value={raio} onChange={setRaio} options={RAIOS.map(r => ({ value: r, label: textoRaio(r) }))} />
-              <Input size="small" style={{ width: 230 }} placeholder="Ir para: -23.1171, -46.5565" value={irPara} onChange={e => setIrPara(e.target.value)} onPressEnter={irParaPonto}
-                suffix={<AimOutlined onClick={irParaPonto} style={{ cursor: 'pointer' }} />} />
-              <Tooltip title="Os GeoJSON do maperf que o servidor leu"><Button size="small" icon={<FolderOpenOutlined />} onClick={() => setVerArquivos(true)}>Arquivos</Button></Tooltip>
-              <Tooltip title="Recarregar (relê os arquivos que mudaram)"><Button size="small" icon={<ReloadOutlined />} onClick={recarregarCamadas} /></Tooltip>
+              {/* mapa pequeno (ao lado da lista): só as camadas e o ampliar; as ferramentas de análise no mapa grande */}
+              {(!embutido || embutido.grande) && <>
+                <Text type="secondary">Raio</Text>
+                <Select size="small" style={{ width: 90 }} value={raio} onChange={setRaio} options={RAIOS.map(r => ({ value: r, label: textoRaio(r) }))} />
+                <Input size="small" style={{ width: 230 }} placeholder="Ir para: -23.1171, -46.5565" value={irPara} onChange={e => setIrPara(e.target.value)} onPressEnter={irParaPonto}
+                  suffix={<AimOutlined onClick={irParaPonto} style={{ cursor: 'pointer' }} />} />
+                <Tooltip title="Os GeoJSON do maperf que o servidor leu"><Button size="small" icon={<FolderOpenOutlined />} onClick={() => setVerArquivos(true)}>Arquivos</Button></Tooltip>
+                <Tooltip title="Recarregar (relê os arquivos que mudaram)"><Button size="small" icon={<ReloadOutlined />} onClick={recarregarCamadas} /></Tooltip>
+              </>}
+              {embutido?.botaoTamanho}
             </Space>
           </Col>
         </Row>
@@ -212,11 +232,12 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
       )}
       <Row gutter={10}>
         <Col xs={24} lg={embutido ? 24 : 17}>
-          <div style={{ height: embutido ? 'calc(100vh - 420px)' : 'calc(100vh - 330px)', minHeight: embutido ? 380 : 460, borderRadius: 8, overflow: 'hidden', border: '1px solid #f0f0f0', position: 'relative' }}>
+          <div style={{ height: embutido ? (embutido.grande ? 'calc(100vh - 420px)' : 410) : 'calc(100vh - 330px)', minHeight: embutido ? (embutido.grande ? 380 : 320) : 460, borderRadius: 8, overflow: 'hidden', border: '1px solid #f0f0f0', position: 'relative' }}>
             <MapContainer center={inicio.centro} zoom={inicio.zoom} preferCanvas style={{ height: '100%', width: '100%' }}>
               {camadas.satelite
                 ? <TileLayer key="sat" attribution="Imagens &copy; Esri" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" maxZoom={19} />
                 : <TileLayer key="osm" attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />}
+              <AjustaTamanho />
               <Foco alvo={focoLocal.alvo} limites={focoLocal.limites} pedido={focoLocal.pedido} />
               <CliqueNoMapa onClique={(lat, lon) => { setSelecionado(null); setReferencia(null); analisar(lat, lon); }} />
               {camadas.potencial && potencial.map((c, i) => (

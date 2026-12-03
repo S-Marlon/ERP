@@ -3,7 +3,7 @@
 // dele; clicar no poço vai até ele; clicar no ponto do mapa marca o cliente na lista. Os nomes abrem as fichas.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, Empty, Flex, Input, Row, Segmented, Space, Spin, Tag, Tooltip, Typography, message } from 'antd';
-import { AimOutlined, FileSearchOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { AimOutlined, CompressOutlined, ExpandOutlined, FileSearchOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { ClientePoco, FiltroClientes, foneBr, obrasApi, Poco } from './obrasApi';
 import { abrirFichaPoco, useNavPocos } from './navPocos';
 import { ClienteFicha } from './ClientesPoco';
@@ -18,6 +18,8 @@ const FILTROS: { value: FiltroClientes | 'TODOS'; label: string }[] = [
   { value: 'TODOS', label: 'Todos' }, { value: 'ABERTA', label: 'Com obra aberta' }, { value: 'VENCIDO', label: 'Com vencido' }, { value: 'SEM_TELEFONE', label: 'Sem telefone' },
 ];
 const ALTURA = 'calc(100vh - 290px)';
+const CHAVE_MAPA_GRANDE = 'pocos.clientes.mapaGrande';
+const lerMapaGrande = () => { try { return localStorage.getItem(CHAVE_MAPA_GRANDE) === '1'; } catch { return false; } };
 
 const ClientesEPocos: React.FC = () => {
   const nav = useNavPocos();
@@ -32,6 +34,12 @@ const ClientesEPocos: React.FC = () => {
   const [foco, setFoco] = useState<MapaEmbutido['foco']>(null);
   const [fichaCliente, setFichaCliente] = useState<number | 'novo' | null>(null);
   const [editandoPoco, setEditandoPoco] = useState<Poco | 'novo' | null>(null);
+  // mapa pequeno ao lado da lista (padrão) ou grande; a escolha fica guardada neste computador
+  const [mapaGrande, setMapaGrande] = useState(lerMapaGrande);
+  const trocarTamanho = () => setMapaGrande(g => {
+    try { localStorage.setItem(CHAVE_MAPA_GRANDE, g ? '0' : '1'); } catch { /* sem armazenamento: só não lembra */ }
+    return !g;
+  });
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -136,15 +144,22 @@ const ClientesEPocos: React.FC = () => {
         </Flex>
       </Card>
       <Row gutter={[12, 12]} align="top">
-        <Col xs={24} lg={recursos.usaMapa ? 10 : 24} xxl={recursos.usaMapa ? 9 : 24}>
+        <Col xs={24} lg={!recursos.usaMapa ? 24 : mapaGrande ? 10 : 13} xxl={!recursos.usaMapa ? 24 : mapaGrande ? 9 : 14}>
           <Card size="small" title={`${r.grupos.length} cliente(s) · ${r.idsPocos.length} poço(s)`}
             extra={r.semGps > 0 ? <Text type="secondary" style={{ fontSize: 12 }}>{r.semGps} sem GPS (fora do mapa)</Text> : null}>
             <Spin spinning={carregando}>{lista}</Spin>
           </Card>
         </Col>
         {recursos.usaMapa && (
-          <Col xs={24} lg={14} xxl={15}>
-            <MapaPocos embutido={{ visiveis, foco, onEscolherPoco: p => escolhidoNoMapa(p.idProprietario) }} />
+          <Col xs={24} lg={mapaGrande ? 14 : 11} xxl={mapaGrande ? 15 : 10}>
+            <MapaPocos embutido={{
+              visiveis, foco, onEscolherPoco: p => escolhidoNoMapa(p.idProprietario), grande: mapaGrande,
+              botaoTamanho: (
+                <Tooltip title={mapaGrande ? 'Mapa menor, ao lado da lista' : 'Mapa maior'}>
+                  <Button size="small" icon={mapaGrande ? <CompressOutlined /> : <ExpandOutlined />} onClick={trocarTamanho}>{mapaGrande ? 'Reduzir' : 'Ampliar'}</Button>
+                </Tooltip>
+              ),
+            }} />
           </Col>
         )}
       </Row>
