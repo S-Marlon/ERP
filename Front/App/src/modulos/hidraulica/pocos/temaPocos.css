@@ -116,9 +116,9 @@
 .pocos-conteudo > .p-folha { background: var(--p-fundo); border-radius: 14px; padding: 12px; box-shadow: 0 -2px 10px rgba(15, 23, 42, .12); }
 
 /* mesa de documento (Documentos): margens laterais pela metade e sem limite de largura, para o documento aproveitar a tela */
-.pocos-tema.p-mesa .pocos-faixa .p-dentro { max-width: none; padding: 0 12px; }
-.pocos-tema.p-mesa .pocos-conteudo { max-width: none; padding-left: 6px; padding-right: 6px; }
-.pocos-tema.p-mesa .pocos-conteudo > .p-folha { padding: 12px 6px; }
+.pocos-tema.p-mesa .pocos-faixa .p-dentro { max-width: none; padding: 0 40px; }
+.pocos-tema.p-mesa .pocos-conteudo { max-width: none; padding-left: 28px; padding-right: 28px; }
+.pocos-tema.p-mesa .pocos-conteudo > .p-folha { padding: 12px; }
 
 /* faixa estreita (Documentos): abas em lista vertical na coluna da esquerda */
 .pocos-faixa .p-faixa-estreita .p-fase-abas { flex-direction: column; align-items: stretch; }
