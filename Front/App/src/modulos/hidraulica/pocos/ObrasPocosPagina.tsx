@@ -24,10 +24,11 @@ import { secaoLigada, useRecursosPocos } from './recursosPocos';
 import BuscaPocos from './BuscaPocos';
 import { FichasPocos } from './FichaPoco';
 import ClientesEPocos from './ClientesEPocos';
+import CabecalhoPocos from './CabecalhoPocos';
 
 const { Title, Text } = Typography;
 const TELAS: Record<string, React.ReactNode> = {
-  central: <CentralPocos />, atendimento: <AtendimentoPocos />, obras: <ObrasAba />, agenda: <AgendaPocos />, manutencao: <ManutencoesPocos />,
+  atendimento: <AtendimentoPocos />, obras: <ObrasAba />, agenda: <AgendaPocos />, manutencao: <ManutencoesPocos />,
   iot: <MonitoramentoPocos />, mapa: <MapaPocos />, resultado: <PainelPocos />, ferramentas: <MaisFerramentas />, documentos: <CentralDocumentos />,
   plano: <PlanoMensalPocos />,
 };
@@ -93,6 +94,18 @@ const ObrasPocosPagina: React.FC = () => {
     return () => window.removeEventListener('keydown', tecla);
   }, []);
 
+  const selecionados = [atual.grupo === 'clientes' ? 'clientes' : atual.secao || 'central', `grupo:${atual.grupo}`];
+  const irPara = (key: string) => navigate(enderecoDaSecao({ secao: key === 'central' ? '' : key }));
+
+  // visual novo (topo escuro, azul petróleo): por enquanto só na Central; as outras telas passam depois de aprovado
+  if (atual.aba === 'central') return (
+    <div className="pocos-tema">
+      <CabecalhoPocos itens={menuTopo} selecionados={selecionados} onEscolher={irPara} onInicio={() => irPara('central')} />
+      <CentralPocos />
+      <FichasPocos />
+    </div>
+  );
+
   return (
     <div style={{ padding: '16px 12px' }}>
       <div style={{ marginBottom: 12 }}>
@@ -111,9 +124,7 @@ const ObrasPocosPagina: React.FC = () => {
           <BuscaPocos />
         </Flex>
         <Menu mode="horizontal" style={{ marginTop: 6, background: 'transparent' }} items={menuTopo}
-          selectedKeys={[atual.grupo === 'clientes' ? 'clientes' : atual.secao || 'central', `grupo:${atual.grupo}`]}
-          onClick={({ key }) => navigate(enderecoDaSecao({ secao: key === 'central' ? '' : String(key) }))} />
-        {atual.aba === 'central' && <Text type="secondary">Do primeiro contato à manutenção: contratos, obras, poços, agenda, monitoramento e pós-venda.</Text>}
+          selectedKeys={selecionados} onClick={({ key }) => irPara(String(key))} />
         {doGrupo.length > 1 && (
           <Segmented style={{ marginTop: 10 }} value={atual.secao} onChange={v => navigate(enderecoDaSecao({ secao: String(v) }))}
             options={doGrupo.map(s => ({ value: s.secao, label: s.titulo }))} />

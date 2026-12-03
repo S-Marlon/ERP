@@ -1,131 +1,165 @@
-// Obras de poços › Central (tela inicial do módulo): o dia (agenda, contatos, sensores, cobrança), os contratos a
-// finalizar por fase com o que falta em cada um, as informações a completar nas fichas e a prévia do plano mensal
-// (quem tem mais chance de assinar e quanto ficaria). Cada pendência leva direto ao lugar de resolver.
+// Obras de poços › Central (tela inicial do módulo), no visual novo: faixa escura com o resumo do dia (a receber, obras
+// em andamento, contatos, agenda) e os acessos rápidos; embaixo, subindo por cima da faixa, o que fazer (uma lista só, por
+// urgência, cada item com o botão que leva aonde se resolve), a equipe e as máquinas hoje e os documentos a emitir com as
+// obras por etapa. As regras ficam em centralHoje.ts.
 import React, { useCallback, useEffect, useState } from 'react';
+import { Button, Card, Col, Popover, Progress, Row, Segmented, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
-  Badge, Button, Card, Col, Empty, Flex, Popover, Progress, Row, Segmented, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message,
-} from 'antd';
-import {
-  ApiOutlined, CalculatorOutlined, CalendarOutlined, CustomerServiceOutlined, DollarOutlined, FileTextOutlined, ReloadOutlined, WhatsAppOutlined,
+  CalendarOutlined, CalculatorOutlined, DollarOutlined, FileTextOutlined, InboxOutlined, PhoneOutlined, PrinterOutlined, ReloadOutlined,
+  TeamOutlined, ToolOutlined, WhatsAppOutlined,
 } from '@ant-design/icons';
 import {
-  AcaoPendencia, Central, centralApi, ClientePlano, ContratoCentral, FaseContrato, FASES_CONTRATO, foneBr, GRAVIDADES, SERVICOS,
+  agendaApi, Central, centralApi, ClientePlano, Compromisso, Equipamento, FaseContrato, FASES_CONTRATO, foneBr, FUNCOES_EQUIPE, Membro,
 } from './obrasApi';
-import { abrirFichaCliente, abrirFichaPoco, abrirObra, navPocos } from './navPocos';
+import { abrirFichaCliente, abrirFichaPoco, abrirObra, documentosDaObra, navPocos } from './navPocos';
 import { OrcamentoRapido } from './OrcamentoContrato';
 import { PrimeirosPassos } from './InicioPocos';
-import { BarraAcoes } from './uiPocos';
+import { GRUPOS_TAREFA, recursosDeHoje, resumoTarefas, ROTULO_ACAO, SituacaoRecurso, Tarefa, tarefasDoDia } from './centralHoje';
+import './temaPocos.css';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const brl0 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const FASES: FaseContrato[] = ['NEGOCIACAO', 'SINAL', 'EXECUCAO', 'FECHAMENTO'];
-const PESO = { ALTA: 0, MEDIA: 1, BAIXA: 2 };
+const COR_GRAVIDADE = { ALTA: 'var(--p-vermelho)', MEDIA: 'var(--p-laranja)', BAIXA: 'var(--p-cinza)' };
+const SELO: Record<SituacaoRecurso, { classe: string; texto: string }> = {
+  EM_USO: { classe: 's-uso', texto: 'em obra' }, LIVRE: { classe: 's-livre', texto: 'livre' },
+  PRONTO: { classe: 's-ok', texto: 'pronta' }, MANUTENCAO: { classe: 's-manut', texto: 'manutenção' },
+};
+const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+const dataDeHoje = () => { const t = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return t[0].toUpperCase() + t.slice(1); };
 
-/** Vai para o lugar onde a pendência se resolve. */
-const resolver = (c: ContratoCentral, acao: AcaoPendencia) => {
-  if (acao === 'POCO' && c.idPoco) return abrirFichaPoco(c.idPoco);
-  if (acao === 'CLIENTE') return abrirFichaCliente(c.idCliente);
-  abrirObra(c.idObra, acao === 'PROCESSO' ? 'PROCESSO' : acao === 'COBRANCA' ? 'COBRANCA' : acao === 'MATERIAIS' ? 'MATERIAIS' : 'RELATORIO');
+/** Vai para o lugar onde a tarefa se resolve. */
+const resolver = (t: Tarefa) => {
+  if (t.acao === 'CONTATOS') return navPocos.ir({ aba: 'atendimento' });
+  if (t.acao === 'SENSORES') return navPocos.ir({ aba: 'iot' });
+  if (t.acao === 'RECEBER') return navPocos.ir({ aba: 'obras', vista: 'RECEBER' });
+  if (t.acao === 'POCO' && t.idPoco) return abrirFichaPoco(t.idPoco);
+  if (t.acao === 'CLIENTE' && t.idCliente) return abrirFichaCliente(t.idCliente);
+  if (t.idObra) abrirObra(t.idObra, t.acao === 'PROCESSO' ? 'PROCESSO' : t.acao === 'COBRANCA' ? 'COBRANCA' : t.acao === 'MATERIAIS' ? 'MATERIAIS' : 'RELATORIO');
 };
 
-const CartaoContrato: React.FC<{ c: ContratoCentral }> = ({ c }) => {
-  const visiveis = c.pendencias.slice(0, 4);
-  return (
-    <Card size="small" hoverable style={{ marginBottom: 8, borderLeft: `3px solid ${c.gravidade === 'ALTA' ? '#ff4d4f' : c.gravidade === 'MEDIA' ? '#fa8c16' : '#d9d9d9'}` }}
-      styles={{ body: { padding: '8px 10px' } }} onClick={() => abrirObra(c.idObra, c.fase === 'NEGOCIACAO' ? 'ORCAMENTO' : 'COBRANCA')}>
-      <Flex justify="space-between" gap={6}>
-        <Text strong style={{ fontSize: 13 }} ellipsis>Nº {c.idObra} · {c.titulo}</Text>
-        {c.total > 0 && <Text style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{brl0(c.total)}</Text>}
-      </Flex>
-      <Text type="secondary" style={{ fontSize: 11 }}>{c.cliente}{c.servicos.length ? ` · ${c.servicos.map(s => SERVICOS[s]).join(' + ')}` : ''}</Text>
-      {c.fase === 'FECHAMENTO' && c.aReceber > 0 && <div><Text style={{ fontSize: 11 }}>falta receber {brl(c.aReceber)}</Text></div>}
-      <div style={{ marginTop: 4 }} onClick={e => e.stopPropagation()}>
-        {visiveis.map((p, i) => (
-          <Tag key={i} color={GRAVIDADES[p.gravidade]} style={{ marginBottom: 3, cursor: 'pointer', whiteSpace: 'normal' }} onClick={() => resolver(c, p.acao)}>{p.texto}</Tag>
-        ))}
-        {c.pendencias.length > visiveis.length && (
-          <Popover title="O que mais falta" content={<Space direction="vertical" size={2}>{c.pendencias.slice(4).map((p, i) => (
-            <a key={i} onClick={() => resolver(c, p.acao)}><Tag color={GRAVIDADES[p.gravidade]}>{p.texto}</Tag></a>
-          ))}</Space>}>
-            <Tag style={{ cursor: 'pointer' }}>+{c.pendencias.length - visiveis.length}</Tag>
-          </Popover>
-        )}
-      </div>
-    </Card>
-  );
-};
-
-const Contratos: React.FC<{ lista: ContratoCentral[] }> = ({ lista }) => {
-  const [soGraves, setSoGraves] = useState(false);
-  const visiveis = lista.filter(c => !soGraves || c.gravidade === 'ALTA');
-  const abertos = lista.filter(c => c.fase !== 'FECHAMENTO');
-  return (
-    <Card size="small"
-      title={<Space size={8} wrap>
-        <span>Contratos a finalizar ({lista.length})</span>
-        <Text type="secondary" style={{ fontSize: 12, fontWeight: 'normal' }}>
-          {abertos.length} em aberto · {brl0(abertos.reduce((s, c) => s + c.total, 0))} em negociação e execução
-          {lista.length > abertos.length ? ` · ${lista.length - abertos.length} concluído(s) com pendência` : ''}
-        </Text>
-      </Space>}
-      extra={<Space size={6}><Switch size="small" checked={soGraves} onChange={setSoGraves} /><Text style={{ fontSize: 12 }}>só o urgente</Text></Space>}>
-      {!lista.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum contrato pendente: tudo fechado" /> : (
-        <Row gutter={10}>
-          {FASES.map(f => {
-            const da = visiveis.filter(c => c.fase === f).sort((a, b) => PESO[a.gravidade] - PESO[b.gravidade] || b.total - a.total);
-            const valor = da.reduce((s, c) => s + (f === 'FECHAMENTO' ? c.aReceber : c.total), 0);
-            return (
-              <Col xs={24} md={12} xl={6} key={f}>
-                <div style={{ background: '#fafafa', borderRadius: 8, padding: 8, height: '100%' }}>
-                  <Flex justify="space-between" style={{ marginBottom: 6 }}>
-                    <Tooltip title={FASES_CONTRATO[f].dica}><Text strong>{FASES_CONTRATO[f].texto} <Badge count={da.length} color="#8c8c8c" /></Text></Tooltip>
-                    {valor > 0 && <Text type="secondary" style={{ fontSize: 12 }}>{f === 'FECHAMENTO' ? 'a receber ' : ''}{brl0(valor)}</Text>}
-                  </Flex>
-                  <div style={{ maxHeight: 460, overflow: 'auto' }}>
-                    {da.length ? da.map(c => <CartaoContrato key={c.idObra} c={c} />) : <Text type="secondary" style={{ fontSize: 12 }}>nada aqui</Text>}
-                  </div>
-                </div>
-              </Col>
-            );
-          })}
-        </Row>
-      )}
-    </Card>
-  );
-};
-
-const Completar: React.FC<{ d: Central['completar'] }> = ({ d }) => (
-  <Card size="small" title="Informações a completar"
-    extra={<Tooltip title="Média de quanto as fichas de clientes e poços estão preenchidas"><Space size={6}><Text style={{ fontSize: 12 }}>base completa</Text>
-      <Progress type="circle" size={34} percent={d.pct} /></Space></Tooltip>}>
-    <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
-      Ficha completa é o que permite oferecer o plano mensal certo: telefone para o contato, GPS para o mapa e a visita, profundidade/vazão/nível para o preço e o acompanhamento.
-    </Text>
-    <Row gutter={12}>
-      <Col xs={24} lg={12}>
-        <Table size="small" rowKey="idCliente" dataSource={d.clientes} pagination={{ pageSize: 8, hideOnSinglePage: true, size: 'small' }}
-          locale={{ emptyText: 'Todos os clientes completos' }} title={() => <Text strong>Clientes ({d.clientes.length} de {d.totalClientes})</Text>}
-          onRow={c => ({ onClick: () => abrirFichaCliente(c.idCliente), style: { cursor: 'pointer' } })}
-          columns={[
-            { title: 'Cliente', dataIndex: 'nome' },
-            { title: '', width: 70, render: (_, c) => <Progress percent={c.pct} size="small" showInfo={false} strokeColor={c.pct < 50 ? '#ff4d4f' : undefined} /> },
-            { title: 'Falta', render: (_, c) => c.faltando.map(f => <Tag key={f} style={{ marginBottom: 2 }}>{f}</Tag>) },
-          ]} />
-      </Col>
-      <Col xs={24} lg={12}>
-        <Table size="small" rowKey="idPoco" dataSource={d.pocos} pagination={{ pageSize: 8, hideOnSinglePage: true, size: 'small' }}
-          locale={{ emptyText: 'Todos os poços completos' }} title={() => <Text strong>Poços ({d.pocos.length} de {d.totalPocos})</Text>}
-          onRow={p => ({ onClick: () => abrirFichaPoco(p.idPoco), style: { cursor: 'pointer' } })}
-          columns={[
-            { title: 'Poço', render: (_, p) => <>{p.identificacao}<div><Text type="secondary" style={{ fontSize: 11 }}>{p.proprietario || 'sem dono'}</Text></div></> },
-            { title: '', width: 70, render: (_, p) => <Progress percent={p.pct} size="small" showInfo={false} strokeColor={p.pct < 50 ? '#ff4d4f' : undefined} /> },
-            { title: 'Falta', render: (_, p) => p.faltando.map(f => <Tag key={f} style={{ marginBottom: 2 }}>{f}</Tag>) },
-          ]} />
-      </Col>
-    </Row>
-  </Card>
+const Btn: React.FC<{ onClick: () => void; icone?: React.ReactNode; tipo?: string; children: React.ReactNode }> = ({ onClick, icone, tipo = '', children }) => (
+  <button type="button" className={`p-btn ${tipo}`} onClick={onClick}>{icone}{children}</button>
 );
+
+/** O que fazer: uma lista só, agrupada por urgência; "Quando puder" mostra as primeiras e abre o resto. */
+const OQueFazer: React.FC<{ tarefas: Tarefa[] }> = ({ tarefas }) => {
+  const [tudo, setTudo] = useState(false);
+  const primeira = tarefas[0]?.chave;
+  return (
+    <div className="p-cartao">
+      <div className="p-cab"><h2>O que fazer</h2><span className="p-extra">ordenado por urgência</span></div>
+      {!tarefas.length && <div className="p-vazio">Nada pendente: contratos, cobranças e contatos em dia.</div>}
+      {GRUPOS_TAREFA.map(g => {
+        const doGrupo = tarefas.filter(t => t.gravidade === g.gravidade);
+        if (!doGrupo.length) return null;
+        const limite = tudo || g.gravidade === 'ALTA' ? doGrupo.length : 6;
+        return (
+          <div className="p-grupo" key={g.gravidade}>
+            <div className="p-rotulo"><span className="p-bolinha" style={{ background: COR_GRAVIDADE[g.gravidade] }} />{g.titulo} <small>· {doGrupo.length}</small></div>
+            {doGrupo.slice(0, limite).map(t => (
+              <div className="p-tarefa" key={t.chave}>
+                <span className="p-barra" style={{ background: COR_GRAVIDADE[g.gravidade] }} />
+                <div><div className="p-oque">{t.texto}</div><div className="p-onde">{t.onde}{t.valor ? ` · ${brl0(t.valor)}` : ''}</div></div>
+                <Btn tipo={`peq${t.chave === primeira ? ' prim' : ''}`} onClick={() => resolver(t)}>{ROTULO_ACAO[t.acao]}</Btn>
+              </div>
+            ))}
+            {doGrupo.length > limite && <button type="button" className="p-link" onClick={() => setTudo(true)}>mais {doGrupo.length - limite}</button>}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/** A equipe e as máquinas hoje, pela agenda do dia. */
+const EquipeEMaquinas: React.FC<{ equipe: Membro[] | null; maquinas: Equipamento[] | null; agenda: Compromisso[] }> = ({ equipe, maquinas, agenda }) => {
+  const recursos = equipe && maquinas ? recursosDeHoje(equipe, maquinas, agenda, m => FUNCOES_EQUIPE[m.funcao].toLowerCase()) : null;
+  return (
+    <div className="p-cartao">
+      <div className="p-cab"><h2>Equipe e máquinas</h2><button type="button" className="p-link" onClick={() => navPocos.ir({ aba: 'agenda', subvista: 'EQUIPE' })}>ajustar</button></div>
+      {recursos === null && <div className="p-vazio">carregando...</div>}
+      {recursos && !recursos.length && <div className="p-vazio">Cadastre a equipe e as máquinas para ver aqui quem está livre e o que está parado.</div>}
+      {recursos?.slice(0, 8).map(r => (
+        <div className="p-recurso" key={r.chave}>
+          <span className="p-ava">{r.sigla}</span>
+          <div style={{ minWidth: 0 }}><div className="p-nome">{r.nome}</div><div className="p-det">{r.detalhe}</div></div>
+          <span className={`p-selo ${SELO[r.situacao].classe}`}>{SELO[r.situacao].texto}</span>
+        </div>
+      ))}
+      <div className="p-rodape">
+        <Btn tipo="peq" icone={<TeamOutlined />} onClick={() => navPocos.ir({ aba: 'agenda' })}>Designar</Btn>
+        <Btn tipo="peq" icone={<ToolOutlined />} onClick={() => navPocos.ir({ aba: 'agenda', subvista: 'EQUIPAMENTOS' })}>Máquinas</Btn>
+      </div>
+    </div>
+  );
+};
+
+/** Documentos das obras que andam (laudo, termo, adesivo), o kit de visita, as obras por etapa e as fichas a completar. */
+const DocumentosEEtapas: React.FC<{ d: Central }> = ({ d }) => {
+  const comDocs = d.contratos.filter(c => c.fase === 'EXECUCAO' || c.fase === 'FECHAMENTO').slice(0, 4);
+  const porFase = FASES.map(f => {
+    const da = d.contratos.filter(c => c.fase === f);
+    return { f, qtd: da.length, valor: da.reduce((s, c) => s + (f === 'FECHAMENTO' ? c.aReceber : c.total), 0) };
+  });
+  const maior = Math.max(1, ...porFase.map(x => x.qtd));
+  const incompletos = [
+    ...d.completar.clientes.map(c => ({ chave: `c${c.idCliente}`, nome: c.nome, falta: c.faltando, abrir: () => abrirFichaCliente(c.idCliente) })),
+    ...d.completar.pocos.map(p => ({ chave: `p${p.idPoco}`, nome: p.identificacao, falta: p.faltando, abrir: () => abrirFichaPoco(p.idPoco) })),
+  ];
+  return (
+    <div className="p-cartao">
+      <div className="p-cab"><h2>Documentos</h2><button type="button" className="p-link" onClick={() => navPocos.ir({ aba: 'documentos' })}>todos</button></div>
+      {comDocs.map(c => (
+        <div className="p-doc" key={c.idObra}>
+          <span className="p-ava"><FileTextOutlined /></span>
+          <div style={{ minWidth: 0 }}><div className="p-nome">Obra {c.idObra} · {c.cliente}</div>
+            <div className="p-det">{c.fase === 'FECHAMENTO' ? 'laudo, recibo e adesivo do quadro' : 'contrato, ordem de serviço e termo aditivo'}</div></div>
+          <Btn tipo="peq" onClick={() => documentosDaObra(c.idObra)}>Emitir</Btn>
+        </div>
+      ))}
+      <div className="p-doc">
+        <span className="p-ava"><PrinterOutlined /></span>
+        <div><div className="p-nome">Kit de visita</div><div className="p-det">ficha, orçamento e contrato em branco</div></div>
+        <Btn tipo="peq" onClick={() => navPocos.ir({ aba: 'documentos', subvista: 'KIT' })}>Imprimir</Btn>
+      </div>
+      <div className="p-cab" style={{ paddingTop: 14, borderTop: '1px solid var(--p-linha)' }}><h2 style={{ fontSize: 13 }}>Obras por etapa</h2>
+        <button type="button" className="p-link" onClick={() => navPocos.ir({ aba: 'obras', vista: 'OBRAS' })}>ver obras</button></div>
+      <div className="p-funil">
+        {porFase.map(x => (
+          <Tooltip key={x.f} title={FASES_CONTRATO[x.f].dica} placement="left">
+            <div className="p-linha" onClick={() => navPocos.ir({ aba: 'obras', vista: 'OBRAS' })}>
+              <span className="p-nome">{FASES_CONTRATO[x.f].texto}</span>
+              <span className="p-trilho"><i style={{ width: `${(x.qtd / maior) * 100}%` }} /></span>
+              <span className="p-qtd p-num">{x.qtd}{x.valor > 0 && <small>{x.f === 'FECHAMENTO' ? 'a receber ' : ''}{brl0(x.valor)}</small>}</span>
+            </div>
+          </Tooltip>
+        ))}
+      </div>
+      {incompletos.length > 0 && (
+        <>
+          <div className="p-cab" style={{ paddingTop: 14, borderTop: '1px solid var(--p-linha)' }}>
+            <h2 style={{ fontSize: 13 }}>Fichas a completar</h2>
+            <Tooltip title="Média de quanto as fichas de clientes e poços estão preenchidas (telefone, GPS, profundidade, vazão...)">
+              <span className="p-extra p-num">{d.completar.pct}% completo</span>
+            </Tooltip>
+          </div>
+          {incompletos.slice(0, 3).map(x => (
+            <div className="p-doc" key={x.chave} style={{ cursor: 'pointer' }} onClick={x.abrir}>
+              <span className="p-ava">{x.chave[0] === 'c' ? 'CL' : 'PÇ'}</span>
+              <div style={{ minWidth: 0 }}><div className="p-nome">{x.nome}</div><div className="p-det">falta {x.falta.join(', ')}</div></div>
+              <span />
+            </div>
+          ))}
+          {incompletos.length > 3 && (
+            <div className="p-rodape"><button type="button" className="p-link" onClick={() => navPocos.ir({ aba: 'obras', vista: 'CLIENTES' })}>e mais {incompletos.length - 3} em Clientes e poços</button></div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
 
 export const PlanoMensal: React.FC<{ d: Central['plano']; naTelaDoPlano?: boolean }> = ({ d, naTelaDoPlano }) => {
   const [faixa, setFaixa] = useState<'TODAS' | 'ALTA' | 'MEDIA' | 'BAIXA'>('TODAS');
@@ -201,39 +235,76 @@ const CentralPocos: React.FC = () => {
   const [d, setD] = useState<Central | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [orcamento, setOrcamento] = useState(false);
+  const [equipe, setEquipe] = useState<Membro[] | null>(null);
+  const [maquinas, setMaquinas] = useState<Equipamento[] | null>(null);
+  const [agenda, setAgenda] = useState<Compromisso[]>([]);
   const carregar = useCallback(async () => {
     setCarregando(true);
     try { setD(await centralApi.carregar()); } catch (e) { message.error(e instanceof Error ? e.message : 'Erro.'); } finally { setCarregando(false); }
+    // equipe, máquinas e agenda de hoje: se falhar, o quadro fica vazio e o resto da Central funciona
+    Promise.all([agendaApi.equipe(), agendaApi.equipamentos(), agendaApi.periodo(hojeIso(), hojeIso())])
+      .then(([e, m, a]) => { setEquipe(e); setMaquinas(m); setAgenda(a); })
+      .catch(() => { setEquipe([]); setMaquinas([]); });
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
-  if (!d) return <Card loading />;
-  const atalho = (titulo: string, valor: React.ReactNode, icone: React.ReactNode, aba: string, cor?: string, extra?: React.ReactNode, vista?: 'RECEBER') => (
-    <Col xs={12} md={6}>
-      <Card size="small" hoverable onClick={() => navPocos.ir(vista ? { aba, vista } : { aba })} style={{ height: '100%' }}>
-        <Statistic title={<Space size={4}>{icone}{titulo}</Space>} value={valor as string} valueStyle={cor ? { color: cor } : undefined} />
-        {extra && <Text type="secondary" style={{ fontSize: 11 }}>{extra}</Text>}
-      </Card>
-    </Col>
+
+  const tarefas = d ? tarefasDoDia(d) : [];
+  const andamento = d ? d.contratos.filter(c => c.fase !== 'NEGOCIACAO') : [];
+  const kpi = (rotulo: string, valor: React.ReactNode, det: string, estado: '' | 'ok' | 'ruim', ir: () => void) => (
+    <div className="p-kpi" onClick={ir} role="button">
+      <div className="p-rotulo">{rotulo}</div><div className="p-v p-num">{valor}</div><div className={`p-det ${estado}`}>{det}</div>
+    </div>
   );
+  const rapido = (texto: string, icone: React.ReactNode, ir: () => void) => <Btn tipo="peq fantasma" icone={icone} onClick={ir}>{texto}</Btn>;
+
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <BarraAcoes estado="Comece por aqui: o que precisa da sua atenção hoje e o que falta para fechar cada contrato.">
-        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-        <Button icon={<FileTextOutlined />} onClick={() => navPocos.ir({ aba: 'documentos', subvista: 'KIT' })}>Kit de visita</Button>
-        <Button type="primary" icon={<CalculatorOutlined />} onClick={() => setOrcamento(true)}>Orçamento rápido</Button>
-      </BarraAcoes>
+    <>
+      <div className="pocos-faixa">
+        <div className="p-dentro">
+          <div className="p-cabeca">
+            <div><h1>{saudacao()}</h1><div className="p-sub">{dataDeHoje()}{d ? ` · ${resumoTarefas(tarefas)}` : ''}</div></div>
+            <Space size={8}>
+              <Tooltip title="Recarregar"><button type="button" className="p-btn fantasma" onClick={carregar} aria-label="Recarregar"><ReloadOutlined spin={carregando} /></button></Tooltip>
+              <Btn tipo="prim" icone={<CalculatorOutlined />} onClick={() => setOrcamento(true)}>Orçamento rápido</Btn>
+            </Space>
+          </div>
+          {d && (
+            <div className="p-kpis">
+              {kpi('A receber', brl0(d.hoje.aReceber), d.hoje.vencido ? `${brl0(d.hoje.vencido)} vencido` : 'nada vencido', d.hoje.vencido ? 'ruim' : 'ok',
+                () => navPocos.ir({ aba: 'obras', vista: 'RECEBER' }))}
+              {kpi('Obras em andamento', andamento.length,
+                (['SINAL', 'EXECUCAO', 'FECHAMENTO'] as FaseContrato[]).map(f => [f, andamento.filter(c => c.fase === f).length] as const)
+                  .filter(([, n]) => n).map(([f, n]) => `${n} ${FASES_CONTRATO[f].texto.toLowerCase()}`).join(' · ') || 'nenhuma obra aberta', '',
+                () => navPocos.ir({ aba: 'obras', vista: 'OBRAS' }))}
+              {kpi('Contatos sem resposta', d.hoje.contatosSemResposta, d.hoje.contatosSemResposta ? 'esperando resposta' : 'todos respondidos',
+                d.hoje.contatosSemResposta ? 'ruim' : 'ok', () => navPocos.ir({ aba: 'atendimento' }))}
+              {kpi('Agenda de hoje', d.hoje.agenda, d.hoje.agendaTitulos.join(' · ') || 'nada agendado', '', () => navPocos.ir({ aba: 'agenda' }))}
+            </div>
+          )}
+          <div className="p-rapidos">
+            {rapido('Novo contato', <PhoneOutlined />, () => navPocos.ir({ aba: 'atendimento' }))}
+            {rapido('Agendar', <CalendarOutlined />, () => navPocos.ir({ aba: 'agenda' }))}
+            {rapido('Designar equipe', <TeamOutlined />, () => navPocos.ir({ aba: 'agenda' }))}
+            {rapido('Emitir documento', <FileTextOutlined />, () => navPocos.ir({ aba: 'documentos', subvista: 'OBRA' }))}
+            {rapido('Kit de visita', <PrinterOutlined />, () => navPocos.ir({ aba: 'documentos', subvista: 'KIT' }))}
+            {rapido('Registrar recebimento', <DollarOutlined />, () => navPocos.ir({ aba: 'obras', vista: 'RECEBER' }))}
+            {rapido('Lançar material', <InboxOutlined />, () => navPocos.ir({ aba: 'obras', vista: 'MATERIAIS' }))}
+            {rapido('Máquinas', <ToolOutlined />, () => navPocos.ir({ aba: 'agenda', subvista: 'EQUIPAMENTOS' }))}
+          </div>
+        </div>
+      </div>
       <OrcamentoRapido aberto={orcamento} onFechar={() => setOrcamento(false)} />
-      <PrimeirosPassos onOrcamento={() => setOrcamento(true)} />
-      <Row gutter={[12, 12]}>
-        {atalho('Agenda de hoje', d.hoje.agenda, <CalendarOutlined />, 'agenda', undefined, d.hoje.agendaTitulos.join(' · ') || 'nada agendado')}
-        {atalho('Contatos sem resposta', d.hoje.contatosSemResposta, <CustomerServiceOutlined />, 'atendimento', d.hoje.contatosSemResposta ? '#cf1322' : undefined)}
-        {atalho('Alertas dos sensores', d.hoje.alertasIot, <ApiOutlined />, 'iot', d.hoje.alertasIot ? '#d48806' : undefined)}
-        {atalho('A receber', brl0(d.hoje.aReceber), <DollarOutlined />, 'obras', d.hoje.vencido ? '#cf1322' : undefined, d.hoje.vencido ? `${brl(d.hoje.vencido)} vencido` : 'nada vencido', 'RECEBER')}
-      </Row>
-      <Contratos lista={d.contratos} />
-      <Completar d={d.completar} />
-      <PlanoMensal d={d.plano} />
-    </Space>
+      <div className="pocos-sobe">
+        {!d ? <div className="p-largo"><Card loading style={{ borderRadius: 12 }} /></div> : (
+          <>
+            <OQueFazer tarefas={tarefas} />
+            <EquipeEMaquinas equipe={equipe} maquinas={maquinas} agenda={agenda} />
+            <DocumentosEEtapas d={d} />
+            <div className="p-largo"><PrimeirosPassos onOrcamento={() => setOrcamento(true)} /></div>
+          </>
+        )}
+      </div>
+    </>
   );
 };
 
