@@ -193,6 +193,14 @@
   .pocos-sobe { grid-template-columns: 1fr 1fr; }
   .pocos-sobe > :first-child { grid-column: 1 / -1; }
 }
+.pocos-tema .p-aparelho { height: 100%; cursor: pointer; transition: box-shadow .15s, transform .15s; }
+.pocos-tema .p-aparelho:hover, .pocos-tema .p-aparelho:focus-visible { box-shadow: 0 4px 14px rgba(15, 23, 42, .12); transform: translateY(-1px); outline: none; }
+
+/* peças que valem também em modal e gaveta (fora da página) */
+.pocos-tema.p-solto { background: transparent; min-height: 0; font-size: inherit; }
+.p-nota { display: flex; gap: 8px; align-items: flex-start; color: #475569; font-size: 13px; line-height: 1.5; background: #f8fafc; border-left: 3px solid #0e7490; border-radius: 6px; padding: 7px 12px; }
+.p-nota b { color: #0f172a; font-weight: 600; }
+
 @media (max-width: 767px) {
   .pocos-sobe { grid-template-columns: 1fr; }
   .pocos-faixa .p-kpis { grid-template-columns: 1fr 1fr; }

@@ -3,7 +3,7 @@
 // quadro de uma coluna; avisos só com a ação que resolve; um botão principal por tela. Compacto: até 1520 px.
 import React from 'react';
 import { Button, Card, Col, Descriptions, Flex, Row, Space, Steps, Tag, Typography } from 'antd';
-import { CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
 
 const { Text, Paragraph } = Typography;
 
@@ -183,4 +183,30 @@ export const LinhaConta: React.FC<{ rotulo: React.ReactNode; valor: React.ReactN
   <Flex justify="space-between" gap={12} style={{ padding: '3px 0', ...(total ? { borderTop: '1px solid #f0f0f0', marginTop: 2 } : {}) }}>
     <span>{rotulo}</span><span style={{ whiteSpace: 'nowrap' }}>{valor}</span>
   </Flex>
+);
+
+/** Nota de explicação (no lugar do Alert azul): texto cinza com o ícone de informação. Funciona fora da página também
+ *  (modal, gaveta). */
+export const Nota: React.FC<{ children: React.ReactNode; titulo?: React.ReactNode; style?: React.CSSProperties }> = ({ children, titulo, style }) => (
+  <div className="p-nota" style={style}>
+    <InfoCircleOutlined style={{ color: '#0e7490', marginTop: 3 }} />
+    <div>{titulo && <b>{titulo}{children ? ' · ' : ''}</b>}{children}</div>
+  </div>
+);
+
+export interface BlocoNumero { chave: string; rotulo: React.ReactNode; valor: React.ReactNode; det?: React.ReactNode; tipo?: 'forte' | 'alerta' }
+/** Números de uma parte em blocos (no lugar do Statistic): rótulo cinza, valor forte e um detalhe embaixo. Leva a própria
+ *  classe do tema, para valer também dentro de modal e gaveta. */
+export const Blocos: React.FC<{ itens: BlocoNumero[]; min?: number }> = ({ itens, min }) => (
+  <div className="pocos-tema p-solto">
+    <div className="p-blocos" style={{ marginTop: 0, ...(min ? { gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))` } : {}) }}>
+      {itens.map(b => (
+        <div key={b.chave} className={`p-bloco${b.tipo ? ` ${b.tipo}` : ''}`}>
+          <div className="p-chave">{b.rotulo}</div>
+          <div className="p-valor p-num">{b.valor}</div>
+          {b.det && <div className="p-chave" style={{ fontSize: 12 }}>{b.det}</div>}
+        </div>
+      ))}
+    </div>
+  </div>
 );

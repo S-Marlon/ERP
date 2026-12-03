@@ -4,7 +4,7 @@
 // mínima e o cliente paga menos do que avulso. A conta fica no backend (planoMensal.ts); a tela usa o que está sendo
 // editado, antes de salvar.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Col, Descriptions, Divider, Empty, Flex, Input, Popconfirm, Row, Select, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Button, Card, Col, Descriptions, Divider, Empty, Flex, Input, Popconfirm, Row, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CheckCircleOutlined, DeleteOutlined, PlusOutlined, SaveOutlined, UndoOutlined, WarningOutlined } from '@ant-design/icons';
 import { Central, centralApi, ClienteAnalisado, CustosPlano, NivelPlano, planoMensalApi, PlanoMensalDados, PlanoSimulado, PocoSimulado, PrecoPlano } from './obrasApi';
 import { PlanoMensal as Carteira } from './CentralPocos';
@@ -14,7 +14,7 @@ import { DescontoAdesao } from './DescontoAdesao';
 import { VisorCustosPlanos } from './VisorCustosPlanos';
 import { CustosObraConfig } from './CustosObraConfig';
 import { AbasNaFaixa } from './faixaPocos';
-import { CaixaAvisos } from './uiPocos';
+import { Blocos, CaixaAvisos, Nota } from './uiPocos';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -350,7 +350,7 @@ const PlanoMensalPocos: React.FC = () => {
                 {poco.profundidadeM === null ? 'Poço sem profundidade: a conta usa 80 m. ' : ''}{poco.potenciaCv === null ? 'Bomba não registrada: a conta usa 1,5 CV.' : ''}
               </Text>
             )}
-            {erroSim && <Alert type="error" showIcon style={{ marginTop: 8 }} message={erroSim} />}
+            {erroSim && <div style={{ marginTop: 8 }}><Text type="danger"><WarningOutlined /> {erroSim}</Text></div>}
             <Table size="small" style={{ marginTop: 10 }} rowKey="nome" pagination={false} dataSource={sim?.planos || []}
               locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum plano oferecido: crie um abaixo." /> }}
               expandable={{
@@ -413,14 +413,14 @@ const PlanoMensalPocos: React.FC = () => {
             )}
             <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>Abra a linha do plano para ver os cenários, o raio da distância e testar um preço combinado.</Text>
             {simulado && (
-              <Row gutter={10} style={{ marginTop: 10 }}>
-                <Col span={8}><Statistic title={`${sugerido} · por ano`} value={brl(simulado.risco.preco * 12)} valueStyle={{ fontSize: 16 }} /></Col>
-                <Col span={8}>
-                  <Statistic title="Lucro por ano (esperado)" value={brl(simulado.risco.esperado.lucroMensal * 12)} valueStyle={{ fontSize: 16, color: '#389e0d' }} />
-                  <Text type="secondary" style={{ fontSize: 11 }}>{brl(simulado.risco.pessimista.lucroMensal * 12)} a {brl(simulado.risco.otimista.lucroMensal * 12)}</Text>
-                </Col>
-                <Col span={8}><Statistic title="Cliente economiza por ano" value={brl(simulado.preco.economiaAnual)} valueStyle={{ fontSize: 16 }} /></Col>
-              </Row>
+              <div style={{ marginTop: 10 }}>
+                <Blocos min={150} itens={[
+                  { chave: 'p', rotulo: `${sugerido} · por ano`, valor: brl(simulado.risco.preco * 12) },
+                  { chave: 'l', rotulo: 'Lucro por ano (esperado)', valor: brl(simulado.risco.esperado.lucroMensal * 12), tipo: 'forte',
+                    det: `${brl(simulado.risco.pessimista.lucroMensal * 12)} a ${brl(simulado.risco.otimista.lucroMensal * 12)}` },
+                  { chave: 'e', rotulo: 'Cliente economiza por ano', valor: brl(simulado.preco.economiaAnual) },
+                ]} />
+              </div>
             )}
           </Card>
         </Col>
@@ -436,8 +436,7 @@ const PlanoMensalPocos: React.FC = () => {
           O preço de cada cartão é para o poço do simulador. Mude o que o plano inclui e veja se continua viável antes de salvar.
         </Text>
         {niveis.some(n => n.descontoPecasPct > 0 && !n.reservaBombaPct) && (
-          <Alert type="info" showIcon style={{ marginBottom: 8 }}
-            message="O desconto agora vale só para o material (tubo, fio, conexões). Para o plano cobrir parte da bomba, use “Cobre da troca da bomba” (ex.: 20%, 50%, 100%)." />
+          <Nota style={{ marginBottom: 8 }}>O desconto agora vale só para o material (tubo, fio, conexões). Para o plano cobrir parte da bomba, use “Cobre da troca da bomba” (ex.: 20%, 50%, 100%).</Nota>
         )}
         <Row gutter={[12, 12]}>
           {niveis.map(n => (

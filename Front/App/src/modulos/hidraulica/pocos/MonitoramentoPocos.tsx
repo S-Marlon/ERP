@@ -3,7 +3,7 @@
 // alertas, o cadastro dos aparelhos (com a chave para o firmware) e o guia de como montar o quadro e ligar a placa.
 // O servidor não depende da placa (ESP-01, ESP32, 4G, LoRa ou arquivo): vale o formato do envio.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Col, Descriptions, Drawer, Empty, Input, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, Upload, message } from 'antd';
+import { Button, Card, Col, Descriptions, Drawer, Empty, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, Upload, message } from 'antd';
 import {
   ApiOutlined, BellOutlined, DownloadOutlined, ExperimentOutlined, EyeOutlined, FileTextOutlined, KeyOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined,
   SendOutlined, ThunderboltOutlined, UploadOutlined,
@@ -17,7 +17,10 @@ import {
 import { abrirPoco } from './navPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { AbasNaFaixa, NumerosNaFaixa } from './faixaPocos';
-import { BarraAcoes, CaixaAvisos } from './uiPocos';
+import { BarraAcoes, Blocos, CaixaAvisos, Nota } from './uiPocos';
+
+/** Situação do aparelho no selo do cartão */
+const SELO_IOT: Record<string, string> = { ONLINE: 's-ok', ATRASADO: 's-manut', SEM_SINAL: 's-conflito', OFFLINE: 's-uso' };
 
 const { Text, Paragraph } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -103,7 +106,7 @@ const Comandos: React.FC<{ d: Dispositivo }> = ({ d }) => {
     catch (e) { erro(e); }
   };
   if (!d.aceitaComandos) {
-    return <Alert type="info" showIcon message="Este aparelho não aceita comandos" description='Ligue "aceita comandos" no cadastro quando o quadro tiver o relé de bloqueio (contato NF em série com a bobina).' />;
+    return <Nota titulo="Este aparelho não aceita comandos">Ligue "aceita comandos" no cadastro quando o quadro tiver o relé de bloqueio (contato NF em série com a bobina).</Nota>;
   }
   return (
     <Card size="small" title={<Space><SendOutlined />Comandos remotos</Space>}
@@ -155,12 +158,12 @@ const Relatorio: React.FC<{ d: Dispositivo | null; onFechar: () => void }> = ({ 
       <Space direction="vertical" style={{ width: '100%' }} size={10}>
         <Input type="month" style={{ width: 180 }} value={mes} onChange={e => e.target.value && setMes(e.target.value)} />
         {!r || !t ? <Card loading /> : <>
-          <Row gutter={[8, 8]}>
-            <Col xs={12} md={6}><Card size="small"><Statistic title="Horas de bomba" value={t.horasBomba} decimalSeparator="," /><Text type="secondary" style={{ fontSize: 12 }}>{t.partidas} partidas</Text></Card></Col>
-            <Col xs={12} md={6}><Card size="small"><Statistic title="Volume (m³)" value={t.volumeM3} decimalSeparator="," /><Text type="secondary" style={{ fontSize: 12 }}>{t.m3PorKwh !== null ? `${num(t.m3PorKwh)} m³/kWh` : 'sem energia medida'}</Text></Card></Col>
-            <Col xs={12} md={6}><Card size="small"><Statistic title="Energia (kWh)" value={t.energiaKwh ?? '—'} decimalSeparator="," /><Text type="secondary" style={{ fontSize: 12 }}>{t.custoEnergia !== null ? brl(t.custoEnergia) : 'cadastre a tarifa para o custo'}</Text></Card></Col>
-            <Col xs={12} md={6}><Card size="small"><Statistic title="Disponibilidade" value={t.disponibilidade ?? '—'} suffix={t.disponibilidade !== null ? '%' : ''} decimalSeparator="," /><Text type="secondary" style={{ fontSize: 12 }}>{t.leituras} leituras</Text></Card></Col>
-          </Row>
+          <Blocos min={150} itens={[
+            { chave: 'h', rotulo: 'Horas de bomba', valor: t.horasBomba.toLocaleString('pt-BR'), det: `${t.partidas} partidas` },
+            { chave: 'v', rotulo: 'Volume (m³)', valor: t.volumeM3.toLocaleString('pt-BR'), det: t.m3PorKwh !== null ? `${num(t.m3PorKwh)} m³/kWh` : 'sem energia medida' },
+            { chave: 'e', rotulo: 'Energia (kWh)', valor: t.energiaKwh?.toLocaleString('pt-BR') ?? '—', det: t.custoEnergia !== null ? brl(t.custoEnergia) : 'cadastre a tarifa para o custo' },
+            { chave: 'd', rotulo: 'Disponibilidade', valor: t.disponibilidade !== null ? `${t.disponibilidade.toLocaleString('pt-BR')}%` : '—', det: `${t.leituras} leituras` },
+          ]} />
           <Space wrap>{Object.entries(r.alertasPorTipo).map(([k, v]) => <Tag key={k} color={TIPOS_ALERTA_IOT[k as TipoAlertaIot]?.cor}>{TIPOS_ALERTA_IOT[k as TipoAlertaIot]?.texto || k}: {v}</Tag>)}
             {!Object.keys(r.alertasPorTipo).length && <Text type="secondary">Nenhum alerta no mês.</Text>}</Space>
           <Table size="small" rowKey="dia" pagination={false} dataSource={r.dias} scroll={{ y: 320 }}
@@ -290,19 +293,20 @@ const PainelAparelhos: React.FC<{ onCadastrar: () => void }> = ({ onCadastrar })
         <Row gutter={[12, 12]}>
           {dados.dispositivos.map(d => (
             <Col xs={24} md={12} xl={8} key={d.idDispositivo}>
-              <Badge.Ribbon text={STATUS_IOT[d.status].texto} color={STATUS_IOT[d.status].cor === 'default' ? 'gray' : STATUS_IOT[d.status].cor}>
-                <Card size="small" hoverable onClick={() => setAberto(d.idDispositivo)} style={{ height: '100%', opacity: d.status === 'INATIVO' ? 0.6 : 1 }}
-                  title={<Space direction="vertical" size={0}><Text strong>{d.poco}</Text><Text type="secondary" style={{ fontSize: 12 }}>{d.cliente || d.nome}</Text></Space>}>
-                  <Row gutter={8}>
-                    <Col span={12}><Statistic title="Nível da água" value={d.ultima?.nivelM ?? '—'} suffix={d.ultima?.nivelM != null ? 'm' : ''} precision={d.ultima?.nivelM != null ? 1 : undefined} decimalSeparator="," /></Col>
-                    <Col span={12}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Bomba</Text>
-                      <div style={{ fontSize: 18 }}>{!d.ultima || (d.ultima.bombaLigada === null && d.ultima.correnteA === null) ? '—'
-                        : (d.ultima.bombaLigada ?? (d.ultima.correnteA ?? 0) > 0.5) ? <Tag color="green" icon={<ThunderboltOutlined />}>girando</Tag> : <Tag>parada</Tag>}</div>
-                      <Text type="secondary" style={{ fontSize: 12 }}>{num(d.ultima?.correnteA, 'A')} · {num(d.ultima?.vazaoLh, 'L/h')}</Text>
-                    </Col>
-                  </Row>
-                  <div style={{ marginTop: 6 }}><EstadoQuadro l={d.ultima} alimentacao={d.alimentacao} /></div>
+              <div className="p-cartao p-aparelho" role="button" tabIndex={0} onClick={() => setAberto(d.idDispositivo)}
+                onKeyDown={e => { if (e.key === 'Enter') setAberto(d.idDispositivo); }} style={{ opacity: d.status === 'INATIVO' ? 0.6 : 1 }}>
+                <div className="p-cab">
+                  <div style={{ minWidth: 0 }}><h2>{d.poco}</h2><div className="p-extra">{d.cliente || d.nome}</div></div>
+                  <span className={`p-selo ${SELO_IOT[d.status] || 's-livre'}`}>{STATUS_IOT[d.status].texto}</span>
+                </div>
+                <div style={{ padding: '0 20px 16px' }}>
+                  <Blocos itens={[
+                    { chave: 'n', rotulo: 'Nível da água', valor: d.ultima?.nivelM != null ? `${d.ultima.nivelM.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m` : '—' },
+                    { chave: 'b', rotulo: 'Bomba', det: `${num(d.ultima?.correnteA, 'A')} · ${num(d.ultima?.vazaoLh, 'L/h')}`,
+                      valor: !d.ultima || (d.ultima.bombaLigada === null && d.ultima.correnteA === null) ? '—'
+                        : (d.ultima.bombaLigada ?? (d.ultima.correnteA ?? 0) > 0.5) ? <Tag color="green" icon={<ThunderboltOutlined />}>girando</Tag> : <Tag>parada</Tag> },
+                  ]} min={130} />
+                  <div style={{ marginTop: 8 }}><EstadoQuadro l={d.ultima} alimentacao={d.alimentacao} /></div>
                   <div style={{ marginTop: 4 }}>
                     <Text type="secondary" style={{ fontSize: 12 }}>
                       {haQuanto(d.ultimaLeituraEm, agora)}{d.ultima?.sinalDbm != null ? ` · sinal ${d.ultima.sinalDbm} dBm` : ''}{d.ultima?.bateriaV != null ? ` · bateria ${num(d.ultima.bateriaV, 'V')}` : ''}
@@ -310,8 +314,8 @@ const PainelAparelhos: React.FC<{ onCadastrar: () => void }> = ({ onCadastrar })
                     {d.hoje && <div><Text type="secondary" style={{ fontSize: 12 }}>Hoje: bomba {d.hoje.horasBomba.toLocaleString('pt-BR')} h · {d.hoje.partidas} partida(s) · {d.hoje.volumeM3.toLocaleString('pt-BR')} m³{d.hoje.energiaKwh !== null ? ` · ${num(d.hoje.energiaKwh, 'kWh')}` : ''}</Text></div>}
                     {d.alertasAbertos > 0 && <Tag color="red" icon={<BellOutlined />} style={{ marginTop: 4 }}>{d.alertasAbertos} alerta(s)</Tag>}
                   </div>
-                </Card>
-              </Badge.Ribbon>
+                </div>
+              </div>
             </Col>
           ))}
         </Row>
@@ -413,7 +417,7 @@ const Aparelhos: React.FC<{ novo: boolean; onNovoFeito: () => void }> = ({ novo,
               <CampoNumero min={1} max={1440} suffix="min" style={{ width: '100%' }} value={f.intervaloMin} onChange={v => setF({ ...f, intervaloMin: Number(v) || 15 })} />
             </Col>
           </Row>
-          {f.conexao === 'OFFLINE' && <Alert type="info" showIcon message="Sem internet: as leituras entram pelo botão Importar arquivo (no detalhe do aparelho). Não gera alerta de sem sinal." />}
+          {f.conexao === 'OFFLINE' && <Nota>Sem internet: as leituras entram pelo botão Importar arquivo (no detalhe do aparelho). Não gera alerta de sem sinal.</Nota>}
           <Text strong>Limites dos alertas (vazio = sem aquele alerta)</Text>
           <Row gutter={8}>
             {n('profundidadeSensorM', 'Profundidade do sensor', 'm', 'Onde o sensor de pressão está pendurado. Com ela o aparelho pode mandar só a coluna d\'água (coluna_m).')}
@@ -448,7 +452,7 @@ const Aparelhos: React.FC<{ novo: boolean; onNovoFeito: () => void }> = ({ novo,
       <Modal open={!!chave} title="Chave do aparelho (para o firmware)" footer={null} onCancel={() => setChave(null)} width={680}>
         {chave && (
           <Space direction="vertical" style={{ width: '100%' }}>
-            <Alert type="info" showIcon message="A chave não fica guardada: é calculada da IOT_CHAVE_MESTRA do .env. Se a mestra mudar, grave a nova chave nos aparelhos." />
+            <Nota>A chave não fica guardada: é calculada da IOT_CHAVE_MESTRA do .env. Se a mestra mudar, grave a nova chave nos aparelhos.</Nota>
             <Descriptions size="small" column={1} bordered items={[
               { key: 'u', label: 'Endereço', children: <Text copyable code>{URL_LEITURAS}</Text> },
               { key: 'i', label: 'X-Dispositivo', children: <Text copyable code>{chave.identificador}</Text> },
@@ -573,8 +577,7 @@ type LinhaGuia = { t: TipoAlertaIot; o: string; c: string };
 
 const ComoLigar: React.FC = () => (
   <Space direction="vertical" size={12} style={{ width: '100%' }}>
-    <Alert type="info" showIcon message="O servidor não depende da placa"
-      description="ESP-01, ESP32, ESP32 4G, LoRa ou sem internet: qualquer uma que mande o formato abaixo (pela rota ou por arquivo importado) funciona. A escolha pode mudar em cada poço." />
+    <Nota titulo="O servidor não depende da placa">ESP-01, ESP32, ESP32 4G, LoRa ou sem internet: qualquer uma que mande o formato abaixo (pela rota ou por arquivo importado) funciona. A escolha pode mudar em cada poço.</Nota>
     <Card size="small" title="1. O quadro de comando e os pontos que a placa lê">
       <pre style={{ fontSize: 11, background: '#fafafa', padding: 10, borderRadius: 6, overflow: 'auto', margin: 0 }}>{QUADRO}</pre>
     </Card>

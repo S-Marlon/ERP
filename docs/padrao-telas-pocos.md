@@ -16,7 +16,9 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
 - Tela aberta (obra) põe o próprio cabeçalho na faixa com `NaFaixa` (`faixaPocos.tsx`): quem e onde, etapas, números e
   as partes como abas. Fichas (cliente e poço) usam a moldura `FichaVisual.tsx` na gaveta, com a mesma lógica.
 - Vistas internas de uma tela (Atendimento, Documentos, Monitoramento, Plano, período do Resultado) ficam como abas na faixa
-  com `AbasNaFaixa`; os números principais, com `NumerosNaFaixa` (`faixaPocos.tsx`). Avisos usam `CaixaAvisos`, não `Alert`.
+  com `AbasNaFaixa`; os números principais, com `NumerosNaFaixa` (`faixaPocos.tsx`). Avisos usam `CaixaAvisos`, não `Alert`;
+  explicação sem ação vira `Nota` (texto cinza com filete) e números de uma parte viram `Blocos` (no lugar do `Statistic`;
+  valem também dentro de modal e gaveta).
 
 ## Regras
 1. **Lista à esquerda, trabalho à direita.** Tela com várias seções usa `ListaEtapas` à esquerda (nível, ✓ quando completa,
@@ -53,4 +55,4 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
   (`ListaETrabalho` com as seções e o que falta em cada uma). Cadastros (lead, compromisso, equipe, equipamento) com `CampoForm`.
 
 ## Ainda fora do padrão (próximas fases)
-- Por dentro de Monitoramento, Plano mensal e Mapa (as abas e os números já estão na faixa; os cartões internos ainda são os antigos).
+- Telas da obra por dentro (custos, cobrança, materiais, orçamento): ainda com `Alert` e `Statistic` antigos.

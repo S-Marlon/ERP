@@ -4,13 +4,14 @@
 // servidor lê a pasta; não vão para o banco). Clicar no mapa analisa o raio em volta do ponto; clicar no poço de um
 // cliente mostra o dono e as obras, com atalhos para a obra, a ficha do poço e a do cliente.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Col, Descriptions, Empty, Input, List, Modal, Row, Select, Space, Tag, Tooltip, Typography, message } from 'antd';
+import { Button, Card, Checkbox, Col, Descriptions, Empty, Input, List, Modal, Row, Select, Space, Tag, Tooltip, Typography, message } from 'antd';
 import { AimOutlined, EnvironmentOutlined, FileSearchOutlined, FolderOpenOutlined, ReloadOutlined, UserOutlined } from '@ant-design/icons';
 import { Circle, CircleMarker, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { AnaliseRegiao, CelulaPotencial, foneBr, obrasApi, PocoNoMapa, ReferenciaNoMapa, ResumoMapa, SERVICOS, SITUACOES_OBRA } from './obrasApi';
 import { Camadas, corDoPoco, corPotencial, enquadramento, FAIXAS_POTENCIAL, LEGENDA_POCOS, lerCamadas, lerGpsTexto, textoRaio } from './mapaRegional';
 import { abrirFichaCliente, abrirFichaPoco, abrirObra, useNavPocos } from './navPocos';
+import { CaixaAvisos, Nota } from './uiPocos';
 
 const { Text } = Typography;
 const CHAVE_CAMADAS = 'pocos.mapa.camadas';
@@ -74,7 +75,7 @@ const ArquivosModal: React.FC<{ open: boolean; resumo: ResumoMapa | null; onFech
       <Space direction="vertical" style={{ width: '100%' }}>
         <Text type="secondary">Lidos direto da pasta (não vão para o banco). Para mudar uma região, troque o arquivo e clique em recarregar.</Text>
         <Text code copyable style={{ fontSize: 12 }}>{resumo?.pasta}</Text>
-        {!!resumo?.erros.length && <Alert type="warning" showIcon message="Arquivos que não deu para ler" description={resumo.erros.join(' · ')} />}
+        {!!resumo?.erros.length && <CaixaAvisos titulo="Arquivos que não deu para ler" itens={resumo.erros.map((e, i) => ({ chave: String(i), gravidade: 'MEDIA' as const, texto: e }))} />}
         <Row gutter={12}>
           <Col span={12}><Text strong>Poços de referência</Text>{lista('POCOS', 'poços')}</Col>
           <Col span={12}><Text strong>Potencial hídrico</Text>{lista('POTENCIAL', 'células')}</Col>
@@ -227,8 +228,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
         </Row>
       </Card>
       {resumo && !totalRef && !totalPot && (
-        <Alert type="info" showIcon closable message="Mapa sem a base pública"
-          description={`O servidor não achou os GeoJSON do maperf em ${resumo.pasta} (subpastas get_pocos_with_center e get_hydric_potential_raster_with_center). Também dá para apontar MAPERF_DIR no .env do backend para a pasta do maperf.`} />
+        <Nota titulo="Mapa sem a base pública">O servidor não achou os GeoJSON do maperf em {resumo.pasta} (subpastas get_pocos_with_center e get_hydric_potential_raster_with_center). Também dá para apontar MAPERF_DIR no .env do backend para a pasta do maperf.</Nota>
       )}
       <Row gutter={10}>
         <Col xs={24} lg={embutido ? 24 : 17}>
