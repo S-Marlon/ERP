@@ -15,6 +15,8 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
 - Regras da Central (o que fazer por urgência, equipe e máquinas de hoje) em `centralHoje.ts`, com teste.
 - Tela aberta (obra) põe o próprio cabeçalho na faixa com `NaFaixa` (`faixaPocos.tsx`): quem e onde, etapas, números e
   as partes como abas. Fichas (cliente e poço) usam a moldura `FichaVisual.tsx` na gaveta, com a mesma lógica.
+- Vistas internas de uma tela (Atendimento, Documentos, Monitoramento, Plano, período do Resultado) ficam como abas na faixa
+  com `AbasNaFaixa`; os números principais, com `NumerosNaFaixa` (`faixaPocos.tsx`). Avisos usam `CaixaAvisos`, não `Alert`.
 
 ## Regras
 1. **Lista à esquerda, trabalho à direita.** Tela com várias seções usa `ListaEtapas` à esquerda (nível, ✓ quando completa,
@@ -51,4 +53,4 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
   (`ListaETrabalho` com as seções e o que falta em cada uma). Cadastros (lead, compromisso, equipe, equipamento) com `CampoForm`.
 
 ## Ainda fora do padrão (próximas fases)
-- Monitoramento, Plano, Mapa e Resultado.
+- Por dentro de Monitoramento, Plano mensal e Mapa (as abas e os números já estão na faixa; os cartões internos ainda são os antigos).

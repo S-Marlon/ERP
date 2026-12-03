@@ -2,7 +2,7 @@
 // preenchidos), os documentos de uma obra (orçamento, contrato, aditivos, laudo e adesivo, com a mesma pré-visualização
 // A4) e o relatório técnico avulso (sem obra cadastrada).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Flex, Row, Segmented, Select, Space, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Empty, Row, Select, Space, Typography, message } from 'antd';
 import { FileTextOutlined, FolderOpenOutlined, PrinterOutlined, ToolOutlined } from '@ant-design/icons';
 import KitVisita from './KitVisita';
 import RelatorioPocoPage from './RelatorioPocoPage';
@@ -11,6 +11,7 @@ import { htmlAditivo, htmlAdesivo, htmlContrato, htmlContratoInterno, htmlLaudo,
 import { semImpressao } from './documentosEmBranco';
 import { abrirObra, navPocos, useNavPocos } from './navPocos';
 import { ListaEtapas } from './uiPocos';
+import { AbasNaFaixa } from './faixaPocos';
 
 const { Text } = Typography;
 type Aba = 'KIT' | 'OBRA' | 'RELATORIO';
@@ -117,16 +118,11 @@ const CentralDocumentos: React.FC = () => {
   useEffect(() => { if (nav.aba === 'documentos' && nav.subvista && ABAS.includes(nav.subvista as Aba)) setAba(nav.subvista as Aba); }, [nav.pedido]);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Flex justify="space-between" align="center" wrap gap={8}>
-        <Segmented value={aba} onChange={v => setAba(v as Aba)} options={[
-          { value: 'KIT', label: <span><FileTextOutlined /> Kit de visita</span> },
-          { value: 'OBRA', label: <span><FolderOpenOutlined /> Documentos de uma obra</span> },
-          { value: 'RELATORIO', label: <span><ToolOutlined /> Relatório técnico avulso</span> },
-        ]} />
-        <Text type="secondary" style={{ fontSize: 12 }}>
-          {aba === 'KIT' ? 'Modelos para levar ao cliente, em branco ou preenchidos.' : aba === 'OBRA' ? 'Os documentos já preenchidos com os dados de uma obra.' : 'Relatório técnico sem obra cadastrada (rascunho neste computador).'}
-        </Text>
-      </Flex>
+      <AbasNaFaixa<Aba> valor={aba} onChange={setAba} opcoes={[
+        { valor: 'KIT', rotulo: <><FileTextOutlined /> Kit de visita</>, dica: 'Modelos para levar ao cliente, em branco ou preenchidos.' },
+        { valor: 'OBRA', rotulo: <><FolderOpenOutlined /> Documentos de uma obra</>, dica: 'Os documentos já preenchidos com os dados de uma obra.' },
+        { valor: 'RELATORIO', rotulo: <><ToolOutlined /> Relatório técnico avulso</>, dica: 'Relatório técnico sem obra cadastrada (rascunho neste computador).' },
+      ]} />
       {aba === 'KIT' && <KitVisita />}
       {aba === 'OBRA' && <DocumentosDaObra pedida={nav.aba === 'documentos' && nav.subvista === 'OBRA' ? nav.abrirObra : undefined} pedido={nav.pedido} />}
       {aba === 'RELATORIO' && <RelatorioPocoPage />}

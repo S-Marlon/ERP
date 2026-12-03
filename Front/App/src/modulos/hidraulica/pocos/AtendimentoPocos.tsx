@@ -16,6 +16,7 @@ import { CampoTelefone } from '../../../shared/formularios/Campos';
 import { OrcamentoRapido } from './OrcamentoContrato';
 import ConfigPocos from './ConfigPocos';
 import { BarraFiltros, CaixaAvisos, CampoForm, QuadroValores } from './uiPocos';
+import { AbasNaFaixa } from './faixaPocos';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -306,9 +307,10 @@ const AtendimentoPocos: React.FC = () => {
   useNivelPocos(vista === 'CONFIG' ? 'Configuração' : null, () => setVista('LEADS'));
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Segmented value={vista} onChange={v => setVista(v as typeof vista)} options={[
-        { value: 'LEADS', label: 'Contatos (leads)' }, { value: 'PENDENCIAS', label: 'Pendências' }, { value: 'INDICADORES', label: 'Indicadores' },
-        { value: 'GALERIA', label: 'Galeria' }, { value: 'CONFIG', label: 'Configuração' },
+      {/* as vistas do atendimento como abas na faixa escura, abaixo do título */}
+      <AbasNaFaixa<VistaAtendimento> valor={vista} onChange={setVista} opcoes={[
+        { valor: 'LEADS', rotulo: 'Contatos (leads)' }, { valor: 'PENDENCIAS', rotulo: 'Pendências' }, { valor: 'INDICADORES', rotulo: 'Indicadores' },
+        { valor: 'GALERIA', rotulo: 'Galeria' }, { valor: 'CONFIG', rotulo: 'Configuração' },
       ]} />
       {vista === 'LEADS' && <Leads />}
       {vista === 'PENDENCIAS' && <Pendencias />}

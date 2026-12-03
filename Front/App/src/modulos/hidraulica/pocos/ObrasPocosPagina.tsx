@@ -119,13 +119,14 @@ const ObrasPocosPagina: React.FC = () => {
           </div>
           {!faixa.usos && <h1>{tituloGrupo}</h1>}
           {!faixa.usos && atual.descricao && <div className="p-sub">{atual.descricao}</div>}
-          <div ref={faixaPocos.definirLugar} />
           {!faixa.usos && doGrupo.length > 1 && (
             <div className="p-abas">
               <Segmented size="large" value={atual.secao} onChange={v => navigate(enderecoDaSecao({ secao: String(v) }))}
                 options={doGrupo.map(s => ({ value: s.secao, label: s.titulo }))} />
             </div>
           )}
+          {/* lugar das telas: o cabeçalho da obra (no lugar do título) ou as abas internas e os números de uma tela */}
+          <div ref={faixaPocos.definirLugar} className="p-lugar" />
         </div>
       </div>
       <div className="pocos-conteudo">

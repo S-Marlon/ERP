@@ -16,6 +16,8 @@ import {
 } from './obrasApi';
 import { abrirPoco } from './navPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { AbasNaFaixa, NumerosNaFaixa } from './faixaPocos';
+import { BarraAcoes, CaixaAvisos } from './uiPocos';
 
 const { Text, Paragraph } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -265,16 +267,21 @@ const PainelAparelhos: React.FC<{ onCadastrar: () => void }> = ({ onCadastrar })
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
       {!dados.chaveConfigurada && (
-        <Alert type="warning" showIcon message="IOT_CHAVE_MESTRA não está no .env do backend"
-          description="Sem ela os aparelhos não conseguem enviar pela internet (o simulador e a importação de arquivo funcionam). Ponha uma frase longa e aleatória no Backend/.env e reinicie o backend." />
+        <CaixaAvisos titulo="Falta a chave dos aparelhos" itens={[{
+          chave: 'chave', gravidade: 'MEDIA',
+          texto: 'IOT_CHAVE_MESTRA não está no .env do backend: sem ela os aparelhos não enviam pela internet (o simulador e a importação de arquivo funcionam). Ponha uma frase longa e aleatória no Backend/.env e reinicie o backend.',
+        }]} />
       )}
-      <Row gutter={[12, 12]}>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Aparelhos ativos" value={ativos.length} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Online" value={ativos.filter(d => d.status === 'ONLINE').length} valueStyle={{ color: '#389e0d' }} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Sem sinal / atrasados" value={ativos.filter(d => d.status === 'SEM_SINAL' || d.status === 'ATRASADO').length}
-          valueStyle={ativos.some(d => d.status === 'SEM_SINAL') ? { color: '#cf1322' } : undefined} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Alertas abertos" value={dados.alertas.length} valueStyle={dados.alertas.length ? { color: '#d48806' } : undefined} /></Card></Col>
-      </Row>
+      {/* os números do painel na faixa escura, como os da Central */}
+      <NumerosNaFaixa numeros={[
+        { chave: 'at', rotulo: 'Aparelhos ativos', valor: ativos.length, det: `${dados.dispositivos.length} cadastrado(s)` },
+        { chave: 'on', rotulo: 'Online', valor: ativos.filter(d => d.status === 'ONLINE').length, det: 'mandando leitura', estado: 'ok' },
+        (() => {
+          const sem = ativos.filter(d => d.status === 'SEM_SINAL' || d.status === 'ATRASADO').length;
+          return { chave: 'ss', rotulo: 'Sem sinal / atrasados', valor: sem, det: sem ? 'conferir o aparelho' : 'todos em dia', estado: sem ? 'ruim' as const : 'ok' as const };
+        })(),
+        { chave: 'al', rotulo: 'Alertas abertos', valor: dados.alertas.length, det: dados.alertas.length ? 'nível, vazão ou energia' : 'nenhum alerta', estado: dados.alertas.length ? 'ruim' : 'ok' },
+      ]} />
       {!dados.dispositivos.length ? (
         <Card><Empty description="Nenhum aparelho cadastrado. Cadastre o primeiro e use o simulador para testar antes de ter o hardware.">
           <Button type="primary" icon={<PlusOutlined />} onClick={onCadastrar}>Cadastrar aparelho</Button>
@@ -661,13 +668,15 @@ const MonitoramentoPocos: React.FC = () => {
   const [versao, setVersao] = useState(0);
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
-        <Segmented value={vista} onChange={v => setVista(v as typeof vista)} options={[
-          { value: 'PAINEL', label: <span><ApiOutlined /> Painel</span> }, { value: 'ALERTAS', label: 'Alertas' },
-          { value: 'APARELHOS', label: 'Aparelhos' }, { value: 'GUIA', label: 'Como montar e ligar' },
-        ]} />
-        {vista === 'PAINEL' && <Tooltip title="Recarregar (o painel também atualiza sozinho a cada minuto)"><Button icon={<ReloadOutlined />} onClick={() => setVersao(v => v + 1)} /></Tooltip>}
-      </Space>
+      <AbasNaFaixa<typeof vista> valor={vista} onChange={setVista} opcoes={[
+        { valor: 'PAINEL', rotulo: <><ApiOutlined /> Painel</> }, { valor: 'ALERTAS', rotulo: 'Alertas' },
+        { valor: 'APARELHOS', rotulo: 'Aparelhos' }, { valor: 'GUIA', rotulo: 'Como montar e ligar' },
+      ]} />
+      {vista === 'PAINEL' && (
+        <BarraAcoes estado="O painel atualiza sozinho a cada minuto.">
+          <Button icon={<ReloadOutlined />} onClick={() => setVersao(v => v + 1)}>Recarregar</Button>
+        </BarraAcoes>
+      )}
       {vista === 'PAINEL' && <PainelAparelhos key={versao} onCadastrar={() => { setVista('APARELHOS'); setNovo(true); }} />}
       {vista === 'ALERTAS' && <TodosAlertas />}
       {vista === 'APARELHOS' && <Aparelhos novo={novo} onNovoFeito={() => setNovo(false)} />}

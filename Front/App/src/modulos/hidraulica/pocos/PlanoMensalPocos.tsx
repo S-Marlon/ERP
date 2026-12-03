@@ -4,7 +4,7 @@
 // mínima e o cliente paga menos do que avulso. A conta fica no backend (planoMensal.ts); a tela usa o que está sendo
 // editado, antes de salvar.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Col, Descriptions, Divider, Empty, Flex, Input, Popconfirm, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Divider, Empty, Flex, Input, Popconfirm, Row, Select, Space, Statistic, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CheckCircleOutlined, DeleteOutlined, PlusOutlined, SaveOutlined, UndoOutlined, WarningOutlined } from '@ant-design/icons';
 import { Central, centralApi, ClienteAnalisado, CustosPlano, NivelPlano, planoMensalApi, PlanoMensalDados, PlanoSimulado, PocoSimulado, PrecoPlano } from './obrasApi';
 import { PlanoMensal as Carteira } from './CentralPocos';
@@ -13,6 +13,8 @@ import { AnalisePlanoCarteira, FaixaLucro, TagRisco } from './AnalisePlanoCartei
 import { DescontoAdesao } from './DescontoAdesao';
 import { VisorCustosPlanos } from './VisorCustosPlanos';
 import { CustosObraConfig } from './CustosObraConfig';
+import { AbasNaFaixa } from './faixaPocos';
+import { CaixaAvisos } from './uiPocos';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -244,13 +246,16 @@ const PlanoMensalPocos: React.FC = () => {
 
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      {!dados.salvo && <Alert type="info" showIcon message="Os custos são valores padrão (palpites). Troque pelos seus custos reais (aba Custos) e salve: o preço de cada plano muda na hora." />}
-      <Flex justify="space-between" align="center" wrap gap={8}>
-        <Segmented value={aba} onChange={v => setAba(v as typeof aba)}
-          options={[{ value: 'ANALISE', label: 'Análise por cliente' }, { value: 'SIMULAR', label: 'Simular caso a caso' }, { value: 'PLANOS', label: 'Planos oferecidos' },
-            { value: 'CUSTOS', label: 'Custos' }, { value: 'CARTEIRA', label: 'Carteira (chance de assinar)' }]} />
-        {naoSalvos && <Tag color="gold" style={{ margin: 0 }}>há mudanças não salvas: as contas já usam o que está na tela</Tag>}
-      </Flex>
+      <AbasNaFaixa<typeof aba> valor={aba} onChange={setAba}
+        opcoes={[{ valor: 'ANALISE', rotulo: 'Análise por cliente' }, { valor: 'SIMULAR', rotulo: 'Simular caso a caso' }, { valor: 'PLANOS', rotulo: 'Planos oferecidos' },
+          { valor: 'CUSTOS', rotulo: 'Custos' }, { valor: 'CARTEIRA', rotulo: 'Carteira (chance de assinar)' }]} />
+      {!dados.salvo && (
+        <CaixaAvisos titulo="Custos ainda padrão" itens={[{
+          chave: 'custos', gravidade: 'MEDIA', texto: 'Os custos são valores padrão (palpites). Troque pelos seus custos reais e salve: o preço de cada plano muda na hora.',
+          acao: { rotulo: 'Abrir os custos', onClick: () => setAba('CUSTOS') },
+        }]} />
+      )}
+      {naoSalvos && <Text type="warning">Há mudanças não salvas: as contas já usam o que está na tela.</Text>}
 
       {aba === 'ANALISE' && <AnalisePlanoCarteira custos={custos} niveis={ativos} onSimular={simularCliente} onIrCustos={() => setAba('CUSTOS')} />}
 
