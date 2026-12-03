@@ -1,6 +1,6 @@
 // Obras de poços › faixa escura da página: uma tela aberta (ex.: a obra) pode pôr o próprio cabeçalho na faixa, no lugar
 // do título e das abas do grupo. A página guarda o lugar (o elemento) e esconde o título enquanto alguém usa a faixa.
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 let estado: { lugar: HTMLElement | null; usos: number; estreita: number | null } = { lugar: null, usos: 0, estreita: null };
@@ -72,20 +72,21 @@ export const useFaixaEstreita = (fracao: number | null) => {
  *  altura que sobra até o pé da janela (--p-livre), para o conteúdo caber sem rolar a página (só ele rola por dentro). */
 export const SobeAteAFaixa: React.FC<{ children: React.ReactNode; folga?: number }> = ({ children, folga = 18 }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const atual = useRef(0);
-  const [sobe, setSobe] = useState(0);
-  const [livre, setLivre] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     const tema = el?.closest('.pocos-tema');
     const faixa = tema?.querySelector('.pocos-faixa') as HTMLElement | null;
     if (!el || !faixa) return;
+    // a margem é aplicada direto no elemento e a conta lê a que está valendo, para duas medições seguidas (a do
+    // ResizeObserver logo ao observar, por exemplo) não somarem a subida duas vezes
     const medir = () => {
-      const novo = window.innerWidth < 992 ? 0 : Math.max(0, Math.round(el.getBoundingClientRect().top + atual.current - faixa.getBoundingClientRect().top - folga));
-      if (novo !== atual.current) { atual.current = novo; setSobe(novo); }
+      const aplicada = -(parseFloat(el.style.marginTop) || 0);
+      const natural = el.getBoundingClientRect().top + aplicada;
+      const novo = window.innerWidth < 992 ? 0 : Math.max(0, Math.round(natural - faixa.getBoundingClientRect().top - folga));
+      if (novo !== aplicada) el.style.marginTop = `${-novo}px`;
       // do topo do conteúdo (já subido) até o pé da janela, descontando o espaço de baixo da folha (12 + 48) e uma folga
-      const topo = (window.innerWidth < 992 ? el.getBoundingClientRect().top : faixa.getBoundingClientRect().top + folga) + window.scrollY;
-      setLivre(Math.max(420, Math.round(window.innerHeight - topo - 72)));
+      const topo = natural - novo + window.scrollY;
+      el.style.setProperty('--p-livre', `${Math.max(420, Math.round(window.innerHeight - topo - 72))}px`);
     };
     medir();
     const ro = new ResizeObserver(medir);
@@ -94,5 +95,5 @@ export const SobeAteAFaixa: React.FC<{ children: React.ReactNode; folga?: number
     window.addEventListener('resize', medir);
     return () => { ro.disconnect(); window.removeEventListener('resize', medir); };
   }, [folga]);
-  return <div ref={ref} style={{ marginTop: -sobe, position: 'relative', zIndex: 2, ...(livre ? { '--p-livre': `${livre}px` } : {}) } as React.CSSProperties}>{children}</div>;
+  return <div ref={ref} style={{ position: 'relative', zIndex: 2 }}>{children}</div>;
 };
