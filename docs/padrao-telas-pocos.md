@@ -26,7 +26,9 @@ Objetivo: telas iguais entre si, de leitura rápida, elegantes e compactas.
 - Relatório técnico (dentro da obra e avulso): seções à esquerda, a escolhida à direita com a chave "no impresso",
   `BarraAcoes` com um só botão principal (Imprimir) e o resto em "Mais".
 - Sinal e cobrança: a conta do saldo em `LinhaConta` (sem os cartões de estatística, que repetiam a conta).
+- Fichas do cliente e do poço: cabeçalho com o cliente e o lugar, avisos em `CaixaAvisos`, as partes da ficha em
+  `ListaETrabalho` (lista à esquerda com os números embaixo em `QuadroValores`, a parte escolhida à direita com `TituloSecao`).
 
 ## Ainda fora do padrão (próximas fases)
-- Fichas do cliente e do poço; listas (obras, poços, clientes, a receber, materiais); Central, Atendimento, Agenda,
+- Listas (obras, poços, clientes, a receber, materiais); Central, Atendimento, Agenda,
   Documentos e Configurações; Monitoramento, Plano, Mapa e Resultado.

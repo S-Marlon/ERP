@@ -3,7 +3,7 @@
 // contrato (PF/PJ, RG, estado civil, representante), contratos, poços, financeiro, linha do tempo e a prévia do plano mensal.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Button, Card, Col, Drawer, Empty, Flex, Input, List, Modal, Row, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Timeline, Tooltip, Typography, message,
+  Alert, Button, Card, Col, Drawer, Empty, Flex, Input, List, Modal, Row, Segmented, Select, Space, Table, Tag, Timeline, Tooltip, Typography, message,
 } from 'antd';
 import { CalculatorOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined, UserAddOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import {
@@ -13,6 +13,7 @@ import { abrirFichaPoco, abrirObra, novaObraPara, verClienteNoMapa } from './nav
 import { CampoCep, CampoCpfCnpj, CampoTelefone, CampoUf } from '../../../shared/formularios/Campos';
 import { formatarDocumento } from '../../../shared/formularios/documentos';
 import { OrcamentoRapido } from './OrcamentoContrato';
+import { CaixaAvisos, CampoForm, ItemLista, ListaEtapas, ListaETrabalho, QuadroValores, TituloSecao } from './uiPocos';
 
 const { Text } = Typography;
 
@@ -80,44 +81,55 @@ export const ClientePocoModal: React.FC<{ open: boolean; onSelecionar: (c: Clien
 /** Dados do cliente (editáveis), com o que o contrato precisa. */
 const DadosCliente: React.FC<{ f: ClientePocoForm; mudar: (x: Partial<ClientePocoForm>) => void }> = ({ f, mudar }) => {
   const campo = (k: keyof ClientePocoForm, rotulo: string, span: number, props: object = {}) => (
-    <Col xs={24} md={span}><Text>{rotulo}</Text><Input value={(f[k] as string) || ''} onChange={e => mudar({ [k]: e.target.value || null } as Partial<ClientePocoForm>)} {...props} /></Col>
+    <Col xs={24} md={span}><CampoForm rotulo={rotulo} obrigatorio={k === 'nome'}><Input value={(f[k] as string) || ''} onChange={e => mudar({ [k]: e.target.value || null } as Partial<ClientePocoForm>)} {...props} /></CampoForm></Col>
   );
   const pj = f.tipoPessoa === 'PJ';
   return (
-    <Row gutter={[8, 8]}>
-      <Col xs={24} md={5}><Text>Tipo</Text>
+    <Row gutter={[12, 12]}>
+      <Col xs={24} md={5}><CampoForm rotulo="Tipo">
         <Segmented block value={f.tipoPessoa} onChange={v => mudar({ tipoPessoa: v as 'PF' | 'PJ' })} options={[{ value: 'PF', label: 'Pessoa' }, { value: 'PJ', label: 'Empresa' }]} />
-      </Col>
+      </CampoForm></Col>
       {campo('nome', pj ? 'Razão social' : 'Nome completo', 12, { maxLength: 120 })}
-      <Col xs={24} md={7}><Text>{pj ? 'CNPJ' : 'CPF'}</Text><CampoCpfCnpj tipo={pj ? 'CNPJ' : 'CPF'} value={f.documento} onChange={documento => mudar({ documento: documento || null })} /></Col>
+      <Col xs={24} md={7}><CampoForm rotulo={pj ? 'CNPJ' : 'CPF'}><CampoCpfCnpj tipo={pj ? 'CNPJ' : 'CPF'} value={f.documento} onChange={documento => mudar({ documento: documento || null })} /></CampoForm></Col>
       {campo('rgIe', pj ? 'Inscrição estadual' : 'RG', 6, { maxLength: 20 })}
       {!pj && (
-        <Col xs={24} md={6}><Text>Estado civil</Text>
+        <Col xs={24} md={6}><CampoForm rotulo="Estado civil">
           <Select allowClear style={{ width: '100%' }} value={f.estadoCivil || undefined} onChange={v => mudar({ estadoCivil: v || null })}
             options={ESTADOS_CIVIS.map(e => ({ value: e, label: e }))} />
-        </Col>
+        </CampoForm></Col>
       )}
       {!pj && campo('profissao', 'Profissão', 12, { maxLength: 60 })}
       {pj && campo('representante', 'Representante (quem assina)', 11, { maxLength: 120 })}
       {pj && (
-        <Col xs={24} md={7}><Text>CPF do representante</Text>
+        <Col xs={24} md={7}><CampoForm rotulo="CPF do representante">
           <CampoCpfCnpj tipo="CPF" value={f.representanteDocumento} onChange={d => mudar({ representanteDocumento: d || null })} />
-        </Col>
+        </CampoForm></Col>
       )}
-      <Col xs={12} md={6}><Text>Telefone (WhatsApp)</Text><CampoTelefone value={f.telefone} onChange={t => mudar({ telefone: t || null })} /></Col>
-      <Col xs={12} md={6}><Text>Outro telefone</Text><CampoTelefone value={f.telefone2} onChange={t => mudar({ telefone2: t || null })} /></Col>
+      <Col xs={12} md={6}><CampoForm rotulo="Telefone (WhatsApp)" obrigatorio><CampoTelefone value={f.telefone} onChange={t => mudar({ telefone: t || null })} /></CampoForm></Col>
+      <Col xs={12} md={6}><CampoForm rotulo="Outro telefone"><CampoTelefone value={f.telefone2} onChange={t => mudar({ telefone2: t || null })} /></CampoForm></Col>
       {campo('email', 'E-mail', 12, { maxLength: 120 })}
-      {campo('endereco', 'Endereço', 10, { maxLength: 150 })}
-      {campo('bairro', 'Bairro', 5, { maxLength: 60 })}
-      {campo('cidade', 'Cidade', 4, { maxLength: 60 })}
-      <Col xs={8} md={2}><Text>UF</Text><CampoUf style={{ width: '100%' }} value={f.uf || undefined} onChange={v => mudar({ uf: v || null })} /></Col>
-      <Col xs={16} md={3}><Text>CEP</Text>
+      {campo('endereco', 'Endereço', 24, { maxLength: 150 })}
+      {campo('bairro', 'Bairro', 7, { maxLength: 60 })}
+      {campo('cidade', 'Cidade', 8, { maxLength: 60 })}
+      <Col xs={8} md={3}><CampoForm rotulo="UF"><CampoUf style={{ width: '100%' }} value={f.uf || undefined} onChange={v => mudar({ uf: v || null })} /></CampoForm></Col>
+      <Col xs={16} md={6}><CampoForm rotulo="CEP">
         <CampoCep value={f.cep} onChange={cep => mudar({ cep: cep || null })}
           onEndereco={e => mudar({ endereco: f.endereco || e.logradouro || null, bairro: e.bairro || f.bairro, cidade: e.cidade || f.cidade, uf: e.uf || f.uf })} />
-      </Col>
+      </CampoForm></Col>
       {campo('observacao', 'Observação', 24, { maxLength: 255 })}
     </Row>
   );
+};
+
+type SecaoCliente = 'DADOS' | 'CONTRATOS' | 'POCOS' | 'FINANCEIRO' | 'TEMPO' | 'PLANO';
+/** Partes da ficha do cliente na lista da esquerda: nome e para que servem (padrão das telas do módulo). */
+const INFO_SECAO_CLIENTE: Record<SecaoCliente, { titulo: string; ajuda: string }> = {
+  DADOS: { titulo: 'Dados', ajuda: 'Nome e telefone bastam para o contrato informal. Para o contrato escrito, também o CPF/CNPJ, o RG e o endereço.' },
+  CONTRATOS: { titulo: 'Contratos', ajuda: 'Os orçamentos e as obras do cliente. Clique numa linha para abrir a obra.' },
+  POCOS: { titulo: 'Poços', ajuda: 'Os poços do cliente, com as medidas. Clique num poço para abrir a ficha dele.' },
+  FINANCEIRO: { titulo: 'Financeiro', ajuda: 'O que ele ainda deve (clique para abrir a cobrança da obra) e o que já pagou.' },
+  TEMPO: { titulo: 'Linha do tempo', ajuda: 'Contatos, obras e alertas, do mais novo para o mais antigo.' },
+  PLANO: { titulo: 'Plano mensal', ajuda: 'A chance de ele assinar um plano de manutenção e quanto pagaria por mês.' },
 };
 
 const COR_TEMPO: Record<ClienteCompleto['linhaDoTempo'][number]['tipo'], string> = { CONTATO: 'blue', OBRA: 'green', PROCESSO: 'gray', ALERTA: 'red' };
@@ -127,7 +139,7 @@ const FAIXA: Record<string, string> = { ALTA: 'alta', MEDIA: 'média', BAIXA: 'b
 export const ClienteFicha: React.FC<{ idCliente: number | 'novo' | null; onFechar: () => void; onSalvo: () => void }> = ({ idCliente, onFechar, onSalvo }) => {
   const [f, setF] = useState(vazio());
   const [d, setD] = useState<ClienteCompleto | null>(null);
-  const [aba, setAba] = useState('DADOS');
+  const [secao, setSecao] = useState<SecaoCliente>('DADOS');
   const [salvando, setSalvando] = useState(false);
   const [orcamento, setOrcamento] = useState(false);
   const carregar = useCallback(() => {
@@ -135,7 +147,7 @@ export const ClienteFicha: React.FC<{ idCliente: number | 'novo' | null; onFecha
     obrasApi.clienteCompleto(idCliente).then(r => { setD(r); setF({ ...r.cliente }); }).catch(e => message.error(e.message));
   }, [idCliente]);
   useEffect(() => {
-    setD(null); setAba('DADOS');
+    setD(null); setSecao('DADOS');
     if (idCliente === 'novo') setF(vazio()); else carregar();
   }, [idCliente, carregar]);
   const mudar = (x: Partial<ClientePocoForm>) => setF(a => ({ ...a, ...x }));
@@ -152,129 +164,153 @@ export const ClienteFicha: React.FC<{ idCliente: number | 'novo' | null; onFecha
   const r = d?.resumo;
   const digitos = String(f.telefone || '').replace(/\D/g, '');
   const whats = digitos.length >= 10 ? `https://wa.me/55${digitos}` : null;
-  const abas = [
-    { key: 'DADOS', label: 'Dados', children: <DadosCliente f={f} mudar={mudar} /> },
-    ...(d ? [
-      {
-        key: 'CONTRATOS', label: `Contratos (${d.contratos.length})`, children: (
-          <>
-          <Flex justify="flex-end" style={{ marginBottom: 8 }}>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => ir(() => novaObraPara({ idCliente: d.cliente.idCliente, cliente: d.cliente.nome }))}>Novo orçamento</Button>
-          </Flex>
-          <Table size="small" rowKey="idObra" pagination={false} dataSource={d.contratos} locale={{ emptyText: 'Nenhum orçamento ou obra.' }}
-            onRow={o => ({ onClick: () => ir(() => abrirObra(o.idObra, 'ORCAMENTO')), style: { cursor: 'pointer' } })}
-            columns={[
-              { title: 'Nº', dataIndex: 'idObra', width: 60 },
-              {
-                title: 'Obra', render: (_, o) => (
-                  <>{o.titulo}<div><Text type="secondary" style={{ fontSize: 12 }}>{o.servicos.map(s => SERVICOS[s]).join(' + ')}{o.poco ? ` · ${o.poco}` : ''} · {dataBr(o.criadaEm)}</Text></div></>
-                ),
-              },
-              {
-                title: 'Situação', width: 170, render: (_, o) => (
-                  <><Tag color={SITUACOES_OBRA[o.situacao].cor}>{SITUACOES_OBRA[o.situacao].texto}</Tag>{o.contratoAssinado && <Tag color="green">assinado</Tag>}{o.aditivos > 0 && <Tag>{o.aditivos} aditivo(s)</Tag>}</>
-                ),
-              },
-              { title: 'Total', width: 110, align: 'right', render: (_, o) => brl(o.total) },
-              { title: 'A receber', width: 110, align: 'right', render: (_, o) => (o.aReceber ? <Text type={o.vencido ? 'danger' : undefined}>{brl(o.aReceber)}</Text> : '—') },
-              { title: 'Garantia até', width: 100, render: (_, o) => dataBr(o.garantiaAte) },
-            ]} />
-          </>
-        ),
-      },
-      {
-        key: 'POCOS', label: `Poços (${d.pocos.length})`, children: (
-          <List size="small" dataSource={d.pocos} locale={{ emptyText: 'Nenhum poço.' }} renderItem={p => (
-            <List.Item style={{ cursor: 'pointer' }} onClick={() => ir(() => abrirFichaPoco(p.idPoco))}
-              extra={<Space size={4}>{p.iot && <Tag color="purple">sensores</Tag>}{p.planos > 0 && <Tag color="cyan">plano de manutenção</Tag>}<Tag>{p.situacao.toLowerCase()}</Tag></Space>}>
-              <List.Item.Meta title={p.identificacao} description={[
-                p.profundidadeM && `${p.profundidadeM} m`, p.vazaoLh && `${p.vazaoLh.toLocaleString('pt-BR')} L/h`, p.nivelEstaticoM !== null && `NE ${p.nivelEstaticoM} m`,
-                p.nivelDinamicoM !== null && `ND ${p.nivelDinamicoM} m`, p.diametro, p.dataPerfuracao && `perfurado em ${dataBr(p.dataPerfuracao)}`, p.cidade,
-                p.latitude === null && 'sem GPS', `${p.obras} obra(s)`,
-              ].filter(Boolean).join(' · ')} />
-            </List.Item>
-          )} />
-        ),
-      },
-      {
-        key: 'FINANCEIRO', label: 'Financeiro', children: (
-          <Space direction="vertical" style={{ width: '100%' }}>
-            <Text strong>Parcelas em aberto</Text>
-            <Table size="small" rowKey="idParcela" pagination={false} dataSource={d.parcelas} locale={{ emptyText: 'Nada a receber.' }}
-              onRow={p => ({ onClick: () => ir(() => abrirObra(p.idObra, 'COBRANCA')), style: { cursor: 'pointer' } })}
-              columns={[
-                { title: 'Obra', dataIndex: 'idObra', width: 60 }, { title: 'Parcela', dataIndex: 'descricao' },
-                { title: 'Vencimento', width: 110, render: (_, p) => <Text type={p.vencida ? 'danger' : undefined}>{dataBr(p.vencimento)}</Text> },
-                { title: 'Saldo', width: 110, align: 'right', render: (_, p) => brl(p.saldo) },
-              ]} />
-            <Text strong>Recebimentos</Text>
-            <Table size="small" rowKey={x => `${x.em}-${x.idObra}-${x.valor}-${x.descricao}`} pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={d.recebimentos}
-              locale={{ emptyText: 'Nenhum recebimento.' }}
-              columns={[
-                { title: 'Quando', width: 140, render: (_, x) => `${dataBr(x.em)} ${x.em.slice(11)}` }, { title: 'Obra', dataIndex: 'idObra', width: 60 },
-                { title: 'Parcela', dataIndex: 'descricao' }, { title: 'Forma', dataIndex: 'forma', width: 120 },
-                { title: 'Valor', width: 110, align: 'right', render: (_, x) => brl(x.valor) },
-              ]} />
-          </Space>
-        ),
-      },
-      {
-        key: 'TEMPO', label: 'Linha do tempo', children: d.linhaDoTempo.length ? (
-          <Timeline style={{ marginTop: 8 }} items={d.linhaDoTempo.map(e => ({
-            color: COR_TEMPO[e.tipo],
-            children: (
-              <div style={{ cursor: e.idObra ? 'pointer' : undefined }} onClick={() => { if (e.idObra) ir(() => abrirObra(e.idObra!)); }}>
-                <Text type="secondary" style={{ fontSize: 12 }}>{dataBr(e.data)}</Text> <Text strong>{e.titulo}</Text>
-                {e.detalhe && <div><Text type="secondary" style={{ fontSize: 12 }}>{e.detalhe}</Text></div>}
-              </div>
+  const conteudo = (): React.ReactNode => {
+    if (secao === 'DADOS' || !d) return <DadosCliente f={f} mudar={mudar} />;
+    if (secao === 'CONTRATOS') return (
+      <Table size="small" rowKey="idObra" pagination={false} dataSource={d.contratos} locale={{ emptyText: 'Nenhum orçamento ou obra.' }}
+        onRow={o => ({ onClick: () => ir(() => abrirObra(o.idObra, 'ORCAMENTO')), style: { cursor: 'pointer' } })}
+        columns={[
+          { title: 'Nº', dataIndex: 'idObra', width: 55 },
+          {
+            title: 'Obra', render: (_, o) => (
+              <>{o.titulo}<div><Text type="secondary" style={{ fontSize: 12 }}>{o.servicos.map(s => SERVICOS[s]).join(' + ')}{o.poco ? ` · ${o.poco}` : ''} · {dataBr(o.criadaEm)}</Text></div></>
             ),
-          }))} />
-        ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nada registrado ainda." />,
-      },
+          },
+          {
+            title: 'Situação', width: 150, render: (_, o) => (
+              <Space size={2} wrap><Tag color={SITUACOES_OBRA[o.situacao].cor}>{SITUACOES_OBRA[o.situacao].texto}</Tag>{o.contratoAssinado && <Tag color="green">assinado</Tag>}{o.aditivos > 0 && <Tag>{o.aditivos} aditivo(s)</Tag>}</Space>
+            ),
+          },
+          { title: 'Total', width: 110, align: 'right', render: (_, o) => brl(o.total) },
+          { title: 'A receber', width: 105, align: 'right', render: (_, o) => (o.aReceber ? <Text type={o.vencido ? 'danger' : undefined}>{brl(o.aReceber)}</Text> : '—') },
+          { title: 'Garantia até', width: 95, render: (_, o) => dataBr(o.garantiaAte) },
+        ]} />
+    );
+    if (secao === 'POCOS') return (
+      <List size="small" dataSource={d.pocos} locale={{ emptyText: 'Nenhum poço.' }} renderItem={p => (
+        <List.Item style={{ cursor: 'pointer' }} onClick={() => ir(() => abrirFichaPoco(p.idPoco))}
+          extra={<Space size={4}>{p.iot && <Tag color="purple">sensores</Tag>}{p.planos > 0 && <Tag color="cyan">plano de manutenção</Tag>}<Tag>{p.situacao.toLowerCase()}</Tag></Space>}>
+          <List.Item.Meta title={p.identificacao} description={[
+            p.profundidadeM && `${p.profundidadeM} m`, p.vazaoLh && `${p.vazaoLh.toLocaleString('pt-BR')} L/h`, p.nivelEstaticoM !== null && `NE ${p.nivelEstaticoM} m`,
+            p.nivelDinamicoM !== null && `ND ${p.nivelDinamicoM} m`, p.diametro, p.dataPerfuracao && `perfurado em ${dataBr(p.dataPerfuracao)}`, p.cidade,
+            p.latitude === null && 'sem GPS', `${p.obras} obra(s)`,
+          ].filter(Boolean).join(' · ')} />
+        </List.Item>
+      )} />
+    );
+    if (secao === 'FINANCEIRO') return (
+      <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <div>
+          <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>Parcelas em aberto</Text>
+          <Table size="small" rowKey="idParcela" pagination={false} dataSource={d.parcelas} locale={{ emptyText: 'Nada a receber.' }} style={{ marginTop: 4 }}
+            onRow={p => ({ onClick: () => ir(() => abrirObra(p.idObra, 'COBRANCA')), style: { cursor: 'pointer' } })}
+            columns={[
+              { title: 'Obra', dataIndex: 'idObra', width: 60 }, { title: 'Parcela', dataIndex: 'descricao' },
+              { title: 'Vencimento', width: 110, render: (_, p) => <Text type={p.vencida ? 'danger' : undefined}>{dataBr(p.vencimento)}</Text> },
+              { title: 'Saldo', width: 110, align: 'right', render: (_, p) => brl(p.saldo) },
+            ]} />
+        </div>
+        <div>
+          <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>Recebimentos</Text>
+          <Table size="small" rowKey={x => `${x.em}-${x.idObra}-${x.valor}-${x.descricao}`} pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={d.recebimentos}
+            locale={{ emptyText: 'Nenhum recebimento.' }} style={{ marginTop: 4 }}
+            columns={[
+              { title: 'Quando', width: 140, render: (_, x) => `${dataBr(x.em)} ${x.em.slice(11)}` }, { title: 'Obra', dataIndex: 'idObra', width: 60 },
+              { title: 'Parcela', dataIndex: 'descricao' }, { title: 'Forma', dataIndex: 'forma', width: 120 },
+              { title: 'Valor', width: 110, align: 'right', render: (_, x) => brl(x.valor) },
+            ]} />
+        </div>
+      </Space>
+    );
+    if (secao === 'TEMPO') return d.linhaDoTempo.length ? (
+      <Timeline style={{ marginTop: 8 }} items={d.linhaDoTempo.map(e => ({
+        color: COR_TEMPO[e.tipo],
+        children: (
+          <div style={{ cursor: e.idObra ? 'pointer' : undefined }} onClick={() => { if (e.idObra) ir(() => abrirObra(e.idObra!)); }}>
+            <Text type="secondary" style={{ fontSize: 12 }}>{dataBr(e.data)}</Text> <Text strong>{e.titulo}</Text>
+            {e.detalhe && <div><Text type="secondary" style={{ fontSize: 12 }}>{e.detalhe}</Text></div>}
+          </div>
+        ),
+      }))} />
+    ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nada registrado ainda." />;
+    return d.plano ? (
+      <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <QuadroValores semCartao itens={[
+          { chave: 'ch', rotulo: 'Chance de assinar', valor: <><Text strong>{FAIXA[d.plano.faixa]}</Text> <Text type="secondary">· {d.plano.pontos} pts</Text></> },
+          { chave: 'es', rotulo: 'Estimativa', valor: <Text strong>{brl(d.plano.estimativa.valorMensal)}/mês</Text> },
+          { chave: 'fx', rotulo: 'Faixa', valor: `${brl(d.plano.estimativa.minimo)} a ${brl(d.plano.estimativa.maximo)}` },
+        ]} />
+        <Text type="secondary" style={{ fontSize: 12 }}>{d.plano.estimativa.base}</Text>
+        <List size="small" header={<Text strong>Por quê</Text>} dataSource={d.plano.motivos} renderItem={m => (
+          <List.Item><Text>{m.texto}</Text><Tag color={m.pontos >= 0 ? 'green' : 'red'}>{m.pontos > 0 ? '+' : ''}{m.pontos}</Tag></List.Item>
+        )} />
+      </Space>
+    ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Sem poço cadastrado: ainda não entra na prévia do plano." />;
+  };
+
+  // o que falta nos dados: o telefone é o mínimo; documento e endereço só para o contrato escrito
+  const faltaEscrito = [!f.documento && (f.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF'), !f.endereco && 'endereço'].filter(Boolean) as string[];
+  const semTelefone = !f.telefone && !f.telefone2;
+  const itens: ItemLista[] = [
+    {
+      chave: 'DADOS', titulo: INFO_SECAO_CLIENTE.DADOS.titulo,
+      estado: semTelefone ? (d ? 'erro' : 'normal') : faltaEscrito.length ? 'normal' : 'concluido',
+      resumo: semTelefone ? 'falta o telefone' : faltaEscrito.length ? `para contrato escrito falta ${faltaEscrito.join(' e ')}` : 'completo para contrato escrito',
+    },
+    ...(d && r ? [
+      { chave: 'CONTRATOS', titulo: INFO_SECAO_CLIENTE.CONTRATOS.titulo, resumo: d.contratos.length ? `${d.contratos.length} no total${r.abertos ? ` · ${r.abertos} em aberto` : ''}` : 'nenhum ainda' },
+      { chave: 'POCOS', titulo: INFO_SECAO_CLIENTE.POCOS.titulo, resumo: d.pocos.length ? `${d.pocos.length} poço(s)` : 'nenhum poço' },
       {
-        key: 'PLANO', label: 'Plano mensal', children: d.plano ? (
-          <Space direction="vertical" style={{ width: '100%' }}>
-            <Row gutter={12}>
-              <Col span={8}><Statistic title="Chance de assinar" value={FAIXA[d.plano.faixa]} suffix={`· ${d.plano.pontos} pts`} /></Col>
-              <Col span={8}><Statistic title="Estimativa" value={brl(d.plano.estimativa.valorMensal)} suffix="/mês" /></Col>
-              <Col span={8}><Statistic title="Faixa" value={`${brl(d.plano.estimativa.minimo)} a ${brl(d.plano.estimativa.maximo)}`} valueStyle={{ fontSize: 16 }} /></Col>
-            </Row>
-            <Text type="secondary" style={{ fontSize: 12 }}>{d.plano.estimativa.base}</Text>
-            <List size="small" header={<Text strong>Por quê</Text>} dataSource={d.plano.motivos} renderItem={m => (
-              <List.Item><Text>{m.texto}</Text><Tag color={m.pontos >= 0 ? 'green' : 'red'}>{m.pontos > 0 ? '+' : ''}{m.pontos}</Tag></List.Item>
-            )} />
-          </Space>
-        ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Sem poço cadastrado: ainda não entra na prévia do plano." />,
+        chave: 'FINANCEIRO', titulo: INFO_SECAO_CLIENTE.FINANCEIRO.titulo, resumo: r.aReceber ? `${brl(r.aReceber)} a receber${r.vencido ? ' · com vencido' : ''}` : 'nada a receber',
+        contagem: r.vencido ? { n: d.parcelas.filter(p => p.vencida).length, cor: 'red', dica: 'Parcelas vencidas' } : undefined,
       },
-    ] : []),
+      { chave: 'TEMPO', titulo: INFO_SECAO_CLIENTE.TEMPO.titulo, resumo: d.linhaDoTempo.length ? `${d.linhaDoTempo.length} registro(s)` : undefined },
+      { chave: 'PLANO', titulo: INFO_SECAO_CLIENTE.PLANO.titulo, resumo: d.plano ? `chance ${FAIXA[d.plano.faixa]} · ${brl(d.plano.estimativa.valorMensal)}/mês` : 'sem poço' },
+    ] as ItemLista[] : []),
   ];
+  const local = [f.endereco, f.bairro, f.cidade && `${f.cidade}${f.uf ? `/${f.uf}` : ''}`].filter(Boolean).join(' · ');
+
   return (
-    <Drawer open={!!idCliente} onClose={onFechar} width={1000} destroyOnHidden
-      title={idCliente === 'novo' ? 'Novo cliente de poço' : d?.cliente.nome || 'Cliente'}
-      extra={<Space>
+    <Drawer open={!!idCliente} onClose={onFechar} width={1100} destroyOnHidden loading={!!idCliente && idCliente !== 'novo' && !d}
+      title={idCliente === 'novo' ? 'Novo cliente de poço' : <Space size={6}>{d?.cliente.nome || 'Cliente'}{f.tipoPessoa === 'PJ' && <Tag style={{ margin: 0 }}>empresa</Tag>}</Space>}
+      extra={<Space wrap size={6}>
         {whats && <Button icon={<WhatsAppOutlined />} onClick={() => window.open(whats, '_blank')}>WhatsApp</Button>}
         {d && <Button icon={<EnvironmentOutlined />} disabled={!d.pocos.some(p => p.latitude !== null)} onClick={() => ir(() => verClienteNoMapa(d.cliente.idCliente))}>Mapa</Button>}
         {d && <Button icon={<CalculatorOutlined />} onClick={() => setOrcamento(true)}>Novo orçamento</Button>}
         <Button type="primary" loading={salvando} onClick={salvar}>Salvar dados</Button>
       </Space>}>
-      {r && (
-        <Row gutter={12} style={{ marginBottom: 8 }}>
-          <Col xs={12} md={5}><Statistic title="Contratos" value={r.contratos} suffix={r.abertos ? `· ${r.abertos} em aberto` : ''} /></Col>
-          <Col xs={12} md={5}><Statistic title="Contratado" value={brl(r.valorTotal)} valueStyle={{ fontSize: 18 }} /></Col>
-          <Col xs={12} md={5}><Statistic title="Recebido" value={brl(r.recebido)} valueStyle={{ fontSize: 18 }} /></Col>
-          <Col xs={12} md={5}><Statistic title="A receber" value={brl(r.aReceber)} valueStyle={{ fontSize: 18, color: r.vencido ? '#cf1322' : undefined }} /></Col>
-          <Col xs={12} md={4}><Statistic title="Poços" value={r.pocos} /></Col>
-        </Row>
+      {/* cabeçalho: o telefone e o lugar do cliente */}
+      {d && (
+        <Flex vertical gap={4} style={{ marginBottom: 12 }}>
+          <Text type="secondary">
+            {[foneBr(f.telefone) || 'sem telefone', f.documento && docBr(f.documento)].filter(Boolean).join(' · ')}
+          </Text>
+          <Text type="secondary"><EnvironmentOutlined /> {local || 'sem endereço'}</Text>
+        </Flex>
       )}
-      {/* contrato informal só precisa de nome e telefone; CPF/CNPJ e endereço só para o contrato escrito */}
-      {d && !f.telefone && !f.telefone2 && (
-        <Alert type="warning" showIcon style={{ marginBottom: 8 }} message="Falta o telefone: é o mínimo para registrar o contrato, mesmo o informal." />
+      {d && semTelefone && (
+        <div style={{ marginBottom: 12 }}>
+          <CaixaAvisos titulo="Falta o telefone" itens={[{
+            chave: 'fone', gravidade: 'ALTA', texto: 'É o mínimo para registrar o contrato, mesmo o informal.',
+            acao: { rotulo: 'Preencher', onClick: () => setSecao('DADOS') },
+          }]} />
+        </div>
       )}
-      {d && (f.telefone || f.telefone2) && (!f.documento || !f.endereco) && (
-        <Alert type="info" showIcon style={{ marginBottom: 8 }}
-          message={`Só para contrato escrito: falta ${[!f.documento && (f.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF'), !f.endereco && 'endereço'].filter(Boolean).join(' e ')}. O informal já pode ser registrado (nome e telefone).`} />
-      )}
-      <Tabs activeKey={aba} onChange={setAba} items={abas} />
+      <ListaETrabalho tituloLista="Ficha do cliente"
+        lista={<ListaEtapas grupos={[{ itens }]} atual={secao} onEscolher={k => setSecao(k as SecaoCliente)} />}
+        abaixo={r && <QuadroValores titulo="O cliente em números" itens={[
+          { chave: 'ct', rotulo: 'Contratos', valor: <>{r.contratos}{r.abertos ? <Text type="secondary"> · {r.abertos} em aberto</Text> : null}</> },
+          { chave: 'vt', rotulo: 'Contratado', valor: brl(r.valorTotal) },
+          { chave: 'rc', rotulo: 'Recebido', valor: <Text style={{ color: '#389e0d' }}>{brl(r.recebido)}</Text> },
+          { chave: 'ar', rotulo: 'A receber', valor: r.aReceber ? <Text type={r.vencido ? 'danger' : 'warning'}>{brl(r.aReceber)}</Text> : '—' },
+          { chave: 'pc', rotulo: 'Poços', valor: r.pocos },
+        ]} />}>
+        <TituloSecao titulo={INFO_SECAO_CLIENTE[secao].titulo} ajuda={INFO_SECAO_CLIENTE[secao].ajuda}
+          extra={secao === 'CONTRATOS' && d
+            ? <Button size="small" icon={<PlusOutlined />} onClick={() => ir(() => novaObraPara({ idCliente: d.cliente.idCliente, cliente: d.cliente.nome }))}>Nova obra</Button>
+            : undefined} />
+        {conteudo()}
+      </ListaETrabalho>
       {d && (
         <OrcamentoRapido aberto={orcamento} cliente={{ idCliente: d.cliente.idCliente, nome: d.cliente.nome }} onFechar={() => setOrcamento(false)}
           onCriado={id => { onFechar(); abrirObra(id, 'ORCAMENTO'); }} />

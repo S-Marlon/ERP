@@ -2,7 +2,7 @@
 // e trabalho à direita; título de seção com nível e ajuda; campo com rótulo em cima e explicação embaixo; números num
 // quadro de uma coluna; avisos só com a ação que resolve; um botão principal por tela. Compacto: até 1360 px.
 import React from 'react';
-import { Button, Card, Descriptions, Flex, Space, Steps, Tag, Typography } from 'antd';
+import { Button, Card, Col, Descriptions, Flex, Row, Space, Steps, Tag, Typography } from 'antd';
 import { CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
 
 const { Text, Paragraph } = Typography;
@@ -103,15 +103,35 @@ export const ListaEtapas: React.FC<{
   );
 };
 
+/**
+ * Esqueleto "lista à esquerda, trabalho à direita": a lista num cartão fixo ao rolar (com os números embaixo, se houver)
+ * e a parte escolhida num cartão à direita. Usado nas fichas (cliente, poço) e onde houver várias partes.
+ */
+export const ListaETrabalho: React.FC<{ tituloLista: React.ReactNode; lista: React.ReactNode; abaixo?: React.ReactNode; children: React.ReactNode }> = ({ tituloLista, lista, abaixo, children }) => (
+  <Row gutter={[12, 12]} align="top">
+    <Col xs={24} md={8} xl={7}>
+      <div style={{ position: 'sticky', top: 0 }}>
+        <Card size="small" title={tituloLista}>{lista}</Card>
+        {abaixo && <div style={{ marginTop: 12 }}>{abaixo}</div>}
+      </div>
+    </Col>
+    <Col xs={24} md={16} xl={17}><Card size="small">{children}</Card></Col>
+  </Row>
+);
+
 /** Quadro de valores de uma coluna (rótulo cinza à esquerda, valor à direita), como "Valores e datas". */
 export const QuadroValores: React.FC<{
   titulo?: React.ReactNode; extra?: React.ReactNode; itens: { chave: string; rotulo: React.ReactNode; valor: React.ReactNode }[]; altura100?: boolean;
-}> = ({ titulo, extra, itens, altura100 }) => (
-  <Card size="small" title={titulo} extra={extra} style={altura100 ? { height: '100%' } : undefined}>
+  /** Sem o cartão em volta (quando já está dentro de um cartão) */
+  semCartao?: boolean;
+}> = ({ titulo, extra, itens, altura100, semCartao }) => {
+  const quadro = (
     <Descriptions size="small" column={1} colon={false} styles={{ label: { width: 120, color: '#8c8c8c' } }}
       items={itens.map(i => ({ key: i.chave, label: i.rotulo, children: i.valor }))} />
-  </Card>
-);
+  );
+  if (semCartao) return quadro;
+  return <Card size="small" title={titulo} extra={extra} style={altura100 ? { height: '100%' } : undefined}>{quadro}</Card>;
+};
 
 export type Gravidade = 'ALTA' | 'MEDIA' | 'BAIXA';
 const ROTULO_GRAVIDADE: Record<Gravidade, { texto: string; cor: string }> = {
