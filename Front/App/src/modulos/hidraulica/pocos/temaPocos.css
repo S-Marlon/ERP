@@ -155,9 +155,22 @@
 .pocos-faixa .p-agora { width: 7px; height: 7px; border-radius: 50%; background: #22d3ee; }
 .pocos-faixa .p-conta { min-width: 20px; height: 20px; border-radius: 10px; padding: 0 6px; color: #fff; font-size: 12px; display: inline-grid; place-items: center; }
 
-/* valores e datas: rótulo e valor em duas colunas */
-.pocos-tema .p-valores { display: grid; grid-template-columns: max-content 1fr; column-gap: 18px; row-gap: 9px; padding: 2px 20px 18px; align-items: baseline; }
-.pocos-tema .p-valores .p-chave { color: var(--p-texto2); }
+/* valores e datas: blocos com o rótulo pequeno em cima e o valor grande embaixo, em dois grupos */
+.pocos-tema .p-blocos-grupo { padding: 2px 20px 14px; }
+.pocos-tema .p-blocos-grupo + .p-blocos-grupo { padding-top: 0; }
+.pocos-tema .p-blocos { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-top: 8px; }
+.pocos-tema .p-bloco { background: #f8fafc; border: 1px solid var(--p-linha); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.pocos-tema .p-bloco .p-chave { color: var(--p-texto2); font-size: 13px; }
+.pocos-tema .p-bloco .p-valor { font-size: 17px; font-weight: 600; margin-top: 2px; line-height: 1.35; }
+.pocos-tema .p-bloco .p-valor .ant-typography-secondary, .pocos-tema .p-bloco .p-valor .ant-typography + .ant-typography { font-size: 13px; font-weight: 400; }
+.pocos-tema .p-bloco.forte { background: var(--p-cor-clara); border-color: #a5f3fc; }
+.pocos-tema .p-bloco.forte .p-valor { color: var(--p-cor-texto); font-size: 19px; }
+.pocos-tema .p-bloco.alerta { background: #fef2f2; border-color: #fecaca; }
+
+/* o que falta, compacto (na obra aberta) */
+.pocos-tema .p-compacta .p-tarefa { padding: 7px 0; gap: 10px; }
+.pocos-tema .p-compacta .p-oque { font-size: 14px; }
+.pocos-tema .p-compacta .p-cab { padding-bottom: 4px; }
 
 @media (max-width: 1199px) {
   .pocos-sobe { grid-template-columns: 1fr 1fr; }

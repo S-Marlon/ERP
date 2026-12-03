@@ -745,19 +745,16 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
         </div>
       </NaFaixa>
 
-      {/* o que falta (próximo passo e pendências, cada um com o botão que resolve) e os valores e datas */}
+      {/* valores e datas em destaque (blocos com o número grande) e, ao lado, o que falta, compacto */}
       <Row gutter={[14, 14]} style={{ marginBottom: 14 }}>
-        <Col xs={24} xl={15} xxl={16}>
-          <div className="p-cartao" style={{ height: '100%' }}>
+        <Col xs={{ span: 24, order: 2 }} xl={{ span: 10, order: 2 }} xxl={{ span: 9, order: 2 }}>
+          <div className="p-cartao p-compacta" style={{ height: '100%' }}>
             <div className="p-cab"><h2>O que falta</h2><span className="p-extra">{cancelada ? 'obra cancelada' : SITUACOES_OBRA[obra.situacao].texto.toLowerCase()}</span></div>
             <div className="p-grupo">
               {!cancelada && (
                 <div className="p-tarefa">
                   <span className="p-barra" style={{ background: passo.destino ? 'var(--p-cor)' : 'var(--p-verde)' }} />
-                  <div>
-                    <div className="p-rotulo" style={{ marginBottom: 2 }}>{passo.destino ? 'Próximo passo' : 'Tudo em dia'}</div>
-                    <div className="p-oque">{passo.texto}</div>
-                  </div>
+                  <div className="p-oque"><span className="p-rotulo" style={{ marginRight: 8 }}>{passo.destino ? 'Próximo passo' : 'Tudo em dia'}</span>{passo.texto}</div>
                   {passo.destino && passo.botao ? <button type="button" className="p-btn peq prim" onClick={() => irPara(passo.destino!)}>{passo.botao}</button> : <CheckCircleOutlined style={{ color: 'var(--p-verde)', fontSize: 18 }} />}
                 </div>
               )}
@@ -778,15 +775,26 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
             )}
           </div>
         </Col>
-        <Col xs={24} xl={9} xxl={8}>
+        <Col xs={{ span: 24, order: 1 }} xl={{ span: 14, order: 1 }} xxl={{ span: 15, order: 1 }}>
           <div className="p-cartao" style={{ height: '100%' }}>
             <div className="p-cab"><h2>Valores e datas</h2>
-              <button type="button" className="p-link" onClick={() => setEditando(true)}><EditOutlined /> editar</button></div>
-            <div className="p-valores">
-              {valores.map(v => (
-                <React.Fragment key={v.key}><span className="p-chave">{v.label}</span><span className="p-num">{v.children}</span></React.Fragment>
-              ))}
-            </div>
+              <button type="button" className="p-link" onClick={() => setEditando(true)}><EditOutlined /> editar dados da obra</button></div>
+            {[
+              { titulo: 'Valores', chaves: ['v', 'tf', 'pf', 'ex', 's'] },
+              { titulo: 'Datas e contrato', chaves: ['p', 'i', 't', 'g', 'k'] },
+            ].map(g => (
+              <div key={g.titulo} className="p-blocos-grupo">
+                <div className="p-rotulo">{g.titulo}</div>
+                <div className="p-blocos">
+                  {valores.filter(v => g.chaves.includes(v.key)).map(v => (
+                    <div key={v.key} className={`p-bloco${(v.key === 'pf' && metragem.naoCobrado) || (v.key === 'ex' && excedenteRuim) ? ' alerta' : ''}${v.key === 'v' || v.key === 'tf' ? ' forte' : ''}`}>
+                      <div className="p-chave">{v.label}</div>
+                      <div className="p-valor p-num">{v.children}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </Col>
       </Row>
