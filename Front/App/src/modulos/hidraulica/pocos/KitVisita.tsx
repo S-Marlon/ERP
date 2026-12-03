@@ -81,7 +81,7 @@ const KitVisita: React.FC = () => {
   const html = (id: ModeloBranco) => htmlEmBranco(id, cfg!, logo, modos[id] === 'PREENCHIDA' ? valores : null, partes);
   const preenchida = modos[vendo] === 'PREENCHIDA';
   // título e abas numa coluna estreita à esquerda da faixa; a pré-visualização sobe pela direita
-  useFaixaEstreita(preenchida ? 5 / 24 : 10 / 24);
+  useFaixaEstreita(preenchida ? 7 / 24 : 10 / 24);
   const previa = useMemo(() => (cfg ? destaquePrevia(semImpressao(htmlEmBranco(vendo, cfg, logo, preenchida ? valores : null, partes)), preenchida ? ativo : null, preenchida) : ''),
     [cfg, vendo, logo, preenchida, valores, ativo, partes]);
 
@@ -122,7 +122,7 @@ const KitVisita: React.FC = () => {
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
       <Row gutter={[12, 12]} align="top">
-        <Col xs={24} lg={preenchida ? 5 : 10}>
+        <Col xs={24} lg={preenchida ? 7 : 10}>
           <Space direction="vertical" size={8} style={{ width: '100%' }}>
             {!cfg.configurado && (
               <CaixaAvisos titulo="Falta a empresa" itens={[{
@@ -198,10 +198,10 @@ const KitVisita: React.FC = () => {
           </SobeAteAFaixa>
         </Col>
         {preenchida && (
-          <Col xs={24} lg={7}>
-              <SobeAteAFaixa>
+          <Col xs={24} lg={5}>
+              {/* o formulário fica na folha (não sobe para a faixa, para o topo não cobrir) e acompanha a rolagem */}
               <Card size="small" title={`Preencher · ${titulo}`} style={{ position: 'sticky', top: 8 }}
-                styles={{ body: { maxHeight: 'calc(var(--p-livre, 75vh) - 50px)', overflowY: 'auto' } }}
+                styles={{ body: { maxHeight: 'calc(100vh - 140px)', overflowY: 'auto' } }}
                 extra={<Space size={4}>
                   {vendo === 'PROPOSTA' && (
                     <Button size="small" icon={<ThunderboltOutlined />} onClick={() => setValores(a => ({ ...a, ...PADRAO_PROPOSTA }))}>Padrão 60 m · R$ 18.000</Button>
@@ -230,7 +230,6 @@ const KitVisita: React.FC = () => {
                   <Text type="secondary" style={{ fontSize: 12 }}>O que você preenche vale para todos os modelos desta visita (o cliente da proposta já aparece no contrato).</Text>
                 </Space>
               </Card>
-              </SobeAteAFaixa>
           </Col>
         )}
       </Row>
