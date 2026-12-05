@@ -9,6 +9,7 @@ import vendasRoutes from './areas/vendas/vendas.routes';
 import inicioRoutes from './areas/inicio/inicio.routes';
 import estoqueItensRoutes from './areas/estoque/estoqueItens.routes';
 import consignacaoRoutes from './areas/estoque/consignacao/consignacao.routes';
+import armazenagemRoutes from './areas/estoque/armazenagem/armazenagem.routes';
 import receberRoutes from './areas/financeiro/receber/receber.routes';
 import pagarRoutes from './areas/financeiro/pagar/pagar.routes';
 import reservasRoutes from './areas/financeiro/reservas/reservas.routes';
@@ -29,6 +30,7 @@ router.get('/', (req: Request, res: Response) => {
 // Estoque no modelo novo primeiro (saldos, movimentos, ajustes); rotas legadas depois
 // Consignação: mercadoria do parceiro na nossa prateleira (dono de cada saldo)
 router.use('/estoque/consignacao', consignacaoRoutes);
+router.use('/estoque/armazenagem', armazenagemRoutes);
 router.use('/estoque', estoqueItensRoutes);
 router.use('/estoque', estoqueRoutes);
 router.use('/fiscal', fiscalRoutes);

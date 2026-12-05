@@ -1,0 +1,35 @@
+import assert from 'assert';
+import { endereco, formasDoMovel, gradeEf82, montarMapa, rotuloDash } from './armazenagemRegras';
+import type { Gaveta, Recipiente } from './armazenagemApi';
+
+const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
+
+teste('rótulo da bitola e endereço', () => {
+  assert.strictEqual(rotuloDash(6), '−6 · 3/8"');
+  assert.strictEqual(rotuloDash(24), '−24 · 1.1/2"');
+  assert.strictEqual(rotuloDash(null), 'sem medida');
+  assert.strictEqual(endereco({ linha: 2, coluna: 3, andar: 1 }, true), 'L2 C3 A1');
+  assert.strictEqual(endereco({ linha: 2, coluna: 3, andar: 1 }, false), 'L2 C3');
+});
+
+teste('mapa: linhas, torres e andares em ordem', () => {
+  const g = (linha: number, coluna: number, andar: number, dash: number | null): Gaveta =>
+    ({ linha, coluna, andar, dash, forma: null, situacao: 'LIVRE', idRecipiente: null, item: null });
+  const mapa = montarMapa([g(2, 1, 2, 6), g(1, 1, 1, 4), g(2, 1, 1, 6), g(2, 2, 1, 8)]);
+  assert.deepStrictEqual(mapa.map(l => l.linha), [1, 2]);
+  assert.strictEqual(mapa[1].rotulo, '−6 · 3/8" + −8 · 1/2"');
+  assert.deepStrictEqual(mapa[1].colunas[0].gavetas.map(x => x.andar), [1, 2]);
+});
+
+teste('EF82: 82 gavetas com os modelos pelo nome', () => {
+  const r = (id: number, nome: string): Recipiente => ({ idRecipiente: id, nome, tipo: 'BIN', larguraMm: null, profundidadeMm: null, alturaMm: null, observacao: null, ativo: true });
+  const grade = gradeEf82([r(1, 'Vonder nº 3'), r(2, 'Marcon nº 3'), r(3, 'Marcon nº 5'), r(4, 'Marcon nº 7')]);
+  assert.strictEqual(grade.reduce((s, l) => s + l.quantidade, 0), 82);
+  assert.deepStrictEqual(grade.map(l => l.idRecipiente), [2, 2, 2, 3, 3, 3, 4]);
+  assert.deepStrictEqual(gradeEf82([]).map(l => l.idRecipiente), [null, null, null, null, null, null, null]);
+});
+
+teste('ordem das formas: gravada ou padrão', () => {
+  assert.deepStrictEqual(formasDoMovel(null, 'TERMINAIS'), ['MACHO', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
+  assert.deepStrictEqual(formasDoMovel('FEMEA_90,MACHO,xx', 'TERMINAIS'), ['FEMEA_90', 'MACHO']);
+});

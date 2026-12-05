@@ -1,0 +1,77 @@
+// Armazenagem: regras puras da tela (rótulos, ordem das formas, a grade do mapa e o modelo da EF82). A regra de montar
+// fica no backend (armazenagem.ts); aqui só o que a tela precisa para desenhar.
+import type { Forma, Gaveta, LinhaGrade, Recipiente, TipoMovel } from './armazenagemApi';
+
+export const FORMAS: Record<Forma, { rotulo: string; curto: string; cor: string }> = {
+  MACHO: { rotulo: 'Macho', curto: 'M', cor: '#2563eb' },
+  FEMEA_RETA: { rotulo: 'Fêmea reta', curto: 'F', cor: '#16a34a' },
+  FEMEA_45: { rotulo: 'Fêmea 45°', curto: 'F45', cor: '#ca8a04' },
+  FEMEA_90: { rotulo: 'Fêmea 90°', curto: 'F90', cor: '#ea580c' },
+  FEMEA_90_COMPACTA: { rotulo: 'Fêmea 90° compacta', curto: 'F90C', cor: '#c2410c' },
+  RETO: { rotulo: 'Reto (união)', curto: 'R', cor: '#2563eb' },
+  REDUCAO: { rotulo: 'Redução', curto: 'RED', cor: '#7c3aed' },
+  COTOVELO_90: { rotulo: 'Cotovelo 90°', curto: 'C90', cor: '#ea580c' },
+  COTOVELO_45: { rotulo: 'Cotovelo 45°', curto: 'C45', cor: '#ca8a04' },
+  TEE: { rotulo: 'Tee', curto: 'T', cor: '#0891b2' },
+  TAMPAO: { rotulo: 'Tampão / bujão', curto: 'TP', cor: '#64748b' },
+  OUTRO: { rotulo: 'Outro', curto: '?', cor: '#94a3b8' },
+};
+export const ORDEM_PADRAO = {
+  TERMINAIS: ['MACHO', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90'] as Forma[],
+  ADAPTADORES: ['RETO', 'REDUCAO', 'COTOVELO_90', 'COTOVELO_45', 'TEE', 'TAMPAO'] as Forma[],
+};
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS', 'METRICA'];
+export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
+  PRATELEIRA: { rotulo: 'Prateleira (gavetinhas empilháveis)', ajuda: 'Um nível por bitola, uma torre por medida de rosca, um andar por forma. As gavetas nascem ao montar.' },
+  ESTANTE: { rotulo: 'Estante de bins', ajuda: 'Grade fixa de gavetas (ex.: EF82). As bitolas ocupam as linhas de cima para baixo.' },
+  ANEXO: { rotulo: 'Anexo', ajuda: 'O que não coube no móvel principal (caixa no chão, na parede), com endereço oficial.' },
+};
+
+/** "−6 · 3/8\"" (igual ao backend). */
+export const rotuloDash = (dash: number | null | undefined) => {
+  if (dash === null || dash === undefined) return 'sem medida';
+  const pol = dash / 16, inteiro = Math.floor(pol), resto = Math.round((pol - inteiro) * 16);
+  const mdc = (a: number, b: number): number => (b ? mdc(b, a % b) : a);
+  const fr = resto ? `${resto / mdc(resto, 16)}/${16 / mdc(resto, 16)}` : '';
+  const txt = inteiro && fr ? `${inteiro}.${fr}` : inteiro ? `${inteiro}` : fr;
+  return `−${dash} · ${txt}"`;
+};
+
+/** Endereço curto mostrado na gaveta: "L2 C3 A1" (prateleira/anexo) ou "L2 C3" (estante). */
+export const endereco = (g: { linha: number; coluna: number; andar: number }, empilha: boolean) => `L${g.linha} C${g.coluna}${empilha ? ` A${g.andar}` : ''}`;
+
+export interface LinhaMapa { linha: number; rotulo: string; colunas: Array<{ coluna: number; gavetas: Gaveta[] }> }
+/** Agrupa as gavetas em linhas → colunas (torres) → andares, na ordem; o rótulo da linha vem das bitolas que estão nela. */
+export const montarMapa = (gavetas: Gaveta[]): LinhaMapa[] => {
+  const linhas = new Map<number, Map<number, Gaveta[]>>();
+  for (const g of gavetas) {
+    if (!linhas.has(g.linha)) linhas.set(g.linha, new Map());
+    const cols = linhas.get(g.linha)!;
+    if (!cols.has(g.coluna)) cols.set(g.coluna, []);
+    cols.get(g.coluna)!.push(g);
+  }
+  return [...linhas.entries()].sort((a, b) => a[0] - b[0]).map(([linha, cols]) => {
+    const todas = [...cols.values()].flat();
+    const dashes = [...new Set(todas.map(g => g.dash).filter((d): d is number => d !== null && d !== undefined))].sort((a, b) => a - b);
+    return {
+      linha, rotulo: dashes.length ? dashes.map(rotuloDash).join(' + ') : 'livre',
+      colunas: [...cols.entries()].sort((a, b) => a[0] - b[0]).map(([coluna, gs]) => ({ coluna, gavetas: gs.sort((a, b) => a.andar - b.andar) })),
+    };
+  });
+};
+
+/** EF82 da Marcon (foto do dono): 3 linhas de 15 gavetas pequenas, 3 de 10 médias e 1 de 7 grandes. Os modelos são
+ *  escolhidos pelo nome (nº 3, nº 5, nº 7) quando existem. */
+export const gradeEf82 = (recipientes: Recipiente[]): LinhaGrade[] => {
+  const achar = (n: number) => recipientes.find(r => r.ativo && /marcon/i.test(r.nome) && new RegExp(`n[ºo°]?\\s*${n}\\b`, 'i').test(r.nome))?.idRecipiente
+    ?? recipientes.find(r => r.ativo && new RegExp(`n[ºo°]?\\s*${n}\\b`, 'i').test(r.nome))?.idRecipiente ?? null;
+  const [p, m, g] = [achar(3), achar(5), achar(7)];
+  return [15, 15, 15, 10, 10, 10, 7].map((quantidade, i) => ({ quantidade, idRecipiente: i < 3 ? p : i < 6 ? m : g }));
+};
+
+/** Ordem das formas para editar: a gravada ou a padrão do conteúdo. */
+export const formasDoMovel = (gravada: string | null | undefined, conteudo: string): Forma[] => {
+  const lista = String(gravada || '').split(',').map(s => s.trim()).filter(s => s in FORMAS) as Forma[];
+  if (lista.length) return lista;
+  return conteudo === 'ADAPTADORES' ? ORDEM_PADRAO.ADAPTADORES : conteudo === 'TERMINAIS' ? ORDEM_PADRAO.TERMINAIS : [...ORDEM_PADRAO.TERMINAIS, ...ORDEM_PADRAO.ADAPTADORES];
+};

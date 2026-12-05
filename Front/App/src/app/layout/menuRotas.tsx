@@ -58,6 +58,7 @@ export const MENU_PRINCIPAL: ItemMenu[] = [
       { key: '/estoque', label: 'Painel de Estoque' },
       { key: '/estoque/consulta', label: 'Consulta de Saldo' },
       { key: '/estoque/inventario', label: 'Inventário rotativo' },
+      { key: '/estoque/armazenagem', label: 'Armazenagem' },
       { key: '/estoque/consignacao', label: 'Consignação (parceiro)' },
       { key: '/estoque/curva-abc', label: 'Curva ABC' },
       { key: '/estoque/onde-focar', label: 'Onde focar' },

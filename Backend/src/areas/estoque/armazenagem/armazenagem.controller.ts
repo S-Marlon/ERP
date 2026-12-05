@@ -1,0 +1,458 @@
+// Armazenagem (Estoque › Armazenagem): móveis (prateleiras, estantes de bins e anexos), as gavetas de cada um e a
+// montagem pela regra (prévia e aplicar). Quando o móvel está MONTADO, o endereço da gaveta também vai para
+// estoque_saldos_itens.localizacao (o PDV e o inventário leem de lá). Regras em armazenagem.ts.
+import { Request, Response } from 'express';
+import type { PoolConnection } from 'mysql2/promise';
+import pool from '../../../infra/db';
+import {
+  aceitaItem, classificar, Conteudo, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
+  montarEstante, montarPrateleira, ordemDasFormas, Plano, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
+  TipoMovel, validarGrade, validarMovel,
+} from './armazenagem';
+
+const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
+const operadorDe = (req: Request) => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
+const DEPOSITO = 'VENDA';
+
+const responderErro = (res: Response, e: any, padrao: string) => {
+  if (e instanceof ErroArmazenagem) return res.status(e.status).json({ error: e.message });
+  console.error(padrao, e);
+  return res.status(500).json({ error: padrao });
+};
+
+interface MovelBanco extends RegraMovel { idMovel: number; nome: string; situacao: string; lugar: string | null; ordem: number; observacao: string | null }
+const movelDaLinha = (r: any): MovelBanco => ({
+  idMovel: Number(r.id_movel), nome: r.nome, tipo: r.tipo as TipoMovel, situacao: r.situacao, rosca: r.rosca || null, conteudo: r.conteudo as Conteudo,
+  exclusivo: !!r.exclusivo, ordemFormas: r.ordem_formas || null, lugar: r.lugar || null, ordem: Number(r.ordem) || 0, observacao: r.observacao || null,
+});
+
+const carregarMovel = async (tenant: number, idMovel: number): Promise<MovelBanco> => {
+  const [[r]]: any = await pool.execute(`SELECT * FROM estoque_armazenagem_moveis WHERE id_movel = ? AND tenant_id = ?`, [idMovel, tenant]);
+  if (!r) throw new ErroArmazenagem('Móvel não encontrado.', 404);
+  return movelDaLinha(r);
+};
+
+/** Terminais e adaptadores (itens ativos com atributo de rosca ou de mangueira), com os atributos e o estoque. */
+const carregarItens = async (tenant: number): Promise<Map<number, ItemArmazenagem>> => {
+  const [[linhas], [atributos]]: any = await Promise.all([
+    pool.execute(
+      `SELECT ic.id_item, COALESCE(NULLIF(cpd.sku_customizado, ''), ic.sku) AS sku, COALESCE(NULLIF(cpd.nome_comercial, ''), ic.nome_item) AS nome,
+              cat.nome AS categoria, COALESCE(es.quantidade_atual, 0) AS estoque
+       FROM itens_core ic
+       LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
+       LEFT JOIN comercial_familias f ON f.id = cpd.familia_id
+       LEFT JOIN comercial_categorias cat ON cat.id = COALESCE(f.categoria_id, cpd.categoria_id)
+       LEFT JOIN estoque_saldos_itens es ON es.id_item = ic.id_item AND es.tenant_id = ic.tenant_id AND es.deposito = '${DEPOSITO}'
+       WHERE ic.tenant_id = ? AND ic.status = 'ATIVO' AND UPPER(COALESCE(ic.tipo_recurso, 'PRODUTO')) = 'PRODUTO'
+         AND EXISTS (SELECT 1 FROM atributos_comercial_valores v INNER JOIN atributos_comercial a ON a.id = v.atributo_id
+                     WHERE v.id_entidade = ic.id_item AND v.tipo_entidade = 'produto' AND v.tenant_id = ic.tenant_id
+                       AND (a.codigo LIKE 'rosca\\_%' OR a.codigo = 'terminal_mangueira' OR a.nome LIKE 'Rosca %'))`,
+      [tenant]),
+    pool.execute(
+      `SELECT v.id_entidade, a.codigo, a.nome, COALESCE(o.valor, NULLIF(v.valor_texto, ''), v.valor_decimal, v.valor_numero) AS valor
+       FROM atributos_comercial_valores v
+       INNER JOIN atributos_comercial a ON a.id = v.atributo_id
+       LEFT JOIN atributos_comercial_opcoes o ON o.id = v.opcao_id
+       WHERE v.tenant_id = ? AND v.tipo_entidade = 'produto'
+         AND (a.codigo LIKE 'rosca\\_%' OR a.codigo IN ('terminal_mangueira', 'terminal_angulo') OR a.nome LIKE 'Rosca %')`,
+      [tenant]),
+  ]);
+  const itens = new Map<number, ItemArmazenagem>();
+  for (const r of linhas) itens.set(Number(r.id_item), { idItem: Number(r.id_item), sku: r.sku, nome: r.nome, categoria: r.categoria, atributos: [], estoque: Number(r.estoque) || 0 });
+  for (const a of atributos) itens.get(Number(a.id_entidade))?.atributos.push({ codigo: a.codigo, nome: a.nome, valor: a.valor === null ? null : String(a.valor) });
+  return itens;
+};
+
+const carregarPosicoes = async (idMovel: number, conn: PoolConnection | typeof pool = pool) => {
+  const [linhas]: any = await conn.execute(
+    `SELECT p.*, r.nome AS recipiente FROM estoque_armazenagem_posicoes p
+     LEFT JOIN estoque_armazenagem_recipientes r ON r.id_recipiente = p.id_recipiente
+     WHERE p.id_movel = ? ORDER BY p.linha, p.coluna, p.andar`, [idMovel]);
+  return linhas as any[];
+};
+
+/** Onde cada item já está (em móvel que não está desativado), para avisar e não repetir item em dois móveis montados. */
+const lugaresDosItens = async (tenant: number) => {
+  const [linhas]: any = await pool.execute(
+    `SELECT p.id_item, p.id_movel, p.linha, p.coluna, p.andar, m.nome, m.tipo, m.situacao
+     FROM estoque_armazenagem_posicoes p INNER JOIN estoque_armazenagem_moveis m ON m.id_movel = p.id_movel
+     WHERE p.tenant_id = ? AND p.situacao = 'ITEM' AND p.id_item IS NOT NULL AND m.situacao <> 'DESATIVADO'`, [tenant]);
+  const mapa = new Map<number, Array<{ idMovel: number; texto: string; montado: boolean }>>();
+  for (const l of linhas) {
+    const id = Number(l.id_item);
+    if (!mapa.has(id)) mapa.set(id, []);
+    mapa.get(id)!.push({ idMovel: Number(l.id_movel), montado: l.situacao === 'MONTADO', texto: enderecoTexto(l.nome, l, l.tipo !== 'ESTANTE') });
+  }
+  return mapa;
+};
+
+const itemDaPosicao = (c: ItemClassificado | undefined, estoque?: number) =>
+  c ? { idItem: c.idItem, sku: c.sku, nome: c.nome, rotulo: c.rotulo, forma: c.forma, tipo: c.tipo, estoque: estoque ?? 0 } : null;
+
+/** Grava (ou limpa) o endereço dos itens do móvel em estoque_saldos_itens.localizacao. Só móvel MONTADO escreve; os
+ *  endereços antigos deste móvel (que começam com "NOME ·") são limpos antes. */
+const sincronizarEnderecos = async (conn: PoolConnection, tenant: number, movel: { idMovel: number; nome: string; tipo: string; situacao: string }, nomeAntigo?: string) => {
+  for (const nome of new Set([movel.nome, nomeAntigo].filter(Boolean) as string[])) {
+    await conn.execute(
+      `UPDATE estoque_saldos_itens SET localizacao = NULL WHERE tenant_id = ? AND deposito = '${DEPOSITO}' AND localizacao LIKE ?`,
+      [tenant, `${nome.toUpperCase().replace(/[%_\\]/g, '\\$&').slice(0, 50)} ·%`]);
+  }
+  if (movel.situacao !== 'MONTADO') return;
+  const posicoes = await carregarPosicoes(movel.idMovel, conn);
+  for (const p of posicoes) {
+    if (p.situacao !== 'ITEM' || !p.id_item) continue;
+    const endereco = enderecoTexto(movel.nome, p, movel.tipo !== 'ESTANTE').toUpperCase();
+    await conn.execute(
+      `INSERT INTO estoque_saldos_itens (tenant_id, id_item, deposito, quantidade_atual, custo_medio, localizacao)
+       VALUES (?, ?, '${DEPOSITO}', 0, 0, ?) ON DUPLICATE KEY UPDATE localizacao = VALUES(localizacao)`,
+      [tenant, p.id_item, endereco]);
+  }
+};
+
+const emTransacao = async <T>(f: (conn: PoolConnection) => Promise<T>): Promise<T> => {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const r = await f(conn);
+    await conn.commit();
+    return r;
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+};
+
+// ---------- painel ----------
+
+/** GET /api/estoque/armazenagem — móveis (com contagem de gavetas), modelos de gaveta e vagas reservadas. */
+export const painelArmazenagem = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const [[moveis], [recipientes], [vagas]]: any = await Promise.all([
+      pool.execute(
+        `SELECT m.*, COUNT(p.id_posicao) AS gavetas, SUM(p.situacao = 'ITEM') AS com_item, SUM(p.situacao = 'RESERVADA') AS reservadas,
+                SUM(p.situacao = 'LIVRE') AS livres, COUNT(DISTINCT p.linha) AS linhas
+         FROM estoque_armazenagem_moveis m LEFT JOIN estoque_armazenagem_posicoes p ON p.id_movel = m.id_movel
+         WHERE m.tenant_id = ? GROUP BY m.id_movel ORDER BY m.situacao = 'DESATIVADO', m.ordem, m.nome`, [tenant]),
+      pool.execute(`SELECT * FROM estoque_armazenagem_recipientes WHERE tenant_id = ? ORDER BY ativo DESC, nome`, [tenant]),
+      pool.execute(
+        `SELECT p.id_posicao, p.id_movel, m.nome AS movel, m.tipo, p.linha, p.coluna, p.andar, p.dash, p.forma, p.vaga_descricao, p.operador,
+                DATE_FORMAT(COALESCE(p.updated_at, p.created_at), '%Y-%m-%d') AS desde
+         FROM estoque_armazenagem_posicoes p INNER JOIN estoque_armazenagem_moveis m ON m.id_movel = p.id_movel
+         WHERE p.tenant_id = ? AND p.situacao = 'RESERVADA' AND m.situacao <> 'DESATIVADO' ORDER BY m.ordem, m.nome, p.linha, p.coluna, p.andar`, [tenant]),
+    ]);
+    return res.json({
+      moveis: moveis.map((r: any) => ({
+        ...movelDaLinha(r), gavetas: Number(r.gavetas) || 0, comItem: Number(r.com_item) || 0, reservadas: Number(r.reservadas) || 0,
+        livres: Number(r.livres) || 0, linhas: Number(r.linhas) || 0,
+      })),
+      recipientes: recipientes.map((r: any) => ({
+        idRecipiente: Number(r.id_recipiente), nome: r.nome, tipo: r.tipo, larguraMm: r.largura_mm, profundidadeMm: r.profundidade_mm,
+        alturaMm: r.altura_mm, observacao: r.observacao, ativo: !!r.ativo,
+      })),
+      vagas: vagas.map((v: any) => ({
+        idPosicao: Number(v.id_posicao), idMovel: Number(v.id_movel), movel: v.movel, linha: v.linha, coluna: v.coluna, andar: v.andar,
+        endereco: enderecoTexto(v.movel, v, v.tipo !== 'ESTANTE'), dash: v.dash, rotuloDash: rotuloDash(v.dash), forma: v.forma,
+        descricao: v.vaga_descricao, operador: v.operador, desde: v.desde,
+      })),
+    });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao carregar a armazenagem.');
+  }
+};
+
+// ---------- móvel ----------
+
+/** GET /api/estoque/armazenagem/moveis/:id — o móvel, as gavetas (com o item) e os itens que ele aceita. */
+export const detalheMovel = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const movel = await carregarMovel(tenant, Number(req.params.id));
+    const [posicoes, itens, lugares] = await Promise.all([carregarPosicoes(movel.idMovel), carregarItens(tenant), lugaresDosItens(tenant)]);
+    const classificados = new Map([...itens.values()].map(i => [i.idItem, classificar(i)]));
+    const candidatos = [...classificados.values()].filter(c => aceitaItem(movel, c).ok).map(c => ({
+      ...itemDaPosicao(c, itens.get(c.idItem)?.estoque)!, dash: dashNoMovel(movel, c),
+      outroLugar: (lugares.get(c.idItem) || []).filter(l => l.idMovel !== movel.idMovel).map(l => l.texto).join(' · ') || null,
+    }));
+    return res.json({
+      movel: { ...movel, formas: ordemDasFormas(movel.ordemFormas, movel.conteudo) },
+      posicoes: posicoes.map(p => ({
+        idPosicao: Number(p.id_posicao), linha: p.linha, coluna: p.coluna, andar: p.andar, dash: p.dash, forma: p.forma, situacao: p.situacao,
+        idRecipiente: p.id_recipiente ? Number(p.id_recipiente) : null, recipiente: p.recipiente, vagaDescricao: p.vaga_descricao, capacidade: p.capacidade,
+        item: p.id_item ? itemDaPosicao(classificados.get(Number(p.id_item)), itens.get(Number(p.id_item))?.estoque)
+          ?? { idItem: Number(p.id_item), sku: '', nome: `Item ${p.id_item} (fora da regra)`, rotulo: '?', forma: 'OUTRO', tipo: 'ADAPTADOR', estoque: 0 } : null,
+      })),
+      candidatos,
+    });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao carregar o móvel.');
+  }
+};
+
+/** POST /api/estoque/armazenagem/moveis { ...móvel, grade?: [{ quantidade, idRecipiente }] } — a grade cria as gavetas
+ *  livres de uma estante (ex.: EF82). */
+export const criarMovel = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req), operador = operadorDe(req);
+  try {
+    const m = validarMovel(req.body);
+    const grade = validarGrade(req.body?.grade);
+    const id = await emTransacao(async conn => {
+      const [r]: any = await conn.execute(
+        `INSERT INTO estoque_armazenagem_moveis (tenant_id, nome, tipo, situacao, rosca, conteudo, exclusivo, ordem_formas, lugar, ordem, observacao, operador)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [tenant, m.nome, m.tipo, m.situacao, m.rosca, m.conteudo, m.exclusivo ? 1 : 0, m.ordemFormas, m.lugar, m.ordem, m.observacao, operador]);
+      await criarLinhas(conn, tenant, r.insertId, 0, grade, operador);
+      return Number(r.insertId);
+    });
+    return res.status(201).json({ idMovel: id });
+  } catch (e: any) {
+    if (e?.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: 'Já existe um móvel com esse nome.' });
+    return responderErro(res, e, 'Erro ao criar o móvel.');
+  }
+};
+
+const criarLinhas = async (conn: PoolConnection, tenant: number, idMovel: number, depoisDa: number, grade: Array<{ quantidade: number; idRecipiente: number | null }>, operador: string) => {
+  let linha = depoisDa;
+  for (const l of grade) {
+    linha++;
+    for (let coluna = 1; coluna <= l.quantidade; coluna++) {
+      await conn.execute(
+        `INSERT INTO estoque_armazenagem_posicoes (tenant_id, id_movel, linha, coluna, andar, id_recipiente, situacao, operador) VALUES (?, ?, ?, ?, 1, ?, 'LIVRE', ?)`,
+        [tenant, idMovel, linha, coluna, l.idRecipiente, operador]);
+    }
+  }
+};
+
+/** PUT /api/estoque/armazenagem/moveis/:id { ...móvel, acrescentarLinhas?: [{ quantidade, idRecipiente }] } */
+export const atualizarMovel = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req), operador = operadorDe(req);
+  try {
+    const antes = await carregarMovel(tenant, Number(req.params.id));
+    const m = validarMovel(req.body);
+    const novas = validarGrade(req.body?.acrescentarLinhas);
+    await emTransacao(async conn => {
+      await conn.execute(
+        `UPDATE estoque_armazenagem_moveis SET nome = ?, tipo = ?, situacao = ?, rosca = ?, conteudo = ?, exclusivo = ?, ordem_formas = ?, lugar = ?, ordem = ?,
+                observacao = ?, operador = ? WHERE id_movel = ? AND tenant_id = ?`,
+        [m.nome, m.tipo, m.situacao, m.rosca, m.conteudo, m.exclusivo ? 1 : 0, m.ordemFormas, m.lugar, m.ordem, m.observacao, operador, antes.idMovel, tenant]);
+      if (novas.length) {
+        const [[u]]: any = await conn.execute(`SELECT COALESCE(MAX(linha), 0) AS ultima FROM estoque_armazenagem_posicoes WHERE id_movel = ?`, [antes.idMovel]);
+        await criarLinhas(conn, tenant, antes.idMovel, Number(u.ultima), novas, operador);
+      }
+      if (m.situacao === 'MONTADO' && antes.situacao !== 'MONTADO') await conferirRepetidos(conn, tenant, antes.idMovel);
+      await sincronizarEnderecos(conn, tenant, { idMovel: antes.idMovel, nome: m.nome, tipo: m.tipo, situacao: m.situacao }, antes.nome);
+    });
+    return res.json({ success: true });
+  } catch (e: any) {
+    if (e?.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: 'Já existe um móvel com esse nome.' });
+    return responderErro(res, e, 'Erro ao salvar o móvel.');
+  }
+};
+
+/** Ao montar um móvel planejado: nenhum item dele pode estar em outro móvel montado. */
+const conferirRepetidos = async (conn: PoolConnection, tenant: number, idMovel: number) => {
+  const [rep]: any = await conn.execute(
+    `SELECT DISTINCT o.nome FROM estoque_armazenagem_posicoes p
+     INNER JOIN estoque_armazenagem_posicoes q ON q.id_item = p.id_item AND q.id_movel <> p.id_movel AND q.situacao = 'ITEM'
+     INNER JOIN estoque_armazenagem_moveis o ON o.id_movel = q.id_movel AND o.situacao = 'MONTADO'
+     WHERE p.id_movel = ? AND p.tenant_id = ? AND p.situacao = 'ITEM'`, [idMovel, tenant]);
+  if (rep.length) throw new ErroArmazenagem(`Há itens deste móvel que já estão em outro móvel montado (${rep.map((r: any) => r.nome).join(', ')}). Monte este pela regra de novo ou tire os itens de lá antes.`);
+};
+
+/** DELETE /api/estoque/armazenagem/moveis/:id — apaga o móvel e as gavetas e limpa os endereços dele no estoque. */
+export const excluirMovel = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const m = await carregarMovel(tenant, Number(req.params.id));
+    await emTransacao(async conn => {
+      await sincronizarEnderecos(conn, tenant, { ...m, situacao: 'DESATIVADO' });
+      await conn.execute(`DELETE FROM estoque_armazenagem_moveis WHERE id_movel = ? AND tenant_id = ?`, [m.idMovel, tenant]);
+    });
+    return res.json({ success: true });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao excluir o móvel.');
+  }
+};
+
+// ---------- montar pela regra ----------
+
+/** POST /api/estoque/armazenagem/moveis/:id/montar { aplicar? } — a prévia da arrumação pela regra; com aplicar, grava.
+ *  Gavetas reservadas e bloqueadas ficam onde estão. Em móvel montado, item que já está em outro móvel montado fica de fora. */
+export const montarMovel = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req), operador = operadorDe(req);
+  try {
+    const movel = await carregarMovel(tenant, Number(req.params.id));
+    if (movel.situacao === 'DESATIVADO') throw new ErroArmazenagem('Móvel desativado: ative antes de montar.');
+    const [posicoes, itens, lugares] = await Promise.all([carregarPosicoes(movel.idMovel), carregarItens(tenant), lugaresDosItens(tenant)]);
+    const classificados = [...itens.values()].map(classificar);
+    const foraDaqui: Array<{ idItem: number; nome: string; sku: string; motivo: string }> = [];
+    const entram = classificados.filter(c => {
+      if (!aceitaItem(movel, c).ok) return false;       // de outra rosca / conteúdo: nem aparece
+      const outro = (lugares.get(c.idItem) || []).find(l => l.idMovel !== movel.idMovel && l.montado);
+      if (movel.situacao === 'MONTADO' && outro) { foraDaqui.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: `já está em ${outro.texto}` }); return false; }
+      return true;
+    });
+    const existentes: PosicaoExistente[] = posicoes.map(p => ({
+      linha: p.linha, coluna: p.coluna, andar: p.andar, situacao: p.situacao, idItem: p.id_item ? Number(p.id_item) : null, idRecipiente: p.id_recipiente ? Number(p.id_recipiente) : null,
+    }));
+    const fixas = existentes.filter(p => p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA');
+    if (movel.tipo === 'ESTANTE' && !existentes.length) throw new ErroArmazenagem('A estante ainda não tem gavetas: acrescente as linhas (quantas gavetas e de que modelo) antes de montar.');
+    // a prateleira gera as gavetas: usa o modelo mais comum que ela já tem
+    const contagem = new Map<number, number>();
+    for (const p of existentes) if (p.idRecipiente) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);
+    const recipientePadrao = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (Number(req.body?.idRecipiente) || null);
+    const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(movel, entram, existentes) : montarPrateleira(movel, entram, fixas, recipientePadrao);
+    const porId = new Map(classificados.map(c => [c.idItem, c]));
+    const antes = new Map(existentes.filter(p => p.idItem).map(p => [p.idItem!, `${p.linha}.${p.coluna}.${p.andar}`]));
+    const mudam = plano.posicoes.filter(p => p.idItem && antes.get(p.idItem) !== `${p.linha}.${p.coluna}.${p.andar}`).length;
+
+    if (req.body?.aplicar) {
+      const capacidade = new Map(posicoes.filter(p => p.id_item && p.capacidade !== null).map(p => [Number(p.id_item), Number(p.capacidade)]));
+      await emTransacao(async conn => {
+        if (movel.tipo === 'ESTANTE') {
+          for (const p of plano.posicoes) {
+            await conn.execute(
+              `UPDATE estoque_armazenagem_posicoes SET situacao = ?, id_item = ?, dash = ?, forma = ?, vaga_descricao = NULL, operador = ?
+               WHERE id_movel = ? AND linha = ? AND coluna = ? AND andar = ? AND situacao IN ('ITEM', 'LIVRE')`,
+              [p.situacao, p.idItem, p.dash, p.forma, operador, movel.idMovel, p.linha, p.coluna, p.andar]);
+          }
+        } else {
+          await conn.execute(`DELETE FROM estoque_armazenagem_posicoes WHERE id_movel = ? AND situacao IN ('ITEM', 'LIVRE')`, [movel.idMovel]);
+          for (const p of plano.posicoes) {
+            await conn.execute(
+              `INSERT INTO estoque_armazenagem_posicoes (tenant_id, id_movel, linha, coluna, andar, dash, forma, id_recipiente, situacao, id_item, capacidade, operador)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ITEM', ?, ?, ?)`,
+              [tenant, movel.idMovel, p.linha, p.coluna, p.andar, p.dash, p.forma, p.idRecipiente, p.idItem, capacidade.get(p.idItem!) ?? null, operador]);
+          }
+        }
+        await sincronizarEnderecos(conn, tenant, movel);
+      });
+    }
+    return res.json({
+      aplicado: !!req.body?.aplicar, mudam,
+      posicoes: plano.posicoes.map(p => ({ ...p, item: p.idItem ? itemDaPosicao(porId.get(p.idItem), itens.get(p.idItem)?.estoque) : null })),
+      fixas, linhas: plano.linhas, sobras: [...plano.sobras, ...foraDaqui],
+    });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao montar o móvel.');
+  }
+};
+
+// ---------- gaveta ----------
+
+/** PUT /api/estoque/armazenagem/moveis/:id/gaveta { linha, coluna, andar, situacao, idItem?, vagaDescricao?, dash?, forma?,
+ *  capacidade?, idRecipiente? } — põe um item, reserva, libera ou bloqueia uma gaveta (cria a gaveta se não existir). */
+export const salvarGaveta = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req), operador = operadorDe(req), b = req.body || {};
+  try {
+    const movel = await carregarMovel(tenant, Number(req.params.id));
+    const [linha, coluna, andar] = [Math.trunc(Number(b.linha)), Math.trunc(Number(b.coluna)), Math.trunc(Number(b.andar) || 1)];
+    if (!(linha >= 1 && coluna >= 1 && andar >= 1 && linha <= 99 && coluna <= 99 && andar <= 20)) throw new ErroArmazenagem('Lugar da gaveta inválido.');
+    const situacao = String(b.situacao || 'LIVRE').toUpperCase() as SituacaoPosicao;
+    if (!SITUACOES_POSICAO.includes(situacao)) throw new ErroArmazenagem('Situação da gaveta inválida.');
+    let idItem: number | null = null, dash = b.dash === null || b.dash === undefined || b.dash === '' ? null : Math.trunc(Number(b.dash));
+    let forma: Forma | null = b.forma && String(b.forma).toUpperCase() in FORMAS ? String(b.forma).toUpperCase() as Forma : null;
+    const vaga = situacao === 'RESERVADA' ? String(b.vagaDescricao || '').trim().slice(0, 120) : '';
+    if (situacao === 'RESERVADA' && !vaga) throw new ErroArmazenagem('Diga o que vai nesta vaga (ex.: NPT M/M 2 x 1.1/2 - a comprar).');
+    if (situacao === 'ITEM') {
+      idItem = Number(b.idItem) || null;
+      if (!idItem) throw new ErroArmazenagem('Escolha o item da gaveta.');
+      const itens = await carregarItens(tenant);
+      const item = itens.get(idItem);
+      if (item) {
+        const c = classificar(item), ok = aceitaItem(movel, c);
+        if (!ok.ok) throw new ErroArmazenagem(`Este item não pode ficar aqui: ${ok.motivo}.`);
+        dash = dashNoMovel(movel, c); forma = c.forma;
+      } else if (movel.exclusivo && movel.rosca) {
+        throw new ErroArmazenagem('Este item não tem rosca/bitola no cadastro: não entra em móvel exclusivo.');
+      }
+    }
+    const capacidade = b.capacidade === null || b.capacidade === undefined || b.capacidade === '' ? null : Math.max(0, Math.trunc(Number(b.capacidade)));
+    const idRecipiente = Number(b.idRecipiente) > 0 ? Number(b.idRecipiente) : null;
+    await emTransacao(async conn => {
+      if (idItem) {
+        // um item fica numa gaveta só por móvel; em móvel montado, também não pode estar em outro móvel montado
+        await conn.execute(
+          `UPDATE estoque_armazenagem_posicoes SET situacao = 'LIVRE', id_item = NULL, operador = ?
+           WHERE id_movel = ? AND id_item = ? AND NOT (linha = ? AND coluna = ? AND andar = ?)`, [operador, movel.idMovel, idItem, linha, coluna, andar]);
+        if (movel.situacao === 'MONTADO') {
+          const [[outro]]: any = await conn.execute(
+            `SELECT m.nome FROM estoque_armazenagem_posicoes p INNER JOIN estoque_armazenagem_moveis m ON m.id_movel = p.id_movel
+             WHERE p.id_item = ? AND p.situacao = 'ITEM' AND m.situacao = 'MONTADO' AND m.id_movel <> ? LIMIT 1`, [idItem, movel.idMovel]);
+          if (outro) throw new ErroArmazenagem(`Este item já está em ${outro.nome}: tire de lá antes.`);
+        }
+      }
+      await conn.execute(
+        `INSERT INTO estoque_armazenagem_posicoes (tenant_id, id_movel, linha, coluna, andar, dash, forma, id_recipiente, situacao, id_item, vaga_descricao, capacidade, operador)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE dash = VALUES(dash), forma = VALUES(forma), id_recipiente = COALESCE(VALUES(id_recipiente), id_recipiente), situacao = VALUES(situacao),
+           id_item = VALUES(id_item), vaga_descricao = VALUES(vaga_descricao), capacidade = VALUES(capacidade), operador = VALUES(operador)`,
+        [tenant, movel.idMovel, linha, coluna, andar, Number.isFinite(dash as number) ? dash : null, forma, idRecipiente, situacao, idItem, vaga || null, capacidade, operador]);
+      await sincronizarEnderecos(conn, tenant, movel);
+    });
+    return res.json({ success: true });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao salvar a gaveta.');
+  }
+};
+
+/** DELETE /api/estoque/armazenagem/gavetas/:id — tira a gaveta do móvel (ex.: um andar da torre que não é mais usado). */
+export const excluirGaveta = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const [[p]]: any = await pool.execute(`SELECT id_movel FROM estoque_armazenagem_posicoes WHERE id_posicao = ? AND tenant_id = ?`, [Number(req.params.id), tenant]);
+    if (!p) throw new ErroArmazenagem('Gaveta não encontrada.', 404);
+    const movel = await carregarMovel(tenant, Number(p.id_movel));
+    await emTransacao(async conn => {
+      await conn.execute(`DELETE FROM estoque_armazenagem_posicoes WHERE id_posicao = ? AND tenant_id = ?`, [Number(req.params.id), tenant]);
+      await sincronizarEnderecos(conn, tenant, movel);
+    });
+    return res.json({ success: true });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao excluir a gaveta.');
+  }
+};
+
+// ---------- modelos de gaveta ----------
+
+const validarRecipiente = (b: any) => {
+  const nome = String(b?.nome || '').trim().slice(0, 60);
+  if (!nome) throw new ErroArmazenagem('Informe o nome do modelo (ex.: Marcon nº 3).');
+  const tipo = String(b?.tipo || 'BIN').toUpperCase();
+  if (!['BIN', 'GAVETA', 'CAIXA'].includes(tipo)) throw new ErroArmazenagem('Tipo inválido.');
+  const mm = (v: unknown, campo: string) => {
+    if (v === null || v === undefined || v === '') return null;
+    const x = Math.round(Number(v));
+    if (!(x > 0 && x <= 3000)) throw new ErroArmazenagem(`${campo}: em milímetros, de 1 a 3000.`);
+    return x;
+  };
+  return {
+    nome, tipo, largura: mm(b?.larguraMm, 'Largura'), profundidade: mm(b?.profundidadeMm, 'Profundidade'), altura: mm(b?.alturaMm, 'Altura'),
+    observacao: String(b?.observacao || '').trim().slice(0, 255) || null, ativo: b?.ativo === undefined ? 1 : (b.ativo ? 1 : 0),
+  };
+};
+
+/** POST /api/estoque/armazenagem/recipientes · PUT /api/estoque/armazenagem/recipientes/:id */
+export const salvarRecipiente = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const r = validarRecipiente(req.body);
+    const id = Number(req.params.id) || 0;
+    if (id) {
+      const [ok]: any = await pool.execute(
+        `UPDATE estoque_armazenagem_recipientes SET nome = ?, tipo = ?, largura_mm = ?, profundidade_mm = ?, altura_mm = ?, observacao = ?, ativo = ?
+         WHERE id_recipiente = ? AND tenant_id = ?`, [r.nome, r.tipo, r.largura, r.profundidade, r.altura, r.observacao, r.ativo, id, tenant]);
+      if (!ok.affectedRows) throw new ErroArmazenagem('Modelo não encontrado.', 404);
+      return res.json({ idRecipiente: id });
+    }
+    const [novo]: any = await pool.execute(
+      `INSERT INTO estoque_armazenagem_recipientes (tenant_id, nome, tipo, largura_mm, profundidade_mm, altura_mm, observacao, ativo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [tenant, r.nome, r.tipo, r.largura, r.profundidade, r.altura, r.observacao, r.ativo]);
+    return res.status(201).json({ idRecipiente: Number(novo.insertId) });
+  } catch (e: any) {
+    if (e?.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: 'Já existe um modelo com esse nome.' });
+    return responderErro(res, e, 'Erro ao salvar o modelo de gaveta.');
+  }
+};

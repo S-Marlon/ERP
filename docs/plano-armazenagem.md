@@ -28,8 +28,22 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
 - Ao endereçar um item, o código do endereço também vai para `estoque_saldos_itens.localizacao` (PDV e inventário
   continuam lendo de lá).
 
+## Como a regra lê o cadastro
+- Terminal = item com o atributo **Mangueira** (`terminal_mangueira`); adaptador = sem ele.
+- Roscas pelos atributos `rosca_<tipo>` e `rosca_<tipo>_2` (os dois lados do adaptador); dash pela tabela da rosca
+  (JIC/ORB UNF, ORFS própria, NPT/BSP nominal). Métrica (DKO, JIS) ainda sem tabela de dash: fica de fora da montagem.
+- Forma pelo nome (MACHO, FÊMEA … RETA/45°/90°, COMPACTO; NIPLE/ADAPTADOR, REDUÇÃO, COTOVELO, TEE, BUJÃO) e pelo
+  atributo Ângulo.
+- Prateleira: torre = medida da rosca do terminal (ex.: no nível 1/4", torres 7/16 · 1/2 · 9/16), andar = forma.
+
 ## Etapas
-1. Script das tabelas (aguardando o dono rodar).
-2. Regra pura (dash, ordem das formas, montar pela regra, simulação, vagas) com teste.
-3. Telas: móveis e mapa visual, montar pela regra (prévia antes de gravar), vagas a preencher, etiquetas.
-4. Endereço no PDV e na entrada de NF ("guardar em…"); inventário rotativo seguindo o móvel.
+1. Script das tabelas — rodado em 2026-12-05.
+2. Regra pura com teste (`Backend/src/areas/estoque/armazenagem/armazenagem.ts`) — feito.
+3. Telas (Estoque › Armazenagem): móveis, mapa visual, montar pela regra com prévia, gaveta (item, vaga reservada,
+   livre, bloqueada, quantos cabem), vagas a preencher, modelos de gaveta — feito. Etiquetas: a fazer.
+4. Endereço no PDV: já aparece (lê `localizacao`). Entrada de NF ("guardar em…") e inventário seguindo o móvel: a fazer.
+
+## Achados na primeira simulação (banco real, 2026-12-05)
+- Terminais JIC: 77 itens, 9 níveis (1/4" a 2"), cabem todos numa prateleira.
+- Adaptadores com JIC de algum lado: 167 itens; uma EF82 (82 gavetas) guarda só até o −8 (1/2"). Precisa decidir:
+  duas EF82, ou separar (ex.: EF82 só JIC×JIC e ORB×JIC; cotovelos e tees em outro móvel).

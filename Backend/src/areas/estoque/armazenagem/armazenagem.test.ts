@@ -1,0 +1,153 @@
+import assert from 'assert';
+import {
+  aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
+  montarEstante, montarPrateleira, ordemDasFormas, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel,
+} from './armazenagem';
+
+const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
+
+const terminal = (id: number, nome: string, mang: string, rosca: string, valor: string, angulo = 'RETO'): ItemArmazenagem => ({
+  idItem: id, sku: `T${id}`, nome, categoria: null, atributos: [
+    { codigo: 'terminal_mangueira', nome: 'Mangueira', valor: mang },
+    { codigo: `rosca_${rosca.toLowerCase()}`, nome: `Rosca ${rosca}`, valor },
+    { codigo: 'terminal_angulo', nome: 'Ângulo', valor: angulo },
+  ],
+});
+const adaptador = (id: number, nome: string, lados: Array<[string, string]>): ItemArmazenagem => ({
+  idItem: id, sku: `A${id}`, nome, categoria: null,
+  atributos: lados.map(([r, v], i) => ({ codigo: `rosca_${r.toLowerCase()}${i ? '_2' : ''}`, nome: `Rosca ${r}${i ? ' 2' : ''}`, valor: v })),
+});
+
+teste('medidas em polegadas', () => {
+  assert.strictEqual(medidaBase('1.1/16"-12'), '1.1/16');
+  assert.strictEqual(medidaBase('3/4"'), '3/4');
+  assert.strictEqual(polegadas('1.1/16"-12'), 1.0625);
+  assert.strictEqual(polegadas('2"'), 2);
+  assert.strictEqual(polegadas('abc'), null);
+});
+
+teste('dash da mangueira e das roscas', () => {
+  assert.strictEqual(dashNominal('3/8"'), 6);
+  assert.strictEqual(dashNominal('1.1/4"'), 20);
+  assert.strictEqual(dashNominal('2"'), 32);
+  assert.strictEqual(dashDaRosca('JIC', '9/16"-18'), 6);
+  assert.strictEqual(dashDaRosca('JIC', '1.5/16"-12'), 16);
+  assert.strictEqual(dashDaRosca('ORB', '7/16"-20'), 4);
+  assert.strictEqual(dashDaRosca('ORFS', '11/16"-16'), 6);
+  assert.strictEqual(dashDaRosca('NPT', '1/2"-14'), 8);
+  assert.strictEqual(dashDaRosca('BSP', '3/4"-14'), 12);
+  assert.strictEqual(dashDaRosca('METRICA', 'M22x1.5'), null);
+  assert.strictEqual(rotuloDash(6), '−6 · 3/8"');
+  assert.strictEqual(rotuloDash(20), '−20 · 1.1/4"');
+  assert.strictEqual(rotuloDash(null), 'sem medida');
+});
+
+teste('forma pelo nome', () => {
+  assert.strictEqual(formaDoItem('TERMINAL PRENSÁVEL JIC 37° MACHO - 7/16"-20', 'TERMINAL', 'RETO', false), 'MACHO');
+  assert.strictEqual(formaDoItem('TERMINAL PRENSÁVEL BSP 60° FÊMEA GIRATÓRIA RETA', 'TERMINAL', 'RETO', false), 'FEMEA_RETA');
+  assert.strictEqual(formaDoItem('TERMINAL FÊMEA JIC 90°', 'TERMINAL', '90°', false), 'FEMEA_90');
+  assert.strictEqual(formaDoItem('TERMINAL FÊMEA BSP 90° COMPACTO', 'TERMINAL', '90°', false), 'FEMEA_90_COMPACTA');
+  assert.strictEqual(formaDoItem('TERMINAL FÊMEA JIC', 'TERMINAL', '45°', false), 'FEMEA_45');
+  assert.strictEqual(formaDoItem('NIPLE DUPLO JIC - 7/16"-20 X 7/16"-20', 'ADAPTADOR', null, false), 'RETO');
+  assert.strictEqual(formaDoItem('ADAPTADOR RETO MACHO JIC X FÊMEA JIC', 'ADAPTADOR', null, true), 'REDUCAO');
+  assert.strictEqual(formaDoItem('BUCHA DE REDUÇÃO NPT', 'ADAPTADOR', null, false), 'REDUCAO');
+  assert.strictEqual(formaDoItem('COTOVELO 90° MACHO JIC X MACHO JIC', 'ADAPTADOR', null, false), 'COTOVELO_90');
+  assert.strictEqual(formaDoItem('COTOVELO 45° JIC', 'ADAPTADOR', null, false), 'COTOVELO_45');
+  assert.strictEqual(formaDoItem('TEE JIC FÊMEA GIRATÓRIA CENTRAL', 'ADAPTADOR', null, false), 'TEE');
+  assert.strictEqual(formaDoItem('BUJÃO JIC', 'ADAPTADOR', null, false), 'TAMPAO');
+});
+
+teste('classificar terminal e adaptador', () => {
+  const t = classificar(terminal(1, 'TERMINAL PRENSÁVEL JIC 37° MACHO', '3/8"', 'JIC', '9/16"-18'));
+  assert.strictEqual(t.tipo, 'TERMINAL');
+  assert.strictEqual(t.dashMangueira, 6);
+  assert.strictEqual(t.roscas[0].dash, 6);
+  assert.strictEqual(t.rotulo, 'M 9/16');
+  const a = classificar(adaptador(2, 'ADAPTADOR RETO MACHO ORB X MACHO JIC', [['ORB', '9/16"-18'], ['JIC', '3/4"-16']]));
+  assert.strictEqual(a.tipo, 'ADAPTADOR');
+  assert.strictEqual(a.forma, 'REDUCAO');
+  assert.deepStrictEqual(a.roscas.map(r => r.rosca), ['ORB', 'JIC']);
+  assert.strictEqual(a.rotulo, 'RED 9/16×3/4');
+});
+
+const prateleiraJic: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'JIC', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null };
+const estanteJic: RegraMovel = { tipo: 'ESTANTE', rosca: 'JIC', conteudo: 'ADAPTADORES', exclusivo: true, ordemFormas: null };
+
+teste('móvel exclusivo recusa outra rosca e outro conteúdo', () => {
+  const bsp = classificar(terminal(3, 'TERMINAL FÊMEA BSP', '3/8"', 'BSP', '3/8"-19'));
+  assert.deepStrictEqual(aceitaItem(prateleiraJic, bsp), { ok: false, motivo: 'o móvel é exclusivo de JIC' });
+  const ad = classificar(adaptador(4, 'NIPLE DUPLO JIC', [['JIC', '9/16"-18'], ['JIC', '9/16"-18']]));
+  assert.strictEqual(aceitaItem(prateleiraJic, ad).ok, false);
+  assert.strictEqual(aceitaItem(estanteJic, ad).ok, true);
+  // adaptador ORB x JIC entra na estante JIC (tem JIC de um lado)
+  const orb = classificar(adaptador(5, 'ADAPTADOR RETO MACHO ORB X MACHO JIC', [['ORB', '7/16"-20'], ['JIC', '7/16"-20']]));
+  assert.strictEqual(aceitaItem(estanteJic, orb).ok, true);
+  assert.strictEqual(dashNoMovel(estanteJic, orb), 4);
+  // redução: o lado maior da rosca do móvel
+  const red = classificar(adaptador(6, 'ADAPTADOR RETO', [['JIC', '7/16"-20'], ['JIC', '9/16"-18']]));
+  assert.strictEqual(dashNoMovel(estanteJic, red), 6);
+});
+
+teste('ordem das formas: padrão, gravada e o resto no fim', () => {
+  assert.deepStrictEqual(ordemDasFormas(null, 'TERMINAIS').slice(0, 4), ['MACHO', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
+  assert.deepStrictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').slice(0, 2), ['FEMEA_90', 'MACHO']);
+  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 12);
+});
+
+teste('prateleira: nível por bitola, torre por rosca, andar por forma', () => {
+  const itens = [
+    terminal(10, 'TERMINAL FÊMEA JIC 90°', '3/8"', 'JIC', '9/16"-18', '90°'),
+    terminal(11, 'TERMINAL JIC MACHO', '3/8"', 'JIC', '9/16"-18'),
+    terminal(12, 'TERMINAL FÊMEA JIC RETA', '3/8"', 'JIC', '3/4"-16'),
+    terminal(13, 'TERMINAL JIC MACHO', '1/4"', 'JIC', '7/16"-20'),
+    terminal(14, 'TERMINAL FÊMEA BSP', '1/4"', 'BSP', '1/4"-19'),
+  ].map(classificar);
+  const p = montarPrateleira(prateleiraJic, itens, []);
+  const lugar = (id: number) => { const x = p.posicoes.find(q => q.idItem === id)!; return `${x.linha}.${x.coluna}.${x.andar}`; };
+  assert.strictEqual(lugar(13), '1.1.1');            // 1/4" em cima
+  assert.strictEqual(lugar(11), '2.1.1');            // 3/8", torre 9/16, macho primeiro
+  assert.strictEqual(lugar(10), '2.1.2');            // fêmea 90° embaixo do macho
+  assert.strictEqual(lugar(12), '2.2.1');            // torre 3/4
+  assert.deepStrictEqual(p.sobras.map(s => s.idItem), [14]);   // BSP não entra na prateleira JIC
+  assert.deepStrictEqual(p.linhas.map(l => l.rotulo), ['−4 · 1/4"', '−6 · 3/8"']);
+  // gaveta reservada fica e o item que cairia nela sobe um andar
+  const comReserva = montarPrateleira(prateleiraJic, itens, [{ linha: 2, coluna: 1, andar: 1, situacao: 'RESERVADA', idItem: null, idRecipiente: null }]);
+  const x = comReserva.posicoes.find(q => q.idItem === 11)!;
+  assert.strictEqual(`${x.linha}.${x.coluna}.${x.andar}`, '2.1.2');
+});
+
+const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>
+  Array.from({ length: q }, (_, c) => ({ linha: i + 1, coluna: c + 1, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null })));
+
+teste('estante: bitola em linha nova, divide a linha só se couber, transborda para a seguinte', () => {
+  let id = 100;
+  const ad = (n: number, valor: string) => Array.from({ length: n }, () => adaptador(id++, 'NIPLE DUPLO JIC', [['JIC', valor], ['JIC', valor]]));
+  const itens = [...ad(3, '7/16"-20'), ...ad(5, '9/16"-18'), ...ad(1, '3/4"-16'), ...ad(3, '7/8"-14')].map(classificar);
+  const p = montarEstante(estanteJic, itens, grade([4, 4, 4]));
+  const linhaDe = (dash: number) => [...new Set(p.posicoes.filter(q => q.dash === dash).map(q => q.linha))];
+  assert.deepStrictEqual(linhaDe(4), [1]);           // 3 na linha 1 (sobra 1)
+  assert.deepStrictEqual(linhaDe(6), [2, 3]);        // 5 não cabem no resto da linha 1: começa na 2 e continua na 3
+  assert.deepStrictEqual(linhaDe(8), [3]);           // 1 cabe inteiro no resto da linha 3 (divide a linha)
+  assert.strictEqual(p.sobras.length, 3);            // −10 (3 peças) não cabe nas 2 que sobraram
+  assert.match(p.sobras[0].motivo, /não coube/);
+  assert.strictEqual(p.posicoes.filter(q => q.situacao === 'LIVRE').length, 3);
+  assert.strictEqual(p.linhas[2].rotulo, '−6 · 3/8" + −8 · 1/2"');
+  // gaveta reservada não recebe item
+  const g = grade([4]); g[0].situacao = 'RESERVADA';
+  const r = montarEstante(estanteJic, itens.slice(0, 3), g);
+  assert.ok(!r.posicoes.some(q => q.coluna === 1 && q.linha === 1));
+});
+
+teste('validações e endereço', () => {
+  assert.throws(() => validarMovel({}), /nome/);
+  assert.throws(() => validarMovel({ nome: 'X', rosca: 'ABC' }), /Rosca/);
+  const m = validarMovel({ nome: ' Prateleira JIC ', rosca: 'jic', ordemFormas: ['MACHO', 'xx', 'FEMEA_RETA'] });
+  assert.strictEqual(m.nome, 'Prateleira JIC');
+  assert.strictEqual(m.ordemFormas, 'MACHO,FEMEA_RETA');
+  assert.strictEqual(m.exclusivo, true);
+  assert.throws(() => validarGrade([{ quantidade: 0 }]), /1 a 60/);
+  assert.deepStrictEqual(validarGrade([{ quantidade: 15, idRecipiente: 3 }]), [{ quantidade: 15, idRecipiente: 3 }]);
+  assert.strictEqual(enderecoTexto('Prateleira JIC', { linha: 2, coluna: 3, andar: 1 }, true), 'Prateleira JIC · L2 C3 A1');
+  assert.strictEqual(enderecoTexto('Estante JIC', { linha: 2, coluna: 3, andar: 1 }, false), 'Estante JIC · L2 C3');
+  assert.ok(enderecoTexto('x'.repeat(60), { linha: 1, coluna: 1, andar: 1 }, true).length <= 60);
+});

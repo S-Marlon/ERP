@@ -1,0 +1,244 @@
+// Armazenagem: janelas do móvel (criar/editar, com a grade da estante), da gaveta (item, vaga reservada, livre,
+// bloqueada) e dos modelos de gaveta.
+import React, { useEffect, useMemo, useState } from 'react';
+import { Button, Col, Flex, Input, Modal, Popconfirm, Radio, Row, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import {
+  armazenagemApi, Candidato, Conteudo, Forma, Gaveta, LinhaGrade, Movel, Recipiente, SituacaoGaveta, SituacaoMovel, TipoMovel,
+} from './armazenagemApi';
+import { endereco, FORMAS, formasDoMovel, gradeEf82, ROSCAS, rotuloDash, TIPOS } from './armazenagemRegras';
+
+const { Text } = Typography;
+const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
+
+const Campo: React.FC<{ rotulo: string; ajuda?: React.ReactNode; children: React.ReactNode }> = ({ rotulo, ajuda, children }) => (
+  <div style={{ marginBottom: 10 }}>
+    <Text strong style={{ fontSize: 13 }}>{rotulo}</Text>
+    <div style={{ marginTop: 3 }}>{children}</div>
+    {ajuda && <Text type="secondary" style={{ fontSize: 12 }}>{ajuda}</Text>}
+  </div>
+);
+
+/** Linhas da estante: quantas gavetas e de que modelo (com o atalho da EF82). */
+const EditorGrade: React.FC<{ valor: LinhaGrade[]; onChange: (g: LinhaGrade[]) => void; recipientes: Recipiente[]; atalhoEf82?: boolean }> = ({ valor, onChange, recipientes, atalhoEf82 }) => (
+  <Space direction="vertical" style={{ width: '100%' }} size={6}>
+    {valor.map((l, i) => (
+      <Flex key={i} gap={8} align="center">
+        <Text type="secondary" style={{ width: 60 }}>Linha {i + 1}</Text>
+        <CampoNumero min={1} max={60} precision={0} value={l.quantidade} style={{ width: 110 }} addonAfter="gav."
+          onChange={v => onChange(valor.map((x, j) => (j === i ? { ...x, quantidade: Number(v) || 1 } : x)))} />
+        <Select allowClear placeholder="Modelo de gaveta" style={{ flex: 1 }} value={l.idRecipiente ?? undefined}
+          options={recipientes.filter(r => r.ativo).map(r => ({ value: r.idRecipiente, label: r.nome }))}
+          onChange={v => onChange(valor.map((x, j) => (j === i ? { ...x, idRecipiente: v ?? null } : x)))} />
+        <Button type="text" danger icon={<DeleteOutlined />} onClick={() => onChange(valor.filter((_, j) => j !== i))} />
+      </Flex>
+    ))}
+    <Space wrap>
+      <Button size="small" icon={<PlusOutlined />} onClick={() => onChange([...valor, { quantidade: valor[valor.length - 1]?.quantidade || 10, idRecipiente: valor[valor.length - 1]?.idRecipiente ?? null }])}>Linha</Button>
+      {atalhoEf82 && <Button size="small" onClick={() => onChange(gradeEf82(recipientes))}>Usar a EF82 (3×15, 3×10, 1×7)</Button>}
+      <Text type="secondary" style={{ fontSize: 12 }}>{valor.reduce((s, l) => s + l.quantidade, 0)} gavetas</Text>
+    </Space>
+  </Space>
+);
+
+const VAZIO: Partial<Movel> = { nome: '', tipo: 'PRATELEIRA', situacao: 'PLANEJADO', rosca: 'JIC', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null, lugar: '', ordem: 0, observacao: '' };
+
+/** Criar ou editar um móvel. Estante nova pede a grade; estante existente pode ganhar linhas embaixo. */
+export const MovelModal: React.FC<{ aberto: boolean; movel: Movel | null; recipientes: Recipiente[]; onFechar: () => void; onSalvo: (id: number) => void }> = ({ aberto, movel, recipientes, onFechar, onSalvo }) => {
+  const [m, setM] = useState<Partial<Movel>>(VAZIO);
+  const [formas, setFormas] = useState<Forma[]>([]);
+  const [grade, setGrade] = useState<LinhaGrade[]>([]);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    if (!aberto) return;
+    const base = movel || VAZIO;
+    setM(base); setFormas(formasDoMovel(base.ordemFormas, base.conteudo || 'TERMINAIS')); setGrade([]);
+  }, [aberto, movel]);
+  const mudar = (x: Partial<Movel>) => setM(v => ({ ...v, ...x }));
+  const padrao = formasDoMovel(null, m.conteudo || 'TERMINAIS');
+  const salvar = async () => {
+    setSalvando(true);
+    try {
+      const ordemFormas = formas.join(',') === padrao.join(',') ? null : formas.join(',');
+      if (movel) { await armazenagemApi.salvarMovel(movel.idMovel, { ...m, ordemFormas, acrescentarLinhas: grade }); onSalvo(movel.idMovel); }
+      else { const r = await armazenagemApi.criarMovel({ ...m, ordemFormas, grade: m.tipo === 'ESTANTE' ? grade : [] }); onSalvo(r.idMovel); }
+      message.success('Móvel salvo.');
+    } catch (e) { erro(e); } finally { setSalvando(false); }
+  };
+  return (
+    <Modal open={aberto} onCancel={onFechar} width={720} destroyOnHidden title={movel ? `Móvel: ${movel.nome}` : 'Novo móvel'}
+      okText="Salvar" onOk={salvar} confirmLoading={salvando} okButtonProps={{ disabled: !m.nome?.trim() }}>
+      <Row gutter={12}>
+        <Col span={14}><Campo rotulo="Nome" ajuda="Como você chama o móvel na loja (vai na etiqueta e no endereço do PDV)."><Input maxLength={60} value={m.nome} placeholder="Ex.: Prateleira JIC" onChange={e => mudar({ nome: e.target.value })} /></Campo></Col>
+        <Col span={10}><Campo rotulo="Onde fica"><Input maxLength={60} value={m.lugar || ''} placeholder="Ex.: frente da loja" onChange={e => mudar({ lugar: e.target.value })} /></Campo></Col>
+      </Row>
+      <Campo rotulo="Tipo" ajuda={TIPOS[m.tipo as TipoMovel]?.ajuda}>
+        <Radio.Group value={m.tipo} onChange={e => mudar({ tipo: e.target.value })} disabled={!!movel && movel.tipo === 'ESTANTE'}
+          options={(Object.keys(TIPOS) as TipoMovel[]).map(t => ({ value: t, label: TIPOS[t].rotulo }))} />
+      </Campo>
+      <Row gutter={12}>
+        <Col span={8}>
+          <Campo rotulo="Rosca">
+            <Select allowClear placeholder="Misto" style={{ width: '100%' }} value={m.rosca ?? undefined} onChange={v => mudar({ rosca: v ?? null })} options={ROSCAS.map(r => ({ value: r, label: r }))} />
+          </Campo>
+        </Col>
+        <Col span={8}>
+          <Campo rotulo="Conteúdo">
+            <Select style={{ width: '100%' }} value={m.conteudo} onChange={(v: Conteudo) => { mudar({ conteudo: v }); setFormas(formasDoMovel(null, v)); }}
+              options={[{ value: 'TERMINAIS', label: 'Terminais' }, { value: 'ADAPTADORES', label: 'Adaptadores' }, { value: 'MISTO', label: 'Misto' }]} />
+          </Campo>
+        </Col>
+        <Col span={8}>
+          <Campo rotulo="Situação">
+            <Select style={{ width: '100%' }} value={m.situacao} onChange={(v: SituacaoMovel) => mudar({ situacao: v })}
+              options={[{ value: 'PLANEJADO', label: 'Planejado (simulação)' }, { value: 'MONTADO', label: 'Montado (na loja)' }, { value: 'DESATIVADO', label: 'Desativado' }]} />
+          </Campo>
+        </Col>
+      </Row>
+      <Campo rotulo="Exclusivo da rosca" ajuda="Ligado: recusa item de outra rosca (prateleira de terminais). Desligado: a estante pode misturar.">
+        <Switch checked={!!m.exclusivo} onChange={v => mudar({ exclusivo: v })} />
+      </Campo>
+      <Campo rotulo="Ordem das formas" ajuda="A mesma em todos os móveis do mesmo conteúdo ajuda a lembrar. Na prateleira é a ordem dos andares de cada torre; na estante, a das gavetas da linha.">
+        <Select mode="multiple" style={{ width: '100%' }} value={formas} onChange={setFormas}
+          options={(Object.keys(FORMAS) as Forma[]).filter(f => f !== 'OUTRO').map(f => ({ value: f, label: FORMAS[f].rotulo }))} />
+        {formas.join(',') !== padrao.join(',') && <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setFormas(padrao)}>Voltar à padrão</Button>}
+      </Campo>
+      {m.situacao === 'PLANEJADO' && <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>Planejado não grava o endereço no estoque: serve para simular antes de comprar ou montar.</Text>}
+      {(m.tipo === 'ESTANTE' || (movel && movel.tipo !== 'PRATELEIRA')) && (
+        <Campo rotulo={movel ? 'Acrescentar linhas embaixo' : 'Gavetas da estante'} ajuda={!movel && !recipientes.length ? 'Cadastre os modelos de gaveta (botão "Modelos de gaveta") para escolher aqui.' : undefined}>
+          <EditorGrade valor={grade} onChange={setGrade} recipientes={recipientes} atalhoEf82={!movel} />
+        </Campo>
+      )}
+      <Campo rotulo="Observação"><Input maxLength={255} value={m.observacao || ''} onChange={e => mudar({ observacao: e.target.value })} /></Campo>
+    </Modal>
+  );
+};
+
+/** Uma gaveta: põe item, reserva para item que ainda não está no cadastro, libera ou bloqueia. */
+export const GavetaModal: React.FC<{
+  aberta: boolean; idMovel: number; empilha: boolean; gaveta: Gaveta | null; candidatos: Candidato[]; formas: Forma[]; recipientes: Recipiente[];
+  onFechar: () => void; onSalvo: () => void;
+}> = ({ aberta, idMovel, empilha, gaveta, candidatos, formas, recipientes, onFechar, onSalvo }) => {
+  const [situacao, setSituacao] = useState<SituacaoGaveta>('LIVRE');
+  const [idItem, setIdItem] = useState<number | null>(null);
+  const [vaga, setVaga] = useState('');
+  const [forma, setForma] = useState<Forma | null>(null);
+  const [dash, setDash] = useState<number | null>(null);
+  const [capacidade, setCapacidade] = useState<number | null>(null);
+  const [idRecipiente, setIdRecipiente] = useState<number | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    if (!aberta || !gaveta) return;
+    setSituacao(gaveta.situacao); setIdItem(gaveta.item?.idItem ?? null); setVaga(gaveta.vagaDescricao || '');
+    setForma(gaveta.forma); setDash(gaveta.dash); setCapacidade(gaveta.capacidade ?? null); setIdRecipiente(gaveta.idRecipiente);
+  }, [aberta, gaveta]);
+  // itens da mesma bitola primeiro
+  const opcoes = useMemo(() => [...candidatos].sort((a, b) => Number(a.dash !== gaveta?.dash) - Number(b.dash !== gaveta?.dash) || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .map(c => ({
+      value: c.idItem, busca: `${c.sku} ${c.nome}`,
+      label: <Flex justify="space-between" gap={8}><span><Tag style={{ marginInlineEnd: 6 }}>{c.rotulo}</Tag>{c.nome}</span>
+        <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{rotuloDash(c.dash)}{c.outroLugar ? ` · em ${c.outroLugar}` : ''}</Text></Flex>,
+    })), [candidatos, gaveta]);
+  if (!gaveta) return null;
+  const salvar = async () => {
+    setSalvando(true);
+    try {
+      await armazenagemApi.salvarGaveta(idMovel, { linha: gaveta.linha, coluna: gaveta.coluna, andar: gaveta.andar, situacao, idItem, vagaDescricao: vaga, forma, dash, capacidade, idRecipiente });
+      message.success('Gaveta salva.'); onSalvo();
+    } catch (e) { erro(e); } finally { setSalvando(false); }
+  };
+  const excluir = async () => {
+    if (!gaveta.idPosicao) return;
+    try { await armazenagemApi.excluirGaveta(gaveta.idPosicao); message.success('Gaveta retirada.'); onSalvo(); } catch (e) { erro(e); }
+  };
+  const escolhido = candidatos.find(c => c.idItem === idItem);
+  return (
+    <Modal open={aberta} onCancel={onFechar} width={760} destroyOnHidden title={`Gaveta ${endereco(gaveta, empilha)}${gaveta.dash !== null ? ` · ${rotuloDash(gaveta.dash)}` : ''}`}
+      footer={<Flex justify="space-between">
+        {gaveta.idPosicao ? <Popconfirm title="Tirar esta gaveta do móvel?" onConfirm={excluir}><Button danger icon={<DeleteOutlined />}>Tirar a gaveta</Button></Popconfirm> : <span />}
+        <Space><Button onClick={onFechar}>Cancelar</Button><Button type="primary" loading={salvando} onClick={salvar}>Salvar</Button></Space>
+      </Flex>}>
+      <Campo rotulo="O que tem nesta gaveta">
+        <Radio.Group value={situacao} onChange={e => setSituacao(e.target.value)} optionType="button"
+          options={[{ value: 'ITEM', label: 'Um item' }, { value: 'RESERVADA', label: 'Vaga reservada' }, { value: 'LIVRE', label: 'Livre' }, { value: 'BLOQUEADA', label: 'Bloqueada' }]} />
+      </Campo>
+      {situacao === 'ITEM' && (
+        <Campo rotulo="Item" ajuda={escolhido?.outroLugar ? `Hoje ele está em ${escolhido.outroLugar}.` : 'Só aparecem os itens que este móvel aceita (rosca e conteúdo); os da mesma bitola vêm primeiro.'}>
+          <Select showSearch style={{ width: '100%' }} value={idItem ?? undefined} onChange={setIdItem} placeholder="Busque pelo nome ou código"
+            options={opcoes} filterOption={(t, o) => String((o as { busca?: string })?.busca || '').toLowerCase().includes(t.toLowerCase())} popupMatchSelectWidth={false} />
+        </Campo>
+      )}
+      {situacao === 'RESERVADA' && (
+        <>
+          <Campo rotulo="O que vai aqui" ajuda="Item que você sabe que existe e vai comprar: a gaveta fica guardada e aparece em Vagas a preencher.">
+            <Input maxLength={120} value={vaga} onChange={e => setVaga(e.target.value)} placeholder='Ex.: Terminal reto M/M NPT 2" x 1.1/2" - a comprar' />
+          </Campo>
+          <Row gutter={12}>
+            <Col span={12}><Campo rotulo="Forma"><Select allowClear style={{ width: '100%' }} value={forma ?? undefined} onChange={v => setForma(v ?? null)} options={formas.map(f => ({ value: f, label: FORMAS[f].rotulo }))} /></Campo></Col>
+            <Col span={12}><Campo rotulo="Bitola (dash)" ajuda="−6 = 3/8&quot;, −8 = 1/2&quot;, −16 = 1&quot;"><CampoNumero min={1} max={64} precision={0} prefix="−" style={{ width: '100%' }} value={dash ?? undefined} onChange={v => setDash(v === null || v === undefined ? null : Number(v))} /></Campo></Col>
+          </Row>
+        </>
+      )}
+      <Row gutter={12}>
+        <Col span={12}>
+          <Campo rotulo="Modelo da gaveta">
+            <Select allowClear style={{ width: '100%' }} value={idRecipiente ?? undefined} onChange={v => setIdRecipiente(v ?? null)} options={recipientes.filter(r => r.ativo).map(r => ({ value: r.idRecipiente, label: r.nome }))} />
+          </Campo>
+        </Col>
+        <Col span={12}>
+          <Campo rotulo="Cabem (un.)" ajuda='Quando já sabe (ex.: "aqui cabem 2"); avisa quando o estoque passar disso.'>
+            <CampoNumero min={0} precision={0} style={{ width: '100%' }} value={capacidade ?? undefined} onChange={v => setCapacidade(v === null || v === undefined ? null : Number(v))} />
+          </Campo>
+        </Col>
+      </Row>
+    </Modal>
+  );
+};
+
+/** Modelos de gaveta/bin (Marcon nº 3, Vonder nº 7, gavetinha empilhável...). */
+export const RecipientesModal: React.FC<{ aberto: boolean; recipientes: Recipiente[]; onFechar: () => void; onMudou: () => void }> = ({ aberto, recipientes, onFechar, onMudou }) => {
+  const [edicao, setEdicao] = useState<Partial<Recipiente> | null>(null);
+  const salvar = async () => {
+    if (!edicao) return;
+    try { await armazenagemApi.salvarRecipiente(edicao); setEdicao(null); onMudou(); message.success('Modelo salvo.'); } catch (e) { erro(e); }
+  };
+  const mm = (campo: 'larguraMm' | 'profundidadeMm' | 'alturaMm', rotulo: string) => (
+    <Col span={8}><Campo rotulo={rotulo}><CampoNumero min={1} max={3000} precision={0} addonAfter="mm" style={{ width: '100%' }} value={edicao?.[campo] ?? undefined}
+      onChange={v => setEdicao(e => ({ ...e, [campo]: v === null || v === undefined ? null : Number(v) }))} /></Campo></Col>
+  );
+  return (
+    <Modal open={aberto} onCancel={() => { setEdicao(null); onFechar(); }} footer={null} width={760} destroyOnHidden title="Modelos de gaveta">
+      {edicao ? (
+        <>
+          <Row gutter={12}>
+            <Col span={14}><Campo rotulo="Nome"><Input maxLength={60} value={edicao.nome || ''} placeholder="Ex.: Marcon nº 3" onChange={e => setEdicao({ ...edicao, nome: e.target.value })} /></Campo></Col>
+            <Col span={10}><Campo rotulo="Tipo"><Select style={{ width: '100%' }} value={edicao.tipo || 'BIN'} onChange={tipo => setEdicao({ ...edicao, tipo })}
+              options={[{ value: 'BIN', label: 'Bin' }, { value: 'GAVETA', label: 'Gavetinha' }, { value: 'CAIXA', label: 'Caixa' }]} /></Campo></Col>
+          </Row>
+          <Text type="secondary" style={{ fontSize: 12 }}>Medidas internas (opcionais; servem para o aviso "não cabe").</Text>
+          <Row gutter={12} style={{ marginTop: 4 }}>{mm('larguraMm', 'Largura')}{mm('profundidadeMm', 'Profundidade')}{mm('alturaMm', 'Altura')}</Row>
+          <Campo rotulo="Observação"><Input maxLength={255} value={edicao.observacao || ''} onChange={e => setEdicao({ ...edicao, observacao: e.target.value })} /></Campo>
+          <Flex justify="space-between">
+            <Switch checked={edicao.ativo !== false} checkedChildren="ativo" unCheckedChildren="fora de uso" onChange={ativo => setEdicao({ ...edicao, ativo })} />
+            <Space><Button onClick={() => setEdicao(null)}>Voltar</Button><Button type="primary" disabled={!edicao.nome?.trim()} onClick={salvar}>Salvar</Button></Space>
+          </Flex>
+        </>
+      ) : (
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEdicao({ tipo: 'BIN', ativo: true })}>Novo modelo</Button>
+          <Table<Recipiente> size="small" rowKey="idRecipiente" dataSource={recipientes} pagination={false}
+            onRow={r => ({ onClick: () => setEdicao(r), style: { cursor: 'pointer' } })}
+            locale={{ emptyText: 'Nenhum modelo: cadastre os que você usa (Vonder nº 3, Marcon nº 5, gavetinha empilhável...).' }}
+            columns={[
+              { title: 'Modelo', dataIndex: 'nome', render: (v: string, r) => <>{v} {!r.ativo && <Tag>fora de uso</Tag>}</> },
+              { title: 'Tipo', dataIndex: 'tipo', width: 90 },
+              { title: 'Medida interna (L × P × A)', key: 'm', render: (_, r) => (r.larguraMm || r.profundidadeMm || r.alturaMm ? `${r.larguraMm ?? '?'} × ${r.profundidadeMm ?? '?'} × ${r.alturaMm ?? '?'} mm` : <Text type="secondary">sem medida</Text>) },
+              { title: 'Observação', dataIndex: 'observacao', ellipsis: true },
+            ]} />
+        </Space>
+      )}
+    </Modal>
+  );
+};
+
