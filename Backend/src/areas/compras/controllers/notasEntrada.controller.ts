@@ -16,7 +16,7 @@ const CAMPOS_LOTE = `
   l.cnpj_fornecedor,
   COALESCE(NULLIF(l.razao_social_fornecedor, ''), ${JSON_NF('$.emitente.xNome')}, ${JSON_NF('$.emitente.nome')}) AS fornecedor,
   COALESCE(NULLIF(l.nome_fantasia_fornecedor, ''), ${JSON_NF('$.emitente.xFant')}) AS fantasia,
-  COALESCE(l.data_emissao, ${JSON_NF('$.dataEmissao')}) AS data_emissao,
+  COALESCE(DATE_FORMAT(l.data_emissao, '%Y-%m-%dT%H:%i:%s'), ${JSON_NF('$.dataEmissao')}) AS data_emissao,
   COALESCE(NULLIF(l.valor_total_nf, 0), CAST(${JSON_NF('$.totais.icmsTot.vNF')} AS DECIMAL(15,2))) AS valor_nf,
   COALESCE(l.frete_adicional_valor, 0) AS frete_adicional,
   -- Só o grupo de cobrança do XML (duplicatas/boletos), sem trazer o XML inteiro
