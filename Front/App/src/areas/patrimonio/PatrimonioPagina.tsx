@@ -6,11 +6,11 @@ import {
   AutoComplete, Button, Card, Col, Drawer, Empty, Flex, Input, Modal, Popconfirm, Radio, Row, Select, Space, Switch, Table, Tag, Tooltip, Typography, message,
 } from 'antd';
 import type { InputRef } from 'antd';
-import { CalculatorOutlined, DeleteOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, DeleteOutlined, FileTextOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { CampoData, CampoDinheiro, CampoNumero } from '../../shared/formularios/CamposNumero';
 import { Ativo, AtivoForm, Avaliacao, AvaliacaoForm, Categoria, Criterio, Estado, PainelPatrimonio, patrimonioApi, Situacao } from './patrimonioApi';
-import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, htmlRelacao, ORIGENS, SITUACOES, sugerirValor } from './patrimonioRegras';
+import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, htmlFolhaLevantamento, htmlRelacao, ORIGENS, SITUACOES, sugerirValor } from './patrimonioRegras';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -292,6 +292,9 @@ const PatrimonioPagina: React.FC = () => {
           <Button icon={<ReloadOutlined />} onClick={carregar} />
           {p.itensSemFicha.length > 0 && <Tooltip title="Itens que entraram por nota como ativo e ainda não têm ficha"><Button icon={<ImportOutlined />} onClick={importar}>Trazer do depósito Patrimônio ({p.itensSemFicha.length})</Button></Tooltip>}
           <Button icon={<PrinterOutlined />} disabled={!p.ativos.length} onClick={() => imprimir(htmlRelacao(dono !== null ? lista : p.ativos, dono !== null ? `Relação de bens · ${dono}` : 'Relação de bens', hoje()))}>Imprimir relação</Button>
+          <Tooltip title="Folha em branco (A4 deitado) para anotar andando pela loja, na ordem do Levantamento rápido">
+            <Button icon={<FileTextOutlined />} onClick={() => imprimir(htmlFolhaLevantamento())}>Folha para o levantamento</Button>
+          </Tooltip>
           <Button icon={<PlusOutlined />} onClick={() => setAberto('NOVO')}>Novo bem</Button>
           <Button type="primary" icon={<ThunderboltOutlined />} onClick={() => setLevantando(true)}>Levantamento rápido</Button>
         </Space>

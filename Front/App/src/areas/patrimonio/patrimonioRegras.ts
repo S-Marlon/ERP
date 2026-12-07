@@ -77,3 +77,44 @@ export const htmlRelacao = (ativos: Ativo[], titulo: string, hoje: string) => {
     <div class="ass">${[...grupos.keys()].map(d => `<div>${esc(d)}</div>`).join('')}</div>
     </body></html>`;
 };
+
+/** Folha em branco para anotar andando pela loja (A4 deitado), na mesma ordem dos campos do Levantamento rápido: no topo
+ *  o proprietário e o local (que ficam de um bem para o outro), em cada linha o que é, quantidade, marca/modelo, estado,
+ *  categoria, valor estimado e observação, e uma casinha para marcar o que já foi digitado. */
+export const htmlFolhaLevantamento = (paginas = 4, linhasPorPagina = 15) => {
+  const caixas = (l: string[]) => l.map(x => `<span class="cx">&#9744;</span>${x}`).join(' ');
+  const linhas = (pagina: number) => Array.from({ length: linhasPorPagina }, (_, i) => `<tr>
+    <td class="n">${(pagina - 1) * linhasPorPagina + i + 1}</td><td></td><td></td><td></td>
+    <td class="op">${caixas(['N', 'B', 'R', 'Ru'])}</td><td class="op">${caixas(['M', 'E', 'I', 'In', 'O'])}</td><td></td><td></td><td class="ok">&#9744;</td></tr>`).join('');
+  const folha = (pagina: number) => `<section class="folha">
+    <div class="topo">
+      <div><h1>Levantamento de patrimônio</h1><div class="sub">Folha ${pagina} de ${paginas} · bens da empresa (não os produtos à venda) · depois digite em Financeiro › Patrimônio › Levantamento rápido</div></div>
+      <div class="campos">
+        <div><b>Proprietário:</b><span class="linha"></span></div><div><b>Local:</b><span class="linha"></span></div>
+        <div><b>Data:</b><span class="linha curta">&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;/</span></div><div><b>Quem anotou:</b><span class="linha"></span></div>
+      </div>
+    </div>
+    <table>
+      <colgroup><col style="width:4%"><col style="width:26%"><col style="width:5%"><col style="width:15%"><col style="width:10%"><col style="width:12%"><col style="width:9%"><col style="width:15%"><col style="width:4%"></colgroup>
+      <thead><tr><th>#</th><th>O que é</th><th>Qtd</th><th>Marca / modelo</th><th>Estado</th><th>Categoria</th><th>Valor estimado (R$)</th><th>Obs. (série, outro dono...)</th><th>Dig.</th></tr></thead>
+      <tbody>${linhas(pagina)}</tbody>
+    </table>
+    <div class="leg">
+      <span><b>Estado:</b> N novo · B bom · R regular · Ru ruim</span>
+      <span><b>Categoria:</b> M máquinas e ferramentas · E móveis e expositores · I informática · In instalações · O outros</span>
+      <span>Qtd maior que 1 = lote igual: o valor é do lote inteiro. Mudou de local ou de dono? Comece outra folha. Valor não sabe? Deixe em branco.</span>
+    </div>
+  </section>`;
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Levantamento de patrimônio</title><style>
+    @page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0}
+    .folha{page-break-after:always;height:190mm;display:flex;flex-direction:column}.folha:last-child{page-break-after:auto}
+    .topo{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:6px}
+    h1{font-size:17px;margin:0}.sub{font-size:10.5px;color:#555;margin-top:2px}
+    .campos{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:12px;min-width:118mm}
+    .campos div{display:flex;align-items:flex-end;gap:6px}.linha{flex:1;border-bottom:1px solid #333;height:15px;font-size:12px}.linha.curta{flex:0 0 32mm}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1}th,td{border:1px solid #555;padding:2px 4px;font-size:11px}
+    th{background:#e5e7eb;text-align:left;height:20px}td{height:9.4mm}td.n{text-align:center;color:#777}
+    td.op{font-size:10.5px;white-space:nowrap}.cx{font-size:13px;margin-right:1px}td.ok{text-align:center;font-size:15px}
+    .leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:10px;color:#333;margin-top:5px}
+    </style></head><body>${Array.from({ length: paginas }, (_, i) => folha(i + 1)).join('')}</body></html>`;
+};

@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { htmlRelacao, sugerirValor } from './patrimonioRegras';
+import { htmlFolhaLevantamento, htmlRelacao, sugerirValor } from './patrimonioRegras';
 import type { Ativo } from './patrimonioApi';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
@@ -25,4 +25,12 @@ teste('relação por proprietário sem os baixados', () => {
   assert.ok(h.includes('Sem proprietário'));
   assert.ok(h.includes('sem avaliação'));
   assert.ok(h.includes('Total geral: R$'));
+});
+
+teste('folha do levantamento: páginas, linhas numeradas e as opções', () => {
+  const h = htmlFolhaLevantamento(3, 10);
+  assert.strictEqual((h.match(/class="folha"/g) || []).length, 3);
+  assert.ok(h.includes('Folha 3 de 3'));
+  assert.ok(h.includes('<td class="n">30</td>') && !h.includes('<td class="n">31</td>'));
+  assert.ok(h.includes('Proprietário:') && h.includes('Ru') && h.includes('size:A4 landscape'));
 });
