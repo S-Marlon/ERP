@@ -25,7 +25,11 @@ export interface Totais {
   porProprietario: Array<{ proprietario: string; bens: number; valor: number; semValor: number }>;
   porCategoria: Array<{ categoria: Categoria; rotulo: string; bens: number; valor: number }>;
 }
-export interface ItemSemFicha { idItem: number; sku: string; nome: string; quantidade: number; custoMedio: number }
+export interface NotaDoItem { numero: string | null; chave: string | null; dataEmissao: string | null; fornecedor: string | null }
+export interface ItemSemFicha {
+  idItem: number; sku: string; nome: string; quantidade: number; custoMedio: number; nomeNaNota: string | null; categoriaSugerida: Categoria; nf: NotaDoItem | null;
+}
+export interface ItemImportar { idItem: number; descricao: string; categoria: Categoria; proprietario: string | null; local: string | null; estado: Estado }
 export interface PainelPatrimonio { ativos: Ativo[]; totais: Totais; itensSemFicha: ItemSemFicha[]; proprietarios: string[]; locais: string[] }
 export type AtivoForm = Partial<Omit<Ativo, 'idAtivo' | 'numero' | 'valorAtual' | 'avaliadoEm' | 'criterioAtual' | 'avaliacoes' | 'itemSku' | 'operador'>>;
 export type AvaliacaoForm = Partial<Omit<Avaliacao, 'idAvaliacao' | 'operador'>>;
@@ -49,5 +53,5 @@ export const patrimonioApi = {
   excluir: (id: number) => pedir(`${API}/ativos/${id}`, { method: 'DELETE' }, 'Erro ao excluir o bem.'),
   avaliar: (id: number, a: AvaliacaoForm) => pedir(`${API}/ativos/${id}/avaliacoes`, corpo('POST', a), 'Erro ao gravar a avaliação.'),
   excluirAvaliacao: (id: number) => pedir(`${API}/avaliacoes/${id}`, { method: 'DELETE' }, 'Erro ao excluir a avaliação.'),
-  importarDeposito: (proprietario: string | null) => pedir<{ criados: string[] }>(`${API}/importar-deposito`, corpo('POST', { proprietario }), 'Erro ao trazer os itens.'),
+  importarDeposito: (itens: ItemImportar[]) => pedir<{ criados: string[] }>(`${API}/importar-deposito`, corpo('POST', { itens }), 'Erro ao trazer os itens.'),
 };

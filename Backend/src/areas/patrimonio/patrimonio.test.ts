@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { anosEntre, fatorIdade, proximoNumero, sugerirValor, totais, validarAtivo, validarAvaliacao } from './patrimonio';
+import { anosEntre, categoriaPorNcm, fatorIdade, observacaoDaNota, proximoNumero, sugerirValor, totais, validarAtivo, validarAvaliacao } from './patrimonio';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -57,4 +57,20 @@ teste('totais por proprietário e categoria', () => {
   assert.strictEqual(t.semValor, 1);
   assert.deepStrictEqual(t.porProprietario.map(p => [p.proprietario, p.valor, p.semValor]), [['Loja A', 1000, 1], ['Sócio B', 500, 0], ['Sem proprietário', 10, 0]]);
   assert.strictEqual(t.porCategoria[0].categoria, 'FERRAMENTA_MAQUINA');
+});
+
+teste('categoria sugerida pelo NCM', () => {
+  assert.strictEqual(categoriaPorNcm('8471.30.12'), 'INFORMATICA');
+  assert.strictEqual(categoriaPorNcm('94033000'), 'MOVEL_EXPOSITOR');
+  assert.strictEqual(categoriaPorNcm('84212300'), 'FERRAMENTA_MAQUINA');
+  assert.strictEqual(categoriaPorNcm('85365090'), 'INSTALACAO');
+  assert.strictEqual(categoriaPorNcm('39269090'), 'OUTROS');
+  assert.strictEqual(categoriaPorNcm(null), 'OUTROS');
+});
+
+teste('observação com a nota', () => {
+  const chave = '35261169194454000147550030016875711761483158';
+  assert.strictEqual(observacaoDaNota({ numero: '1687571', fornecedor: 'Fornecedor X Ltda', chave }), `NF 1687571 · Fornecedor X Ltda · chave ${chave}`);
+  assert.strictEqual(observacaoDaNota({ numero: null, fornecedor: null, chave: null }), null);
+  assert.ok(observacaoDaNota({ numero: '1', fornecedor: 'F'.repeat(300), chave }, 'x'.repeat(300))!.length <= 255);
 });

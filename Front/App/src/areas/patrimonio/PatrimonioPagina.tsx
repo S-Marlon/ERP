@@ -9,7 +9,7 @@ import type { InputRef } from 'antd';
 import { CalculatorOutlined, DeleteOutlined, FileTextOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { CampoData, CampoDinheiro, CampoNumero } from '../../shared/formularios/CamposNumero';
-import { Ativo, AtivoForm, Avaliacao, AvaliacaoForm, Categoria, Criterio, Estado, PainelPatrimonio, patrimonioApi, Situacao } from './patrimonioApi';
+import { Ativo, AtivoForm, Avaliacao, AvaliacaoForm, Categoria, Criterio, Estado, ItemImportar, ItemSemFicha, PainelPatrimonio, patrimonioApi, Situacao } from './patrimonioApi';
 import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, htmlFolhaLevantamento, htmlRelacao, ORIGENS, SITUACOES, sugerirValor } from './patrimonioRegras';
 
 const { Text, Title } = Typography;
@@ -245,12 +245,99 @@ const FichaAtivo: React.FC<{ id: number | 'NOVO' | null; painel: PainelPatrimoni
   );
 };
 
+// ---------- trazer da nota ----------
+
+type LinhaImportar = ItemImportar & { item: ItemSemFicha };
+
+/** Itens que entraram por nota como ativo (depósito Patrimônio): cada um com a nota de onde veio, e o operador escolhe
+ *  descrição, categoria (sugerida pelo NCM), estado, proprietário e local antes de criar as fichas. */
+const ImportarNotas: React.FC<{ aberto: boolean; painel: PainelPatrimonio; onFechar: () => void; onMudou: () => void }> = ({ aberto, painel, onFechar, onMudou }) => {
+  const [linhas, setLinhas] = useState<LinhaImportar[]>([]);
+  const [marcados, setMarcados] = useState<number[]>([]);
+  const [todos, setTodos] = useState({ proprietario: '', local: '', categoria: null as Categoria | null });
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    if (!aberto) return;
+    setLinhas(painel.itensSemFicha.map(i => ({
+      item: i, idItem: i.idItem, descricao: i.nome, categoria: i.categoriaSugerida, estado: 'NOVO', proprietario: painel.proprietarios[0] || null, local: null,
+    })));
+    setMarcados(painel.itensSemFicha.map(i => i.idItem));
+    setTodos({ proprietario: '', local: '', categoria: null });
+  }, [aberto, painel]);
+  const mudar = (id: number, m: Partial<ItemImportar>) => setLinhas(l => l.map(x => (x.idItem === id ? { ...x, ...m } : x)));
+  const aplicarTodos = () => {
+    setLinhas(l => l.map(x => !marcados.includes(x.idItem) ? x : {
+      ...x, ...(todos.proprietario.trim() ? { proprietario: todos.proprietario.trim() } : {}), ...(todos.local.trim() ? { local: todos.local.trim() } : {}),
+      ...(todos.categoria ? { categoria: todos.categoria } : {}),
+    }));
+  };
+  const escolhidos = linhas.filter(x => marcados.includes(x.idItem));
+  const total = escolhidos.reduce((s, x) => s + Math.round(x.item.custoMedio * Math.max(1, Math.round(x.item.quantidade)) * 100) / 100, 0);
+  const trazer = async () => {
+    if (escolhidos.some(x => !x.descricao.trim())) { message.warning('Todo item precisa de uma descrição.'); return; }
+    setSalvando(true);
+    try {
+      const r = await patrimonioApi.importarDeposito(escolhidos.map(({ item: _i, ...x }) => ({ ...x, descricao: x.descricao.trim() })));
+      message.success(`Fichas criadas: ${r.criados.join(', ')}.`);
+      onMudou(); onFechar();
+    } catch (e) { erro(e); } finally { setSalvando(false); }
+  };
+  const donos = painel.proprietarios.map(x => ({ value: x }));
+  const locais = painel.locais.map(x => ({ value: x }));
+  return (
+    <Modal open={aberto} onCancel={onFechar} width={1240} destroyOnHidden title="Trazer os bens que entraram por nota"
+      okText={`Criar ${escolhidos.length} ficha(s) · ${brl(total)}`} cancelText="Cancelar" onOk={trazer} okButtonProps={{ disabled: !escolhidos.length, loading: salvando }}>
+      <Text type="secondary">
+        Cada item vira uma ficha "A conferir" com a data da nota como data de aquisição, o custo da nota como primeira avaliação e
+        número, fornecedor e chave na observação. A categoria vem sugerida pelo NCM: confira. O estoque não muda.
+      </Text>
+      <Flex gap={8} wrap align="center" style={{ margin: '10px 0' }}>
+        <Text strong>Para os marcados:</Text>
+        <AutoComplete style={{ width: 200 }} value={todos.proprietario} options={donos} onChange={v => setTodos(t => ({ ...t, proprietario: v }))} placeholder="Proprietário" allowClear />
+        <AutoComplete style={{ width: 180 }} value={todos.local} options={locais} onChange={v => setTodos(t => ({ ...t, local: v }))} placeholder="Local" allowClear />
+        <Select style={{ width: 200 }} value={todos.categoria} options={opcoes(CATEGORIAS)} onChange={v => setTodos(t => ({ ...t, categoria: v }))} placeholder="Categoria" allowClear />
+        <Button onClick={aplicarTodos} disabled={!marcados.length || (!todos.proprietario.trim() && !todos.local.trim() && !todos.categoria)}>Aplicar</Button>
+      </Flex>
+      <Table<LinhaImportar> size="small" rowKey="idItem" dataSource={linhas} pagination={false} scroll={{ y: 460 }}
+        rowSelection={{ selectedRowKeys: marcados, onChange: k => setMarcados(k as number[]) }}
+        columns={[
+          {
+            title: 'Bem', render: (_, x) => <>
+              <Input size="small" value={x.descricao} maxLength={150} onChange={e => mudar(x.idItem, { descricao: e.target.value })} />
+              <Text type="secondary" style={{ fontSize: 11 }}>{x.item.sku}{x.item.nomeNaNota && x.item.nomeNaNota !== x.descricao ? ` · na nota: ${x.item.nomeNaNota}` : ''}</Text>
+            </>,
+          },
+          {
+            title: 'Nota', width: 200, render: (_, x) => x.item.nf
+              ? <Tooltip title={x.item.nf.chave ? `Chave ${x.item.nf.chave}` : undefined}><div style={{ fontSize: 12, lineHeight: 1.3 }}>
+                  <b>NF {x.item.nf.numero || '—'}</b> · {dataBr(x.item.nf.dataEmissao)}<br /><Text type="secondary" style={{ fontSize: 11 }}>{x.item.nf.fornecedor || ''}</Text>
+                </div></Tooltip>
+              : <Text type="secondary" style={{ fontSize: 12 }}>sem nota encontrada</Text>,
+          },
+          { title: 'Qtd', width: 50, align: 'right', render: (_, x) => Math.max(1, Math.round(x.item.quantidade)) },
+          { title: 'Valor', width: 100, align: 'right', render: (_, x) => brl(Math.round(x.item.custoMedio * Math.max(1, Math.round(x.item.quantidade)) * 100) / 100) },
+          { title: 'Categoria', width: 175, render: (_, x) => <Select size="small" style={{ width: '100%' }} value={x.categoria} options={opcoes(CATEGORIAS)} onChange={v => mudar(x.idItem, { categoria: v })} /> },
+          { title: 'Estado', width: 100, render: (_, x) => <Select size="small" style={{ width: '100%' }} value={x.estado} options={opcoes(ESTADOS)} onChange={v => mudar(x.idItem, { estado: v })} /> },
+          {
+            title: 'Proprietário', width: 150, render: (_, x) => <AutoComplete size="small" style={{ width: '100%' }} value={x.proprietario || ''} options={donos}
+              onChange={v => mudar(x.idItem, { proprietario: v || null })} placeholder="—" />,
+          },
+          {
+            title: 'Local', width: 130, render: (_, x) => <AutoComplete size="small" style={{ width: '100%' }} value={x.local || ''} options={locais}
+              onChange={v => mudar(x.idItem, { local: v || null })} placeholder="—" />,
+          },
+        ]} />
+    </Modal>
+  );
+};
+
 // ---------- página ----------
 
 const PatrimonioPagina: React.FC = () => {
   const [p, setP] = useState<PainelPatrimonio | null>(null);
   const [aberto, setAberto] = useState<number | 'NOVO' | null>(null);
   const [levantando, setLevantando] = useState(false);
+  const [importando, setImportando] = useState(false);
   const [busca, setBusca] = useState('');
   const [dono, setDono] = useState<string | null>(null);
   const [categoria, setCategoria] = useState<Categoria | null>(null);
@@ -267,19 +354,6 @@ const PatrimonioPagina: React.FC = () => {
     return !t || `${a.numero} ${a.descricao} ${a.marcaModelo || ''} ${a.numeroSerie || ''} ${a.local || ''}`.toLowerCase().includes(t);
   }), [p, busca, dono, categoria, situacao, baixados]);
   if (!p) return <div style={{ padding: 16 }}><Card loading /></div>;
-  const importar = () => {
-    let proprietario = p.proprietarios[0] || '';
-    Modal.confirm({
-      title: `Trazer ${p.itensSemFicha.length} item(ns) do depósito Patrimônio`,
-      content: <Space direction="vertical" style={{ width: '100%' }}>
-        <Text type="secondary">Cria a ficha de cada item que veio de nota como ativo ({p.itensSemFicha.map(i => i.nome).join(' · ')}), com o custo da nota como primeira avaliação. O estoque não muda.</Text>
-        <Text>Proprietário:</Text>
-        <AutoComplete style={{ width: '100%' }} defaultValue={proprietario} options={p.proprietarios.map(x => ({ value: x }))} onChange={v => { proprietario = v; }} placeholder="De quem são (pode deixar em branco)" />
-      </Space>,
-      okText: 'Trazer', cancelText: 'Cancelar',
-      onOk: () => patrimonioApi.importarDeposito(proprietario || null).then(r => { message.success(`Fichas criadas: ${r.criados.join(', ')}.`); carregar(); }).catch(erro),
-    });
-  };
   const aConferir = p.ativos.filter(a => a.situacao === 'A_CONFERIR').length;
   return (
     <div style={{ padding: 16 }}>
@@ -290,7 +364,7 @@ const PatrimonioPagina: React.FC = () => {
         </div>
         <Space wrap>
           <Button icon={<ReloadOutlined />} onClick={carregar} />
-          {p.itensSemFicha.length > 0 && <Tooltip title="Itens que entraram por nota como ativo e ainda não têm ficha"><Button icon={<ImportOutlined />} onClick={importar}>Trazer do depósito Patrimônio ({p.itensSemFicha.length})</Button></Tooltip>}
+          {p.itensSemFicha.length > 0 && <Tooltip title="Itens que entraram por nota como ativo e ainda não têm ficha"><Button icon={<ImportOutlined />} onClick={() => setImportando(true)}>Trazer das notas ({p.itensSemFicha.length})</Button></Tooltip>}
           <Button icon={<PrinterOutlined />} disabled={!p.ativos.length} onClick={() => imprimir(htmlRelacao(dono !== null ? lista : p.ativos, dono !== null ? `Relação de bens · ${dono}` : 'Relação de bens', hoje()))}>Imprimir relação</Button>
           <Tooltip title="Folha em branco (A4 deitado) para anotar andando pela loja, na ordem do Levantamento rápido">
             <Button icon={<FileTextOutlined />} onClick={() => imprimir(htmlFolhaLevantamento())}>Folha para o levantamento</Button>
@@ -351,6 +425,7 @@ const PatrimonioPagina: React.FC = () => {
           ]} />
       </Card>
       <Levantamento aberto={levantando} painel={p} onFechar={() => setLevantando(false)} onMudou={carregar} />
+      <ImportarNotas aberto={importando} painel={p} onFechar={() => setImportando(false)} onMudou={carregar} />
       <FichaAtivo id={aberto} painel={p} onFechar={() => setAberto(null)} onMudou={carregar} />
     </div>
   );

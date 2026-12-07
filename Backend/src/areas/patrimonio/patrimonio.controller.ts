@@ -3,7 +3,7 @@
 import { Request, Response } from 'express';
 import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../infra/db';
-import { ErroPatrimonio, proximoNumero, totais, validarAtivo, validarAvaliacao, AtivoEntrada, Categoria, Situacao } from './patrimonio';
+import { categoriaPorNcm, ErroPatrimonio, observacaoDaNota, proximoNumero, totais, validarAtivo, validarAvaliacao, AtivoEntrada, Categoria, Situacao } from './patrimonio';
 
 const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const operadorDe = (req: Request) => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
@@ -50,18 +50,31 @@ const ativoDaLinha = (r: any) => ({
   valorAtual: n(r.valor_atual), avaliadoEm: r.avaliado_em || null, criterioAtual: r.criterio_atual || null, avaliacoes: Number(r.avaliacoes) || 0,
 });
 
-/** Itens do depósito PATRIMONIO (vindos de NF) que ainda não têm ficha. */
+/** Itens do depósito PATRIMONIO (vindos de NF) que ainda não têm ficha, com a nota da última entrada (número, data,
+ *  fornecedor, chave) e a categoria sugerida pelo NCM do item da nota. */
 const itensSemFicha = async (tenant: number) => {
   const [linhas]: any = await pool.execute(
-    `SELECT ic.id_item, ic.sku, COALESCE(NULLIF(cpd.nome_comercial, ''), ic.nome_item) AS nome, es.quantidade_atual, es.custo_medio
+    `SELECT ic.id_item, ic.sku, COALESCE(NULLIF(cpd.nome_comercial, ''), ic.nome_item) AS nome, es.quantidade_atual, es.custo_medio,
+            l.numero_nf, l.chave_acesso, COALESCE(DATE_FORMAT(l.data_emissao, '%Y-%m-%d'),
+              SUBSTRING(l.xml_conteudo, NULLIF(LOCATE('<dhEmi>', l.xml_conteudo), 0) + 7, 10),
+              SUBSTRING(l.xml_conteudo, NULLIF(LOCATE('<dEmi>', l.xml_conteudo), 0) + 6, 10)) AS data_emissao,
+            COALESCE(NULLIF(l.nome_fantasia_fornecedor, ''), l.razao_social_fornecedor) AS fornecedor, st.ncm_original, st.descricao_xml, st.nome_fornecedor
      FROM estoque_saldos_itens es
      INNER JOIN itens_core ic ON ic.id_item = es.id_item AND ic.tenant_id = es.tenant_id
      LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
+     LEFT JOIN estoque_movimentos m ON m.id_movimento = (
+       SELECT x.id_movimento FROM estoque_movimentos x
+       WHERE x.tenant_id = es.tenant_id AND x.id_item = es.id_item AND x.deposito = 'PATRIMONIO' AND x.origem = 'ENTRADA_NFE' AND x.tipo_movimento = 'ENTRADA'
+       ORDER BY x.id_movimento DESC LIMIT 1)
+     LEFT JOIN importacoes_lotes l ON l.id = m.id_origem
+     LEFT JOIN importacao_produtos_staging st ON st.id = m.id_origem_item
      WHERE es.tenant_id = ? AND es.deposito = 'PATRIMONIO' AND es.quantidade_atual > 0
        AND NOT EXISTS (SELECT 1 FROM patrimonio_ativos a WHERE a.id_item = ic.id_item AND a.tenant_id = es.tenant_id)
-     ORDER BY ic.id_item`, [tenant]);
+     ORDER BY l.id, ic.id_item`, [tenant]);
   return (linhas as any[]).map(l => ({
     idItem: Number(l.id_item), sku: l.sku, nome: String(l.nome).replace(/^\*+/, '').trim(), quantidade: Number(l.quantidade_atual), custoMedio: Number(l.custo_medio),
+    nomeNaNota: l.nome_fornecedor ? String(l.nome_fornecedor).replace(/^\*+/, '').trim() : null, categoriaSugerida: categoriaPorNcm(l.ncm_original),
+    nf: l.numero_nf || l.chave_acesso ? { numero: l.numero_nf || null, chave: l.chave_acesso || null, dataEmissao: /^\d{4}-\d{2}-\d{2}$/.test(String(l.data_emissao || '')) ? l.data_emissao : null, fornecedor: l.fornecedor || null } : null,
   }));
 };
 
@@ -193,23 +206,42 @@ export const excluirAvaliacao = async (req: Request, res: Response) => {
   }
 };
 
-/** POST /api/patrimonio/importar-deposito { proprietario? } — cria a ficha dos itens do depósito PATRIMONIO (vindos de NF)
- *  com a quantidade do saldo e, como primeira avaliação, o custo da nota (critério NF). O estoque não muda. */
+/** POST /api/patrimonio/importar-deposito { itens?: [{ idItem, descricao?, categoria?, proprietario?, local?, estado? }], proprietario? }
+ *  Cria a ficha dos itens do depósito PATRIMONIO (vindos de NF) com a quantidade do saldo, a data da nota como data de
+ *  aquisição, número/fornecedor/chave na observação e, como primeira avaliação, o custo da nota (critério NF, na data da
+ *  nota). Sem `itens`, traz todos com a categoria sugerida pelo NCM. O estoque não muda. */
 export const importarDoDeposito = async (req: Request, res: Response) => {
   const tenant = tenantDe(req), operador = operadorDe(req);
   try {
-    const itens = await itensSemFicha(tenant);
-    const proprietario = String(req.body?.proprietario || '').trim().slice(0, 80) || null;
+    const disponiveis = await itensSemFicha(tenant);
+    const padrao = String(req.body?.proprietario || '').trim().slice(0, 80) || null;
+    const escolhidos: any[] | null = Array.isArray(req.body?.itens) ? req.body.itens : null;
+    const lista = escolhidos
+      ? escolhidos.map(e => {
+          const i = disponiveis.find(d => d.idItem === Number(e?.idItem));
+          if (!i) throw new ErroPatrimonio('Um dos itens já tem ficha ou saiu do depósito Patrimônio: atualize a tela.', 409);
+          return { i, e };
+        })
+      : disponiveis.map(i => ({ i, e: {} as any }));
+    if (!lista.length) throw new ErroPatrimonio('Escolha ao menos um item.');
     const criados = await emTransacao(async conn => {
-      const lista: string[] = [];
-      for (const i of itens) {
+      const numeros: string[] = [];
+      for (const { i, e } of lista) {
         const qtd = Math.max(1, Math.round(i.quantidade));
-        const a = validarAtivo({ descricao: i.nome, categoria: 'OUTROS', quantidade: qtd, situacao: 'A_CONFERIR', origem: 'NF', proprietario, valorAquisicao: i.custoMedio * qtd });
+        const valor = Math.round(i.custoMedio * qtd * 100) / 100;
+        const a = validarAtivo({
+          descricao: String(e.descricao || '').trim() || i.nome, categoria: e.categoria || i.categoriaSugerida, quantidade: qtd, situacao: 'A_CONFERIR',
+          estado: e.estado || 'NOVO', origem: 'NF', proprietario: e.proprietario !== undefined ? e.proprietario : padrao, local: e.local || null,
+          dataAquisicao: i.nf?.dataEmissao || null, valorAquisicao: valor, observacao: i.nf ? observacaoDaNota(i.nf) : null,
+        });
         const novo = await inserirAtivo(conn, tenant, a, i.idItem, operador);
-        await gravarAvaliacao(conn, tenant, novo.idAtivo, { valor: Math.round(i.custoMedio * qtd * 100) / 100, criterio: 'NF', motivo: 'Custo da nota de entrada' }, operador);
-        lista.push(novo.numero);
+        await gravarAvaliacao(conn, tenant, novo.idAtivo, {
+          valor, criterio: 'NF', motivo: 'Custo da nota de entrada', dataAvaliacao: i.nf?.dataEmissao || undefined,
+          fonte: i.nf ? observacaoDaNota({ ...i.nf, chave: null }) : null,
+        }, operador);
+        numeros.push(novo.numero);
       }
-      return lista;
+      return numeros;
     });
     return res.json({ criados });
   } catch (e) {

@@ -145,3 +145,29 @@ export const totais = (ativos: AtivoResumo[]) => {
     porCategoria: [...porCategoria.entries()].map(([categoria, x]) => ({ categoria, rotulo: CATEGORIAS[categoria]?.rotulo || categoria, ...x })).sort((a, b) => b.valor - a.valor),
   };
 };
+
+/** Categoria sugerida pelo NCM do item da nota (o operador confirma na importação):
+ *  8471/8473 e 8443 informática · 9401/9403 móveis · 7308/7326 estruturas e prateleiras metálicas são móveis ·
+ *  8415/8418/9405/8504/8536/8537/8544 instalações (ar, refrigeração, iluminação, quadro elétrico) ·
+ *  82, 84, 85 e 9031 máquinas e ferramentas · o resto, outros. */
+export const categoriaPorNcm = (ncm: string | null | undefined): Categoria => {
+  const n = String(ncm || '').replace(/\D/g, '');
+  if (n.length < 4) return 'OUTROS';
+  const p4 = n.slice(0, 4), p2 = n.slice(0, 2);
+  if (['8471', '8473', '8443', '8528', '8517'].includes(p4)) return 'INFORMATICA';
+  if (['9401', '9403', '7308', '7326', '9404'].includes(p4)) return 'MOVEL_EXPOSITOR';
+  if (['8415', '8418', '9405', '8504', '8536', '8537', '8544', '7610'].includes(p4)) return 'INSTALACAO';
+  if (['82', '84', '85'].includes(p2) || p4 === '9031') return 'FERRAMENTA_MAQUINA';
+  return 'OUTROS';
+};
+
+/** Observação da ficha que veio de nota: número, fornecedor e chave de acesso (cabe nos 255 da coluna). */
+export const observacaoDaNota = (nf: { numero: string | null; fornecedor: string | null; chave: string | null }, extra?: string | null): string | null => {
+  const partes = [
+    nf.numero ? `NF ${nf.numero}` : null,
+    nf.fornecedor ? String(nf.fornecedor).trim().slice(0, 90) : null,
+    nf.chave ? `chave ${nf.chave}` : null,
+  ].filter(Boolean) as string[];
+  const texto = [partes.join(' · '), extra?.trim() || null].filter(Boolean).join(' · ');
+  return texto ? texto.slice(0, 255) : null;
+};
