@@ -6,7 +6,8 @@ const API = `${API_URL}/api/estoque/armazenagem`;
 
 export type TipoMovel = 'PRATELEIRA' | 'ESTANTE' | 'ANEXO';
 export type SituacaoMovel = 'PLANEJADO' | 'MONTADO' | 'DESATIVADO';
-export type Conteudo = 'TERMINAIS' | 'ADAPTADORES' | 'MISTO';
+export type Conteudo = 'TERMINAIS' | 'ADAPTADORES' | 'MISTO' | 'ROLAMENTOS';
+export type Arranjo = 'SERIE' | 'FURO' | 'CODIGO';
 export type SituacaoGaveta = 'LIVRE' | 'ITEM' | 'RESERVADA' | 'BLOQUEADA';
 export type Forma = 'MACHO' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90' | 'FEMEA_90_COMPACTA'
   | 'RETO' | 'REDUCAO' | 'COTOVELO_90' | 'COTOVELO_45' | 'TEE' | 'TAMPAO' | 'OUTRO';
@@ -14,6 +15,7 @@ export type Forma = 'MACHO' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90' | 'FEMEA_90
 export interface Movel {
   idMovel: number; nome: string; tipo: TipoMovel; situacao: SituacaoMovel; rosca: string | null; conteudo: Conteudo; exclusivo: boolean;
   ordemFormas: string | null; lugar: string | null; ordem: number; observacao: string | null;
+  arranjo: Arranjo | null; series: string | null; porLinha: number | null; porTorre: number | null;   // só rolamentos
 }
 export interface MovelResumo extends Movel { gavetas: number; comItem: number; reservadas: number; livres: number; linhas: number }
 export interface Recipiente {
@@ -23,13 +25,16 @@ export interface Vaga {
   idPosicao: number; idMovel: number; movel: string; linha: number; coluna: number; andar: number; endereco: string; dash: number | null; rotuloDash: string;
   forma: Forma | null; descricao: string; operador: string; desde: string;
 }
-export interface ItemGaveta { idItem: number; sku: string; nome: string; rotulo: string; forma: Forma; tipo: 'TERMINAL' | 'ADAPTADOR'; estoque: number }
+export interface ItemGaveta {
+  idItem: number; sku: string; nome: string; rotulo: string; forma: Forma; tipo: 'TERMINAL' | 'ADAPTADOR' | 'ROLAMENTO'; estoque: number;
+  idFamilia?: number; versoes?: Array<{ idItem: number; sku: string; estoque: number }>;   // rolamento: caixa por código
+}
 export interface Gaveta {
   idPosicao?: number; linha: number; coluna: number; andar: number; dash: number | null; forma: Forma | null; situacao: SituacaoGaveta;
   idRecipiente: number | null; recipiente?: string | null; vagaDescricao?: string | null; capacidade?: number | null; item: ItemGaveta | null;
 }
 export interface Candidato extends ItemGaveta { dash: number | null; outroLugar: string | null }
-export interface DetalheMovel { movel: Movel & { formas: Forma[] }; posicoes: Gaveta[]; candidatos: Candidato[] }
+export interface DetalheMovel { movel: Movel & { formas: Forma[] }; posicoes: Gaveta[]; candidatos: Candidato[]; linhas?: LinhaPlano[] }
 export interface LinhaPlano { linha: number; dash: number | null; rotulo: string; capacidade: number | null; usadas: number }
 export interface Sobra { idItem: number; nome: string; sku: string; motivo: string }
 export interface PlanoMontagem { aplicado: boolean; mudam: number; posicoes: Gaveta[]; fixas: Gaveta[]; linhas: LinhaPlano[]; sobras: Sobra[] }
@@ -54,7 +59,7 @@ export const armazenagemApi = {
   salvarMovel: (id: number, m: Partial<Movel> & { acrescentarLinhas?: LinhaGrade[] }) => pedir(`${API}/moveis/${id}`, corpo('PUT', m), 'Erro ao salvar o móvel.'),
   excluirMovel: (id: number) => pedir(`${API}/moveis/${id}`, { method: 'DELETE' }, 'Erro ao excluir o móvel.'),
   montar: (id: number, aplicar: boolean) => pedir<PlanoMontagem>(`${API}/moveis/${id}/montar`, corpo('POST', { aplicar }), 'Erro ao montar o móvel.'),
-  salvarGaveta: (id: number, g: { linha: number; coluna: number; andar: number; situacao: SituacaoGaveta; idItem?: number | null; vagaDescricao?: string; dash?: number | null; forma?: Forma | null; capacidade?: number | null; idRecipiente?: number | null }) =>
+  salvarGaveta: (id: number, g: { linha: number; coluna: number; andar: number; situacao: SituacaoGaveta; idItem?: number | null; idFamilia?: number | null; vagaDescricao?: string; dash?: number | null; forma?: Forma | null; capacidade?: number | null; idRecipiente?: number | null }) =>
     pedir(`${API}/moveis/${id}/gaveta`, corpo('PUT', g), 'Erro ao salvar a gaveta.'),
   excluirGaveta: (idPosicao: number) => pedir(`${API}/gavetas/${idPosicao}`, { method: 'DELETE' }, 'Erro ao excluir a gaveta.'),
   salvarRecipiente: (r: Partial<Recipiente>) =>

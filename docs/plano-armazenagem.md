@@ -30,6 +30,8 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   pequenas vão num móvel de gavetinhas (empilhadas em torres de N) e o resto na prateleira, nas caixas originais
   lado a lado.
 - Série e furo saem do código (6202 → série 62, furo 15; 608 → miniaturas, furo 8; UC205-16 → furo 1").
+- Estrutura (script rodado em 2026-12-07): `estoque_armazenagem_moveis.arranjo/series/por_linha/por_torre` e
+  `estoque_armazenagem_posicoes.id_familia` (a caixa aponta para a família; o endereço vai para todas as versões).
 
 ## Estrutura
 - `estoque_armazenagem_recipientes`: modelos de gaveta/bin.

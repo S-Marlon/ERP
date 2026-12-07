@@ -1,4 +1,4 @@
-// Estoque › Armazenagem: onde guardar os terminais e adaptadores hidráulicos. Cada móvel (prateleira de gavetinhas,
+// Estoque › Armazenagem: onde guardar os terminais e adaptadores hidráulicos (e os rolamentos, caixa por código). Cada móvel (prateleira de gavetinhas,
 // estante de bins ou anexo) tem uma regra: linha = bitola (dash), colunas na ordem fixa das formas. "Montar pela regra"
 // mostra a prévia antes de gravar; móvel planejado serve para simular antes de comprar. O endereço do móvel montado vai
 // para o estoque (PDV e inventário). Ver docs/plano-armazenagem.md.
@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, Empty, Flex, Popconfirm, Row, Space, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
 import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { armazenagemApi, DetalheMovel, Gaveta, MovelResumo, Painel, PlanoMontagem, Vaga } from './armazenagemApi';
-import { FORMAS, TIPOS } from './armazenagemRegras';
+import { ARRANJOS, FORMAS, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
 import { GavetaModal, MovelModal, RecipientesModal } from './ArmazenagemModais';
 
@@ -50,6 +50,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   }, [plano, d]);
   if (!d) return <Card loading />;
   const m = d.movel;
+  const rolamentos = m.conteudo === 'ROLAMENTOS';
   const montar = async (aplicar: boolean) => {
     setMontando(true);
     try {
@@ -70,7 +71,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
         title={<Space wrap><span>{m.nome}</span>{m.rosca && <Tag color="geekblue">{m.rosca}{m.exclusivo ? ' · exclusiva' : ''}</Tag>}<Tag color={COR_SITUACAO[m.situacao]}>{TEXTO_SITUACAO[m.situacao]}</Tag>
           <Text type="secondary" style={{ fontWeight: 400, fontSize: 13 }}>{TIPOS[m.tipo].rotulo} · {m.conteudo.toLowerCase()}{m.lugar ? ` · ${m.lugar}` : ''}</Text></Space>}
         extra={!plano && <Space>
-          <Tooltip title="O sistema arruma os itens que este móvel aceita pela regra (bitola na linha, formas na ordem). Mostra a prévia antes de gravar.">
+          <Tooltip title={rolamentos ? 'O sistema arruma os códigos das séries deste móvel pela regra (uma caixa por código, níveis pelo arranjo). Mostra a prévia antes de gravar.' : 'O sistema arruma os itens que este móvel aceita pela regra (bitola na linha, formas na ordem). Mostra a prévia antes de gravar.'}>
             <Button type="primary" icon={<BuildOutlined />} loading={montando} onClick={() => montar(false)} disabled={m.situacao === 'DESATIVADO'}>Montar pela regra</Button>
           </Tooltip>
           <Button icon={<EditOutlined />} onClick={onEditar}>Editar</Button>
@@ -79,14 +80,16 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
           </Popconfirm>
         </Space>}>
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
-          <LegendaFormas formas={m.formas} />
+          {rolamentos
+            ? <Text type="secondary" style={{ fontSize: 12 }}>{ARRANJOS[m.arranjo || 'SERIE'].rotulo} · séries: {m.series || 'todas'}{m.porLinha ? ` · ${m.porLinha} caixas por nível` : ''}{m.porTorre && m.porTorre > 1 ? ` · torres de ${m.porTorre}` : ''} · cada caixa guarda todas as versões do código</Text>
+            : <LegendaFormas formas={m.formas} />}
           {plano && (
             <div style={{ border: '1px solid #bae6fd', background: '#f0f9ff', borderRadius: 8, padding: '10px 14px' }}>
               <Flex justify="space-between" align="center" gap={12} wrap>
                 <div>
                   <Text strong>Prévia da arrumação</Text>
                   <div><Text type="secondary">
-                    {itensNoPlano} item(ns) no móvel · {plano.mudam} mudam de lugar (marcados em azul){plano.sobras.length ? ` · ${plano.sobras.length} ficaram de fora (lista abaixo)` : ' · todos couberam'}
+                    {itensNoPlano} {rolamentos ? 'código(s)' : 'item(ns)'} no móvel · {plano.mudam} mudam de lugar (marcados em azul){plano.sobras.length ? ` · ${plano.sobras.length} ficaram de fora (lista abaixo)` : ' · todos couberam'}
                     {m.situacao === 'PLANEJADO' ? ' · móvel planejado: gravar não muda o estoque.' : ''}
                   </Text></div>
                 </div>
@@ -99,7 +102,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
               </Flex>
             </div>
           )}
-          <MapaMovel tipo={m.tipo} gavetas={plano ? gavetasPrevia : d.posicoes} linhasPlano={plano?.linhas} mudaram={mudaram}
+          <MapaMovel tipo={m.tipo} gavetas={plano ? gavetasPrevia : d.posicoes} linhasPlano={plano?.linhas ?? d.linhas} mudaram={mudaram}
             onGaveta={plano ? undefined : setGaveta} onNova={plano ? undefined : g => setGaveta({ ...g, forma: null, situacao: 'LIVRE', idRecipiente: null, item: null })} />
         </Space>
       </Card>
@@ -109,8 +112,8 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
             columns={[{ title: 'Item', key: 'i', render: (_, s) => <>{s.nome} <Text type="secondary" style={{ fontSize: 11 }}>{s.sku}</Text></> }, { title: 'Por quê', dataIndex: 'motivo', width: 300 }]} />
         </Card>
       )}
-      {resumo && !plano && <Text type="secondary" style={{ fontSize: 12 }}>{d.candidatos.length} item(ns) do cadastro cabem na regra deste móvel; {resumo.comItem} já estão nele.</Text>}
-      <GavetaModal aberta={!!gaveta} idMovel={id} empilha={m.tipo !== 'ESTANTE'} gaveta={gaveta} candidatos={d.candidatos} formas={m.formas} recipientes={painel.recipientes}
+      {resumo && !plano && <Text type="secondary" style={{ fontSize: 12 }}>{d.candidatos.length} {rolamentos ? 'código(s) de rolamento' : 'item(ns)'} do cadastro cabem na regra deste móvel; {resumo.comItem} já estão nele.</Text>}
+      <GavetaModal aberta={!!gaveta} idMovel={id} empilha={m.tipo !== 'ESTANTE'} rolamentos={rolamentos} gaveta={gaveta} candidatos={d.candidatos} formas={m.formas} recipientes={painel.recipientes}
         onFechar={() => setGaveta(null)} onSalvo={() => { setGaveta(null); carregar(); onMudou(); }} />
     </Space>
   );
@@ -150,7 +153,7 @@ const ArmazenagemPagina: React.FC = () => {
       <Flex justify="space-between" align="center" wrap gap={8} style={{ marginBottom: 12 }}>
         <div>
           <Title level={4} style={{ margin: 0 }}>Armazenagem</Title>
-          <Text type="secondary">Terminais e adaptadores hidráulicos: móvel por rosca, linha por bitola (de cima para baixo) e as formas sempre na mesma ordem.</Text>
+          <Text type="secondary">Terminais e adaptadores hidráulicos: móvel por rosca, linha por bitola (de cima para baixo) e as formas sempre na mesma ordem. Rolamentos: uma caixa por código, níveis por série, furo ou código corrido.</Text>
         </div>
         <Space>
           <Button icon={<ReloadOutlined />} onClick={carregar} />

@@ -15,7 +15,22 @@ const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: 
     display: 'flex', flexDirection: 'column', justifyContent: 'center', fontSize: 11, lineHeight: 1.25, position: 'relative', boxSizing: 'border-box',
   };
   let corpo: React.ReactNode, estilo: React.CSSProperties, dica: React.ReactNode;
-  if (g.situacao === 'ITEM' && g.item) {
+  if (g.situacao === 'ITEM' && g.item && g.item.tipo === 'ROLAMENTO') {
+    // caixa por código: o código grande e quantas versões (marcas, vedações) estão nela
+    const versoes = g.item.versoes || [];
+    estilo = { background: '#fff', border: '1px solid #cbd5e1', borderLeft: '4px solid #475569' };
+    corpo = <>
+      <span style={{ fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.item.rotulo}</span>
+      <span style={{ color: '#64748b' }}>{versoes.length} {versoes.length === 1 ? 'versão' : 'versões'}</span>
+      {g.item.estoque <= 0 && <span style={{ position: 'absolute', top: 4, right: 4, width: 7, height: 7, borderRadius: 4, background: '#dc2626' }} />}
+    </>;
+    dica = <div>
+      <div><b>{g.item.nome}</b> · {endereco(g, empilha)}</div>
+      {versoes.map(v => <div key={v.idItem}>{v.sku}: {v.estoque.toLocaleString('pt-BR')} un.</div>)}
+      {g.recipiente && <div>{g.recipiente}</div>}
+      {g.item.estoque <= 0 && <div style={{ color: '#fca5a5' }}>Sem estoque.</div>}
+    </div>;
+  } else if (g.situacao === 'ITEM' && g.item) {
     const f = FORMAS[g.item.forma] || FORMAS.OUTRO;
     const medida = g.item.rotulo.replace(/^\S+\s*/, '');
     const cheia = g.capacidade !== null && g.capacidade !== undefined && g.item.estoque > g.capacidade;

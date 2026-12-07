@@ -1,6 +1,6 @@
 // Armazenagem: regras puras da tela (rótulos, ordem das formas, a grade do mapa e o modelo da EF82). A regra de montar
 // fica no backend (armazenagem.ts); aqui só o que a tela precisa para desenhar.
-import type { Forma, Gaveta, LinhaGrade, Recipiente, TipoMovel } from './armazenagemApi';
+import type { Arranjo, Forma, Gaveta, LinhaGrade, Recipiente, TipoMovel } from './armazenagemApi';
 
 export const FORMAS: Record<Forma, { rotulo: string; curto: string; cor: string }> = {
   MACHO: { rotulo: 'Macho', curto: 'M', cor: '#2563eb' },
@@ -20,6 +20,15 @@ export const ORDEM_PADRAO = {
   TERMINAIS: ['MACHO', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90'] as Forma[],
   ADAPTADORES: ['RETO', 'REDUCAO', 'COTOVELO_90', 'COTOVELO_45', 'TEE', 'TAMPAO'] as Forma[],
 };
+/** Rolamentos (caixa por código): como os níveis se dividem (igual ao backend). */
+export const ARRANJOS: Record<Arranjo, { rotulo: string; ajuda: string }> = {
+  SERIE: { rotulo: 'Por série', ajuda: 'Um nível por série (miniaturas, 60, 62, 63…), do menor furo ao maior.' },
+  FURO: { rotulo: 'Por furo', ajuda: 'Um nível por furo: todos os de 15 mm juntos (6002, 6202, 6302…).' },
+  CODIGO: { rotulo: 'Código corrido', ajuda: '608, 6000, 6001… 6200…, quebrando o nível pela quantidade de caixas.' },
+};
+export const CONTEUDOS: Array<{ value: string; label: string }> = [
+  { value: 'TERMINAIS', label: 'Terminais' }, { value: 'ADAPTADORES', label: 'Adaptadores' }, { value: 'MISTO', label: 'Misto' }, { value: 'ROLAMENTOS', label: 'Rolamentos' },
+];
 export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS', 'METRICA'];
 export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
   PRATELEIRA: { rotulo: 'Prateleira (gavetinhas empilháveis)', ajuda: 'Um nível por bitola, uma torre por medida de rosca, um andar por forma. As gavetas nascem ao montar.' },
