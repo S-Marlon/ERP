@@ -52,6 +52,24 @@ export const createCliente = async (payload: any, tenantId: number = 1): Promise
 
   return response.json();
 };
+/** PUT /clientes/:id — altera o cadastro (dados, situação, observações, endereços, e-mails e telefones). */
+export const updateCliente = async (idCliente: number, payload: any, tenantId: number = 1): Promise<any> => {
+  const response = await fetch(`${API_BASE_URL}/clientes/${idCliente}?tenant_id=${tenantId}`, {
+    method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ tenant_id: tenantId, ...payload }),
+  });
+  if (response.status === 404) {
+    const d = await response.json().catch(() => ({}));
+    throw new Error(String(d.error || 'Rota não encontrada: reinicie o backend (rs).'));
+  }
+  return handleResponse<any>(response, 'Erro ao alterar o cliente.');
+};
+
+/** GET /resumo — quantos clientes e fornecedores há (painel de Parceiros). */
+export const getResumoParceiros = async (tenantId: number = 1): Promise<{ clientes: number; fornecedores: number }> => {
+  const response = await fetch(`${API_BASE_URL}/resumo?tenant_id=${tenantId}`, { headers: DEFAULT_HEADERS });
+  return handleResponse(response, 'Erro ao contar os parceiros.');
+};
+
 /** Venda ou orçamento do cliente, com a nota emitida (se houver). */
 export interface VendaDoCliente {
   idVenda: number; status: string; data: string; validade: string | null; total: number; itens: number; observacao: string | null; operador: string | null;

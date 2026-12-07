@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { getResumoParceiros } from './utils/cliente.service';
 import { 
   Row, 
   Col, 
@@ -72,10 +74,11 @@ const styles = {
 
 export const ParceirosDashboard: React.FC = () => {
 
-  // Handlers para navegação (substituir por seu router, ex: useNavigate do react-router-dom)
-  const handleNavigate = (path: string) => {
-    console.log(`Navegando para: ${path}`);
-  };
+  const navigate = useNavigate();
+  const handleNavigate = (path: string) => navigate(path);
+  // contagem real do cadastro (null enquanto carrega ou se o backend não respondeu)
+  const [resumo, setResumo] = useState<{ clientes: number; fornecedores: number } | null>(null);
+  useEffect(() => { getResumoParceiros().then(setResumo).catch(() => setResumo(null)); }, []);
 
   return (
     <div style={styles.container}>
@@ -126,8 +129,8 @@ export const ParceirosDashboard: React.FC = () => {
               </Paragraph>
             </div>
             <div style={styles.footerAction}>
-              <Statistic title="Cadastrados" value={1240} groupSeparator="." />
-              <Button href='/parceiros/clientes' type="link" icon={<ArrowRightOutlined />}>Acessar</Button>
+              <Statistic title="Cadastrados" value={resumo?.clientes ?? '—'} groupSeparator="." />
+              <Button type="link" icon={<ArrowRightOutlined />}>Acessar</Button>
             </div>
           </Card>
         </Col>
@@ -151,8 +154,8 @@ export const ParceirosDashboard: React.FC = () => {
               </Paragraph>
             </div>
             <div style={styles.footerAction}>
-              <Statistic title="Cadastrados" value={312} groupSeparator="." />
-              <Button href='/parceiros/fornecedores' type="link" icon={<ArrowRightOutlined />}>Acessar</Button>
+              <Statistic title="Cadastrados" value={resumo?.fornecedores ?? '—'} groupSeparator="." />
+              <Button type="link" icon={<ArrowRightOutlined />}>Acessar</Button>
             </div>
           </Card>
         </Col>
@@ -168,7 +171,7 @@ export const ParceirosDashboard: React.FC = () => {
               <div style={{ ...styles.iconWrapper, backgroundColor: '#fff7e6', color: '#fa8c16' }}>
                 <IdcardOutlined />
               </div>
-                <Tag>Disuncional</Tag>
+                <Tag color="orange">Dados de exemplo</Tag>
 
               <Title level={4}>Funcionários</Title>
               <Paragraph type="secondary">
@@ -176,8 +179,8 @@ export const ParceirosDashboard: React.FC = () => {
               </Paragraph>
             </div>
             <div style={styles.footerAction}>
-              <Statistic title="Ativos" value={85} groupSeparator="." />
-              <Button href='/parceiros/funcionarios' type="link" icon={<ArrowRightOutlined />}>Acessar</Button>
+              <Text type="secondary">Tela ainda com dados de exemplo</Text>
+              <Button type="link" icon={<ArrowRightOutlined />}>Acessar</Button>
             </div>
           </Card>
         </Col>

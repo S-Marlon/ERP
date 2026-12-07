@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { getClientes, createCliente, historicoDoCliente } from './clientes/clientes.controller';
+import { atualizarCliente, getClientes, createCliente, historicoDoCliente, resumoParceiros } from './clientes/clientes.controller';
 import {
   atualizarFornecedor,
   detalheFornecedor,
@@ -14,9 +14,12 @@ router.get('/', (req: Request, res: Response) => {
   return res.json({ success: true, message: 'Módulo de Parceiros funcionando!' });
 });
 
+router.get('/resumo', resumoParceiros);                    // quantos clientes e fornecedores (painel de Parceiros)
+
 // --- Clientes ---
 router.get('/clientes', getClientes);
 router.post('/clientes', createCliente);
+router.put('/clientes/:id', atualizarCliente);
 router.get('/clientes/:id/vendas', historicoDoCliente);   // vendas, orçamentos e notas do cliente
 
 // --- Fornecedores (Centralizados em Parceiros) ---

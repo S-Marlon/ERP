@@ -1,21 +1,28 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db'; // Ajuste o caminho do seu pool do banco
+import type { PoolConnection } from 'mysql2/promise';
 import { cepDoCadastro, documentoDaPessoa, ErroCadastro, limparRg, telefoneDoCadastro, ufDoCadastro } from '../documentos';
+import { daLista, linhasPreenchidas, separarLinhas, STATUS_CLIENTE, TIPOS_EMAIL, TIPOS_ENDERECO, TIPOS_TELEFONE } from './clientes';
+
+/** CPF/CNPJ, telefone e CEP gravam só com números (as buscas comparam os dígitos; a tela formata) e são conferidos:
+ *  dígitos verificadores do documento, DDD no telefone, 8 números no CEP, UF que existe. */
+const normalizarCadastro = (dados: any, tipo: 'PF' | 'PJ') => {
+  dados.documento = documentoDaPessoa(tipo, dados.documento);
+  dados.rg = limparRg(dados.rg) || null;
+  for (const end of Array.isArray(dados.enderecos) ? dados.enderecos : []) {
+    if (!end) continue;
+    end.cep = cepDoCadastro(end.cep);
+    end.estado = ufDoCadastro(end.estado);
+  }
+  for (const tel of Array.isArray(dados.telefones) ? dados.telefones : []) if (tel) tel.telefone = telefoneDoCadastro(tel.telefone);
+};
 
 // 🟢 [CREATE] Cadastrar Pessoa Completa (PJ/PF com Endereços, E-mails e Telefones normalizados)
 export const createCliente = async (req: Request, res: Response) => {
   const tenantId = Number(req.query.tenant_id || req.body.tenant_id || 1);
   const dados = req.body;
-  // CPF/CNPJ, telefone e CEP gravam só com números (as buscas comparam os dígitos; a tela formata) e são conferidos:
-  // dígitos verificadores do documento, DDD no telefone, 8 números no CEP, UF que existe
   try {
-    dados.documento = documentoDaPessoa((dados.tipo_pessoa || 'PJ') === 'PJ' ? 'PJ' : 'PF', dados.documento);
-    dados.rg = limparRg(dados.rg) || null;
-    for (const end of Array.isArray(dados.enderecos) ? dados.enderecos : []) {
-      end.cep = cepDoCadastro(end.cep);
-      end.estado = ufDoCadastro(end.estado);
-    }
-    for (const tel of Array.isArray(dados.telefones) ? dados.telefones : []) tel.telefone = telefoneDoCadastro(tel.telefone);
+    normalizarCadastro(dados, (dados.tipo_pessoa || 'PJ') === 'PJ' ? 'PJ' : 'PF');
   } catch (e: any) {
     if (e instanceof ErroCadastro) return res.status(e.status).json({ success: false, error: e.message });
     throw e;
@@ -241,6 +248,8 @@ export const getClientes = async (req: Request, res: Response) => {
         nome_fantasia: pessoa.nome_fantasia,
         documento: isPJ ? pessoa.cnpj : pessoa.cpf,
         inscricao_estadual: pessoa.inscricao_estadual,
+        inscricao_municipal: pessoa.inscricao_municipal,
+        rg: pessoa.rg,
         
         email: emailPrincipal ? emailPrincipal.email : '',
         telefone: contatoPrincipal ? contatoPrincipal.telefone : '',
@@ -298,5 +307,113 @@ export const historicoDoCliente = async (req: Request, res: Response) => {
   } catch (e: any) {
     console.error('Erro ao carregar o histórico do cliente', e);
     return res.status(500).json({ error: 'Erro ao carregar o histórico do cliente.', details: e?.message });
+  }
+};
+
+/** Endereços, e-mails e telefones: atualiza os que voltaram com id, inclui os novos e tira (deleted_at) os removidos. */
+const gravarListas = async (conn: PoolConnection, tenantId: number, idPessoa: number, dados: any) => {
+  const listas = [
+    {
+      tabela: 'pessoas_enderecos', pk: 'id_endereco', linhas: linhasPreenchidas<any>(dados.enderecos, 'logradouro'),
+      colunas: ['tipo', 'principal', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'cep'],
+      valores: (e: any) => [daLista(TIPOS_ENDERECO, e.tipo), e.is_principal ? 1 : 0, String(e.logradouro).trim(), e.numero || '', e.complemento || null,
+        e.bairro || '', e.cidade || '', e.estado || '', e.cep || ''],
+    },
+    {
+      tabela: 'pessoas_emails', pk: 'id_email', linhas: linhasPreenchidas<any>(dados.emails, 'email'),
+      colunas: ['email', 'tipo', 'principal'],
+      valores: (m: any) => [String(m.email).trim(), daLista(TIPOS_EMAIL, m.tipo), m.is_principal ? 1 : 0],
+    },
+    {
+      tabela: 'pessoas_contatos', pk: 'id_contato', linhas: linhasPreenchidas<any>(dados.telefones, 'telefone'),
+      colunas: ['nome_contato', 'tipo', 'telefone', 'principal', 'whatsapp'],
+      valores: (t: any) => [t.nome_contato || 'Contato Principal', daLista(TIPOS_TELEFONE, t.tipo), t.telefone, t.is_principal ? 1 : 0, t.whatsapp ? 1 : 0],
+    },
+  ];
+  for (const l of listas) {
+    const [atuais]: any = await conn.execute(`SELECT ${l.pk} AS id FROM ${l.tabela} WHERE id_cliente = ? AND deleted_at IS NULL`, [idPessoa]);
+    const plano = separarLinhas(atuais.map((x: any) => Number(x.id)), l.linhas, (x: any) => x?.[l.pk]);
+    for (const a of plano.atualizar) {
+      await conn.execute(`UPDATE ${l.tabela} SET ${l.colunas.map(c => `${c} = ?`).join(', ')}, updated_at = NOW() WHERE ${l.pk} = ? AND id_cliente = ?`,
+        [...l.valores(a.linha), a.id, idPessoa]);
+    }
+    for (const x of plano.inserir) {
+      await conn.execute(`INSERT INTO ${l.tabela} (id_cliente, tenant_id, ${l.colunas.join(', ')}${l.tabela === 'pessoas_enderecos' ? ', pais' : ''}, created_at)
+        VALUES (?, ?, ${l.colunas.map(() => '?').join(', ')}${l.tabela === 'pessoas_enderecos' ? ", 'Brasil'" : ''}, NOW())`, [idPessoa, tenantId, ...l.valores(x)]);
+    }
+    if (plano.remover.length) {
+      await conn.query(`UPDATE ${l.tabela} SET deleted_at = NOW() WHERE id_cliente = ? AND ${l.pk} IN (?)`, [idPessoa, plano.remover]);
+    }
+  }
+};
+
+/** PUT /clientes/:id — altera o cadastro: dados principais (o tipo PF/PJ não muda), situação, observações e as listas
+ *  de endereços, e-mails e telefones. Mesmas conferências do cadastro (documento, telefone, CEP, UF). */
+export const atualizarCliente = async (req: Request, res: Response) => {
+  const tenantId = Number(req.query.tenant_id || req.body?.tenant_id || 1);
+  const idPessoa = Number(req.params.id);
+  const dados = req.body || {};
+  if (!Number.isInteger(idPessoa) || idPessoa <= 0) return res.status(400).json({ error: 'Cliente inválido.' });
+  const conn = await pool.getConnection();
+  try {
+    const [[pessoa]]: any = await conn.execute(`SELECT id_pessoa, tipo_pessoa FROM pessoas_core WHERE id_pessoa = ? AND tenant_id = ? AND deleted_at IS NULL`, [idPessoa, tenantId]);
+    if (!pessoa) return res.status(404).json({ error: 'Cliente não encontrado.' });
+    const tipo: 'PF' | 'PJ' = pessoa.tipo_pessoa === 'PF' ? 'PF' : 'PJ';
+    normalizarCadastro(dados, tipo);
+    const nome = String((tipo === 'PJ' ? dados.razao_social : dados.nome_pf) || '').trim();
+    if (!nome) throw new ErroCadastro(tipo === 'PJ' ? 'Informe a razão social.' : 'Informe o nome.');
+    if (tipo === 'PJ' && !dados.documento) throw new ErroCadastro('Informe o CNPJ.');
+    // o mesmo documento em outro cliente ativo confunde a busca do PDV e a nota
+    if (dados.documento) {
+      const [rep]: any = await conn.execute(
+        tipo === 'PJ'
+          ? `SELECT pj.id_cliente FROM pessoas_pj pj INNER JOIN pessoas_core c ON c.id_pessoa = pj.id_cliente AND c.deleted_at IS NULL
+             WHERE c.tenant_id = ? AND pj.cnpj = ? AND pj.id_cliente <> ? LIMIT 1`
+          : `SELECT pf.id_cliente FROM pessoas_pf pf INNER JOIN pessoas_core c ON c.id_pessoa = pf.id_cliente AND c.deleted_at IS NULL
+             WHERE c.tenant_id = ? AND pf.cpf = ? AND pf.id_cliente <> ? LIMIT 1`, [tenantId, dados.documento, idPessoa]);
+      if (rep.length) throw new ErroCadastro(`Este ${tipo === 'PJ' ? 'CNPJ' : 'CPF'} já está no cadastro do cliente ${rep[0].id_cliente}.`);
+    }
+    await conn.beginTransaction();
+    await conn.execute(`UPDATE pessoas_core SET status = ?, observacoes = ?, updated_at = NOW() WHERE id_pessoa = ?`,
+      [daLista(STATUS_CLIENTE, dados.status), String(dados.observacoes || '').trim() || null, idPessoa]);
+    if (tipo === 'PJ') {
+      await conn.execute(
+        `UPDATE pessoas_pj SET razao_social = ?, nome_fantasia = ?, cnpj = ?, inscricao_estadual = ?, inscricao_municipal = ?, updated_at = NOW() WHERE id_cliente = ?`,
+        [nome.slice(0, 255), String(dados.nome_fantasia || '').trim().slice(0, 255) || null, dados.documento, String(dados.inscricao_estadual || '').trim().slice(0, 30) || null,
+          String(dados.inscricao_municipal || '').trim().slice(0, 30) || null, idPessoa]);
+    } else {
+      await conn.execute(`UPDATE pessoas_pf SET nome = ?, cpf = ?, rg = ?, updated_at = NOW() WHERE id_cliente = ?`, [nome.slice(0, 255), dados.documento, dados.rg, idPessoa]);
+    }
+    await gravarListas(conn, tenantId, idPessoa, dados);
+    await conn.commit();
+    return res.json({ success: true, message: 'Cadastro alterado.' });
+  } catch (e: any) {
+    await conn.rollback().catch(() => undefined);
+    if (e instanceof ErroCadastro) return res.status(e.status).json({ success: false, error: e.message });
+    console.error('Erro ao alterar o cliente:', e);
+    return res.status(500).json({ success: false, error: 'Erro ao alterar o cadastro do cliente.', details: e?.message });
+  } finally {
+    conn.release();
+  }
+};
+
+/** GET /resumo — quantos clientes e fornecedores ativos há (para o painel de Parceiros). */
+export const resumoParceiros = async (req: Request, res: Response) => {
+  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  try {
+    // mesmas condições das listas de Clientes e de Fornecedores (fornecedor é sempre PJ)
+    const contar = async (codigos: string[], soPj = false) => {
+      const [[r]]: any = await pool.query(
+        `SELECT COUNT(DISTINCT c.id_pessoa) AS total FROM pessoas_core c
+         INNER JOIN pessoas_papeis_atribuido pa ON pa.id_cliente = c.id_pessoa
+         INNER JOIN pessoas_papeis_definicao pd ON pd.id_cliente_papel = pa.id_cliente_papel
+         ${soPj ? 'INNER JOIN pessoas_pj pj ON pj.id_cliente = c.id_pessoa' : ''}
+         WHERE c.tenant_id = ? AND c.deleted_at IS NULL AND pd.codigo IN (?)`, [tenantId, codigos]);
+      return Number(r?.total) || 0;
+    };
+    return res.json({ clientes: await contar(['CLIENTE', 'CONSUMIDOR']), fornecedores: await contar(['FORNECEDOR'], true) });
+  } catch (e: any) {
+    console.error('Erro no resumo de parceiros:', e);
+    return res.status(500).json({ error: 'Erro ao contar os parceiros.' });
   }
 };

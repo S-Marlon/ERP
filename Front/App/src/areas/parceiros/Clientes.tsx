@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getClientes, createCliente, getHistoricoCliente, HistoricoCliente } from './utils/cliente.service';
+import { getClientes, createCliente, getHistoricoCliente, HistoricoCliente, updateCliente } from './utils/cliente.service';
 import { imprimirEspelhoNf } from '../vendas/vendasDoDia/impressaoVenda';
 import { ResultadoPedidoModal } from '../vendas/resultado/ResultadoPedidoModal';
 import GrupoPrecoCliente from '../vendas/gruposPreco/GrupoPrecoCliente';
@@ -52,12 +52,14 @@ import {
   BankOutlined,
   PaperClipOutlined,
   RiseOutlined,
+  EditOutlined,
 } from '@ant-design/icons';
 
 const { Sider, Content } = Layout;
 const { Title, Text } = Typography;
 
 interface Endereco {
+  id_endereco?: number;
   tipo: 'PRINCIPAL' | 'COBRANCA' | 'ENTREGA' | 'COMERCIAL';
   logradouro: string;
   numero: string;
@@ -70,6 +72,7 @@ interface Endereco {
 }
 
 interface Telefone {
+  id_contato?: number;
   tipo: 'CELULAR' | 'FIXO' | 'WHATSAPP' | 'RECADO';
   telefone: string;
   nome_contato?: string;
@@ -78,6 +81,7 @@ interface Telefone {
 }
 
 interface EmailItem {
+  id_email?: number;
   email: string;
   tipo: 'PESSOAL' | 'FINANCEIRO' | 'COMERCIAL';
   principal?: number;
@@ -114,6 +118,8 @@ export default function Clientes() {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [tipoPessoaModal, setTipoPessoaModal] = useState<'PJ' | 'PF'>('PJ');
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
   const [clientes, setClientes] = useState<ClienteAggregate[]>([]);
   const [clienteAtivo, setClienteAtivo] = useState<ClienteAggregate | null>(null);
@@ -142,13 +148,13 @@ export default function Clientes() {
     return () => { vale = false; };
   }, [clienteAtivo?.id_pessoa]);
 
-  const fetchClientes = async () => {
+  const fetchClientes = async (manterId?: number) => {
     setLoading(true);
     try {
       const data = await getClientes(1);
       setClientes(data || []);
       if (data && data.length > 0) {
-        setClienteAtivo(data[0]);
+        setClienteAtivo(data.find((c: ClienteAggregate) => c.id_pessoa === manterId) || data[0]);
       } else {
         setClienteAtivo(null);
       }
@@ -189,6 +195,25 @@ export default function Clientes() {
     form.setFieldsValue({ enderecos: enderecosAtuais });
   };
 
+  // Abre o mesmo formulário do cadastro já preenchido com o cliente (o tipo PF/PJ não muda)
+  const abrirEdicao = (c: ClienteAggregate) => {
+    setTipoPessoaModal(c.tipo_pessoa);
+    form.resetFields();
+    form.setFieldsValue({
+      tipo_pessoa: c.tipo_pessoa,
+      ...(c.tipo_pessoa === 'PJ' ? { razao_social: c.nome_razao } : { nome_pf: c.nome_razao }),
+      nome_fantasia: c.nome_fantasia || '', documento: c.documento || '', inscricao_estadual: c.inscricao_estadual || '',
+      inscricao_municipal: c.inscricao_municipal || '', rg: c.rg || '', status: c.status || 'ATIVO', observacoes: c.observacoes || '',
+      enderecos: c.enderecos?.length ? c.enderecos.map(e => ({ ...e, is_principal: !!e.principal })) : [{ tipo: 'PRINCIPAL' }],
+      emails: c.emails?.length ? c.emails.map(e => ({ id_email: e.id_email, email: e.email, tipo: e.tipo, is_principal: !!e.principal })) : [{ tipo: 'PESSOAL' }],
+      telefones: c.telefones?.length
+        ? c.telefones.map(t => ({ id_contato: t.id_contato, telefone: t.telefone, tipo: t.tipo, nome_contato: t.nome_contato, whatsapp: !!t.whatsapp, is_principal: !!t.principal }))
+        : [{ tipo: 'CELULAR' }],
+    });
+    setEditandoId(c.id_pessoa);
+    setIsModalOpen(true);
+  };
+
   const handleCreateCliente = async (values: any) => {
     const dadosParaEnviar = {
       ...values,
@@ -199,14 +224,23 @@ export default function Clientes() {
       observacoes: values.observacoes || null
     };
 
+    setSalvando(true);
     try {
-      await createCliente(dadosParaEnviar, 1);
-      Swal.fire('Sucesso!', 'Cliente cadastrado com sucesso.', 'success');
+      if (editandoId) {
+        await updateCliente(editandoId, dadosParaEnviar, 1);
+        message.success('Cadastro alterado.');
+      } else {
+        await createCliente(dadosParaEnviar, 1);
+        Swal.fire('Sucesso!', 'Cliente cadastrado com sucesso.', 'success');
+      }
       setIsModalOpen(false);
       form.resetFields();
-      fetchClientes();
+      fetchClientes(editandoId || undefined);
+      setEditandoId(null);
     } catch (error: any) {
-      Swal.fire('Erro', error.message || 'Não foi possível cadastrar o cliente.', 'error');
+      Swal.fire('Erro', error.message || (editandoId ? 'Não foi possível alterar o cliente.' : 'Não foi possível cadastrar o cliente.'), 'error');
+    } finally {
+      setSalvando(false);
     }
   };
 
@@ -223,6 +257,7 @@ export default function Clientes() {
               icon={<PlusOutlined />}
               onClick={() => {
                 setTipoPessoaModal('PJ');
+                setEditandoId(null);
                 form.resetFields();
                 form.setFieldsValue({
                   tipo_pessoa: 'PJ',
@@ -313,6 +348,7 @@ export default function Clientes() {
                       <Text type="secondary" code>ID: {clienteAtivo.id_pessoa}</Text>
                     </Space>
                     <Space>
+                      <Button icon={<EditOutlined />} onClick={() => abrirEdicao(clienteAtivo)}>Editar</Button>
                       <Button icon={<CalculatorOutlined />} title="Abre o PDV com este cliente para montar o orçamento" onClick={() => abrirNoPdv(clienteAtivo)}>Orçamento</Button>
                       <Button type="primary" icon={<ShoppingCartOutlined />} onClick={() => setAbaCliente('historico')}>
                         Pedidos{historico?.vendas.length ? ` (${historico.vendas.length})` : ''}
@@ -505,19 +541,20 @@ export default function Clientes() {
 <Modal
 title={
 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-<span style={{ fontSize: '18px', fontWeight: 600 }}>Cadastrar Novo Cliente</span>
+<span style={{ fontSize: '18px', fontWeight: 600 }}>{editandoId ? `Alterar cliente ${editandoId}` : 'Cadastrar Novo Cliente'}</span>
 <Text type="secondary" style={{ fontSize: '13px', fontWeight: 400 }}>
 Preencha as informações cadastrais completas, contatos, endereços e dados fiscais para emissão de notas.
 </Text>
 </div>
 }
 open={isModalOpen}
-onCancel={() => setIsModalOpen(false)}
+onCancel={() => { setIsModalOpen(false); setEditandoId(null); }}
 onOk={() => form.submit()}
 width={1100}
-okText="Confirmar Cadastro"
+okText={editandoId ? 'Salvar alterações' : 'Confirmar Cadastro'}
+okButtonProps={{ loading: salvando }}
 cancelText="Voltar"
-destroyOnClose
+destroyOnHidden
 centered
 styles={{
 body: { maxHeight: '75vh', overflowY: 'auto', paddingRight: '8px' }
@@ -546,6 +583,7 @@ style={{ marginTop: 16 }}
 <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: 16 }}>
 <Form.Item name="tipo_pessoa" label={<span style={{ fontWeight: 600 }}>Modelo de Entidade Jurídica</span>} style={{ marginBottom: 16 }}>
 <Radio.Group
+disabled={!!editandoId}
 onChange={(e) => setTipoPessoaModal(e.target.value)}
 buttonStyle="solid"
 style={{ width: '100%', display: 'flex' }}
@@ -638,13 +676,23 @@ style={{ width: '100%', display: 'flex' }}
 </Form.Item>
 </Col>
 <Col span={10}>
-<Form.Item label="CPF" name="documento" rules={[{ required: true, message: 'Informe o documento' }, regraCpf]} style={{ marginBottom: 0 }}>
+<Form.Item label="CPF" name="documento" rules={[{ required: !editandoId, message: 'Informe o documento' }, regraCpf]} style={{ marginBottom: 0 }}>
 <CampoCpfCnpj tipo="CPF" />
+</Form.Item>
+</Col>
+<Col span={10} style={{ marginTop: 12 }}>
+<Form.Item name="rg" label="RG" style={{ marginBottom: 0 }}>
+<Input placeholder="Opcional" />
 </Form.Item>
 </Col>
 </>
 )}
 </Row>
+{editandoId && (
+<Form.Item name="status" label="Situação" style={{ marginTop: 12, marginBottom: 0 }}>
+<Radio.Group optionType="button" options={[{ value: 'ATIVO', label: 'Ativo' }, { value: 'INATIVO', label: 'Inativo' }]} />
+</Form.Item>
+)}
 </div>
 
 {/* BLOCO 2: ENDEREÇOS (Com CEP corrigido para o array dinâmico) */}
@@ -658,6 +706,8 @@ style={{ width: '100%', display: 'flex' }}
 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 {fields.map(({ key, name, ...restField }) => (
 <div key={key} style={{ background: '#ffffff', padding: '12px', borderRadius: '6px', border: '1px solid #d9d9d9', position: 'relative' }}>
+<Form.Item {...restField} name={[name, 'id_endereco']} hidden><Input /></Form.Item>
+<Form.Item {...restField} name={[name, 'tipo']} hidden><Input /></Form.Item>
 <Row gutter={8}>
 <Col span={20}>
 <Form.Item {...restField} name={[name, 'tag']} label="Identificação / Apelido" style={{ marginBottom: 6 }}>
@@ -743,6 +793,8 @@ Adicionar Outro Endereço
 <div key={key} style={{ background: '#f8fafc', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
 <Row gutter={4} align="middle">
 <Col span={11}>
+<Form.Item {...restField} name={[name, 'id_email']} hidden><Input /></Form.Item>
+<Form.Item {...restField} name={[name, 'tipo']} hidden><Input /></Form.Item>
 <Form.Item {...restField} name={[name, 'tag']} style={{ marginBottom: 4 }}>
 <Input placeholder="Tag (Ex: Financeiro)" size="small" />
 </Form.Item>
@@ -783,8 +835,11 @@ Adicionar E-mail
 <div key={key} style={{ background: '#f8fafc', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
 <Row gutter={4} align="middle">
 <Col span={11}>
-<Form.Item {...restField} name={[name, 'tag']} style={{ marginBottom: 4 }}>
-<Input placeholder="Tag (Ex: Comercial)" size="small" />
+<Form.Item {...restField} name={[name, 'id_contato']} hidden><Input /></Form.Item>
+<Form.Item {...restField} name={[name, 'tipo']} hidden><Input /></Form.Item>
+<Form.Item {...restField} name={[name, 'whatsapp']} hidden valuePropName="checked"><Checkbox /></Form.Item>
+<Form.Item {...restField} name={[name, 'nome_contato']} style={{ marginBottom: 4 }}>
+<Input placeholder="Contato (Ex: Comercial, João)" size="small" />
 </Form.Item>
 </Col>
 <Col span={10}>

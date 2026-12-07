@@ -99,7 +99,7 @@ const clientesDasVendas = async (conn: any, tenant: number, idsCliente: number[]
 
 const enderecoDoCliente = async (conn: any, idCliente: number) => {
   const [[e]]: any = await conn.execute(
-    `SELECT logradouro, numero, bairro, cidade, estado, cep FROM pessoas_enderecos WHERE id_cliente = ? ORDER BY principal DESC LIMIT 1`,
+    `SELECT logradouro, numero, bairro, cidade, estado, cep FROM pessoas_enderecos WHERE id_cliente = ? AND deleted_at IS NULL ORDER BY principal DESC LIMIT 1`,
     [idCliente]
   );
   return e && e.logradouro ? {
