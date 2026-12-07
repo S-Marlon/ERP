@@ -87,7 +87,7 @@ export const SupplierModal: React.FC<SupplierModalProps> = ({
                 <Button key="cancel" onClick={onCancel} disabled={loading}>Cancelar</Button>,
                 <Button key="submit" type="primary" loading={loading} onClick={onSubmit}>Salvar Fornecedor</Button>,
             ]}
-            destroyOnClose
+            destroyOnHidden
         >
             <div style={{ marginBottom: 20 }}>
                 <Text type="secondary">
@@ -98,7 +98,7 @@ export const SupplierModal: React.FC<SupplierModalProps> = ({
             <Row gutter={24}>
                 {/* Coluna da Esquerda: Dados Oficiais Essenciais (ReadOnly) */}
                 <Col span={12}>
-                    <Divider orientation="left" plain>Dados Principais (XML)</Divider>
+                    <Divider titlePlacement="left" plain>Dados Principais (XML)</Divider>
                     <Form layout="vertical">
                         <Form.Item label="Razão Social (xNome)">
                             <Input value={name} disabled />
@@ -119,7 +119,7 @@ export const SupplierModal: React.FC<SupplierModalProps> = ({
 
                 {/* Coluna da Direita: Configuração (Editável) */}
                 <Col span={12}>
-                    <Divider orientation="left" plain>Configuração do Sistema</Divider>
+                    <Divider titlePlacement="left" plain>Configuração do Sistema</Divider>
                     <Form layout="vertical">
                         <Form.Item 
                             label="Apelido / Nome de Exibição" 

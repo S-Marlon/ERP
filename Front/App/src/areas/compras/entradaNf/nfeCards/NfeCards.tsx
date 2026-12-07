@@ -209,7 +209,7 @@ const [valorFreteAdicional, setValorFreteAdicional] = useState(freteAdicionalDat
           <Card
             size="small"
             style={{ ...cardStyle, borderColor: situacaoNf === 'AUTORIZADA' ? undefined : '#ff4d4f' }}
-            bodyStyle={cardBody}
+            styles={{ body: cardBody }}
             title={tituloCard(<FileTextOutlined />, `NF-e ${data.numero || ''}`)}
             extra={
               <Space size={4}>
@@ -247,7 +247,7 @@ const [valorFreteAdicional, setValorFreteAdicional] = useState(freteAdicionalDat
           <Card
             size="small"
             style={{ ...cardStyle, borderColor: fornecedorBorda, background: supplierStatus.exists === false ? '#fff1f0' : undefined }}
-            bodyStyle={cardBody}
+            styles={{ body: cardBody }}
             title={tituloCard(<ShopOutlined />, 'Fornecedor')}
             extra={
               <Space size={4}>
@@ -288,7 +288,7 @@ const [valorFreteAdicional, setValorFreteAdicional] = useState(freteAdicionalDat
           <Card
             size="small"
             style={cardStyle}
-            bodyStyle={cardBody}
+            styles={{ body: cardBody }}
             title={tituloCard(<CarOutlined />, 'Logística e frete')}
             extra={
               <Tooltip title="Transportadora e volumes">

@@ -1072,7 +1072,7 @@ message.success(`Frete adicional atualizado: R$ ${novosDados.valor.toFixed(2)} (
 </div>
 )}
 {items.length > 0 && (
-<Card bordered={false} style={{ borderRadius: 8 }}>
+<Card variant="borderless" style={{ borderRadius: 8 }}>
 <ItemsConference
 items={items.map((i, index) => ({ ...i, nItem: i.nItem || index + 1, confirmed: i.isConfirmed, isConfirmed: i.isConfirmed }))}
 onConfirmItems={handleConfirmItems}
@@ -1528,7 +1528,7 @@ Fechar
 </Button>
 ]}
 width={700}
-destroyOnClose
+destroyOnHidden
 >
 {parsedNfe?.totais?.icmsTot ? (
 <Row gutter={[16, 16]}>
