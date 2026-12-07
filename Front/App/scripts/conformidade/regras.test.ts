@@ -19,6 +19,12 @@ teste('padrões detectados por linha', () => {
   assert.strictEqual(regra('ENDERECO_DO_BACKEND').detectar("'http://localhost:3001'", 'src/shared/api/config.ts').length, 0);
 });
 
+teste('tabela com paginação fixa', () => {
+  const r = regra('TABELA_PAGINACAO_DO_SISTEMA');
+  assert.strictEqual(r.detectar('<Table pagination={{ pageSize: 50, hideOnSinglePage: true }} />', 'a').length, 1);
+  assert.strictEqual(r.detectar('<Table pagination={paginacao} />\n<Table pagination={false} />', 'a').length, 0);
+});
+
 teste('ícone sem dica', () => {
   const r = regra('ICONE_COM_DICA');
   assert.strictEqual(r.detectar('<Button icon={<ReloadOutlined />} onClick={carregar} />', 'a').length, 1);

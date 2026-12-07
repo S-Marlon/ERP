@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Checkbox, Modal, Segmented, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import { CampoQuantidade } from '../../../../shared/formularios/CamposNumero';
 import { DestinoRapido, EscolhaLinha, escolhasIniciais, situacaoDaLinha } from './entradaRapida';
+import { ordenarNumero, ordenarTexto } from '../../../../shared/core/tabelas/tabelas';
 
 const { Text } = Typography;
 const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -58,7 +59,7 @@ export const EntradaRapidaModal: React.FC<{
             render: (_: unknown, i: any) => <Checkbox checked={escolhas[String(i.tempId)]?.conferido} onChange={e => mudar(String(i.tempId), { conferido: e.target.checked })} />,
           },
           {
-            title: 'Item da nota', ellipsis: true, render: (_: unknown, i: any) => (
+            title: 'Item da nota', ellipsis: true, sorter: ordenarTexto<any>(i => i.descricao), render: (_: unknown, i: any) => (
               <div style={{ minWidth: 0 }}>
                 <Text strong ellipsis style={{ display: 'block' }} title={i.descricao}>{i.descricao}</Text>
                 <Space size={6}>
@@ -70,21 +71,21 @@ export const EntradaRapidaModal: React.FC<{
               </div>
             ),
           },
-          { title: 'Nota', width: 90, align: 'right' as const, render: (_: unknown, i: any) => `${Number(i.quantidade).toLocaleString('pt-BR')} ${i.unidade || ''}` },
+          { title: 'Nota', width: 95, align: 'right' as const, sorter: ordenarNumero<any>(i => i.quantidade), render: (_: unknown, i: any) => `${Number(i.quantidade).toLocaleString('pt-BR')} ${i.unidade || ''}` },
           {
-            title: 'Chegou', width: 130, render: (_: unknown, i: any) => {
+            title: 'Chegou', width: 135, sorter: ordenarNumero<any>(i => escolhas[String(i.tempId)]?.recebida), render: (_: unknown, i: any) => {
               const e = escolhas[String(i.tempId)];
               return <CampoQuantidade size="small" min={0} value={e?.recebida} onChange={v => mudar(String(i.tempId), { recebida: Number(v) || 0 })}
                 status={Math.abs((e?.recebida || 0) - (Number(i.quantidade) || 0)) > 0.0001 ? 'warning' : undefined} style={{ width: '100%' }} />;
             },
           },
           {
-            title: 'Destino', width: 220, render: (_: unknown, i: any) => (
+            title: 'Destino', width: 225, sorter: ordenarTexto<any>(i => escolhas[String(i.tempId)]?.destino), render: (_: unknown, i: any) => (
               <Segmented<DestinoRapido> size="small" value={escolhas[String(i.tempId)]?.destino} options={DESTINOS}
                 disabled={situacaoDaLinha(i) === 'CADASTRADO'} onChange={v => mudar(String(i.tempId), { destino: v })} />
             ),
           },
-          { title: 'Valor un.', width: 100, align: 'right' as const, render: (_: unknown, i: any) => brl(i.valorUnitario) },
+          { title: 'Valor un.', width: 110, align: 'right' as const, sorter: ordenarNumero<any>(i => i.valorUnitario), render: (_: unknown, i: any) => brl(i.valorUnitario) },
         ]}
       />
       {deVenda.length > 0 && (

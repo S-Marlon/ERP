@@ -13,6 +13,7 @@ import { regraCep, regraCnpj, regraTelefone } from '../../shared/formularios/doc
 import { useNotificacoes } from '../../shared/core/notificacoes/NotificacoesContext';
 import { TIPOS_NOTIFICACAO } from '../../shared/core/notificacoes/notificacoes';
 import { CampoNumero } from '../../shared/formularios/CamposNumero';
+import { PreferenciasTabelas } from './PreferenciasTabelas';
 
 const { Text, Title, Paragraph } = Typography;
 const COR_NIVEL = { critico: 'red', atencao: 'orange', info: 'blue' } as const;
@@ -165,6 +166,7 @@ export const PreferenciasSistema: React.FC = () => {
           <Button type="primary" htmlType="submit" icon={<SaveOutlined />}>Salvar</Button>
         </Form>
       </Card>
+      <PreferenciasTabelas />
     </Pagina>
   );
 };

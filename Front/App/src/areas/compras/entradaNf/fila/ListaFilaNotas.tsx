@@ -5,6 +5,7 @@ import { Button, Card, Popconfirm, Space, Table, Tag, Tooltip, Typography } from
 import { CloseOutlined, ReloadOutlined, RightOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons';
 import { finalizada, NotaNaFila, SituacaoFila } from './filaNotas';
 import { PredefinicoesFila, resumoPredefinicoes } from './predefinicoes';
+import { ordenarData, ordenarNumero, ordenarTexto } from '../../../../shared/core/tabelas/tabelas';
 
 const { Text } = Typography;
 
@@ -52,12 +53,12 @@ export const ListaFilaNotas: React.FC<{
       <Table<NotaNaFila> size="small" rowKey="chave" dataSource={fila} pagination={false} scroll={{ y: 220 }}
         rowClassName={n => (n.chave === chaveAtual ? 'ant-table-row-selected' : '')}
         columns={[
-          { title: 'NF', width: 90, render: (_, n) => <Text strong={n.chave === chaveAtual}>{n.numero || '—'}</Text> },
-          { title: 'Fornecedor', ellipsis: true, render: (_, n) => <Tooltip title={n.arquivo}>{n.fornecedor || n.arquivo}</Tooltip> },
-          { title: 'Emissão', width: 95, render: (_, n) => dataBr(n.emissao) },
-          { title: 'Valor', width: 110, align: 'right', render: (_, n) => brl(n.valor) },
+          { title: 'NF', width: 90, sorter: ordenarNumero<NotaNaFila>(n => n.numero), render: (_, n) => <Text strong={n.chave === chaveAtual}>{n.numero || '—'}</Text> },
+          { title: 'Fornecedor', ellipsis: true, sorter: ordenarTexto<NotaNaFila>(n => n.fornecedor || n.arquivo), render: (_, n) => <Tooltip title={n.arquivo}>{n.fornecedor || n.arquivo}</Tooltip> },
+          { title: 'Emissão', width: 105, sorter: ordenarData<NotaNaFila>(n => n.emissao), render: (_, n) => dataBr(n.emissao) },
+          { title: 'Valor', width: 115, align: 'right', sorter: ordenarNumero<NotaNaFila>(n => n.valor), render: (_, n) => brl(n.valor) },
           {
-            title: 'Situação', width: 120, render: (_, n) => n.chave === chaveAtual
+            title: 'Situação', width: 125, sorter: ordenarTexto<NotaNaFila>(n => (n.chave === chaveAtual ? '0' : SITUACAO[n.situacao].rotulo)), render: (_, n) => n.chave === chaveAtual
               ? <Tag color="processing">Aberta agora</Tag>
               : <Tooltip title={SITUACAO[n.situacao].ajuda}><Tag color={SITUACAO[n.situacao].cor}>{SITUACAO[n.situacao].rotulo}</Tag></Tooltip>,
           },

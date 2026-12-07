@@ -15,6 +15,7 @@ Roteiro de uso em `README.md`. Exceções em `excecoes.json`. Os códigos são o
 | `SEM_CONSOLE_LOG` | Sem `console.log` esquecido | remover, ou `console.error` quando for erro |
 | `ENDERECO_DO_BACKEND` | Endereço do backend só pelo config | `API_URL` de `shared/api/config.ts` |
 | `SEM_DADOS_DE_EXEMPLO` | Sem dados de exemplo fixos | buscar do backend; senão "—" e Tag "Dados de exemplo" |
+| `TABELA_PAGINACAO_DO_SISTEMA` | Paginação da tabela pela preferência do sistema (em cima/embaixo, itens por página, total) | `const paginacao = usePaginacao()` → `<Table pagination={paginacao} size={useTamanhoTabela()}>` (`shared/core/tabelas`); `pagination={false}` só em lista curta ou que precisa ficar inteira |
 
 ## Regras conferidas olhando a tela
 
@@ -52,6 +53,17 @@ Na dúvida entre dois níveis, usar o mais alto.
 | `ATALHO_ENTRE_TELAS` | Tela que depende de outra tem botão para ir até ela (ex.: Patrimônio → Entrada de NF) |
 | `IMPRIMIR_EXPORTAR` | Lista que vai para o papel ou para o contador tem imprimir e/ou CSV |
 | `CABE_NO_BALCAO` | A tela funciona em 1366×768 sem rolagem para o lado |
+
+#### Tabelas
+
+Padrão definido em Configurações › Preferências do Sistema › Tabelas (paginação em cima/embaixo, itens por página, total,
+tabela compacta). Código em `Front/App/src/shared/core/tabelas/`.
+
+| Código | Regra |
+|---|---|
+| `TABELA_PAGINACAO_DO_SISTEMA` | (detectada) paginação pela preferência do sistema, com `usePaginacao()` |
+| `TABELA_ORDENAVEL` | Colunas de texto, número, data e situação ordenam ao clicar no título: `sorter: ordenarTexto(l => l.nome)`, `ordenarNumero`, `ordenarData` (acentos não atrapalham; vazio fica no fim). Coluna de ação não precisa |
+| `TABELA_FILTROS` | Coluna com poucos valores (situação, tipo, destino) tem filtro no título (`filters`); lista que cresce tem busca (`BUSCA_EM_LISTA_LONGA`) e os filtros são lembrados (`FILTROS_LEMBRADOS`) |
 
 ### Comunicação
 

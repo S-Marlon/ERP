@@ -92,6 +92,13 @@ export const REGRAS: Regra[] = [
     comoCorrigir: 'Buscar do backend; enquanto não existir, mostrar "—" e uma Tag "Dados de exemplo".',
     detectar: porLinha(/from ['"][^'"]*\bmock\w*['"]/i),
   },
+  {
+    codigo: 'TABELA_PAGINACAO_DO_SISTEMA',
+    titulo: 'Paginação das tabelas pela preferência do sistema',
+    porque: 'Onde fica a paginação, quantos itens por página e o total são definidos uma vez em Configurações › Preferências do Sistema › Tabelas; número fixo em cada tela não segue a escolha.',
+    comoCorrigir: 'const paginacao = usePaginacao() (shared/core/tabelas/usePaginacao) e <Table pagination={paginacao} size={useTamanhoTabela()}>. pagination={false} só em lista curta ou que precisa ficar inteira (conferência).',
+    detectar: porLinha(/pagination=\{\{/),
+  },
 ];
 
 export type Excecoes = Record<string, Record<string, string>>;
@@ -141,4 +148,6 @@ export const REGRAS_MANUAIS: Array<{ codigo: string; titulo: string }> = [
   { codigo: 'TERMOS_DO_BALCAO', titulo: 'Textos na língua do operador; termo técnico vem com explicação' },
   { codigo: 'CABE_NO_BALCAO', titulo: 'Tela funciona em 1366×768 sem rolagem para o lado' },
   { codigo: 'NUMERO_COM_ORIGEM', titulo: 'Total ou indicador diz de onde vem (tooltip com a conta ou o período)' },
+  { codigo: 'TABELA_ORDENAVEL', titulo: 'Colunas de texto, número, data e situação ordenam ao clicar no título (ordenarTexto/Numero/Data)' },
+  { codigo: 'TABELA_FILTROS', titulo: 'Coluna com poucos valores (situação, tipo, destino) tem filtro no título; lista longa tem busca' },
 ];
