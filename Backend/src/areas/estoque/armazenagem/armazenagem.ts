@@ -10,14 +10,14 @@ export class ErroArmazenagem extends Error {
 
 export type TipoMovel = 'PRATELEIRA' | 'ESTANTE' | 'ANEXO';
 export type SituacaoMovel = 'PLANEJADO' | 'MONTADO' | 'DESATIVADO';
-export type Conteudo = 'TERMINAIS' | 'ADAPTADORES' | 'MISTO';
+export type Conteudo = 'TERMINAIS' | 'ADAPTADORES' | 'MISTO' | 'ROLAMENTOS';
 export type SituacaoPosicao = 'LIVRE' | 'ITEM' | 'RESERVADA' | 'BLOQUEADA';
 export type Forma = 'MACHO' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90' | 'FEMEA_90_COMPACTA'
   | 'RETO' | 'REDUCAO' | 'COTOVELO_90' | 'COTOVELO_45' | 'TEE' | 'TAMPAO' | 'OUTRO';
 
 export const TIPOS_MOVEL: TipoMovel[] = ['PRATELEIRA', 'ESTANTE', 'ANEXO'];
 export const SITUACOES_MOVEL: SituacaoMovel[] = ['PLANEJADO', 'MONTADO', 'DESATIVADO'];
-export const CONTEUDOS: Conteudo[] = ['TERMINAIS', 'ADAPTADORES', 'MISTO'];
+export const CONTEUDOS: Conteudo[] = ['TERMINAIS', 'ADAPTADORES', 'MISTO', 'ROLAMENTOS'];
 export const SITUACOES_POSICAO: SituacaoPosicao[] = ['LIVRE', 'ITEM', 'RESERVADA', 'BLOQUEADA'];
 export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS', 'METRICA'] as const;
 export type Rosca = typeof ROSCAS[number];
@@ -182,6 +182,7 @@ export interface RegraMovel { tipo: TipoMovel; rosca: string | null; conteudo: C
 
 /** O item pode ficar neste móvel? Respeita a rosca (quando exclusivo) e o conteúdo (terminais / adaptadores). */
 export const aceitaItem = (m: RegraMovel, c: ItemClassificado): { ok: boolean; motivo?: string } => {
+  if (m.conteudo === 'ROLAMENTOS') return { ok: false, motivo: 'o móvel é de rolamentos' };
   if (m.conteudo === 'TERMINAIS' && c.tipo !== 'TERMINAL') return { ok: false, motivo: 'o móvel é só de terminais' };
   if (m.conteudo === 'ADAPTADORES' && c.tipo !== 'ADAPTADOR') return { ok: false, motivo: 'o móvel é só de adaptadores' };
   if (m.rosca && m.exclusivo) {
@@ -211,8 +212,8 @@ export interface PosicaoExistente {
   linha: number; coluna: number; andar: number; situacao: SituacaoPosicao; idItem: number | null; idRecipiente: number | null;
 }
 export interface PosicaoPlano {
-  linha: number; coluna: number; andar: number; situacao: SituacaoPosicao; idItem: number | null; dash: number | null; forma: Forma | null;
-  idRecipiente: number | null;
+  linha: number; coluna: number; andar: number; situacao: SituacaoPosicao; idItem: number | null; idFamilia: number | null; dash: number | null;
+  forma: Forma | null; idRecipiente: number | null;
 }
 export interface SobraPlano { idItem: number; nome: string; sku: string; motivo: string }
 export interface LinhaPlano { linha: number; dash: number | null; rotulo: string; capacidade: number | null; usadas: number }
@@ -263,7 +264,7 @@ export const montarPrateleira = (m: RegraMovel, itens: ItemClassificado[], fixas
       let andar = 0;
       for (const c of daTorre) {
         do { andar++; } while (ocupadas.has(chaveLugar({ linha, coluna, andar })));
-        posicoes.push({ linha, coluna, andar, situacao: 'ITEM', idItem: c.idItem, dash, forma: c.forma, idRecipiente });
+        posicoes.push({ linha, coluna, andar, situacao: 'ITEM', idItem: c.idItem, idFamilia: null, dash, forma: c.forma, idRecipiente });
       }
     }
     linhas.push({ linha, dash, rotulo: rotuloDash(dash), capacidade: null, usadas: lista.length });
@@ -271,12 +272,26 @@ export const montarPrateleira = (m: RegraMovel, itens: ItemClassificado[], fixas
   return { posicoes, sobras, linhas };
 };
 
+/** O que ocupa uma gaveta: um item (terminal, adaptador) ou uma família inteira (rolamento: caixa por código). */
+export interface UnidadeGrade { idItem: number | null; idFamilia: number | null; forma: Forma | null; nome: string; sku: string; idSobra: number }
+export interface GrupoGrade { dash: number | null; rotulo: string; unidades: UnidadeGrade[] }
+
 /** Estante de bins (grade física): as bitolas ocupam as linhas de cima para baixo. Uma bitola começa numa linha nova; se
  *  sobrar espaço numa linha, a próxima bitola só divide a linha quando cabe inteira nela; bitola maior que a linha
  *  continua na linha seguinte. O que não couber vira sobra (vai para um anexo). Gavetas reservadas e bloqueadas ficam. */
 export const montarEstante = (m: RegraMovel, itens: ItemClassificado[], grade: PosicaoExistente[]): Plano => {
   const sobras: SobraPlano[] = [];
   const { grupos } = agrupar(m, itens, sobras);
+  const plano = encherGrade(grupos.map(([dash, lista]) => ({
+    dash, rotulo: rotuloDash(dash),
+    unidades: lista.map(c => ({ idItem: c.idItem, idFamilia: null, forma: c.forma, nome: c.nome, sku: c.sku, idSobra: c.idItem })),
+  })), grade);
+  return { ...plano, sobras: [...sobras, ...plano.sobras] };
+};
+
+/** Enche a grade física com os grupos em ordem (a regra da estante, para qualquer conteúdo). */
+export const encherGrade = (grupos: GrupoGrade[], grade: PosicaoExistente[]): Plano => {
+  const sobras: SobraPlano[] = [];
   const porLinha = new Map<number, PosicaoExistente[]>();
   for (const p of grade) {
     if (!porLinha.has(p.linha)) porLinha.set(p.linha, []);
@@ -287,11 +302,12 @@ export const montarEstante = (m: RegraMovel, itens: ItemClassificado[], grade: P
     .sort((a, b) => a.coluna - b.coluna || a.andar - b.andar);
   const filas = new Map(numLinhas.map(l => [l, livresDa(l)]));
   const usadas = new Map<number, number>();
-  const dashDaLinha = new Map<number, number[]>();
+  const rotulosDaLinha = new Map<number, string[]>();
+  const dashDaLinha = new Map<number, number | null>();
   const posicoes: PosicaoPlano[] = [];
   let atual = 0;   // índice da linha em uso
-  for (const [dash, lista] of grupos) {
-    const resto = [...lista];
+  for (const { dash, rotulo, unidades } of grupos) {
+    const resto = [...unidades];
     // a bitola começa numa linha nova, a não ser que caiba inteira no que sobrou da linha em uso
     if (atual < numLinhas.length && (usadas.get(numLinhas[atual]) || 0) > 0 && filas.get(numLinhas[atual])!.length < resto.length) atual++;
     while (resto.length && atual < numLinhas.length) {
@@ -299,23 +315,178 @@ export const montarEstante = (m: RegraMovel, itens: ItemClassificado[], grade: P
       if (!fila.length) { atual++; continue; }
       while (resto.length && fila.length) {
         const lugar = fila.shift()!, c = resto.shift()!;
-        posicoes.push({ linha: l, coluna: lugar.coluna, andar: lugar.andar, situacao: 'ITEM', idItem: c.idItem, dash, forma: c.forma, idRecipiente: lugar.idRecipiente });
+        posicoes.push({ linha: l, coluna: lugar.coluna, andar: lugar.andar, situacao: 'ITEM', idItem: c.idItem, idFamilia: c.idFamilia, dash, forma: c.forma, idRecipiente: lugar.idRecipiente });
         usadas.set(l, (usadas.get(l) || 0) + 1);
-        dashDaLinha.set(l, [...new Set([...(dashDaLinha.get(l) || []), dash])]);
+        rotulosDaLinha.set(l, [...new Set([...(rotulosDaLinha.get(l) || []), rotulo])]);
+        if (!dashDaLinha.has(l)) dashDaLinha.set(l, dash);
       }
       if (!fila.length) atual++;
     }
-    for (const c of resto) sobras.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: `não coube na estante (${rotuloDash(dash)})` });
+    for (const c of resto) sobras.push({ idItem: c.idSobra, nome: c.nome, sku: c.sku, motivo: `não coube na estante (${rotulo})` });
   }
   // as gavetas livres que sobraram continuam na grade como livres
   for (const l of numLinhas) {
-    for (const p of filas.get(l)!) posicoes.push({ linha: l, coluna: p.coluna, andar: p.andar, situacao: 'LIVRE', idItem: null, dash: null, forma: null, idRecipiente: p.idRecipiente });
+    for (const p of filas.get(l)!) posicoes.push({ linha: l, coluna: p.coluna, andar: p.andar, situacao: 'LIVRE', idItem: null, idFamilia: null, dash: null, forma: null, idRecipiente: p.idRecipiente });
   }
   const linhas: LinhaPlano[] = numLinhas.map(l => {
-    const ds = dashDaLinha.get(l) || [];
-    return { linha: l, dash: ds[0] ?? null, rotulo: ds.length ? ds.map(rotuloDash).join(' + ') : 'livre', capacidade: livresDa(l).length, usadas: usadas.get(l) || 0 };
+    const rs = rotulosDaLinha.get(l) || [];
+    return { linha: l, dash: dashDaLinha.get(l) ?? null, rotulo: rs.length ? rs.join(' + ') : 'livre', capacidade: livresDa(l).length, usadas: usadas.get(l) || 0 };
   });
   return { posicoes, sobras, linhas };
+};
+
+// ---------- rolamentos (caixa por código) ----------
+// Rolamento = família do catálogo chamada "Rolamento <código>" (o módulo Rolamentos cadastra assim; aqui só se lê o
+// catálogo, sem depender do módulo). Todas as versões do código (marca, vedação) ficam na mesma caixa.
+
+export type Arranjo = 'SERIE' | 'FURO' | 'CODIGO';
+export const ARRANJOS: Record<Arranjo, string> = {
+  SERIE: 'Uma série por nível (miniaturas, 60, 62, 63…), do menor furo ao maior',
+  FURO: 'Um furo por nível (todos os de 15 mm juntos: 6002, 6202, 6302…)',
+  CODIGO: 'Código corrido (608, 6000, 6001… 6200…), quebrando o nível pela quantidade de caixas',
+};
+export const ORDEM_SERIES = ['MINI', '60', '62', '63', '68', '69', '160', '22', '12', '302', '320', '511', 'UC2', 'UC3', 'HK'];
+
+export interface CodigoRolamento { codigo: string; serie: string; furo: number | null; letras: string; numero: number }
+
+const furoDoCodigo = (dois: string) => ({ '00': 10, '01': 12, '02': 15, '03': 17 } as Record<string, number>)[dois] ?? Number(dois) * 5;
+
+/** "Rolamento 6202" → série 62, furo 15; "608" → miniaturas, furo 8; "30205" → série 302, furo 25; "UC205-16" → UC2,
+ *  furo 1" (25,4); "HK2020" → HK, furo 20; "16004" → série 160, furo 20. null quando não parece código de rolamento. */
+export const lerCodigoRolamento = (texto: string | null | undefined): CodigoRolamento | null => {
+  const codigo = String(texto || '').trim().replace(/^ROLAMENTO\s+/i, '').split(/[\s/]/)[0].toUpperCase();
+  const m = codigo.match(/^([A-Z]*)(\d{3,6})(?:-(\d{1,2}))?/);
+  if (!m) return null;
+  const [, letras, d, pol] = m, numero = Number(d);
+  if (!letras || letras === 'SS') {
+    if (d.length === 3 && d[0] === '6') return { codigo, serie: 'MINI', furo: Number(d[2]), letras, numero };
+    if (d.length === 4) return { codigo, serie: d.slice(0, 2), furo: furoDoCodigo(d.slice(2)), letras, numero };
+    if (d.length === 5) return { codigo, serie: d.slice(0, 3), furo: furoDoCodigo(d.slice(3)), letras, numero };
+    return { codigo, serie: d.slice(0, -2), furo: null, letras, numero };
+  }
+  if (/^UC/.test(letras) && d.length === 3) {
+    const furo = pol ? Math.round(Number(pol) / 16 * 25.4 * 100) / 100 : furoDoCodigo(d.slice(1));
+    return { codigo, serie: `${letras}${d[0]}`, furo, letras, numero };
+  }
+  if (/^(HK|BK|NK)$/.test(letras) && d.length >= 4) return { codigo, serie: letras, furo: Number(d.slice(0, 2)), letras, numero };
+  return { codigo, serie: letras, furo: null, letras, numero };
+};
+
+export const rotuloSerie = (s: string) => (s === 'MINI' ? 'Miniaturas' : /^\d+$/.test(s) ? `Série ${s}` : s.replace(/^UC(\d)$/, 'UC $1xx'));
+const rotuloFuro = (f: number) => `Furo ${String(f).replace('.', ',')} mm`;
+
+/** "MINI, 60, 62, 68+69" → [[MINI], [60], [62], [68, 69]]: a vírgula separa os níveis, o + junta séries no mesmo. */
+export const lerSeries = (texto: string | null | undefined): string[][] =>
+  String(texto || '').split(',').map(g => g.split('+').map(s => s.trim().toUpperCase()).filter(Boolean)).filter(g => g.length);
+
+export interface CaixaRolamento { idFamilia: number; familia: string; itens: Array<{ idItem: number; sku: string }>; leitura: CodigoRolamento | null }
+export interface RegraRolamentos { arranjo: Arranjo | null; series: string | null; porLinha: number | null; porTorre: number | null }
+
+const posicaoSerie = (s: string) => { const i = ORDEM_SERIES.indexOf(s); return i < 0 ? ORDEM_SERIES.length : i; };
+/** Ordem do código corrido: os só números pelo número (608 < 6000 < 16004), os com letra depois, pela letra. */
+const ordemCorrida = (a: CodigoRolamento, b: CodigoRolamento) =>
+  Number(!!a.letras && a.letras !== 'SS') - Number(!!b.letras && b.letras !== 'SS') || a.letras.localeCompare(b.letras) || a.numero - b.numero
+  || a.codigo.localeCompare(b.codigo);
+const ordemDentro = (a: CodigoRolamento, b: CodigoRolamento) =>
+  posicaoSerie(a.serie) - posicaoSerie(b.serie) || a.serie.localeCompare(b.serie) || (a.furo ?? 999) - (b.furo ?? 999) || ordemCorrida(a, b);
+
+/** Os níveis do móvel de rolamentos (antes de quebrar pelo tamanho): cada um com o rótulo e as caixas em ordem. As
+ *  séries do móvel filtram o que entra (vazio = todas); o resto vira sobra. */
+export const niveisRolamentos = (m: RegraRolamentos, caixas: CaixaRolamento[]) => {
+  const sobras: SobraPlano[] = [];
+  const grupos = lerSeries(m.series);
+  const aceitas = new Set(grupos.flat());
+  const entram: Array<CaixaRolamento & { leitura: CodigoRolamento }> = [];
+  for (const c of caixas) {
+    const sobra = (motivo: string) => sobras.push({ idItem: c.itens[0]?.idItem ?? 0, nome: c.familia, sku: c.itens.map(i => i.sku).join(' · '), motivo });
+    if (!c.leitura) { sobra('o nome da família não traz o código do rolamento'); continue; }
+    if (aceitas.size && !aceitas.has(c.leitura.serie)) continue;   // de outra série: é de outro móvel
+    entram.push(c as CaixaRolamento & { leitura: CodigoRolamento });
+  }
+  const arranjo = m.arranjo || 'SERIE';
+  const niveis: Array<{ rotulo: string; caixas: typeof entram }> = [];
+  if (arranjo === 'CODIGO') {
+    niveis.push({ rotulo: '', caixas: [...entram].sort((a, b) => ordemCorrida(a.leitura, b.leitura)) });
+  } else if (arranjo === 'FURO') {
+    const porFuro = new Map<number, typeof entram>();
+    for (const c of entram) {
+      if (c.leitura.furo === null) { sobras.push({ idItem: c.itens[0]?.idItem ?? 0, nome: c.familia, sku: c.itens.map(i => i.sku).join(' · '), motivo: 'sem o furo pelo código' }); continue; }
+      const k = c.leitura.furo < 10 ? 0 : c.leitura.furo;
+      if (!porFuro.has(k)) porFuro.set(k, []);
+      porFuro.get(k)!.push(c);
+    }
+    for (const [furo, lista] of [...porFuro.entries()].sort((a, b) => a[0] - b[0])) {
+      niveis.push({ rotulo: furo ? rotuloFuro(furo) : 'Furo até 9 mm', caixas: lista.sort((a, b) => ordemDentro(a.leitura, b.leitura)) });
+    }
+  } else {
+    const ordem = grupos.length ? grupos : [...new Set(entram.map(c => c.leitura.serie))].sort((a, b) => posicaoSerie(a) - posicaoSerie(b) || a.localeCompare(b)).map(s => [s]);
+    for (const g of ordem) {
+      const lista = entram.filter(c => g.includes(c.leitura.serie)).sort((a, b) => ordemDentro(a.leitura, b.leitura));
+      if (lista.length) niveis.push({ rotulo: g.map(rotuloSerie).join(' + '), caixas: lista });
+    }
+  }
+  return { niveis, sobras };
+};
+
+/** Quebra os níveis pelo tamanho (caixas por nível; código corrido sem limite usa 12) e rotula o corrido pelo intervalo. */
+const quebrarNiveis = (m: RegraRolamentos, niveis: ReturnType<typeof niveisRolamentos>['niveis']) => {
+  const limite = m.porLinha && m.porLinha > 0 ? m.porLinha : m.arranjo === 'CODIGO' ? 12 : null;
+  const saida: Array<{ rotulo: string; caixas: CaixaRolamento[] }> = [];
+  for (const n of niveis) {
+    const pedacos = limite ? Array.from({ length: Math.ceil(n.caixas.length / limite) }, (_, i) => n.caixas.slice(i * limite, (i + 1) * limite)) : [n.caixas];
+    for (const p of pedacos) {
+      const rotulo = n.rotulo || (p.length > 1 ? `${p[0].leitura.codigo} a ${p[p.length - 1].leitura.codigo}` : p[0].leitura.codigo);
+      saida.push({ rotulo, caixas: p });
+    }
+  }
+  return saida;
+};
+
+const unidadeDaCaixa = (c: CaixaRolamento): UnidadeGrade => ({
+  idItem: null, idFamilia: c.idFamilia, forma: null, nome: c.familia, sku: c.itens.map(i => i.sku).join(' · '), idSobra: c.itens[0]?.idItem ?? 0,
+});
+
+/** Monta o móvel de rolamentos. Prateleira/anexo: as caixas lado a lado no nível (ou empilhadas em torres de N
+ *  gavetinhas), pulando as reservadas e bloqueadas. Estante: enche a grade física como a dos adaptadores. */
+export const montarRolamentos = (m: RegraRolamentos & { tipo: TipoMovel }, caixas: CaixaRolamento[], existentes: PosicaoExistente[], idRecipiente: number | null = null): Plano => {
+  const { niveis, sobras } = niveisRolamentos(m, caixas);
+  const blocos = quebrarNiveis(m, niveis);
+  if (m.tipo === 'ESTANTE') {
+    const plano = encherGrade(blocos.map(b => ({ dash: null, rotulo: b.rotulo, unidades: b.caixas.map(unidadeDaCaixa) })), existentes);
+    return { ...plano, sobras: [...sobras, ...plano.sobras] };
+  }
+  const torre = m.porTorre && m.porTorre > 1 ? m.porTorre : 1;
+  const ocupadas = new Set(existentes.filter(p => p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA').map(chaveLugar));
+  const posicoes: PosicaoPlano[] = [];
+  const linhas: LinhaPlano[] = [];
+  blocos.forEach((b, i) => {
+    const linha = i + 1;
+    let coluna = 1, andar = 0;
+    for (const c of b.caixas) {
+      do {
+        andar++;
+        if (andar > torre) { coluna++; andar = 1; }
+      } while (ocupadas.has(chaveLugar({ linha, coluna, andar })));
+      posicoes.push({ linha, coluna, andar, situacao: 'ITEM', idItem: null, idFamilia: c.idFamilia, dash: null, forma: null, idRecipiente });
+    }
+    linhas.push({ linha, dash: null, rotulo: b.rotulo, capacidade: m.porLinha || null, usadas: b.caixas.length });
+  });
+  return { posicoes, sobras, linhas };
+};
+
+/** Rótulo de um nível já gravado, pelas caixas que estão nele (a tela mostra ao lado do nível). */
+export const rotuloNivelRolamentos = (arranjo: Arranjo | null, leituras: CodigoRolamento[]) => {
+  const l = leituras.filter(Boolean);
+  if (!l.length) return 'livre';
+  if (arranjo === 'CODIGO') {
+    const o = [...l].sort(ordemCorrida);
+    return o.length > 1 ? `${o[0].codigo} a ${o[o.length - 1].codigo}` : o[0].codigo;
+  }
+  if (arranjo === 'FURO') {
+    const furos = [...new Set(l.map(x => (x.furo !== null && x.furo < 10 ? 0 : x.furo)))];
+    return furos.map(f => (f === null ? 'sem furo' : f ? rotuloFuro(f) : 'Furo até 9 mm')).join(' + ');
+  }
+  return [...new Set(l.map(x => x.serie))].sort((a, b) => posicaoSerie(a) - posicaoSerie(b)).map(rotuloSerie).join(' + ');
 };
 
 // ---------- validações e endereço ----------
@@ -324,7 +495,14 @@ const texto = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 export interface MovelEntrada {
   nome: string; tipo: TipoMovel; situacao: SituacaoMovel; rosca: string | null; conteudo: Conteudo; exclusivo: boolean;
   ordemFormas: string | null; lugar: string | null; ordem: number; observacao: string | null;
+  arranjo: Arranjo | null; series: string | null; porLinha: number | null; porTorre: number | null;
 }
+const inteiroOuNulo = (v: unknown, max: number, campo: string) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.trunc(Number(v));
+  if (!(n >= 1 && n <= max)) throw new ErroArmazenagem(`${campo}: de 1 a ${max}.`);
+  return n;
+};
 export const validarMovel = (b: any): MovelEntrada => {
   const nome = texto(b?.nome, 60);
   if (!nome) throw new ErroArmazenagem('Informe o nome do móvel (ex.: Prateleira JIC).');
@@ -343,7 +521,18 @@ export const validarMovel = (b: any): MovelEntrada => {
     ordemFormas: validas.length ? validas.join(',').slice(0, 255) : null,
     lugar: texto(b?.lugar, 60) || null, ordem: Number.isFinite(Number(b?.ordem)) ? Math.trunc(Number(b.ordem)) : 0,
     observacao: texto(b?.observacao, 255) || null,
+    ...validarRolamentos(conteudo, b),
   };
+};
+
+/** Só o móvel de rolamentos guarda arranjo, séries e o tamanho dos níveis/torres; nos outros fica tudo nulo. */
+const validarRolamentos = (conteudo: Conteudo, b: any) => {
+  if (conteudo !== 'ROLAMENTOS') return { arranjo: null, series: null, porLinha: null, porTorre: null };
+  const arranjo = b?.arranjo ? String(b.arranjo).toUpperCase() as Arranjo : 'SERIE';
+  if (!(arranjo in ARRANJOS)) throw new ErroArmazenagem('Arranjo inválido.');
+  const series = lerSeries(b?.series).map(g => g.join('+')).join(', ');
+  if (series.length > 255) throw new ErroArmazenagem('Séries: no máximo 255 letras.');
+  return { arranjo, series: series || null, porLinha: inteiroOuNulo(b?.porLinha, 99, 'Caixas por nível'), porTorre: inteiroOuNulo(b?.porTorre, 20, 'Gavetas por torre') };
 };
 
 /** Grade de uma estante nova: linhas com a quantidade de gavetas e o modelo (ex.: EF82 = 3×15 nº 3, 3×10 nº 5, 1×7 nº 7). */

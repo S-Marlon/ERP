@@ -2,6 +2,7 @@ import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
   montarEstante, montarPrateleira, ordemDasFormas, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel,
+  CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
@@ -150,4 +151,63 @@ teste('validações e endereço', () => {
   assert.strictEqual(enderecoTexto('Prateleira JIC', { linha: 2, coluna: 3, andar: 1 }, true), 'Prateleira JIC · L2 C3 A1');
   assert.strictEqual(enderecoTexto('Estante JIC', { linha: 2, coluna: 3, andar: 1 }, false), 'Estante JIC · L2 C3');
   assert.ok(enderecoTexto('x'.repeat(60), { linha: 1, coluna: 1, andar: 1 }, true).length <= 60);
+});
+
+const caixa = (id: number, codigo: string, versoes = 1): CaixaRolamento => ({
+  idFamilia: id, familia: `Rolamento ${codigo}`, leitura: lerCodigoRolamento(`Rolamento ${codigo}`),
+  itens: Array.from({ length: versoes }, (_, i) => ({ idItem: id * 10 + i, sku: `${codigo}-V${i}` })),
+});
+
+teste('rolamentos: lê o código', () => {
+  const l = (t: string) => { const x = lerCodigoRolamento(t)!; return `${x.serie}|${x.furo}`; };
+  assert.strictEqual(l('Rolamento 6202'), '62|15');
+  assert.strictEqual(l('Rolamento 6000'), '60|10');
+  assert.strictEqual(l('Rolamento 6305'), '63|25');
+  assert.strictEqual(l('Rolamento 608'), 'MINI|8');
+  assert.strictEqual(l('Rolamento SS608'), 'MINI|8');
+  assert.strictEqual(l('Rolamento 16004'), '160|20');
+  assert.strictEqual(l('Rolamento 30207'), '302|35');
+  assert.strictEqual(l('Rolamento UC205'), 'UC2|25');
+  assert.strictEqual(l('Rolamento UC205-16'), 'UC2|25.4');
+  assert.strictEqual(l('Rolamento HK2020'), 'HK|20');
+  assert.strictEqual(lerCodigoRolamento('Rolamento sem código'), null);
+  assert.deepStrictEqual(lerSeries(' mini, 60 ,68+69,,'), [['MINI'], ['60'], ['68', '69']]);
+});
+
+const lista = [caixa(1, '6202', 3), caixa(2, '6000'), caixa(3, '608', 11), caixa(4, '6302'), caixa(5, '6201'), caixa(6, '6902'), caixa(7, 'UC204'), caixa(8, '6802')];
+const rotulos = (n: ReturnType<typeof niveisRolamentos>['niveis']) => n.map(x => `${x.rotulo}: ${x.caixas.map(c => c.leitura!.codigo).join(' ')}`);
+
+teste('rolamentos: três arranjos', () => {
+  const serie = niveisRolamentos({ arranjo: 'SERIE', series: null, porLinha: null, porTorre: null }, lista);
+  assert.deepStrictEqual(rotulos(serie.niveis), ['Miniaturas: 608', 'Série 60: 6000', 'Série 62: 6201 6202', 'Série 63: 6302', 'Série 68: 6802', 'Série 69: 6902', 'UC 2xx: UC204']);
+  // séries do móvel: filtram e ordenam; o + junta no mesmo nível
+  const so = niveisRolamentos({ arranjo: 'SERIE', series: '62, 68+69, MINI', porLinha: null, porTorre: null }, lista);
+  assert.deepStrictEqual(rotulos(so.niveis), ['Série 62: 6201 6202', 'Série 68 + Série 69: 6802 6902', 'Miniaturas: 608']);
+  const furo = niveisRolamentos({ arranjo: 'FURO', series: null, porLinha: null, porTorre: null }, lista);
+  assert.deepStrictEqual(rotulos(furo.niveis), ['Furo até 9 mm: 608', 'Furo 10 mm: 6000', 'Furo 12 mm: 6201', 'Furo 15 mm: 6202 6302 6802 6902', 'Furo 20 mm: UC204']);
+  const corrido = niveisRolamentos({ arranjo: 'CODIGO', series: null, porLinha: null, porTorre: null }, lista);
+  assert.deepStrictEqual(rotulos(corrido.niveis), [': 608 6000 6201 6202 6302 6802 6902 UC204']);
+  assert.strictEqual(niveisRolamentos({ arranjo: 'SERIE', series: null, porLinha: null, porTorre: null }, [{ ...caixa(9, 'X'), leitura: null }]).sobras.length, 1);
+});
+
+teste('rolamentos: montar prateleira, torre e estante', () => {
+  // código corrido com 3 caixas por nível: quebra e rotula pelo intervalo
+  const p = montarRolamentos({ tipo: 'PRATELEIRA', arranjo: 'CODIGO', series: null, porLinha: 3, porTorre: null }, lista, []);
+  assert.deepStrictEqual(p.linhas.map(l => l.rotulo), ['608 a 6201', '6202 a 6802', '6902 a UC204']);
+  assert.ok(p.posicoes.every(x => x.andar === 1 && x.idFamilia && !x.idItem));
+  // torre de 2 gavetinhas, com uma reservada no caminho
+  const t = montarRolamentos({ tipo: 'PRATELEIRA', arranjo: 'SERIE', series: '62+63', porLinha: null, porTorre: 2 }, lista,
+    [{ linha: 1, coluna: 1, andar: 2, situacao: 'RESERVADA', idItem: null, idRecipiente: null }]);
+  assert.deepStrictEqual(t.posicoes.map(x => `${x.idFamilia}@${x.coluna}.${x.andar}`), ['5@1.1', '1@2.1', '4@2.2']);
+  // estante: grade física de 2 linhas de 3
+  const grade: PosicaoExistente[] = [1, 2].flatMap(linha => [1, 2, 3].map(coluna => ({ linha, coluna, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null })));
+  const e = montarRolamentos({ tipo: 'ESTANTE', arranjo: 'SERIE', series: '60+62, 63+68+69', porLinha: null, porTorre: null }, lista, grade);
+  assert.strictEqual(e.posicoes.filter(x => x.situacao === 'ITEM').length, 6);
+  assert.deepStrictEqual(e.linhas.map(l => l.rotulo), ['Série 60 + Série 62', 'Série 63 + Série 68 + Série 69']);
+  assert.strictEqual(rotuloNivelRolamentos('FURO', [lerCodigoRolamento('6202')!, lerCodigoRolamento('6302')!]), 'Furo 15 mm');
+  // validação do móvel de rolamentos
+  const m = validarMovel({ nome: 'Rolamentos', conteudo: 'ROLAMENTOS', arranjo: 'furo', series: 'mini,60', porTorre: 4 });
+  assert.deepStrictEqual([m.arranjo, m.series, m.porLinha, m.porTorre], ['FURO', 'MINI, 60', null, 4]);
+  assert.strictEqual(validarMovel({ nome: 'JIC', series: '60' }).series, null);
+  assert.throws(() => validarMovel({ nome: 'R', conteudo: 'ROLAMENTOS', porTorre: 50 }), /1 a 20/);
 });

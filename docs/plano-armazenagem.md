@@ -20,6 +20,17 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
 - Medidas da peça são opcionais: servem só para avisar que não cabe; dá para informar direto a capacidade da gaveta.
 - Móvel PLANEJADO serve para simular antes de comprar (ex.: a EF82: 3 linhas de 15 gavetas nº 3, 3 de 10 nº 5, 1 de 7 nº 7).
 
+## Rolamentos (combinado em 2026-12-07)
+- **Uma caixa por código**: todas as versões do 6202 (marcas, vedações) no mesmo endereço. Rolamento = família do
+  catálogo "Rolamento <código>"; a armazenagem só lê o catálogo, não depende do módulo Rolamentos.
+- Cada móvel de rolamentos escolhe o **arranjo** dos níveis: por **série** (miniaturas, 60, 62, 63, 68, 69, 160,
+  302, UC…; dentro do nível, do menor furo ao maior), por **furo** (todos os de 15 mm juntos) ou **código corrido**
+  (quebra o nível pela quantidade de caixas). Dá para trocar e montar de novo.
+- **Séries do móvel**: filtram e ordenam os níveis ("MINI, 60, 62, 68+69"; o + junta no mesmo nível). Assim as séries
+  pequenas vão num móvel de gavetinhas (empilhadas em torres de N) e o resto na prateleira, nas caixas originais
+  lado a lado.
+- Série e furo saem do código (6202 → série 62, furo 15; 608 → miniaturas, furo 8; UC205-16 → furo 1").
+
 ## Estrutura
 - `estoque_armazenagem_recipientes`: modelos de gaveta/bin.
 - `estoque_armazenagem_moveis`: prateleira, estante ou anexo, com rosca, conteúdo, exclusividade e ordem das formas.
