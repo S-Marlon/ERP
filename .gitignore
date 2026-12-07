@@ -33,5 +33,7 @@ backups/
 .env
 .env.*
 !.env.exemplo
+*.pfx
+*.p12
 # Arquivos enviados (fotos dos itens)
 Backend/uploads/

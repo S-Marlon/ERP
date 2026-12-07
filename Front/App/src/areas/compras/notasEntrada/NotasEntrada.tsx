@@ -17,6 +17,7 @@ const ROTULO_ALERTA: Record<string, string> = {
   ANGULO_DIVERGENTE: 'Reto x curva: confira o vínculo',
 };
 import { useNavigate } from 'react-router-dom';
+import ExigeCertificado from '../../../shared/core/certificado/ExigeCertificado';
 import { Deposito, DEPOSITOS_ESTOQUE } from '../../estoque/api/estoqueItensApi';
 import {
   descartarNota, detalheNota, DetalheNota, formatarCnpj, ItemNota, listarNotas, NotaEntrada, ResumoNotas, SITUACOES_NOTA,
@@ -72,6 +73,8 @@ const DetalheNotaDrawer: React.FC<{ idLote: number | null; onClose: () => void; 
       extra={nota && (
         <Space>
           <Tag color={SITUACOES_NOTA[nota.situacao].color}>{SITUACOES_NOTA[nota.situacao].label}</Tag>
+          <ExigeCertificado recurso="SITUACAO_NOTA"><Button icon={<EyeOutlined />}>Conferir na SEFAZ</Button></ExigeCertificado>
+          <ExigeCertificado recurso="MANIFESTACAO"><Button icon={<FileTextOutlined />}>Manifestar</Button></ExigeCertificado>
           <Button type="primary" onClick={() => onAbrirEntrada(nota.idLote)}>
             {nota.situacao === 'IMPORTADA' ? 'Ver na Entrada de NF-e' : 'Continuar conferência'}
           </Button>
@@ -400,6 +403,7 @@ const NotasEntrada: React.FC = () => {
           <h2 style={{ margin: 0, fontSize: 18 }}>Notas de Entrada</h2>
           <Space wrap>
             <Button type="primary" icon={<FileSearchOutlined />} onClick={() => navigate('/compras/entrada-nfe')}>Nova entrada de NF-e</Button>
+            <ExigeCertificado recurso="NOTAS_CONTRA_CNPJ"><Button icon={<DownloadOutlined />}>Buscar notas na SEFAZ</Button></ExigeCertificado>
             <Button icon={<DownloadOutlined />} onClick={() => exportarCsv(notas)} disabled={notas.length === 0}>Exportar CSV</Button>
             <Tooltip title="Marque as notas na caixinha da esquerda para imprimir DANFEs, baixar XMLs e mais">
               <span style={{ color: '#64748b', fontSize: 12 }}>{selecionadas.length ? `${selecionadas.length} marcada(s)` : 'Dica: marque notas para operar em lote'}</span>

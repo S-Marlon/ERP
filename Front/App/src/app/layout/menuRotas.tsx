@@ -116,6 +116,7 @@ export const MENU_CONFIGURACOES: ItemMenu = {
     { key: '/configuracoes/preferencias', label: 'Preferências do Sistema' },
     { key: '/configuracoes/notificacoes', label: 'Central de Notificações' },
     { key: '/configuracoes/modulos', label: 'Módulos' },
+    { key: '/configuracoes/certificado', label: 'Certificado digital' },
     { key: '/ajuda', label: 'Ajuda e Suporte' },
   ],
 };

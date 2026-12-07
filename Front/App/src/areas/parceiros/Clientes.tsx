@@ -4,6 +4,7 @@ import { getClientes, createCliente, getHistoricoCliente, HistoricoCliente, upda
 import { imprimirEspelhoNf } from '../vendas/vendasDoDia/impressaoVenda';
 import { ResultadoPedidoModal } from '../vendas/resultado/ResultadoPedidoModal';
 import GrupoPrecoCliente from '../vendas/gruposPreco/GrupoPrecoCliente';
+import ExigeCertificado from '../../shared/core/certificado/ExigeCertificado';
 import Swal from 'sweetalert2';
 import { CampoCep, CampoCpfCnpj, CampoTelefone, CampoUf } from '../../shared/formularios/Campos';
 import { formatarCep, formatarDocumento, formatarTelefone, regraCep, regraCnpj, regraCpf, regraTelefone, soDigitos } from '../../shared/formularios/documentos';
@@ -624,7 +625,8 @@ style={{ width: '100%', display: 'flex' }}
 </Col>
 
 <Col span={12}>
-<Form.Item name="inscricao_estadual" label="Inscrição Estadual (I.E.)" style={{ marginBottom: 12 }}>
+<Form.Item name="inscricao_estadual" style={{ marginBottom: 12 }}
+label={<Space size={4}>Inscrição Estadual (I.E.)<ExigeCertificado recurso="CONSULTA_CADASTRO"><Button size="small" type="link" style={{ padding: 0, height: 18 }}>consultar na SEFAZ</Button></ExigeCertificado></Space>}>
 <Input placeholder="Número ou Isento" />
 </Form.Item>
 </Col>

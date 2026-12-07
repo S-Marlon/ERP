@@ -46,6 +46,9 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
 - **Trava de prejuízo no ML:** linha de anúncio não fica ativa vendendo com prejuízo (lucro < 0; margem baixa pode).
   O operador é recusado ao publicar, reativar ou mudar preço/ajuste/tipo/frete grátis; a sincronização pausa sozinha a
   que cair em prejuízo e reativa a que ela pausou quando volta a dar lucro. Regra em `mercadolivre/travaPrejuizo.ts`.
+- **Certificado digital A1:** função que precisa do certificado (SEFAZ) usa `<ExigeCertificado recurso="...">` no botão e
+  um recurso em `shared/core/certificado/recursosCertificado.ts` (marcar `PRONTO` quando feita). Senha e `.pfx` só no
+  `.env`/`Backend/certificado/`. Ver `docs/plano-certificado-a1.md`.
 - Pergunta do usuário ("é só uma dúvida") se responde sem mexer no código.
 - Commits no padrão `tipo(area): descrição` em português (`feat`, `fix`, `chore`), um assunto por commit.
 

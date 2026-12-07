@@ -5,6 +5,7 @@ import {
 } from 'antd';
 import { CopyOutlined, FileTextOutlined, HistoryOutlined, MailOutlined, ReloadOutlined, StopOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import { ConfiguracaoFiscal } from './ConfiguracaoFiscal';
+import ExigeCertificado from '../../../shared/core/certificado/ExigeCertificado';
 import { DadosConfiguracao, EventoNota, FilaDoDia, fiscalApi, linkEmail, linkWhatsapp, mensagemDaNota, Modelo, NotaDaFila, SituacaoNota } from './fiscalApi';
 
 const { Text, Title } = Typography;
@@ -183,6 +184,7 @@ const FilaNotas: React.FC<{ loja: string }> = ({ loja }) => {
           {fila && <Tag color={fila.ambiente === 'PRODUCAO' ? 'green' : 'orange'}>{fila.ambiente === 'PRODUCAO' ? 'PRODUÇÃO' : 'HOMOLOGAÇÃO (teste)'}</Tag>}
           {fila && <Tag>emissor: {fila.emissor || '—'}</Tag>}
           {fila && <Tag>{fila.modoEmissao === 'AUTOMATICA' ? 'automático' : 'fila de aprovação'}</Tag>}
+          <ExigeCertificado recurso="INUTILIZAR"><Button icon={<StopOutlined />}>Inutilizar numeração</Button></ExigeCertificado>
         </Space>
         <Space wrap>
           {(Object.keys(SITUACAO) as SituacaoNota[]).filter(s => resumo[s]).map(s => <Tag key={s} color={SITUACAO[s].cor}>{SITUACAO[s].rotulo}: {resumo[s]}</Tag>)}
@@ -268,6 +270,7 @@ const FilaNotas: React.FC<{ loja: string }> = ({ loja }) => {
                     <Tooltip title="Enviar por WhatsApp"><Button size="small" icon={<WhatsAppOutlined style={{ color: '#25d366' }} />} onClick={() => abrirEnvio(n, 'WHATSAPP')} /></Tooltip>
                     <Tooltip title="Enviar por e-mail"><Button size="small" icon={<MailOutlined />} onClick={() => abrirEnvio(n, 'EMAIL')} /></Tooltip>
                     {n.documento?.urlDanfe && <Tooltip title="DANFE"><Button size="small" icon={<FileTextOutlined />} href={n.documento.urlDanfe} target="_blank" /></Tooltip>}
+                    {n.modelo === '55' && <ExigeCertificado recurso="CARTA_CORRECAO"><Button size="small" icon={<FileTextOutlined />}>CC-e</Button></ExigeCertificado>}
                     <Tooltip title="Cancelar nota"><Button size="small" danger icon={<StopOutlined />} onClick={() => setCancelando(n)} /></Tooltip>
                   </>)}
                   {n.documento && <Tooltip title="Histórico"><Button size="small" type="text" icon={<HistoryOutlined />} onClick={() => verHistorico(n)} /></Tooltip>}

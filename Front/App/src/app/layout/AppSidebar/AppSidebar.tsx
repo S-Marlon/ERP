@@ -12,6 +12,7 @@ import {
   LogoutOutlined,
   BellOutlined,
   QuestionCircleOutlined,
+  SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import { ItemMenu, MENU_PRINCIPAL, itemDaRota } from "../menuRotas";
 import { menuComModulos } from "../../../modulos/registroModulos";
@@ -108,6 +109,7 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
       <Button type="text" icon={<BellOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/notificacoes')}>
         Notificações {novas.length > 0 && <Badge count={novas.length} size="small" style={{ marginLeft: 6 }} />}
       </Button>
+      <Button type="text" icon={<SafetyCertificateOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/certificado')}>Certificado digital</Button>
       <Button type="text" icon={<QuestionCircleOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/ajuda')}>Ajuda e Suporte</Button>
       <div style={{ height: 1, background: 'rgba(0, 0, 0, 0.06)', margin: '6px 0' }} />
       <Tooltip title="O sistema ainda não tem login" placement="right">

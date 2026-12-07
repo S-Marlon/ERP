@@ -15,6 +15,7 @@ import {
     EditOutlined
 } from '@ant-design/icons';
 import { ehEntradaSemNota } from './semNota/entradaSemNota';
+import ExigeCertificado from '../../../shared/core/certificado/ExigeCertificado';
 
 const { Title, Text } = Typography;
 
@@ -186,6 +187,12 @@ export const StockEntryHeader: React.FC<StockEntryHeaderProps> = ({
                                 <Tooltip title="Itens comprados sem nota fiscal: digite os itens e siga a conferência normalmente">
                                     <Button icon={<EditOutlined />} onClick={onEntradaSemNota}>Entrada sem nota</Button>
                                 </Tooltip>
+                            )}
+
+                            {!parsedNfe?.chaveAcesso && (
+                                <ExigeCertificado recurso="XML_PELA_CHAVE">
+                                    <Button icon={<UploadOutlined />}>Buscar pela chave (DANFE)</Button>
+                                </ExigeCertificado>
                             )}
 
                             <Upload beforeUpload={beforeUpload} accept=".xml" showUploadList={false}>

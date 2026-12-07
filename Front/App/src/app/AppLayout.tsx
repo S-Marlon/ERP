@@ -12,6 +12,7 @@ import Panel from './layout/AppContent/panel';
 import CentralDoDia from "../areas/inicio/CentralDoDia";
 import Estoque from "../areas/estoque/Estoque";
 import { AjudaSuporte, CentralNotificacoes, DadosDaEmpresa, MeuPerfil, PreferenciasSistema } from "../areas/configuracoes/Configuracoes";
+import CertificadoDigital from "../areas/configuracoes/CertificadoDigital";
 
 // Contexts
 
@@ -204,6 +205,7 @@ export default function AppLayout() {
             <Route path="/configuracoes/preferencias" element={<PreferenciasSistema />} />
             <Route path="/configuracoes/notificacoes" element={<CentralNotificacoes />} />
             <Route path="/configuracoes/modulos" element={<ModulosSistema />} />
+            <Route path="/configuracoes/certificado" element={<CertificadoDigital />} />
             {rotasDosModulos(modulosAtivos).map(r => (
               <Route key={r.path} path={r.path} element={<Suspense fallback={null}>{r.element}</Suspense>} />
             ))}
