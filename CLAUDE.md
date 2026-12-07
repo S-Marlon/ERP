@@ -49,6 +49,10 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
 - **Certificado digital A1:** função que precisa do certificado (SEFAZ) usa `<ExigeCertificado recurso="...">` no botão e
   um recurso em `shared/core/certificado/recursosCertificado.ts` (marcar `PRONTO` quando feita). Senha e `.pfx` só no
   `.env`/`Backend/certificado/`. Ver `docs/plano-certificado-a1.md`.
+- **Conformidade das telas:** ao alterar uma tela, rodar `npx tsx scripts/conformidade/verificar.ts <arquivo ou pasta>`
+  (em `Front/App`) e conferir as regras manuais de `docs/conformidade-telas.md`. Informar as pendências ao usuário no fim;
+  **não corrigir sem ele pedir**. Ele decide: aplicar o padrão ou registrar exceção (tela + regra + motivo) em
+  `Front/App/scripts/conformidade/excecoes.json`. O que for feito novo já nasce no padrão.
 - Pergunta do usuário ("é só uma dúvida") se responde sem mexer no código.
 - Commits no padrão `tipo(area): descrição` em português (`feat`, `fix`, `chore`), um assunto por commit.
 

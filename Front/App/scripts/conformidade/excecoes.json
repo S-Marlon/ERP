@@ -1,0 +1,5 @@
+{
+  "src/areas/compras/entradaNf/StockEntryHeader.tsx": {
+    "ARQUIVO_ARRASTAR": "O arrastar desta tela fica no StockEntryForm (SoltarXml cobre a tela inteira); o cabeçalho só tem o botão. (2026-12-07)"
+  }
+}
