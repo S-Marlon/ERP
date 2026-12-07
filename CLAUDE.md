@@ -49,10 +49,10 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
 - **Certificado digital A1:** função que precisa do certificado (SEFAZ) usa `<ExigeCertificado recurso="...">` no botão e
   um recurso em `shared/core/certificado/recursosCertificado.ts` (marcar `PRONTO` quando feita). Senha e `.pfx` só no
   `.env`/`Backend/certificado/`. Ver `docs/plano-certificado-a1.md`.
-- **Conformidade das telas:** ao alterar uma tela, rodar `npx tsx scripts/conformidade/verificar.ts <arquivo ou pasta>`
-  (em `Front/App`) e conferir as regras manuais de `docs/conformidade-telas.md`. Informar as pendências ao usuário no fim;
-  **não corrigir sem ele pedir**. Ele decide: aplicar o padrão ou registrar exceção (tela + regra + motivo) em
-  `Front/App/scripts/conformidade/excecoes.json`. O que for feito novo já nasce no padrão.
+- **Conformidade das telas:** tudo em `docs/conformidade/` (o `README.md` é o roteiro). Ao alterar uma tela, rodar
+  `npx tsx scripts/conformidade/verificar.ts <arquivo ou pasta>` (em `Front/App`), conferir as regras manuais de
+  `regras.md` e informar as pendências no fim; **não corrigir sem o usuário pedir** (ele aplica ou registra exceção em
+  `docs/conformidade/excecoes.json`). O que for feito novo já nasce no padrão.
 - Pergunta do usuário ("é só uma dúvida") se responde sem mexer no código.
 - Commits no padrão `tipo(area): descrição` em português (`feat`, `fix`, `chore`), um assunto por commit.
 
@@ -140,7 +140,7 @@ docs/                      planos e decisões; docs/legado guarda material antig
 Arquivo novo vai para a área dele; o que é usado por várias áreas vai para `shared/` (front). Nomes de pasta em
 minúsculo/camelCase. Imports são relativos; o endereço do backend vem só de `shared/api/config.ts`.
 
-Planos e decisões: `docs/` (`plano-vendas.md`, `entrada-nf.md`). Relatórios de erro: `docs/incidentes/AAAA-MM-DD-assunto.md`.
+Planos e decisões: `docs/` (`plano-vendas.md`, `entrada-nf.md`). Padrão das telas: `docs/conformidade/`. Relatórios de erro: `docs/incidentes/AAAA-MM-DD-assunto.md`.
 
 ## Pendências conhecidas (não "consertar" sem combinar)
 - Tenant fixo em 1 (sem login).

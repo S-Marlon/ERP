@@ -1,6 +1,6 @@
 // Conformidade das telas: as regras do padrão do sistema que dá para detectar no código (o checklist completo, com as
-// regras que só se conferem olhando, está em docs/conformidade-telas.md). Cada regra recebe o texto do arquivo e
-// devolve as linhas fora do padrão. Exceções por tela ficam em excecoes.json.
+// regras que só se conferem olhando, está em docs/conformidade/regras.md). Cada regra recebe o texto do arquivo e
+// devolve as linhas fora do padrão. Exceções por tela ficam em docs/conformidade/excecoes.json.
 
 export interface Ocorrencia { linha: number; trecho: string }
 export interface Regra {
@@ -41,6 +41,21 @@ export const REGRAS: Regra[] = [
     comoCorrigir: 'destroyOnClose → destroyOnHidden · Card bordered={false} → variant="borderless" · Divider orientation → titlePlacement · '
       + 'bodyStyle/headStyle → styles={{ body, header }} · dropdownMatchSelectWidth → popupMatchSelectWidth · Breadcrumb.Item → items · Tabs.TabPane → items.',
     detectar: porLinha(/destroyOnClose|<Card\b[^>]*\bbordered=|<Divider\b[^>]*orientation=["'](left|right|center)|\bbodyStyle=|\bheadStyle=|dropdownMatchSelectWidth|Breadcrumb\.Item|Tabs\.TabPane|<TabPane\b/),
+  },
+  {
+    codigo: 'ICONE_COM_DICA',
+    titulo: 'Botão só com ícone tem dica (Tooltip)',
+    porque: 'Ícone sozinho não diz o que faz: o operador clica para descobrir (ou não clica).',
+    comoCorrigir: 'Envolver em <Tooltip title="O que faz"> (ou Popconfirm com título, quando confirma algo).',
+    detectar: t => {
+      const l = t.split(/\r?\n/);
+      return l.flatMap((x, i) => {
+        const s = x.replace(/<\w+(Outlined|Filled|TwoTone)\b[^>]*\/>/g, 'ICONE');
+        const perto = (l[i - 1] || '') + (l[i - 2] || '') + x;
+        return /<Button\b[^>]*\bicon=\{ICONE\}[^>]*\/>/.test(s) && !/aria-label/.test(s) && !/<Tooltip|title=/.test(perto)
+          ? [{ linha: i + 1, trecho: x.trim().slice(0, 140) }] : [];
+      });
+    },
   },
   {
     codigo: 'NAVEGAR_SEM_RECARREGAR',
@@ -102,19 +117,28 @@ export const excecoesSobrando = (excecoes: Excecoes, textos: Record<string, stri
     return regra.detectar(texto, arquivo).length ? [] : [{ arquivo, regra: codigo, motivo: 'a tela já está no padrão' }];
   }));
 
-/** Regras que só se conferem olhando a tela (checklist em docs/conformidade-telas.md): o verificador não detecta,
+/** Regras que só se conferem olhando a tela (checklist em docs/conformidade/regras.md): o verificador não detecta,
  *  mas aceita exceção registrada com estes códigos. */
 export const REGRAS_MANUAIS: Array<{ codigo: string; titulo: string }> = [
+  { codigo: 'EXCLUSAO_POR_NIVEL', titulo: 'Exclusão confirmada conforme o nível: simples, delicada (dupla confirmação) ou proibida (estorno)' },
+  { codigo: 'PREVIA_ANTES_DE_LOTE', titulo: 'Ação em lote mostra a prévia (quantos e quais) antes de aplicar' },
   { codigo: 'VARIOS_DE_UMA_VEZ', titulo: 'Escolher vários arquivos/itens de uma vez quando o trabalho vem em lote' },
   { codigo: 'BOTAO_CARREGANDO', titulo: 'Botão que chama o backend mostra "carregando" e não aceita clique duplo' },
-  { codigo: 'ICONE_COM_DICA', titulo: 'Botão só com ícone tem Tooltip dizendo o que faz' },
-  { codigo: 'CONFIRMA_O_QUE_APAGA', titulo: 'Excluir, cancelar ou descartar pede confirmação e diz o que acontece' },
   { codigo: 'LISTA_VAZIA_EXPLICA', titulo: 'Lista vazia diz por que está vazia e qual o próximo passo' },
+  { codigo: 'SOMENTE_LEITURA_EXPLICA', titulo: 'Registro fechado diz por que não dá para editar e onde mexer' },
   { codigo: 'ERRO_CLARO', titulo: 'Erro do backend aparece em português para o operador (404 = "reinicie o backend (rs)")' },
   { codigo: 'DATA_E_DINHEIRO', titulo: 'Datas DD/MM/AAAA (formatadas no SQL) e dinheiro em R$ com 2 casas' },
   { codigo: 'DOCUMENTOS_DO_KIT', titulo: 'CPF/CNPJ, telefone, CEP e UF com os campos do kit' },
   { codigo: 'CERTIFICADO_A1', titulo: 'Função que fala com a SEFAZ usa <ExigeCertificado>' },
   { codigo: 'NAO_PERDE_TRABALHO', titulo: 'Trabalho em andamento não se perde ao trocar de tela ou recarregar' },
+  { codigo: 'FILTROS_LEMBRADOS', titulo: 'Lista com filtros guarda os filtros ao voltar para ela' },
+  { codigo: 'FOCO_E_TECLADO', titulo: 'Formulário rápido abre com foco no 1º campo; Enter salva, Esc fecha' },
+  { codigo: 'PROGRESSO_EM_TAREFA_LONGA', titulo: 'Tarefa demorada mostra progresso e não trava a tela' },
+  { codigo: 'QUEM_E_QUANDO', titulo: 'Ação que muda dado importante grava o operador e a data' },
   { codigo: 'ATALHO_ENTRE_TELAS', titulo: 'Tela que depende de outra tem botão para ir até ela' },
   { codigo: 'BUSCA_EM_LISTA_LONGA', titulo: 'Lista que cresce tem busca e/ou filtro' },
+  { codigo: 'IMPRIMIR_EXPORTAR', titulo: 'Lista que vai para o papel ou para o contador tem imprimir/CSV' },
+  { codigo: 'TERMOS_DO_BALCAO', titulo: 'Textos na língua do operador; termo técnico vem com explicação' },
+  { codigo: 'CABE_NO_BALCAO', titulo: 'Tela funciona em 1366×768 sem rolagem para o lado' },
+  { codigo: 'NUMERO_COM_ORIGEM', titulo: 'Total ou indicador diz de onde vem (tooltip com a conta ou o período)' },
 ];

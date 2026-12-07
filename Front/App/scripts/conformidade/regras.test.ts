@@ -19,10 +19,18 @@ teste('padrões detectados por linha', () => {
   assert.strictEqual(regra('ENDERECO_DO_BACKEND').detectar("'http://localhost:3001'", 'src/shared/api/config.ts').length, 0);
 });
 
+teste('ícone sem dica', () => {
+  const r = regra('ICONE_COM_DICA');
+  assert.strictEqual(r.detectar('<Button icon={<ReloadOutlined />} onClick={carregar} />', 'a').length, 1);
+  assert.strictEqual(r.detectar('<Tooltip title="Atualizar"><Button icon={<ReloadOutlined />} /></Tooltip>', 'a').length, 0);
+  assert.strictEqual(r.detectar('<Button icon={<PlusOutlined />}>Novo bem</Button>', 'a').length, 0);
+  assert.strictEqual(r.detectar('<Popconfirm title="Excluir?">\n  <Button danger icon={<DeleteOutlined />} />', 'a').length, 0);
+});
+
 teste('exceções da tela', () => {
   const texto = '<InputNumber />\nconsole.log(1)';
   assert.deepStrictEqual(verificarArquivo('t.tsx', texto).map(p => p.regra), ['CAMPO_DO_KIT', 'SEM_CONSOLE_LOG']);
   assert.deepStrictEqual(verificarArquivo('t.tsx', texto, { 't.tsx': { CAMPO_DO_KIT: 'motivo' } }).map(p => p.regra), ['SEM_CONSOLE_LOG']);
-  const sobra = excecoesSobrando({ 't.tsx': { ANTD6: 'x', CAMPO_DO_KIT: 'y', ICONE_COM_DICA: 'manual', XPTO: '?' }, 'sumiu.tsx': { ANTD6: 'z' } }, { 't.tsx': texto });
+  const sobra = excecoesSobrando({ 't.tsx': { ANTD6: 'x', CAMPO_DO_KIT: 'y', EXCLUSAO_POR_NIVEL: 'manual', XPTO: '?' }, 'sumiu.tsx': { ANTD6: 'z' } }, { 't.tsx': texto });
   assert.deepStrictEqual(sobra.map(s => `${s.arquivo}:${s.regra}`), ['t.tsx:ANTD6', 't.tsx:XPTO', 'sumiu.tsx:ANTD6']);
 });

@@ -156,7 +156,7 @@ const ArmazenagemPagina: React.FC = () => {
           <Text type="secondary">Terminais e adaptadores hidráulicos: móvel por rosca, linha por bitola (de cima para baixo) e as formas sempre na mesma ordem. Rolamentos: uma caixa por código, níveis por série, furo ou código corrido.</Text>
         </div>
         <Space>
-          <Button icon={<ReloadOutlined />} onClick={carregar} />
+          <Tooltip title="Atualizar"><Button icon={<ReloadOutlined />} onClick={carregar} /></Tooltip>
           <Button icon={<AppstoreOutlined />} onClick={() => setModelos(true)}>Modelos de gaveta ({p.recipientes.length})</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditando('NOVO')}>Novo móvel</Button>
         </Space>

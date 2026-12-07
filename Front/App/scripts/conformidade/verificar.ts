@@ -1,8 +1,8 @@
 // Verificador de conformidade das telas (rodar em Front/App):
 //   npx tsx scripts/conformidade/verificar.ts                       resumo do sistema inteiro
 //   npx tsx scripts/conformidade/verificar.ts src/areas/patrimonio  detalhe de uma tela ou pasta (o que mexemos)
-//   npx tsx scripts/conformidade/verificar.ts --relatorio           grava docs/conformidade-pendencias.md
-// Exceções (tela + regra + motivo) em scripts/conformidade/excecoes.json. Checklist completo: docs/conformidade-telas.md.
+//   npx tsx scripts/conformidade/verificar.ts --relatorio           grava docs/conformidade/pendencias.md
+// Tudo de conformidade fica em docs/conformidade/ (README com o roteiro, regras.md, excecoes.json, pendencias.md).
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -10,6 +10,7 @@ import { Excecoes, excecoesSobrando, Pendencia, REGRAS, verificarArquivo } from 
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '../..');                     // Front/App
+const DOCS = path.resolve(RAIZ, '../../docs/conformidade');
 const PASTAS = ['src/areas', 'src/modulos', 'src/app', 'src/shared/components', 'src/shared/formularios', 'src/shared/core'];
 const rel = (p: string) => path.relative(RAIZ, p).split(path.sep).join('/');
 
@@ -30,7 +31,7 @@ const alvos = args.filter(a => !a.startsWith('--'));
 const arquivos = [...new Set((alvos.length ? alvos : PASTAS).flatMap(listar))].sort();
 if (!arquivos.length) { console.log('Nenhuma tela (.tsx) encontrada em', alvos.join(', ') || PASTAS.join(', ')); process.exit(1); }
 
-const excecoes: Excecoes = JSON.parse(fs.readFileSync(path.join(AQUI, 'excecoes.json'), 'utf8'));
+const excecoes: Excecoes = JSON.parse(fs.readFileSync(path.join(DOCS, 'excecoes.json'), 'utf8'));
 const textos: Record<string, string> = Object.fromEntries(arquivos.map(a => [rel(a), fs.readFileSync(a, 'utf8')]));
 const pendencias: Pendencia[] = Object.entries(textos).flatMap(([arquivo, texto]) => verificarArquivo(arquivo, texto, excecoes));
 const nExcecoes = Object.entries(excecoes).filter(([a]) => textos[a] !== undefined).reduce((s, [, r]) => s + Object.keys(r).length, 0);
@@ -64,8 +65,8 @@ if (alvos.length && !relatorio) {
     .sort((x, y) => y.ps.length - x.ps.length || x.a.localeCompare(y.a));
   const linhas: string[] = [];
   linhas.push(`# Pendências de conformidade das telas`, '');
-  linhas.push(`Gerado por \`npx tsx scripts/conformidade/verificar.ts --relatorio\` (Front/App). Checklist: \`docs/conformidade-telas.md\`. `
-    + `Exceções: \`Front/App/scripts/conformidade/excecoes.json\`.`, '');
+  linhas.push(`Gerado por \`npx tsx scripts/conformidade/verificar.ts --relatorio\` (Front/App). Roteiro e checklist: \`docs/conformidade/\` `
+    + `(README.md, regras.md). Exceções: \`docs/conformidade/excecoes.json\`.`, '');
   linhas.push(`${arquivos.length} telas verificadas · ${porTela.length} com pendência · ${nExcecoes} exceção(ões) registrada(s)`, '');
   linhas.push('| Regra | Telas | Ocorrências |', '|---|---|---|');
   porRegra.forEach(x => linhas.push(`| ${x.r.codigo} — ${x.r.titulo} | ${x.telas} | ${x.linhas} |`));
@@ -78,7 +79,7 @@ if (alvos.length && !relatorio) {
   }
   const texto = linhas.join('\n') + '\n';
   if (relatorio) {
-    const destino = path.resolve(RAIZ, '../../docs/conformidade-pendencias.md');
+    const destino = path.join(DOCS, 'pendencias.md');
     fs.writeFileSync(destino, texto);
     console.log(`Relatório gravado em ${path.relative(process.cwd(), destino)}`);
   }

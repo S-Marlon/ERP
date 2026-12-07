@@ -366,7 +366,7 @@ const PatrimonioPagina: React.FC = () => {
           <Text type="secondary">Os bens da empresa, de quem veio cada um e quanto vale. Os produtos à venda ficam no estoque (inventário), não aqui.</Text>
         </div>
         <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={carregar} />
+          <Tooltip title="Atualizar"><Button icon={<ReloadOutlined />} onClick={carregar} /></Tooltip>
           <Tooltip title={<>Abre a Entrada de NF. Carregue o XML e confira que o tipo dos itens está como <b>Ativo / Imobilizado</b>
             (é o que leva ao depósito Patrimônio). Depois de aprovar a nota, volte aqui e use "Trazer das notas".</>}>
             <Button icon={<FileAddOutlined />} onClick={() => navigate('/compras/entrada-nfe')}>Dar entrada de NF</Button>
