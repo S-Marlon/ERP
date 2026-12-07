@@ -28,7 +28,7 @@ interface StockEntryHeaderProps {
     loteId: number | null; 
     loteStatus?: string;      
     stagingError?: string | null; 
-    beforeUpload: (file: File) => boolean;
+    beforeUpload: (file: File, fileList: File[]) => boolean;
     handlePrintDanfeHtml: () => void;
     onReset: () => void;
     /** Abre o formulário de entrada sem nota (compra avulsa) */
@@ -195,11 +195,13 @@ export const StockEntryHeader: React.FC<StockEntryHeaderProps> = ({
                                 </ExigeCertificado>
                             )}
 
-                            <Upload beforeUpload={beforeUpload} accept=".xml" showUploadList={false}>
-                                <Button type={parsedNfe?.chaveAcesso ? 'default' : 'primary'} icon={parsedNfe?.chaveAcesso ? <SyncOutlined /> : <UploadOutlined />}>
-                                    {parsedNfe?.chaveAcesso ? 'Trocar XML' : 'Importar XML'}
-                                </Button>
-                            </Upload>
+                            <Tooltip title="Escolha um ou vários XML (com vários, eles entram na fila de notas). Também dá para arrastar os arquivos para a tela.">
+                                <Upload beforeUpload={beforeUpload} accept=".xml" multiple showUploadList={false}>
+                                    <Button type={parsedNfe?.chaveAcesso ? 'default' : 'primary'} icon={parsedNfe?.chaveAcesso ? <SyncOutlined /> : <UploadOutlined />}>
+                                        {parsedNfe?.chaveAcesso ? 'Trocar / mais XML' : 'Importar XML'}
+                                    </Button>
+                                </Upload>
+                            </Tooltip>
                         </Space>
                     </Col>
                 </Row>

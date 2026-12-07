@@ -49,6 +49,9 @@ import { aplicarClassificacao, mapeamentoRapido } from './edicaoLote';
 import type { ClassificacaoItem } from './itens/ClassificacaoPim';
 import type { ValoresPorItem } from './itens/ModaisLote';
 import { restaurarItensDoStaging, lerFreteAdicionalSalvo } from './stagingRestore';
+import { juntarNaFila, NotaNaFila, proximaPendente, situacaoDoLote, finalizada } from './fila/filaNotas';
+import ListaFilaNotas from './fila/ListaFilaNotas';
+import SoltarXml from './fila/SoltarXml';
 
 const { Text } = Typography;
 
@@ -95,6 +98,13 @@ const buildStagingItem = (item: any) => ({
 });
 
 const FRETE_ADICIONAL_INICIAL = { valor: 0, metodo: 'Correios - PAC', observacao: '' };
+
+// Registrar várias notas de uma vez: sem os avisos de cada nota (os erros continuam aparecendo)
+const AVISO_MUDO = { success: () => undefined, info: () => undefined, warning: () => undefined, error: (t: string) => message.error(t) };
+
+// Fila de notas guardada na aba do navegador (some ao fechar a aba; as notas abertas ficam na Staging)
+const CHAVE_FILA = 'entradaNf.fila';
+const filaSalva = (): NotaNaFila[] => { try { return JSON.parse(sessionStorage.getItem(CHAVE_FILA) || '[]'); } catch { return []; } };
 
 const StockEntryForm: React.FC = () => {
 const navigate = useNavigate();
@@ -364,7 +374,8 @@ total: totals?.vNF,
 // Carrega a NF a partir do conteúdo do XML (upload de arquivo ou retomada de um lote da Staging)
 // preparo: entrada sem nota vinda do catálogo — linhas já classificadas (por nItem) e já conferidas
 // alteracoes: edição da lista da entrada sem nota — linhas mudadas voltam para conferência (unidade mudada: reclassificar)
-const processarXmlConteudo = async (content: string, preparo?: { mapeamentos?: Record<string, MappingPayload>; conferido?: boolean; alteracoes?: AlteracoesLista }) => {
+const processarXmlConteudo = async (content: string, preparo?: { mapeamentos?: Record<string, MappingPayload>; conferido?: boolean; alteracoes?: AlteracoesLista; silencioso?: boolean }) => {
+const aviso = preparo?.silencioso ? AVISO_MUDO : message;
 setIsProcessingItems(true);
 if (content) {
 setRawXmlString(content); // Salva o XML cru em string para download/visualização futura
@@ -385,9 +396,9 @@ isChecking: false,
 supplier: res.supplier
 });
 if (res.exists) {
-message.success(`Fornecedor já cadastrado: ${res.supplier?.name}`);
+aviso.success(`Fornecedor já cadastrado: ${res.supplier?.name}`);
 } else {
-message.warning("Fornecedor não encontrado no sistema. Necessário cadastrar.");
+aviso.warning("Fornecedor não encontrado no sistema. Necessário cadastrar.");
 }
 } catch (err) {
 console.error("Erro ao verificar fornecedor:", err);
@@ -483,7 +494,7 @@ setAppliedFreightMode(modoVisual);
 setFreteAdicionalInfo(freteVisual);
 setLoteId(null);
 setModoVisualizacao({ loteId: estado.lote.id, status: estado.lote.status });
-message.info(`NF ${estado.lote.status === 'IMPORTADO' ? 'já importada' : 'descartada'} (lote #${estado.lote.id}): aberta em modo visualização.`);
+aviso.info(`NF ${estado.lote.status === 'IMPORTADO' ? 'já importada' : 'descartada'} (lote #${estado.lote.id}): aberta em modo visualização.`);
 setIsProcessingItems(false);
 return;
 }
@@ -498,14 +509,14 @@ modoFreteDaNota = freteSalvo.modo_rateio || 'original';
 const freteNota = parseFloat(parsed.totais?.icmsTot?.vFrete || '0') || 0;
 itensDaNota = distributeFreight(restauracao.items, modoFreteDaNota, freteNota, Number(freteDaNota.valor) || 0);
 if (restauracao.restaurados > 0) {
-message.info(`Conferência retomada do lote #${estado.lote.id}: ${restauracao.mapeados} item(ns) mapeado(s), ${restauracao.conferidos} conferido(s).`);
+aviso.info(`Conferência retomada do lote #${estado.lote.id}: ${restauracao.mapeados} item(ns) mapeado(s), ${restauracao.conferidos} conferido(s).`);
 }
 }
 } catch (err: any) {
 // Sem o estado salvo não sincroniza: evitaria sobrescrever a conferência já feita com dados zerados
 podeSincronizar = false;
 console.error('Erro ao buscar estado salvo da NF:', err);
-message.warning('Não foi possível recuperar o estado salvo desta NF. Nada será gravado na Staging até recarregar o XML.');
+aviso.warning('Não foi possível recuperar o estado salvo desta NF. Nada será gravado na Staging até recarregar o XML.');
 }
 
 // Edição da lista (entrada sem nota): as validações da tela valem de novo para as linhas alteradas
@@ -520,7 +531,7 @@ const semClassificacao = alt.reclassificar
 return { ...it, ...semClassificacao, receivedQuantity: it.quantidade, difference: 0, isConfirmed: false };
 });
 const qtd = Object.keys(alteracoes).length;
-if (qtd > 0) message.info(`${qtd} linha(s) alterada(s) voltaram para conferência.`);
+if (qtd > 0) aviso.info(`${qtd} linha(s) alterada(s) voltaram para conferência.`);
 }
 
 // Reconhecimento automático: linhas sem vínculo recebem o item sugerido (código do fornecedor ou GTIN)
@@ -534,7 +545,7 @@ semVinculo.map(i => ({ chave: chaveDaLinha(i), codigo: i.sku, ean: i.ean, unidad
 const aplicado = aplicarSugestoes(itensDaNota, resposta.sugestoes || {});
 if (aplicado.aplicadas > 0) {
 itensDaNota = aplicado.itens;
-message.info(`${aplicado.aplicadas} item(ns) reconhecido(s) automaticamente pelo código do fornecedor ou GTIN. Confira antes de dar entrada.`);
+aviso.info(`${aplicado.aplicadas} item(ns) reconhecido(s) automaticamente pelo código do fornecedor ou GTIN. Confira antes de dar entrada.`);
 }
 } catch (err) {
 console.warn('Sem sugestões de vínculo:', err);
@@ -576,7 +587,7 @@ if (respostaLote && respostaLote.success) {
 if (respostaLote.lote_importacao_id) {
 setLoteId(respostaLote.lote_importacao_id);
 }
-message.success("Rascunho e XML bruto salvos com sucesso na Staging!");
+aviso.success("Rascunho e XML bruto salvos com sucesso na Staging!");
 } else {
 throw new Error(respostaLote.error || 'Erro ao sincronizar lote.');
 }
@@ -600,13 +611,6 @@ setItems([]);
 setIsProcessingItems(false);
 };
 
-const handleXmlUpload = (event: React.ChangeEvent<HTMLInputElement> | { target: { files: File[] } }) => {
-const file = event.target.files?.[0];
-if (!file) return;
-const reader = new FileReader();
-reader.onload = (e) => { processarXmlConteudo(e.target?.result as string); };
-reader.readAsText(file);
-};
 
 // Entrada sem nota montada no catálogo (Cadastrar produto): chega pelo state da navegação, uma vez só
 const location = useLocation();
@@ -636,8 +640,101 @@ processarXmlConteudo(estado.lote.xml_conteudo);
 .catch(err => message.error('Erro ao retomar o lote: ' + err.message));
 }, [searchParams]);
 
-const beforeUpload = (file: File) => {
-handleXmlUpload({ target: { files: [file] } });
+// ==========================================
+// FILA DE NOTAS: vários XML escolhidos ou arrastados de uma vez
+// ==========================================
+const [fila, setFila] = useState<NotaNaFila[]>(filaSalva);
+const [registrandoFila, setRegistrandoFila] = useState(false);
+useEffect(() => {
+try { fila.length ? sessionStorage.setItem(CHAVE_FILA, JSON.stringify(fila)) : sessionStorage.removeItem(CHAVE_FILA); }
+catch { /* aba sem espaço: a fila só não sobrevive ao recarregar */ }
+}, [fila]);
+const chaveAtual = parsedNfe?.chaveAcesso || null;
+const filaOcupada = isProcessingItems || registrandoFila || aprovando;
+
+// Situação de cada nota na Staging (sem lote = ainda não aberta)
+const atualizarSituacoes = async (base: NotaNaFila[] = fila) => {
+const novas = await Promise.all(base.map(async n => {
+try {
+const e = await buscarEstadoLote({ chave: n.chave });
+return { ...n, situacao: situacaoDoLote(e.lote?.status), loteId: e.lote?.id ?? null };
+} catch { return n; }
+}));
+setFila(atual => atual.map(n => novas.find(x => x.chave === n.chave) || n));
+return novas;
+};
+
+// Sem a trava de "ocupado": usado também logo depois de aprovar (quando a trava ainda está ligada)
+const carregarDaFila = async (chave: string, base: NotaNaFila[]) => {
+const nota = base.find(n => n.chave === chave);
+if (!nota) return;
+setLoteId(null);
+setStagingError(null);
+await processarXmlConteudo(nota.xml);
+await atualizarSituacoes(base.filter(n => n.chave === chave));
+};
+const abrirDaFila = (chave: string, base: NotaNaFila[] = fila) => (filaOcupada ? undefined : carregarDaFila(chave, base));
+
+// Um XML abre direto (como sempre foi); vários entram na fila e a primeira nova abre se a tela estiver livre
+const receberArquivos = async (arquivos: File[]) => {
+if (filaOcupada) { message.warning('Aguarde terminar de carregar a nota atual.'); return; }
+const lidos = await Promise.all(arquivos.map(async f => ({ nome: f.name, xml: await f.text() })));
+if (lidos.length === 1 && fila.length === 0) {
+setLoteId(null);
+setStagingError(null);
+processarXmlConteudo(lidos[0].xml);
+return;
+}
+const r = juntarNaFila(fila, lidos);
+setFila(r.fila);
+if (r.invalidas.length) {
+Modal.warning({
+title: `${r.invalidas.length} arquivo(s) não entraram na fila`,
+content: <ul style={{ paddingLeft: 18, margin: 0 }}>{r.invalidas.map(i => <li key={i.nome}><b>{i.nome}</b>: {i.motivo}</li>)}</ul>,
+});
+}
+if (r.repetidas) message.info(`${r.repetidas} nota(s) já estavam na fila.`);
+if (!r.novas.length) return;
+const situacoes = await atualizarSituacoes(r.fila.filter(n => r.novas.includes(n.chave)));
+const primeira = situacoes.find(n => !finalizada(n)) || situacoes[0];
+if (!chaveAtual) {
+message.success(`${r.novas.length} nota(s) na fila: abrindo a NF ${primeira.numero || ''}.`);
+await abrirDaFila(primeira.chave, r.fila);
+} else {
+message.success(`${r.novas.length} nota(s) entraram na fila. Termine esta e use "Próxima nota".`);
+}
+};
+
+const abrirProxima = () => {
+const proxima = proximaPendente(fila, chaveAtual);
+if (proxima) abrirDaFila(proxima.chave);
+else message.info('Não há mais notas pendentes na fila.');
+};
+
+// Abre e salva como rascunho cada nota ainda não aberta (uma de cada vez, sem os avisos de cada uma)
+const registrarTodasDaFila = async () => {
+const alvo = fila.filter(n => n.situacao === 'NOVA');
+if (!alvo.length) return;
+setRegistrandoFila(true);
+const hide = message.loading(`Registrando ${alvo.length} nota(s) como rascunho...`, 0);
+try {
+for (const n of alvo) {
+setLoteId(null);
+setStagingError(null);
+await processarXmlConteudo(n.xml, { silencioso: true });
+}
+const situacoes = await atualizarSituacoes();
+const ok = situacoes.filter(n => alvo.some(a => a.chave === n.chave) && n.situacao !== 'NOVA').length;
+message.success(`${ok} de ${alvo.length} nota(s) salvas como rascunho. A nota aberta é a última; as outras estão na fila e em Notas de entrada.`);
+} finally {
+hide();
+setRegistrandoFila(false);
+}
+};
+
+const beforeUpload = (file: File, fileList: File[]) => {
+// o Upload chama uma vez por arquivo: trata a seleção inteira só no último
+if (file === fileList[fileList.length - 1]) receberArquivos(fileList);
 return false;
 };
 
@@ -752,6 +849,14 @@ btn: <Button type="primary" size="small" onClick={() => { notification.destroy()
 });
 }
 } catch { /* aviso opcional */ }
+const proxima = proximaPendente(fila.map(n => (n.chave === chaveAtual ? { ...n, situacao: 'IMPORTADO' as const } : n)), chaveAtual);
+if (proxima) {
+setFila(atual => atual.map(n => (n.chave === chaveAtual ? { ...n, situacao: 'IMPORTADO' as const } : n)));
+message.info(`Abrindo a próxima nota da fila: NF ${proxima.numero || ''}.`);
+setAprovando(false);
+await carregarDaFila(proxima.chave, fila);
+return;
+}
 navigate('/compras/notas');
 } catch (e: any) {
 Modal.error({ title: 'Entrada não aprovada', content: e.message });
@@ -827,6 +932,13 @@ onReset={onReset}
 onEntradaSemNota={() => { setSemNotaBase(null); setSemNotaAberta(true); }}
 onAdicionarItensSemNota={modoVisualizacao || !parsedNfe ? undefined : () => { setSemNotaBase(dadosDaEntradaSemNota(parsedNfe as unknown as EntradaSemNotaLida)); setSemNotaAberta(true); }}
 />
+<SoltarXml onArquivos={receberArquivos} desligado={filaOcupada} />
+{fila.length > 0 && (
+<ListaFilaNotas fila={fila} chaveAtual={chaveAtual} ocupado={filaOcupada}
+onAbrir={c => abrirDaFila(c)} onTirar={c => setFila(f => f.filter(n => n.chave !== c))} onProxima={abrirProxima}
+onRegistrarTodas={registrarTodasDaFila} onAtualizar={() => atualizarSituacoes()}
+onLimparConcluidas={() => setFila(f => f.filter(n => !finalizada(n)))} onLimpar={() => setFila([])} />
+)}
 <EntradaSemNotaModal open={semNotaAberta} base={semNotaBase} onClose={() => { setSemNotaAberta(false); setSemNotaBase(null); }} onGerar={(xml, alteracoes) => processarXmlConteudo(xml, { alteracoes })} />
 
 {/* 2. LAYOUT DO WORKSPACE */}
