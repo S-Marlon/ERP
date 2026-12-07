@@ -13,6 +13,8 @@ import dayjs from 'dayjs';
 import { CampoData, CampoDinheiro, CampoNumero } from '../../shared/formularios/CamposNumero';
 import { Ativo, AtivoForm, Avaliacao, AvaliacaoForm, Categoria, Criterio, Estado, ItemImportar, ItemSemFicha, PainelPatrimonio, patrimonioApi, Situacao } from './patrimonioApi';
 import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, htmlFolhaLevantamento, htmlRelacao, ORIGENS, SITUACOES, sugerirValor } from './patrimonioRegras';
+import { ordenarData, ordenarNumero, ordenarTexto } from '../../shared/core/tabelas/tabelas';
+import { usePaginacao, useTamanhoTabela } from '../../shared/core/tabelas/usePaginacao';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -304,21 +306,21 @@ const ImportarNotas: React.FC<{ aberto: boolean; painel: PainelPatrimonio; onFec
         rowSelection={{ selectedRowKeys: marcados, onChange: k => setMarcados(k as number[]) }}
         columns={[
           {
-            title: 'Bem', render: (_, x) => <>
+            title: 'Bem', sorter: ordenarTexto<LinhaImportar>(x => x.descricao), render: (_, x) => <>
               <Input size="small" value={x.descricao} maxLength={150} onChange={e => mudar(x.idItem, { descricao: e.target.value })} />
               <Text type="secondary" style={{ fontSize: 11 }}>{x.item.sku}{x.item.nomeNaNota && x.item.nomeNaNota !== x.descricao ? ` · na nota: ${x.item.nomeNaNota}` : ''}</Text>
             </>,
           },
           {
-            title: 'Nota', width: 200, render: (_, x) => x.item.nf
+            title: 'Nota', width: 200, sorter: ordenarData<LinhaImportar>(x => x.item.nf?.dataEmissao), render: (_, x) => x.item.nf
               ? <Tooltip title={x.item.nf.chave ? `Chave ${x.item.nf.chave}` : undefined}><div style={{ fontSize: 12, lineHeight: 1.3 }}>
                   <b>NF {x.item.nf.numero || '—'}</b> · {dataBr(x.item.nf.dataEmissao)}<br /><Text type="secondary" style={{ fontSize: 11 }}>{x.item.nf.fornecedor || ''}</Text>
                 </div></Tooltip>
               : <Text type="secondary" style={{ fontSize: 12 }}>sem nota encontrada</Text>,
           },
-          { title: 'Qtd', width: 50, align: 'right', render: (_, x) => Math.max(1, Math.round(x.item.quantidade)) },
-          { title: 'Valor', width: 100, align: 'right', render: (_, x) => brl(Math.round(x.item.custoMedio * Math.max(1, Math.round(x.item.quantidade)) * 100) / 100) },
-          { title: 'Categoria', width: 175, render: (_, x) => <Select size="small" style={{ width: '100%' }} value={x.categoria} options={opcoes(CATEGORIAS)} onChange={v => mudar(x.idItem, { categoria: v })} /> },
+          { title: 'Qtd', width: 65, align: 'right', sorter: ordenarNumero<LinhaImportar>(x => x.item.quantidade), render: (_, x) => Math.max(1, Math.round(x.item.quantidade)) },
+          { title: 'Valor', width: 110, align: 'right', sorter: ordenarNumero<LinhaImportar>(x => x.item.custoMedio * Math.max(1, Math.round(x.item.quantidade))), render: (_, x) => brl(Math.round(x.item.custoMedio * Math.max(1, Math.round(x.item.quantidade)) * 100) / 100) },
+          { title: 'Categoria', width: 175, sorter: ordenarTexto<LinhaImportar>(x => CATEGORIAS[x.categoria]?.rotulo), render: (_, x) => <Select size="small" style={{ width: '100%' }} value={x.categoria} options={opcoes(CATEGORIAS)} onChange={v => mudar(x.idItem, { categoria: v })} /> },
           { title: 'Estado', width: 100, render: (_, x) => <Select size="small" style={{ width: '100%' }} value={x.estado} options={opcoes(ESTADOS)} onChange={v => mudar(x.idItem, { estado: v })} /> },
           {
             title: 'Proprietário', width: 150, render: (_, x) => <AutoComplete size="small" style={{ width: '100%' }} value={x.proprietario || ''} options={donos}
@@ -346,6 +348,8 @@ const PatrimonioPagina: React.FC = () => {
   const [categoria, setCategoria] = useState<Categoria | null>(null);
   const [situacao, setSituacao] = useState<Situacao | null>(null);
   const [baixados, setBaixados] = useState(false);
+  const paginacao = usePaginacao();
+  const tamanhoTabela = useTamanhoTabela();
   const carregar = useCallback(() => patrimonioApi.painel().then(setP).catch(erro), []);
   useEffect(() => { carregar(); }, [carregar]);
   const lista = useMemo(() => (p?.ativos || []).filter(a => {
@@ -409,7 +413,7 @@ const PatrimonioPagina: React.FC = () => {
           {dono !== null && <Tag closable onClose={() => setDono(null)} color="blue" style={{ alignSelf: 'center' }}>{dono}</Tag>}
           <Flex align="center" gap={6}><Switch size="small" checked={baixados} onChange={setBaixados} /><Text type="secondary">mostrar baixados</Text></Flex>
         </Flex>
-        <Table<Ativo> size="small" rowKey="idAtivo" dataSource={lista} pagination={{ pageSize: 50, hideOnSinglePage: true }}
+        <Table<Ativo> size={tamanhoTabela} rowKey="idAtivo" dataSource={lista} pagination={paginacao}
           onRow={a => ({ onClick: () => setAberto(a.idAtivo), style: { cursor: 'pointer' } })}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={p.ativos.length ? 'Nenhum bem com esse filtro.' : 'Nenhum bem ainda. Comece pelo Levantamento rápido, andando pela loja.'} /> }}
           summary={rows => {
@@ -418,15 +422,22 @@ const PatrimonioPagina: React.FC = () => {
               <Table.Summary.Cell index={1} align="right"><Text strong>{brl(Math.round(total * 100) / 100)}</Text></Table.Summary.Cell></Table.Summary.Row> : null;
           }}
           columns={[
-            { title: 'Nº', dataIndex: 'numero', width: 92 },
-            { title: 'Bem', key: 'b', render: (_, a) => <>{a.descricao}{a.quantidade > 1 && <Tag style={{ marginInlineStart: 6 }}>{a.quantidade} un.</Tag>}{a.marcaModelo && <div><Text type="secondary" style={{ fontSize: 12 }}>{a.marcaModelo}</Text></div>}</> },
-            { title: 'Categoria', dataIndex: 'categoria', width: 170, render: (c: Categoria) => CATEGORIAS[c]?.rotulo || c },
-            { title: 'Local', dataIndex: 'local', width: 120, render: (v: string | null) => v || <Text type="secondary">—</Text> },
-            { title: 'Estado', dataIndex: 'estado', width: 90, render: (e: Estado) => <Tag color={ESTADOS[e]?.cor}>{ESTADOS[e]?.rotulo}</Tag> },
-            { title: 'Situação', dataIndex: 'situacao', width: 120, render: (s: Situacao) => <Tag color={SITUACOES[s]?.cor}>{SITUACOES[s]?.rotulo}</Tag> },
-            { title: 'Proprietário', dataIndex: 'proprietario', width: 150, render: (v: string | null) => v || <Text type="warning">sem dono</Text> },
+            { title: 'Nº', dataIndex: 'numero', width: 92, sorter: ordenarTexto<Ativo>(a => a.numero) },
+            { title: 'Bem', key: 'b', sorter: ordenarTexto<Ativo>(a => a.descricao), render: (_, a) => <>{a.descricao}{a.quantidade > 1 && <Tag style={{ marginInlineStart: 6 }}>{a.quantidade} un.</Tag>}{a.marcaModelo && <div><Text type="secondary" style={{ fontSize: 12 }}>{a.marcaModelo}</Text></div>}</> },
+            { title: 'Categoria', dataIndex: 'categoria', width: 170, sorter: ordenarTexto<Ativo>(a => CATEGORIAS[a.categoria]?.rotulo), render: (c: Categoria) => CATEGORIAS[c]?.rotulo || c },
+            { title: 'Local', dataIndex: 'local', width: 120, sorter: ordenarTexto<Ativo>(a => a.local), render: (v: string | null) => v || <Text type="secondary">—</Text> },
             {
-              title: 'Valor', key: 'v', width: 150, align: 'right' as const,
+              title: 'Estado', dataIndex: 'estado', width: 100, sorter: ordenarTexto<Ativo>(a => ESTADOS[a.estado]?.rotulo),
+              filters: opcoes(ESTADOS).map(o => ({ text: o.label, value: o.value })), onFilter: (v, a) => a.estado === v,
+              render: (e: Estado) => <Tag color={ESTADOS[e]?.cor}>{ESTADOS[e]?.rotulo}</Tag> },
+            { title: 'Situação', dataIndex: 'situacao', width: 120, sorter: ordenarTexto<Ativo>(a => SITUACOES[a.situacao]?.rotulo), render: (s: Situacao) => <Tag color={SITUACOES[s]?.cor}>{SITUACOES[s]?.rotulo}</Tag> },
+            {
+              title: 'Proprietário', dataIndex: 'proprietario', width: 150, sorter: ordenarTexto<Ativo>(a => a.proprietario),
+              filters: [...new Set(p.ativos.map(a => a.proprietario?.trim() || ''))].sort().map(d => ({ text: d || 'Sem proprietário', value: d })),
+              onFilter: (v, a) => (a.proprietario?.trim() || '') === v,
+              render: (v: string | null) => v || <Text type="warning">sem dono</Text> },
+            {
+              title: 'Valor', key: 'v', width: 150, align: 'right' as const, sorter: ordenarNumero<Ativo>(a => a.valorAtual),
               render: (_, a) => (a.valorAtual === null ? <Text type="warning">sem avaliação</Text> : <><Text strong>{brl(a.valorAtual)}</Text>
                 <div><Text type="secondary" style={{ fontSize: 11 }}>{dataBr(a.avaliadoEm)}{a.criterioAtual ? ` · ${CRITERIOS[a.criterioAtual]?.rotulo.toLowerCase()}` : ''}</Text></div></>),
             },
