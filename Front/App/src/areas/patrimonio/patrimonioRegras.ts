@@ -1,0 +1,79 @@
+// Patrimônio: regras puras da tela (rótulos, a sugestão de valor igual à do backend e a relação de bens para imprimir).
+import type { Ativo, Categoria, Criterio, Estado, Origem, Situacao } from './patrimonioApi';
+
+export const CATEGORIAS: Record<Categoria, { rotulo: string; vidaUtilAnos: number }> = {
+  FERRAMENTA_MAQUINA: { rotulo: 'Máquinas e ferramentas', vidaUtilAnos: 10 },
+  MOVEL_EXPOSITOR: { rotulo: 'Móveis e expositores', vidaUtilAnos: 10 },
+  INFORMATICA: { rotulo: 'Informática', vidaUtilAnos: 5 },
+  INSTALACAO: { rotulo: 'Instalações', vidaUtilAnos: 10 },
+  OUTROS: { rotulo: 'Outros', vidaUtilAnos: 10 },
+};
+export const ESTADOS: Record<Estado, { rotulo: string; fator: number; cor: string }> = {
+  NOVO: { rotulo: 'Novo', fator: 1, cor: 'green' },
+  BOM: { rotulo: 'Bom', fator: 0.8, cor: 'blue' },
+  REGULAR: { rotulo: 'Regular', fator: 0.6, cor: 'gold' },
+  RUIM: { rotulo: 'Ruim', fator: 0.35, cor: 'red' },
+};
+export const SITUACOES: Record<Situacao, { rotulo: string; cor: string }> = {
+  A_CONFERIR: { rotulo: 'A conferir', cor: 'orange' },
+  EM_USO: { rotulo: 'Em uso', cor: 'green' },
+  PARADO: { rotulo: 'Parado', cor: 'default' },
+  MANUTENCAO: { rotulo: 'Em manutenção', cor: 'purple' },
+  BAIXADO: { rotulo: 'Baixado', cor: 'red' },
+};
+export const ORIGENS: Record<Origem, string> = { LEVANTAMENTO: 'Levantamento', APORTE: 'Aporte na junção', NF: 'Nota fiscal', DOACAO: 'Doação' };
+export const CRITERIOS: Record<Criterio, { rotulo: string; ajuda: string }> = {
+  MERCADO_USADO: { rotulo: 'Preço de usado', ajuda: 'Quanto um igual usado está sendo vendido (anúncio, loja de usados).' },
+  NOVO_DEPRECIADO: { rotulo: 'Novo × estado × idade', ajuda: 'Preço de um novo hoje, descontado pelo estado e pela idade (a sugestão do sistema).' },
+  NF: { rotulo: 'Valor da nota', ajuda: 'O que foi pago na compra.' },
+  INFORMADO: { rotulo: 'Estimado', ajuda: 'Valor estimado por quem conhece o bem.' },
+};
+export const RESIDUAL_MINIMO = 0.2;
+
+const anosEntre = (de: string, ate: string) => {
+  const a = new Date(`${de}T12:00:00`).getTime(), b = new Date(`${ate}T12:00:00`).getTime();
+  return Number.isNaN(a) || Number.isNaN(b) ? 0 : Math.max(0, (b - a) / (365.25 * 24 * 3600 * 1000));
+};
+
+/** Igual ao backend: preço de um novo × quantidade × fator do estado × fator da idade (linha reta, mínimo 20%). */
+export const sugerirValor = (p: { valorNovo: number; quantidade: number; estado: Estado; categoria: Categoria; dataAquisicao: string | null; dataAvaliacao: string }) => {
+  const fatorEstado = ESTADOS[p.estado]?.fator ?? 1;
+  const vida = CATEGORIAS[p.categoria]?.vidaUtilAnos ?? 10;
+  const anos = p.dataAquisicao ? anosEntre(p.dataAquisicao, p.dataAvaliacao) : 0;
+  const fatorIdade = p.dataAquisicao ? Math.round(Math.max(RESIDUAL_MINIMO, 1 - anos / vida) * 10000) / 10000 : 1;
+  return { fatorEstado, fatorIdade, anos: Math.round(anos * 10) / 10, valor: Math.round(p.valorNovo * Math.max(1, p.quantidade) * fatorEstado * fatorIdade * 100) / 100 };
+};
+
+export const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+export const dataBr = (s: string | null | undefined) => (s ? s.split('-').reverse().join('/') : '—');
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+/** Relação de bens para imprimir: agrupada por proprietário, com o valor atual e a data da avaliação (anexo da junção). */
+export const htmlRelacao = (ativos: Ativo[], titulo: string, hoje: string) => {
+  const ativosValidos = ativos.filter(a => a.situacao !== 'BAIXADO');
+  const grupos = new Map<string, Ativo[]>();
+  for (const a of ativosValidos) {
+    const dono = a.proprietario?.trim() || 'Sem proprietário';
+    if (!grupos.has(dono)) grupos.set(dono, []);
+    grupos.get(dono)!.push(a);
+  }
+  const soma = (l: Ativo[]) => Math.round(l.reduce((s, a) => s + (a.valorAtual || 0), 0) * 100) / 100;
+  const blocos = [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')).map(([dono, lista]) => `
+    <h2>${esc(dono)} <small>${lista.length} bem(ns) · ${brl(soma(lista))}</small></h2>
+    <table><thead><tr><th>Nº</th><th>Bem</th><th>Categoria</th><th>Qtd</th><th>Local</th><th>Estado</th><th>Avaliado em</th><th class="v">Valor</th></tr></thead><tbody>
+    ${lista.map(a => `<tr><td>${esc(a.numero)}</td><td>${esc(a.descricao)}${a.marcaModelo ? `<br><small>${esc(a.marcaModelo)}${a.numeroSerie ? ` · série ${esc(a.numeroSerie)}` : ''}</small>` : ''}</td>
+      <td>${esc(CATEGORIAS[a.categoria]?.rotulo)}</td><td>${a.quantidade}</td><td>${esc(a.local || '')}</td><td>${esc(ESTADOS[a.estado]?.rotulo)}</td>
+      <td>${dataBr(a.avaliadoEm)}</td><td class="v">${a.valorAtual === null ? 'sem avaliação' : brl(a.valorAtual)}</td></tr>`).join('')}
+    </tbody></table>`).join('');
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
+    body{font-family:Arial,sans-serif;font-size:12px;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:20px 0 6px}
+    h2 small{font-weight:400;color:#555}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}
+    th{background:#f1f5f9}.v{text-align:right;white-space:nowrap}small{color:#555}.total{margin-top:18px;font-size:14px}.ass{margin-top:60px;display:flex;gap:60px}
+    .ass div{flex:1;border-top:1px solid #333;padding-top:4px;text-align:center}@media print{body{margin:10mm}}</style></head><body>
+    <h1>${esc(titulo)}</h1><div>Emitida em ${dataBr(hoje)} · ${ativosValidos.length} bem(ns) (os baixados não entram)</div>
+    ${blocos || '<p>Nenhum bem.</p>'}
+    <div class="total"><b>Total geral: ${brl(soma(ativosValidos))}</b></div>
+    <div class="ass">${[...grupos.keys()].map(d => `<div>${esc(d)}</div>`).join('')}</div>
+    </body></html>`;
+};

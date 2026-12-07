@@ -21,6 +21,7 @@ import Movimentacoes from '../areas/estoque/movimentacoes/Movimentacoes';
 import Etiquetagem from '../areas/estoque/etiquetagem/Etiquetagem';
 import InventarioRotativo from '../areas/estoque/inventario/InventarioRotativo';
 import ArmazenagemPagina from '../areas/estoque/armazenagem/ArmazenagemPagina';
+import PatrimonioPagina from '../areas/patrimonio/PatrimonioPagina';
 import Consignacao from '../areas/estoque/consignacao/Consignacao';
 import CurvaAbc from '../areas/estoque/curvaAbc/CurvaAbcPagina';
 import OndeFocar from '../areas/estoque/curvaAbc/OndeFocarPagina';
@@ -163,6 +164,7 @@ export default function AppLayout() {
             <Route path="/financeiro/fundos" element={<FundosReposicao />} />
             <Route path="/financeiro/painel" element={<PainelFinanceiro />} />
             <Route path="/financeiro/contas-fixas" element={<ContasFixas />} />
+            <Route path="/financeiro/patrimonio" element={<PatrimonioPagina />} />
             <Route path="/financeiro/resultado" element={<ResultadoMes />} />
             <Route path="/financeiro/faturamento" element={<VendasFaturamento />} />
 

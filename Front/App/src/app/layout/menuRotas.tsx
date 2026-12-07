@@ -96,6 +96,7 @@ export const MENU_PRINCIPAL: ItemMenu[] = [
       { key: '/financeiro/pagar', label: 'Contas a Pagar' },
       { key: '/financeiro/fundos', label: 'Fundos de reposição' },
       { key: '/financeiro/contas-fixas', label: 'Contas Fixas' },
+      { key: '/financeiro/patrimonio', label: 'Patrimônio' },
       { key: '/financeiro/faturamento', label: 'Faturamento' },
     ],
   },
