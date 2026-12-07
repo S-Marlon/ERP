@@ -53,6 +53,10 @@ import { restaurarItensDoStaging, lerFreteAdicionalSalvo } from './stagingRestor
 import { juntarNaFila, NotaNaFila, proximaPendente, situacaoDoLote, finalizada } from './fila/filaNotas';
 import ListaFilaNotas from './fila/ListaFilaNotas';
 import SoltarXml from './fila/SoltarXml';
+import { lerPredefinicoes, PredefinicoesFila, tipoDoDestino } from './fila/predefinicoes';
+import { PredefinicoesFilaModal } from './fila/PredefinicoesFilaModal';
+import { aplicarDestinoNasLinhas, aplicarEntradaRapida, Cadastrar, contarLinhas, DestinoRapido, EscolhaLinha } from './entradaRapida/entradaRapida';
+import { EntradaRapidaModal } from './entradaRapida/EntradaRapidaModal';
 
 const { Text } = Typography;
 
@@ -106,6 +110,8 @@ const AVISO_MUDO = { success: () => undefined, info: () => undefined, warning: (
 // Fila de notas guardada na aba do navegador (some ao fechar a aba; as notas abertas ficam na Staging)
 const CHAVE_FILA = 'entradaNf.fila';
 const filaSalva = (): NotaNaFila[] => { try { return JSON.parse(sessionStorage.getItem(CHAVE_FILA) || '[]'); } catch { return []; } };
+// Pré-definições da fila (destino dos itens e classificação do fornecedor novo), guardadas na aba
+const CHAVE_PREDEFINICOES = 'entradaNf.filaPredefinicoes';
 
 const StockEntryForm: React.FC = () => {
 const navigate = useNavigate();
@@ -150,6 +156,10 @@ const [semNotaBase, setSemNotaBase] = useState<DadosSemNota | null>(null);
 const [isConferenceModalOpen, setIsConferenceModalOpen] = useState<boolean>(false);
 const [aprovando, setAprovando] = useState<boolean>(false);
 const [isSupplierModalOpen, setIsSupplierModalOpen] = useState<boolean>(false);
+// Entrada rápida (patrimônio/almoxarifado): conferir só item e quantidade
+const [entradaRapidaAberta, setEntradaRapidaAberta] = useState(false);
+const [destinoRapido, setDestinoRapido] = useState<DestinoRapido>('PATRIMONIO');
+const [salvandoRapida, setSalvandoRapida] = useState(false);
 const [isTotalDetailsModalOpen, setIsTotalDetailsModalOpen] = useState<boolean>(false);
 
 // Estado para o Modal de Distribuição de Frete
@@ -304,6 +314,9 @@ isMapped: true,
 vinculoSugerido: null
 });
 
+// Patrimônio/almoxarifado: item novo com os dados da nota (sem SKU, família ou preço; SKU sequencial na aprovação)
+const cadastrarRapido: Cadastrar = (item, tipo) => patchDoMapeamento(item, mapeamentoRapido({ ...item, tipoRecurso: tipo }, { markup: 0 }));
+
 // Lote: linhas sem vínculo viram itens novos com os dados da nota (uma única gravação na staging)
 const handleCadastroRapidoLote = (linhas: any[], opcoes: { markup: number; classificacao: ClassificacaoItem; porItem: ValoresPorItem | null }) => {
 const ids = new Set(linhas.map(l => l.tempId));
@@ -380,7 +393,8 @@ total: totals?.vNF,
 // Carrega a NF a partir do conteúdo do XML (upload de arquivo ou retomada de um lote da Staging)
 // preparo: entrada sem nota vinda do catálogo — linhas já classificadas (por nItem) e já conferidas
 // alteracoes: edição da lista da entrada sem nota — linhas mudadas voltam para conferência (unidade mudada: reclassificar)
-const processarXmlConteudo = async (content: string, preparo?: { mapeamentos?: Record<string, MappingPayload>; conferido?: boolean; alteracoes?: AlteracoesLista; silencioso?: boolean }) => {
+// predefinicoes: nota aberta pela fila (destino dos itens e classificação do fornecedor novo)
+const processarXmlConteudo = async (content: string, preparo?: { mapeamentos?: Record<string, MappingPayload>; conferido?: boolean; alteracoes?: AlteracoesLista; silencioso?: boolean; predefinicoes?: PredefinicoesFila }) => {
 const aviso = preparo?.silencioso ? AVISO_MUDO : message;
 setIsProcessingItems(true);
 if (content) {
@@ -395,7 +409,24 @@ setSupplierStatus(prev => ({ ...prev, isChecking: true }));
 const tenantId = 1; 
 
 try {
-const res = await checkSupplier(cleanCnpj, tenantId);
+let res = await checkSupplier(cleanCnpj, tenantId);
+// Pré-definição da fila: emitente sem cadastro já é cadastrado com a classificação escolhida
+const fornecedorPre = preparo?.predefinicoes?.fornecedor;
+if (!res.exists && fornecedorPre && fornecedorPre !== 'PERGUNTAR') {
+try {
+const emit = parsed.emitente;
+await createSupplier({
+cnpj: emit.cnpj || cleanCnpj, name: emit.nome || '', fantasyName: emit.nomeFantasia || emit.nome || '',
+stateRegistration: emit.ie, phone: emit.fone,
+endereco: { logradouro: emit.logradouro, numero: emit.numeroEnd, complemento: emit.complemento, bairro: emit.bairro, cidade: emit.municipio, estado: emit.uf, cep: emit.cep },
+classificacao: fornecedorPre, canal: preparo?.predefinicoes?.canal || null,
+});
+res = await checkSupplier(cleanCnpj, tenantId);
+if (res.exists) aviso.info(`Fornecedor cadastrado pela pré-definição da fila (${fornecedorPre === 'ECOMMERCE' ? 'e-commerce' : fornecedorPre === 'OCASIONAL' ? 'ocasional' : 'regular'}).`);
+} catch (e: any) {
+message.error(`Não foi possível cadastrar o fornecedor pela pré-definição: ${e.message || e}`);
+}
+}
 setSupplierStatus({
 exists: res.exists,
 isChecking: false,
@@ -558,6 +589,14 @@ console.warn('Sem sugestões de vínculo:', err);
 }
 }
 
+// Pré-definição da fila (patrimônio/almoxarifado): linhas sem vínculo já entram cadastradas com os dados da nota
+const destinoPre = preparo?.predefinicoes?.itens;
+if (podeSincronizar && tipoDoDestino(destinoPre) && (destinoPre === 'PATRIMONIO' || destinoPre === 'ALMOXARIFADO')) {
+const r = aplicarDestinoNasLinhas(itensDaNota, destinoPre, cadastrarRapido);
+itensDaNota = r.itens;
+if (r.aplicadas > 0) aviso.info(`${r.aplicadas} item(ns) preparado(s) para ${destinoPre === 'PATRIMONIO' ? 'o Patrimônio' : 'o Almoxarifado'} com os dados da nota: confira item e quantidade.`);
+}
+
 setItems(itensDaNota);
 setAppliedFreightMode(modoFreteDaNota);
 setFreteAdicionalInfo(freteDaNota);
@@ -594,6 +633,11 @@ if (respostaLote.lote_importacao_id) {
 setLoteId(respostaLote.lote_importacao_id);
 }
 aviso.success("Rascunho e XML bruto salvos com sucesso na Staging!");
+// Fila com patrimônio/almoxarifado: já abre a entrada rápida (só conferir item e quantidade)
+if (!preparo?.silencioso && (destinoPre === 'PATRIMONIO' || destinoPre === 'ALMOXARIFADO')) {
+setDestinoRapido(destinoPre);
+setEntradaRapidaAberta(true);
+}
 } else {
 throw new Error(respostaLote.error || 'Erro ao sincronizar lote.');
 }
@@ -652,6 +696,14 @@ processarXmlConteudo(estado.lote.xml_conteudo);
 // ==========================================
 const [fila, setFila] = useState<NotaNaFila[]>(filaSalva);
 const [registrandoFila, setRegistrandoFila] = useState(false);
+const [predefinicoes, setPredefinicoes] = useState<PredefinicoesFila>(() => lerPredefinicoes(sessionStorage.getItem(CHAVE_PREDEFINICOES)));
+const [predefinicoesAberto, setPredefinicoesAberto] = useState(false);
+const salvarPredefinicoes = (p: PredefinicoesFila) => {
+setPredefinicoes(p);
+try { sessionStorage.setItem(CHAVE_PREDEFINICOES, JSON.stringify(p)); } catch { /* só não sobrevive ao recarregar */ }
+setPredefinicoesAberto(false);
+message.success('Pré-definições salvas: valem para as próximas notas abertas pela fila.');
+};
 useEffect(() => {
 try { fila.length ? sessionStorage.setItem(CHAVE_FILA, JSON.stringify(fila)) : sessionStorage.removeItem(CHAVE_FILA); }
 catch { /* aba sem espaço: a fila só não sobrevive ao recarregar */ }
@@ -677,7 +729,7 @@ const nota = base.find(n => n.chave === chave);
 if (!nota) return;
 setLoteId(null);
 setStagingError(null);
-await processarXmlConteudo(nota.xml);
+await processarXmlConteudo(nota.xml, { predefinicoes });
 await atualizarSituacoes(base.filter(n => n.chave === chave));
 };
 const abrirDaFila = (chave: string, base: NotaNaFila[] = fila) => (filaOcupada ? undefined : carregarDaFila(chave, base));
@@ -728,7 +780,7 @@ try {
 for (const n of alvo) {
 setLoteId(null);
 setStagingError(null);
-await processarXmlConteudo(n.xml, { silencioso: true });
+await processarXmlConteudo(n.xml, { silencioso: true, predefinicoes });
 }
 const situacoes = await atualizarSituacoes();
 const ok = situacoes.filter(n => alvo.some(a => a.chave === n.chave) && n.situacao !== 'NOVA').length;
@@ -817,6 +869,26 @@ if (confirmed) message.success(`${result.changed.length} item(ns) conferido(s).`
 };
 
 const handleConfirmItems = (ids: ItemId[]) => setItemsConfirmation(ids, true);
+
+// Entrada rápida: cadastra os itens novos como ativo/consumo, ajusta a quantidade e confere, numa gravação só
+const aplicarRapida = async (escolhas: Record<string, EscolhaLinha>) => {
+if (modoVisualizacao) { message.warning(MSG_SOMENTE_LEITURA); return; }
+const r = aplicarEntradaRapida(items, escolhas, cadastrarRapido);
+setItems(r.itens);
+setSalvandoRapida(true);
+try {
+await persistItemsToStaging(r.changed);
+} finally {
+setSalvandoRapida(false);
+}
+setEntradaRapidaAberta(false);
+const conferidos = Object.values(escolhas).filter(e => e.conferido).length;
+message.success(`${conferidos} item(ns) conferido(s). ${r.itens.every((i: any) => i.isConfirmed) ? 'Agora é só aprovar a entrada.' : 'Confira o restante na lista.'}`);
+};
+const abrirEntradaRapida = () => {
+setDestinoRapido(predefinicoes.itens === 'ALMOXARIFADO' ? 'ALMOXARIFADO' : 'PATRIMONIO');
+setEntradaRapidaAberta(true);
+};
 const handleUnconfirmItems = (ids: ItemId[]) => setItemsConfirmation(ids, false);
 
 // GTIN informado manualmente (item sem código de barras no XML)
@@ -944,7 +1016,8 @@ onAdicionarItensSemNota={modoVisualizacao || !parsedNfe ? undefined : () => { se
 <ListaFilaNotas fila={fila} chaveAtual={chaveAtual} ocupado={filaOcupada}
 onAbrir={c => abrirDaFila(c)} onTirar={c => setFila(f => f.filter(n => n.chave !== c))} onProxima={abrirProxima}
 onRegistrarTodas={registrarTodasDaFila} onAtualizar={() => atualizarSituacoes()}
-onLimparConcluidas={() => setFila(f => f.filter(n => !finalizada(n)))} onLimpar={() => setFila([])} />
+onLimparConcluidas={() => setFila(f => f.filter(n => !finalizada(n)))} onLimpar={() => setFila([])}
+predefinicoes={predefinicoes} onPredefinicoes={() => setPredefinicoesAberto(true)} />
 )}
 <EntradaSemNotaModal open={semNotaAberta} base={semNotaBase} onClose={() => { setSemNotaAberta(false); setSemNotaBase(null); }} onGerar={(xml, alteracoes) => processarXmlConteudo(xml, { alteracoes })} />
 
@@ -991,6 +1064,13 @@ applyFreight(appliedFreightMode, novosDados);
 message.success(`Frete adicional atualizado: R$ ${novosDados.valor.toFixed(2)} (${novosDados.metodo})`);
 }}/>)}
 
+{items.length > 0 && !modoVisualizacao && contarLinhas(items).rapidas > 0 && (
+<div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: -4 }}>
+<Tooltip title="Patrimônio ou almoxarifado: os itens novos são cadastrados com os dados da nota (sem SKU, família ou preço) e você só confere item e quantidade.">
+<Button size="small" onClick={abrirEntradaRapida}>Entrada rápida · Patrimônio / Almoxarifado</Button>
+</Tooltip>
+</div>
+)}
 {items.length > 0 && (
 <Card bordered={false} style={{ borderRadius: 8 }}>
 <ItemsConference
@@ -1564,6 +1644,10 @@ custo_total_final: item.valorTotal
 </pre>
 </div>
 </Modal>
+
+<PredefinicoesFilaModal open={predefinicoesAberto} valor={predefinicoes} onCancel={() => setPredefinicoesAberto(false)} onSalvar={salvarPredefinicoes} />
+<EntradaRapidaModal open={entradaRapidaAberta} itens={items} destinoPadrao={destinoRapido} salvando={salvandoRapida}
+onCancel={() => setEntradaRapidaAberta(false)} onAplicar={aplicarRapida} />
 
 <SupplierModal
 isOpen={isSupplierModalOpen}

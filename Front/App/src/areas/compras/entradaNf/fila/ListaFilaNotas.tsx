@@ -2,8 +2,9 @@
 // atalhos (abrir, próxima, registrar todas como rascunho). Regras em filaNotas.ts.
 import React from 'react';
 import { Button, Card, Popconfirm, Space, Table, Tag, Tooltip, Typography } from 'antd';
-import { CloseOutlined, ReloadOutlined, RightOutlined, SaveOutlined } from '@ant-design/icons';
+import { CloseOutlined, ReloadOutlined, RightOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons';
 import { finalizada, NotaNaFila, SituacaoFila } from './filaNotas';
+import { PredefinicoesFila, resumoPredefinicoes } from './predefinicoes';
 
 const { Text } = Typography;
 
@@ -20,7 +21,8 @@ export const ListaFilaNotas: React.FC<{
   fila: NotaNaFila[]; chaveAtual: string | null; ocupado: boolean;
   onAbrir: (chave: string) => void; onTirar: (chave: string) => void; onProxima: () => void;
   onRegistrarTodas: () => void; onLimparConcluidas: () => void; onLimpar: () => void; onAtualizar: () => void;
-}> = ({ fila, chaveAtual, ocupado, onAbrir, onTirar, onProxima, onRegistrarTodas, onLimparConcluidas, onLimpar, onAtualizar }) => {
+  predefinicoes: PredefinicoesFila; onPredefinicoes: () => void;
+}> = ({ fila, chaveAtual, ocupado, onAbrir, onTirar, onProxima, onRegistrarTodas, onLimparConcluidas, onLimpar, onAtualizar, predefinicoes, onPredefinicoes }) => {
   const feitas = fila.filter(finalizada).length;
   const naoAbertas = fila.filter(n => n.situacao === 'NOVA').length;
   const pendentes = fila.filter(n => !finalizada(n) && n.chave !== chaveAtual).length;
@@ -31,8 +33,12 @@ export const ListaFilaNotas: React.FC<{
         <Tag>{fila.length} nota(s)</Tag>
         <Tag color="green">{feitas} aprovada(s)/descartada(s)</Tag>
         {naoAbertas > 0 && <Tag color="orange">{naoAbertas} não aberta(s)</Tag>}
+        {resumoPredefinicoes(predefinicoes).map(t => <Tag key={t} color="purple">{t}</Tag>)}
       </Space>}
       extra={<Space wrap size={4}>
+        <Tooltip title="Definir para toda a fila: itens para o patrimônio ou almoxarifado (entrada rápida) e como cadastrar fornecedor novo (ex.: e-commerce)">
+          <Button size="small" icon={<SettingOutlined />} disabled={ocupado} onClick={onPredefinicoes}>Pré-definições</Button>
+        </Tooltip>
         <Button size="small" type="primary" icon={<RightOutlined />} disabled={ocupado || !pendentes} onClick={onProxima}>Próxima nota</Button>
         <Tooltip title="Abre e salva como rascunho na Staging as notas ainda não abertas (com o reconhecimento automático dos itens). Depois é só conferir cada uma.">
           <Button size="small" icon={<SaveOutlined />} disabled={ocupado || !naoAbertas} onClick={onRegistrarTodas}>Registrar todas como rascunho</Button>
