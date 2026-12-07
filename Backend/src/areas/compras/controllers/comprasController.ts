@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import db from '../../../infra/db';
 import { completarCabecalhoLote } from './cabecalhoLote';
+import { dispensarCobrancaEcommerce } from './cobrancaEcommerce';
 
 // 1. Processar e salvar item do XML na Staging (usando importacoes_lotes e importacao_produtos_staging)
 export const processarItemXML = async (req: Request, res: Response) => {
@@ -51,6 +52,7 @@ dados_nota_fiscal ? JSON.stringify(dados_nota_fiscal) : null
 );
 activeLoteId = result.insertId; 
 await completarCabecalhoLote(db, Number(activeLoteId), Number(tenant)); // data de emissão e série do XML
+await dispensarCobrancaEcommerce(db, Number(activeLoteId), Number(tenant)); // fornecedor de e-commerce: já pago no canal
 }
 }
 
@@ -221,6 +223,7 @@ export const sincronizarItensLoteXML = async (req: Request, res: Response) => {
 
     // Data de emissão e série vêm do XML guardado no lote (antes não eram gravadas)
     await completarCabecalhoLote(db, Number(lote_importacao_id), Number(tenant));
+    await dispensarCobrancaEcommerce(db, Number(lote_importacao_id), Number(tenant));
 
     const emitenteNome = dados_nota_fiscal?.emitente?.nome || null;
     if (emitenteNome) {

@@ -1,4 +1,5 @@
 import { API_URL } from '../../../shared/api/config';
+import { ClassificacaoFornecedor, InfoClassificacao } from './classificacaoFornecedor';
 const API_BASE_URL = `${API_URL}/api/parceiros/fornecedores`; // Base para fornecedores
 
 // --- INTERFACES DE SOLICITAÇÃO E RESPOSTA ---
@@ -9,6 +10,8 @@ export interface FornecedorQueryResponse {
         id: number;
         name: string;
         fantasyName: string;
+        classificacao?: ClassificacaoFornecedor;
+        canal?: string | null;
     };
 }
 
@@ -39,7 +42,7 @@ export interface ProcessarItemXMLResponse {
 /**
  * 🟢 BUSCAR TODOS OS FORNECEDORES (Adicionado para corrigir o erro)
  */
-export interface FornecedorLista {
+export interface FornecedorLista extends InfoClassificacao {
     id_pessoa: number; status: 'ATIVO' | 'INATIVO'; razao_social: string; nome_fantasia: string | null; cnpj: string;
     inscricao_estadual: string | null; email: string; telefone: string;
     enderecos: Array<{ cidade: string | null; estado: string | null; principal: number | boolean }>;
@@ -80,9 +83,11 @@ export const createSupplier = async (
         // Dados do XML (opcionais): IE, telefone e endereço
         stateRegistration?: string; phone?: string; email?: string;
         endereco?: { logradouro?: string; numero?: string; complemento?: string; bairro?: string; cidade?: string; estado?: string; cep?: string };
+        // Regular (padrão), ocasional ou e-commerce; com a nota aberta (idLote), e-commerce já dispensa a cobrança
+        classificacao?: ClassificacaoFornecedor; canal?: string | null; idLote?: number | null;
     },
     tenantId: number = 1
-): Promise<{ success: boolean; message: string; id_pessoa: number; criado: boolean }> => {
+): Promise<{ success: boolean; message: string; id_pessoa: number; criado: boolean; dispensouCobranca?: boolean }> => {
     const response = await fetch(API_BASE_URL, {
         method: 'POST',
         headers: {
@@ -97,6 +102,9 @@ export const createSupplier = async (
             telefone: supplierData.phone || null,
             email: supplierData.email || null,
             enderecos: supplierData.endereco?.logradouro || supplierData.endereco?.cidade ? [supplierData.endereco] : [],
+            classificacao: supplierData.classificacao || 'REGULAR',
+            canal: supplierData.canal || null,
+            id_lote: supplierData.idLote || null,
         }),
     });
 
@@ -111,7 +119,7 @@ export const createSupplier = async (
 
 // Detalhe do fornecedor (cadastro + notas de entrada, contas a pagar e produtos vinculados) e edição
 export interface EnderecoFornecedor { logradouro: string; numero: string; complemento: string | null; bairro: string; cidade: string; estado: string; cep: string }
-export interface FornecedorDetalhe {
+export interface FornecedorDetalhe extends InfoClassificacao {
     idPessoa: number; status: 'ATIVO' | 'INATIVO'; observacoes: string | null; criadoEm: string | null;
     razaoSocial: string; nomeFantasia: string | null; cnpj: string; inscricaoEstadual: string | null; inscricaoMunicipal: string | null;
     /** "Matriz" ou "Filial 0009" (pelo CNPJ) e os outros estabelecimentos da mesma empresa (mesma raiz do CNPJ). */
@@ -141,6 +149,21 @@ export const updateFornecedor = async (id: number, dados: FornecedorEdicao, tena
     });
     const r = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(r.error || 'Erro ao salvar o fornecedor.');
+};
+
+/** Muda a classificação (regular, ocasional, e-commerce). Com idLote, a nota de e-commerce aberta já fica com a cobrança dispensada. */
+export const classificarFornecedor = async (
+    id: number, dados: { classificacao: ClassificacaoFornecedor; canal?: string | null; idLote?: number | null }, tenantId: number = 1,
+): Promise<{ success: boolean; dispensouCobranca: boolean }> => {
+    const response = await fetch(`${API_BASE_URL}/${id}/classificacao`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenant_id: tenantId, ...dados }),
+    });
+    const r = await response.json().catch(() => ({}));
+    if (response.status === 404 && !r.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
+    if (!response.ok) throw new Error(r.error || 'Erro ao classificar o fornecedor.');
+    return r;
 };
 
 // ==========================================

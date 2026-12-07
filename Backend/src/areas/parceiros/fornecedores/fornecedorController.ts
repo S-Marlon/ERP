@@ -2,6 +2,32 @@ import { Request, Response } from 'express';
 import { CNPJ_COMPRA_AVULSA, cnpjValido, estabelecimentoCnpj, raizCnpj } from '../cnpj';
 import { cepDoCadastro, ErroCadastro, limparTelefone, telefoneDoCadastro, ufDoCadastro } from '../documentos';
 import pool from '../../../infra/db';
+import { operadorDe } from '../../vendas/caixa/caixa.controller';
+import { dispensarCobrancaEcommerce } from '../../compras/controllers/cobrancaEcommerce';
+import { ehRegular, ErroClassificacao, lerClassificacao, sugerirTornarRegular } from './classificacao';
+
+/** Notas aprovadas (IMPORTADO) nos últimos 12 meses, por CNPJ (só números): base da sugestão "tornar regular". */
+const comprasEm12Meses = async (db: any, tenantId: number, cnpjs?: string[]): Promise<Map<string, number>> => {
+  const filtro = cnpjs ? (cnpjs.length ? `AND REPLACE(REPLACE(REPLACE(cnpj_fornecedor, '.', ''), '/', ''), '-', '') IN (${cnpjs.map(() => '?').join(',')})` : 'AND 1 = 0') : '';
+  const [rows]: any = await db.execute(
+    `SELECT REPLACE(REPLACE(REPLACE(cnpj_fornecedor, '.', ''), '/', ''), '-', '') AS cnpj, COUNT(*) AS n
+     FROM importacoes_lotes
+     WHERE tenant_id = ? AND UPPER(status) = 'IMPORTADO' AND COALESCE(data_emissao, created_at) >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH) ${filtro}
+     GROUP BY cnpj`,
+    [tenantId, ...(cnpjs || [])]
+  );
+  return new Map(rows.map((r: any) => [String(r.cnpj), Number(r.n)]));
+};
+
+/** Classificação para a tela: REGULAR quando a coluna está vazia. */
+const classificacaoParaTela = (pa: any, compras12m: number) => ({
+  classificacao: ehRegular(pa?.classificacao) ? 'REGULAR' : String(pa.classificacao).toUpperCase(),
+  canal: pa?.canal || null,
+  classificadoPor: pa?.classificado_por || null,
+  classificadoEm: pa?.classificado_em instanceof Date ? pa.classificado_em.toISOString() : pa?.classificado_em || null,
+  compras12m,
+  sugerirRegular: sugerirTornarRegular(pa?.classificacao, compras12m),
+});
 
 // 🟢 [READ] Verificar se o fornecedor existe pelo CNPJ (Usado pelo Front para o Modal via GET)
 export const verificarFornecedorPorCnpj = async (req: Request, res: Response) => {
@@ -15,7 +41,8 @@ export const verificarFornecedorPorCnpj = async (req: Request, res: Response) =>
   const connection = await pool.getConnection();
   try {
     const query = `
-      SELECT pj.id_cliente as id, pj.razao_social as name, pj.nome_fantasia as fantasyName
+      SELECT pj.id_cliente as id, pj.razao_social as name, pj.nome_fantasia as fantasyName,
+             COALESCE(pa.classificacao, 'REGULAR') as classificacao, pa.canal
       FROM pessoas_pj pj
       INNER JOIN pessoas_core c ON c.id_pessoa = pj.id_cliente
       INNER JOIN pessoas_papeis_atribuido pa ON pa.id_cliente = c.id_pessoa
@@ -55,6 +82,15 @@ export const obterOuCriarFornecedorPorCnpj = async (req: Request, res: Response)
   if (cnpj !== CNPJ_COMPRA_AVULSA && !cnpjValido(cnpj)) {
     return res.status(400).json({ success: false, error: 'CNPJ do fornecedor inválido: confira os números (dígitos verificadores).' });
   }
+  // Regular (padrão), ocasional ou e-commerce: só vale para quem ainda não era fornecedor
+  let classe: ReturnType<typeof lerClassificacao>;
+  try {
+    classe = lerClassificacao(dados.classificacao, dados.canal);
+  } catch (e: any) {
+    if (e instanceof ErroClassificacao) return res.status(e.status).json({ success: false, error: e.message });
+    throw e;
+  }
+  const idLote = Number(dados.id_lote) || null;
 
   const connection = await pool.getConnection();
   try {
@@ -148,15 +184,22 @@ export const obterOuCriarFornecedorPorCnpj = async (req: Request, res: Response)
     const papelAtribuido = Number(temPapel.total) === 0;
     if (papelAtribuido) {
       await connection.execute(
-        `INSERT INTO pessoas_papeis_atribuido (tenant_id, id_cliente, id_cliente_papel, created_at) VALUES (?, ?, ?, NOW())`,
-        [tenantId, idPessoa, idPapel]
+        `INSERT INTO pessoas_papeis_atribuido (tenant_id, id_cliente, id_cliente_papel, classificacao, canal, classificado_por, classificado_em, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NOW())`,
+        ehRegular(classe.classificacao)
+          ? [tenantId, idPessoa, idPapel, null, null, null, null]
+          : [tenantId, idPessoa, idPapel, classe.classificacao, classe.canal, operadorDe(req), new Date()]
       );
     }
+
+    // Nota de e-commerce aberta na Entrada de NF: a cobrança fica dispensada (já foi paga no canal)
+    const dispensouCobranca = idLote ? await dispensarCobrancaEcommerce(connection, idLote, tenantId) : false;
 
     await connection.commit();
 
     return res.status(200).json({
       success: true,
+      dispensouCobranca,
       message: criado
         ? 'Fornecedor cadastrado com sucesso.'
         : papelAtribuido ? 'CNPJ já cadastrado: marcado como fornecedor.' : 'Fornecedor já estava cadastrado.',
@@ -184,7 +227,8 @@ export const getFornecedores = async (req: Request, res: Response) => {
     const queryCore = `
       SELECT DISTINCT
         c.id_pessoa, c.tenant_id, c.tipo_pessoa, c.status, c.observacoes, c.created_at,
-        pj.razao_social, pj.nome_fantasia, pj.cnpj, pj.inscricao_estadual, pj.inscricao_municipal
+        pj.razao_social, pj.nome_fantasia, pj.cnpj, pj.inscricao_estadual, pj.inscricao_municipal,
+        pa.classificacao, pa.canal, pa.classificado_por, pa.classificado_em
       FROM pessoas_core c
       INNER JOIN pessoas_papeis_atribuido pa ON c.id_pessoa = pa.id_cliente
       INNER JOIN pessoas_papeis_definicao pd ON pa.id_cliente_papel = pd.id_cliente_papel
@@ -201,6 +245,7 @@ export const getFornecedores = async (req: Request, res: Response) => {
     }
 
     const idsPessoas = rows.map(r => r.id_pessoa);
+    const compras = await comprasEm12Meses(connection, tenantId);
 
     const [enderecos]: [any[], any] = await connection.query(
       `SELECT * FROM pessoas_enderecos WHERE id_cliente IN (?) AND deleted_at IS NULL`,
@@ -230,6 +275,7 @@ export const getFornecedores = async (req: Request, res: Response) => {
         nome_fantasia: fornecedor.nome_fantasia,
         cnpj: fornecedor.cnpj,
         inscricao_estadual: fornecedor.inscricao_estadual,
+        ...classificacaoParaTela(fornecedor, compras.get(String(fornecedor.cnpj || '').replace(/\D/g, '')) || 0),
         email: mailList.find(m => m.principal)?.email || mailList[0]?.email || '',
         telefone: telList.find(t => t.principal)?.telefone || telList[0]?.telefone || '',
         enderecos: ends,
@@ -266,6 +312,12 @@ export const detalheFornecedor = async (req: Request, res: Response) => {
     );
     if (!f) return res.status(404).json({ error: 'Fornecedor não encontrado.' });
     const cnpj = String(f.cnpj || '').replace(/\D/g, '');
+    const [[papel]]: any = await pool.execute(
+      `SELECT pa.classificacao, pa.canal, pa.classificado_por, pa.classificado_em
+       FROM pessoas_papeis_atribuido pa INNER JOIN pessoas_papeis_definicao pd ON pd.id_cliente_papel = pa.id_cliente_papel AND pd.codigo = 'FORNECEDOR'
+       WHERE pa.id_cliente = ? LIMIT 1`, [id]
+    );
+    const compras12m = (await comprasEm12Meses(pool, tenantId, [cnpj])).get(cnpj) || 0;
 
     const [[email]]: any = await pool.execute(
       `SELECT email FROM pessoas_emails WHERE id_cliente = ? AND deleted_at IS NULL ORDER BY principal DESC, id_email LIMIT 1`, [id]
@@ -317,6 +369,7 @@ export const detalheFornecedor = async (req: Request, res: Response) => {
       idPessoa: Number(f.id_pessoa), status: f.status, observacoes: f.observacoes, criadoEm: dataIso(f.created_at),
       razaoSocial: f.razao_social, nomeFantasia: f.nome_fantasia, cnpj, inscricaoEstadual: f.inscricao_estadual, inscricaoMunicipal: f.inscricao_municipal,
       estabelecimento: estabelecimentoCnpj(cnpj),
+      ...classificacaoParaTela(papel, compras12m),
       outrosEstabelecimentos: irmaos.map((x: any) => ({ idPessoa: Number(x.id_cliente), nome: x.nome, cnpj: x.cnpj, estabelecimento: estabelecimentoCnpj(x.cnpj), cidade: x.cidade || null })),
       email: email?.email || null, telefone: contato?.telefone || null, whatsapp: Boolean(Number(contato?.whatsapp)), nomeContato: contato?.nome_contato || null,
       endereco: endereco ? { ...endereco } : null,
@@ -440,5 +493,31 @@ export const atualizarFornecedor = async (req: Request, res: Response) => {
     return res.status(500).json({ error: 'Erro ao salvar o fornecedor.', details: error.message });
   } finally {
     connection.release();
+  }
+};
+
+// PUT /api/parceiros/fornecedores/:id/classificacao { classificacao, canal?, idLote? }
+// Regular, ocasional ou e-commerce (grava quem e quando). Com idLote, nota de e-commerce já fica com a cobrança dispensada.
+export const classificarFornecedor = async (req: Request, res: Response) => {
+  const tenantId = Number(req.query.tenant_id || req.body?.tenant_id || 1);
+  const id = Number(req.params.id);
+  try {
+    const { classificacao, canal } = lerClassificacao(req.body?.classificacao, req.body?.canal);
+    const [r]: any = await pool.execute(
+      `UPDATE pessoas_papeis_atribuido pa
+       INNER JOIN pessoas_papeis_definicao pd ON pd.id_cliente_papel = pa.id_cliente_papel AND pd.codigo = 'FORNECEDOR'
+       INNER JOIN pessoas_core c ON c.id_pessoa = pa.id_cliente AND c.tenant_id = ?
+       SET pa.classificacao = ?, pa.canal = ?, pa.classificado_por = ?, pa.classificado_em = NOW()
+       WHERE pa.id_cliente = ?`,
+      [tenantId, classificacao, canal, operadorDe(req), id]
+    );
+    if (!r.affectedRows) return res.status(404).json({ error: 'Fornecedor não encontrado.' });
+    const idLote = Number(req.body?.idLote) || null;
+    const dispensouCobranca = idLote && classificacao === 'ECOMMERCE' ? await dispensarCobrancaEcommerce(pool, idLote, tenantId) : false;
+    return res.json({ success: true, classificacao, canal, dispensouCobranca });
+  } catch (error: any) {
+    if (error instanceof ErroClassificacao) return res.status(error.status).json({ error: error.message });
+    console.error('Erro ao classificar fornecedor:', error);
+    return res.status(500).json({ error: 'Erro ao classificar o fornecedor.', details: error.message });
   }
 };

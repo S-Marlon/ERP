@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { atualizarCliente, getClientes, createCliente, historicoDoCliente, resumoParceiros } from './clientes/clientes.controller';
 import {
   atualizarFornecedor,
+  classificarFornecedor,
   detalheFornecedor,
   getFornecedores,
   obterOuCriarFornecedorPorCnpj,
@@ -28,5 +29,6 @@ router.get('/fornecedores', getFornecedores);                    // GET /api/par
 router.post('/fornecedores', obterOuCriarFornecedorPorCnpj);     // POST /api/parceiros/fornecedores
 router.get('/fornecedores/:id', detalheFornecedor);               // cadastro + notas, contas a pagar e produtos
 router.put('/fornecedores/:id', atualizarFornecedor);
+router.put('/fornecedores/:id/classificacao', classificarFornecedor); // regular, ocasional ou e-commerce
 
 export default router;

@@ -16,6 +16,9 @@ import {
 import { NfeDataFromXML } from '../xml/utils/nfeParser';
 import { CobrancaNota } from '../cobranca/CobrancaNota';
 import { DonoDaNota } from '../donoNota/DonoDaNota';
+import { AvisoDestinatario } from '../destinatario/AvisoDestinatario';
+import { TagClassificacao } from '../../../parceiros/fornecedores/EscolhaClassificacao';
+import { ClassificacaoFornecedor } from '../../../parceiros/fornecedores/classificacaoFornecedor';
 import { CobrancaDaNota, pagarApi } from '../../../financeiro/pagar/pagarApi';
 import { ehEntradaSemNota } from '../semNota/entradaSemNota';
 import { situacaoDoProtocolo, traduzirAmbiente, traduzirModelo, traduzirProcessoEmissao, traduzirTipoEmissao } from '../xml/utils/10-protocoloParser';
@@ -26,6 +29,7 @@ interface NfeCardsProps {
   supplierStatus: {
     isChecking: boolean;
     exists: boolean | null;
+    supplier?: { classificacao?: ClassificacaoFornecedor; canal?: string | null };
   };
   actions: {
     onCreateSupplier: () => void;
@@ -121,7 +125,8 @@ const NfeCards: React.FC<NfeCardsProps> = ({ data, supplierStatus, actions, fret
     if (!loteId) { setDadosCobranca(null); return; }
     pagarApi.cobrancaDaNota(loteId).then(setDadosCobranca).catch(() => setDadosCobranca(null));
   };
-  useEffect(carregarCobranca, [loteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // recarrega também quando o fornecedor é cadastrado/classificado (e-commerce dispensa a cobrança)
+  useEffect(carregarCobranca, [loteId, supplierStatus.exists, supplierStatus.supplier?.classificacao]); // eslint-disable-line react-hooks/exhaustive-deps
   const sitCobr = dadosCobranca?.situacao;
   const cobrancaPendente = Boolean(sitCobr && sitCobr.duplicatas > 0 && sitCobr.titulos === 0 && !sitCobr.dispensado);
 
@@ -248,6 +253,7 @@ const [valorFreteAdicional, setValorFreteAdicional] = useState(freteAdicionalDat
               <Space size={4}>
                 {supplierStatus.isChecking && <Badge status="processing" text={<span style={{ fontSize: 12 }}>Verificando...</span>} />}
                 {supplierStatus.exists === true && <Badge status="success" text={<span style={{ fontSize: 12 }}>Cadastrado</span>} />}
+                {supplierStatus.exists === true && <TagClassificacao classificacao={supplierStatus.supplier?.classificacao} canal={supplierStatus.supplier?.canal} pequena />}
                 {supplierStatus.exists === false && (
                   <Button type="primary" danger size="small" icon={<PlusOutlined />} onClick={actions.onCreateSupplier}>Cadastrar</Button>
                 )}
@@ -327,6 +333,8 @@ const [valorFreteAdicional, setValorFreteAdicional] = useState(freteAdicionalDat
 
       {/* Consignação: nota com mercadoria do parceiro (muda a cobrança) */}
       {loteId ? <DonoDaNota loteId={loteId} readOnly={readOnly} onMudou={carregarCobranca} /> : null}
+      {/* Nota no CPF do sócio ou de terceiro: quem pagou (aporte, reembolso ou consignação) */}
+      {loteId ? <AvisoDestinatario loteId={loteId} readOnly={readOnly} onMudou={carregarCobranca} /> : null}
 
       {/* Outros blocos da NF-e */}
       <Space size={4} wrap style={{ marginTop: 6 }}>

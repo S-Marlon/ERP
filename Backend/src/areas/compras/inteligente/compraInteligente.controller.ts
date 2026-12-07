@@ -259,7 +259,12 @@ export const resumoFornecedores = async (req: Request, res: Response) => {
     const [forn]: any = await pool.execute(
       `SELECT pj.id_cliente AS id, ${nomeFornecedor} AS nome, pj.cnpj, COUNT(*) AS itens
        FROM comercial_fornecedores_produtos cfp INNER JOIN pessoas_pj pj ON pj.id_cliente = cfp.id_fornecedor
-       WHERE cfp.tenant_id = ? GROUP BY pj.id_cliente ORDER BY nome`,
+       WHERE cfp.tenant_id = ?
+         -- ocasional e e-commerce não entram na compra inteligente (não se faz pedido para eles)
+         AND NOT EXISTS (SELECT 1 FROM pessoas_papeis_atribuido pa
+           INNER JOIN pessoas_papeis_definicao pd ON pd.id_cliente_papel = pa.id_cliente_papel AND pd.codigo = 'FORNECEDOR'
+           WHERE pa.id_cliente = pj.id_cliente AND pa.classificacao IN ('OCASIONAL', 'ECOMMERCE'))
+       GROUP BY pj.id_cliente ORDER BY nome`,
       [tenant]
     );
     const condicoes = await carregarCondicoes(pool as any, tenant);

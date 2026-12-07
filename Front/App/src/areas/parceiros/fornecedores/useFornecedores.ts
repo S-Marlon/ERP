@@ -1,6 +1,13 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { message } from 'antd';
 import { getFornecedores, createSupplier } from './fornecedores.api';
+import { ClassificacaoFornecedor, FiltroClassificacao, passaNoFiltro } from './classificacaoFornecedor';
+
+const CHAVE_FILTRO = 'fornecedores.filtroClassificacao';
+const filtroGuardado = (): FiltroClassificacao => {
+  const v = sessionStorage.getItem(CHAVE_FILTRO);
+  return v === 'OUTROS' || v === 'TODOS' ? v : 'REGULARES';
+};
 
 export interface FornecedorAggregate {
   id_pessoa: number;
@@ -13,6 +20,9 @@ export interface FornecedorAggregate {
   cidade: string;
   estado: string;
   inscricao_estadual?: string;
+  classificacao: ClassificacaoFornecedor;
+  canal: string | null;
+  sugerirRegular: boolean;
 }
 
 export interface NovoFornecedor {
@@ -27,6 +37,9 @@ export const useFornecedores = (tenantId: number = 1) => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [fornecedores, setFornecedores] = useState<FornecedorAggregate[]>([]);
   const [idAtivo, setIdAtivo] = useState<number | null>(null);
+  // Regulares (padrão), ocasionais/e-commerce ou todos; lembrado ao voltar para a tela
+  const [filtroClassificacao, setFiltroClassificacaoEstado] = useState<FiltroClassificacao>(filtroGuardado);
+  const setFiltroClassificacao = (f: FiltroClassificacao) => { sessionStorage.setItem(CHAVE_FILTRO, f); setFiltroClassificacaoEstado(f); };
 
   const fetchFornecedores = useCallback(async () => {
     setLoading(true);
@@ -45,11 +58,15 @@ export const useFornecedores = (tenantId: number = 1) => {
           cidade: endereco?.cidade || '',
           estado: endereco?.estado || '',
           inscricao_estadual: item.inscricao_estadual || undefined,
+          classificacao: item.classificacao || 'REGULAR',
+          canal: item.canal || null,
+          sugerirRegular: Boolean(item.sugerirRegular),
         };
       });
       setFornecedores(lista);
-      // Mantém o selecionado; sem seleção, abre o primeiro
-      setIdAtivo(atual => (atual && lista.some(f => f.id_pessoa === atual) ? atual : lista[0]?.id_pessoa ?? null));
+      // Mantém o selecionado; sem seleção, abre o primeiro regular
+      setIdAtivo(atual => (atual && lista.some(f => f.id_pessoa === atual) ? atual
+        : (lista.find(f => f.classificacao === 'REGULAR') || lista[0])?.id_pessoa ?? null));
     } catch (err) {
       console.error('Erro ao buscar fornecedores:', err);
       message.error('Não foi possível carregar a lista de fornecedores.');
@@ -64,7 +81,8 @@ export const useFornecedores = (tenantId: number = 1) => {
   // Busca por apelido, razão social, CNPJ (com ou sem pontuação) e cidade
   const fornecedoresFiltrados = useMemo(() => {
     const termo = normalizar(searchTerm.trim());
-    if (!termo) return fornecedores;
+    // Buscando, procura em todos (o ocasional também é achado pelo nome/CNPJ)
+    if (!termo) return fornecedores.filter(f => passaNoFiltro(f.classificacao, filtroClassificacao));
     const digitos = searchTerm.replace(/\D/g, '');
     return fornecedores.filter(f =>
       normalizar(f.nome_razao).includes(termo) ||
@@ -72,7 +90,7 @@ export const useFornecedores = (tenantId: number = 1) => {
       normalizar(f.cidade).includes(termo) ||
       (digitos.length >= 3 && f.documento.replace(/\D/g, '').includes(digitos))
     );
-  }, [fornecedores, searchTerm]);
+  }, [fornecedores, searchTerm, filtroClassificacao]);
 
   const handleCreateFornecedor = async (values: NovoFornecedor) => {
     setLoading(true);
@@ -97,5 +115,6 @@ export const useFornecedores = (tenantId: number = 1) => {
 
   return {
     loading, searchTerm, setSearchTerm, fornecedores, fornecedoresFiltrados, idAtivo, setIdAtivo, fetchFornecedores, handleCreateFornecedor,
+    filtroClassificacao, setFiltroClassificacao,
   };
 };

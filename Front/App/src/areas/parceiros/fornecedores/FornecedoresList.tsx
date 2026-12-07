@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Alert, Avatar, Button, Card, Checkbox, Col, Descriptions, Empty, Form, Input, Layout, List, Modal, Row, Select, Space, Spin,
+  Alert, Avatar, Button, Card, Checkbox, Col, Descriptions, Empty, Form, Input, Layout, List, Modal, Row, Segmented, Select, Space, Spin,
   Statistic, Table, Tabs, Tag, Tooltip, Typography, message,
 } from 'antd';
 import {
@@ -11,7 +11,9 @@ import {
   ShoppingOutlined, WalletOutlined, WhatsAppOutlined,
 } from '@ant-design/icons';
 import { useFornecedores, NovoFornecedor } from './useFornecedores';
-import { FornecedorDetalhe, FornecedorEdicao, getFornecedor, updateFornecedor } from './fornecedores.api';
+import { classificarFornecedor, FornecedorDetalhe, FornecedorEdicao, getFornecedor, updateFornecedor } from './fornecedores.api';
+import { CampoClassificacao, EscolhaClassificacao, TagClassificacao } from './EscolhaClassificacao';
+import { contarPorFiltro, FiltroClassificacao } from './classificacaoFornecedor';
 import { CampoCep, CampoCpfCnpj, CampoTelefone, CampoUf } from '../../../shared/formularios/Campos';
 import { formatarCep, formatarDocumento, formatarTelefone, regraCep, regraCnpj, regraTelefone } from '../../../shared/formularios/documentos';
 
@@ -41,7 +43,29 @@ export default function Fornecedores() {
   const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
   const [buscaProduto, setBuscaProduto] = useState('');
 
-  const { loading, searchTerm, setSearchTerm, fornecedores, fornecedoresFiltrados, idAtivo, setIdAtivo, fetchFornecedores, handleCreateFornecedor } = useFornecedores(1);
+  const {
+    loading, searchTerm, setSearchTerm, fornecedores, fornecedoresFiltrados, idAtivo, setIdAtivo, fetchFornecedores, handleCreateFornecedor,
+    filtroClassificacao, setFiltroClassificacao,
+  } = useFornecedores(1);
+  const contagem = useMemo(() => contarPorFiltro(fornecedores), [fornecedores]);
+  // Classificação (regular, ocasional, e-commerce)
+  const [classAberta, setClassAberta] = useState(false);
+  const [classEscolha, setClassEscolha] = useState<EscolhaClassificacao>({ classificacao: 'REGULAR', canal: null });
+  const [salvandoClass, setSalvandoClass] = useState(false);
+  const salvarClassificacao = async (escolha: EscolhaClassificacao) => {
+    if (!detalhe) return;
+    setSalvandoClass(true);
+    try {
+      await classificarFornecedor(detalhe.idPessoa, escolha);
+      message.success(escolha.classificacao === 'REGULAR' ? 'Fornecedor agora é regular.' : 'Classificação salva.');
+      setClassAberta(false);
+      await Promise.all([carregarDetalhe(detalhe.idPessoa), fetchFornecedores()]);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Erro ao classificar.');
+    } finally {
+      setSalvandoClass(false);
+    }
+  };
 
   const carregarDetalhe = async (id: number) => {
     setCarregandoDetalhe(true);
@@ -126,13 +150,27 @@ export default function Fornecedores() {
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
           allowClear
-          style={{ marginBottom: 10 }}
+          style={{ marginBottom: 8 }}
         />
-        <div style={{ overflowY: 'auto', height: 'calc(100% - 100px)' }}>
+        <Tooltip title={searchTerm ? 'Buscando: procura em todos os fornecedores' : 'Ocasionais e e-commerce (ex.: vendedor do Mercado Livre) ficam fora da lista padrão'}>
+          <Segmented<FiltroClassificacao>
+            block size="small" style={{ marginBottom: 10 }} value={filtroClassificacao} onChange={setFiltroClassificacao}
+            options={[
+              { value: 'REGULARES', label: `Regulares (${contagem.REGULARES})` },
+              { value: 'OUTROS', label: `Ocasionais (${contagem.OUTROS})` },
+              { value: 'TODOS', label: `Todos (${contagem.TODOS})` },
+            ]}
+          />
+        </Tooltip>
+        <div style={{ overflowY: 'auto', height: 'calc(100% - 140px)' }}>
           <List
             dataSource={fornecedoresFiltrados}
             loading={loading && !fornecedores.length}
-            locale={{ emptyText: searchTerm ? 'Nenhum fornecedor encontrado' : 'Nenhum fornecedor cadastrado' }}
+            locale={{
+              emptyText: searchTerm ? 'Nenhum fornecedor encontrado'
+                : filtroClassificacao === 'OUTROS' ? 'Nenhum fornecedor ocasional ou de e-commerce. Eles são marcados ao cadastrar pela Entrada de NF.'
+                  : 'Nenhum fornecedor cadastrado',
+            }}
             renderItem={f => {
               const ativo = f.id_pessoa === idAtivo;
               const nome = f.nome_fantasia || f.nome_razao;
@@ -148,7 +186,10 @@ export default function Fornecedores() {
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                       <Text strong ellipsis style={{ maxWidth: 210 }}>{nome}</Text>
-                      {f.status !== 'ATIVO' && <Tag color="red" style={{ margin: 0, fontSize: 10 }}>inativo</Tag>}
+                      <Space size={4}>
+                        <TagClassificacao classificacao={f.classificacao} canal={f.canal} pequena />
+                        {f.status !== 'ATIVO' && <Tag color="red" style={{ margin: 0, fontSize: 10 }}>inativo</Tag>}
+                      </Space>
                     </div>
                     {f.nome_fantasia && f.nome_fantasia !== f.nome_razao && (
                       <Text type="secondary" ellipsis style={{ fontSize: 11, display: 'block' }}>{f.nome_razao}</Text>
@@ -181,6 +222,7 @@ export default function Fornecedores() {
                     <Space size={8} align="center">
                       <Title level={3} style={{ margin: 0 }}>{nomeExibido(detalhe)}</Title>
                       <Tag color={detalhe.status === 'ATIVO' ? 'green' : 'red'}>{detalhe.status === 'ATIVO' ? 'Ativo' : 'Inativo'}</Tag>
+                      <TagClassificacao classificacao={detalhe.classificacao} canal={detalhe.canal} mostrarRegular />
                     </Space>
                     <div><Text type="secondary">{detalhe.razaoSocial}</Text></div>
                     <Space size={12} style={{ marginTop: 4 }} wrap>
@@ -192,8 +234,16 @@ export default function Fornecedores() {
                     </Space>
                   </div>
                 </Space>
-                <Button type="primary" icon={<EditOutlined />} onClick={abrirEdicao}>Editar cadastro</Button>
+                <Space>
+                  <Button onClick={() => { setClassEscolha({ classificacao: detalhe.classificacao, canal: detalhe.canal }); setClassAberta(true); }}>Classificação</Button>
+                  <Button type="primary" icon={<EditOutlined />} onClick={abrirEdicao}>Editar cadastro</Button>
+                </Space>
               </div>
+              {detalhe.sugerirRegular && (
+                <Alert type="info" showIcon style={{ marginTop: 12 }}
+                  message={`Este fornecedor ${detalhe.classificacao === 'ECOMMERCE' ? 'de e-commerce' : 'ocasional'} já teve ${detalhe.compras12m} notas aprovadas nos últimos 12 meses. Tornar regular? (volta para a lista padrão e para a compra inteligente)`}
+                  action={<Button size="small" type="primary" loading={salvandoClass} onClick={() => salvarClassificacao({ classificacao: 'REGULAR', canal: null })}>Tornar regular</Button>} />
+              )}
               {!detalhe.nomeFantasia && (
                 <Alert type="info" showIcon style={{ marginTop: 12 }} message="Sem apelido (nome fantasia): o contas a pagar e as listas mostram a razão social. Edite o cadastro para definir um nome curto." />
               )}
@@ -384,6 +434,17 @@ export default function Fornecedores() {
             <Input.TextArea rows={2} maxLength={1000} placeholder="Prazo de entrega, condições de pagamento, pedido mínimo..." />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Classificação */}
+      <Modal open={classAberta} title={`Classificação · ${detalhe ? nomeExibido(detalhe) : ''}`} okText="Salvar" cancelText="Cancelar"
+        onOk={() => salvarClassificacao(classEscolha)} confirmLoading={salvandoClass} onCancel={() => setClassAberta(false)} width={560} destroyOnHidden>
+        <CampoClassificacao value={classEscolha} onChange={setClassEscolha} />
+        {detalhe?.classificadoPor && (
+          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 12 }}>
+            Classificado por {detalhe.classificadoPor} em {dataBr(detalhe.classificadoEm)}{detalhe.compras12m ? ` · ${detalhe.compras12m} nota(s) aprovada(s) em 12 meses` : ''}
+          </Text>
+        )}
       </Modal>
 
       {/* Novo */}

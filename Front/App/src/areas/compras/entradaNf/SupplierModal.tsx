@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, Form, Input, Button, Typography, Row, Col, Divider, Collapse } from 'antd';
+import { CampoClassificacao, EscolhaClassificacao } from '../../parceiros/fornecedores/EscolhaClassificacao';
 
 const { Text } = Typography;
 
@@ -20,6 +21,9 @@ interface SupplierModalProps {
     // Dados editáveis (Configuração do Sistema)
     fantasyName: string;
     setFantasyName: (val: string) => void;
+    // Regular, ocasional ou e-commerce (vendedor do Mercado Livre não vira fornecedor "de verdade")
+    classificacao: EscolhaClassificacao;
+    setClassificacao: (v: EscolhaClassificacao) => void;
     onCancel: () => void;
     onSubmit: () => void;
 }
@@ -36,6 +40,8 @@ export const SupplierModal: React.FC<SupplierModalProps> = ({
     phone,
     fantasyName, 
     setFantasyName, 
+    classificacao,
+    setClassificacao,
     onCancel, 
     onSubmit
 }) => {
@@ -126,7 +132,10 @@ export const SupplierModal: React.FC<SupplierModalProps> = ({
                                 autoFocus
                             />
                         </Form.Item>
-                        <div style={{ marginTop: 30, padding: 12, background: '#f9f9f9', borderRadius: 6 }}>
+                        <Form.Item label="Tipo de fornecedor" style={{ marginTop: 12 }}>
+                            <CampoClassificacao value={classificacao} onChange={setClassificacao} disabled={loading} />
+                        </Form.Item>
+                        <div style={{ marginTop: 12, padding: 12, background: '#f9f9f9', borderRadius: 6 }}>
                             <Text strong>Nota:</Text>
                             <Text type="secondary" style={{ display: 'block', marginTop: 5 }}>
                                 Os dados à esquerda vieram diretamente das tags oficiais da NF-e (Receita Federal) e estão travados para garantir a integridade fiscal.

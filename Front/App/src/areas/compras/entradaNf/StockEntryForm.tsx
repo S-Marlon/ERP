@@ -29,6 +29,7 @@ import { getMappedId, type MappingPayload } from './itens/ProductMappingModal';
 import NfeCards from './nfeCards/NfeCards';
 import { ItemsConference } from './itens/ItemsConference';
 import { SupplierModal } from './SupplierModal';
+import { EscolhaClassificacao } from '../../parceiros/fornecedores/EscolhaClassificacao';
 import RevisaoFinalModal from './RevisaoFinalModal';
 import { gerarHtmlDanfe } from './danfe/gerarDanfe';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
@@ -128,7 +129,7 @@ message.info("Tela limpa. Você pode importar um novo arquivo XML.");
 const [supplierStatus, setSupplierStatus] = useState<{
 exists: boolean;
 isChecking: boolean;
-supplier?: { id: number; name: string; fantasyName: string };
+supplier?: { id: number; name: string; fantasyName: string; classificacao?: EscolhaClassificacao['classificacao']; canal?: string | null };
 }>({ exists: false, isChecking: false });
 
 // No topo do StockEntryForm.tsx, adicione o estado do lote e a chamada da api de staging:
@@ -164,6 +165,8 @@ const [freteAdicionalInfo, setFreteAdicionalInfo] = useState(FRETE_ADICIONAL_INI
 // Estados temporários para criação de fornecedor
 const [supplierCreationName, setSupplierCreationName] = useState<string>('');
 const [salvandoFornecedor, setSalvandoFornecedor] = useState<boolean>(false);
+// Regular (padrão), ocasional ou e-commerce: escolhido ao cadastrar o fornecedor da nota
+const [supplierCreationClasse, setSupplierCreationClasse] = useState<EscolhaClassificacao>({ classificacao: 'REGULAR', canal: null });
 
 // Cadastra o fornecedor da nota (dados do XML + nome de exibição) e confere de novo o status do card
 const handleSalvarFornecedor = async () => {
@@ -181,11 +184,14 @@ endereco: {
 logradouro: emit.logradouro, numero: emit.numeroEnd, complemento: emit.complemento,
 bairro: emit.bairro, cidade: emit.municipio, estado: emit.uf, cep: emit.cep,
 },
+classificacao: supplierCreationClasse.classificacao,
+canal: supplierCreationClasse.canal,
+idLote: loteId,
 });
 const confere = await checkSupplier(emit.cnpj.replace(/\D/g, ''), 1);
 setSupplierStatus({ exists: Boolean(confere.exists), isChecking: false, supplier: confere.supplier });
 if (confere.exists) {
-message.success(r.message || 'Fornecedor cadastrado.');
+message.success(r.dispensouCobranca ? `${r.message || 'Fornecedor cadastrado.'} Compra de e-commerce: a cobrança da nota ficou dispensada (já foi paga no canal).` : (r.message || 'Fornecedor cadastrado.'));
 setIsSupplierModalOpen(false);
 } else {
 message.error('O cadastro foi feito, mas o fornecedor ainda não aparece como fornecedor. Confira o cadastro em Parceiros.');
@@ -599,6 +605,7 @@ message.error("Erro ao comunicar com o servidor para salvar o staging: " + apiEr
 if (parsed.emitente?.nome) {
 setSupplierCreationName(parsed.emitente.nome);
 setSupplierCreationFantasyName(parsed.emitente.nomeFantasia || '');
+setSupplierCreationClasse({ classificacao: 'REGULAR', canal: null });
 }
 } else {
 setItems([]);
@@ -1570,6 +1577,8 @@ cityStateZip={`${parsedNfe?.emitente.municipio} - ${parsedNfe?.emitente.uf}`}
 phone={parsedNfe?.emitente.fone}
 fantasyName={supplierCreationFantasyName}
 setFantasyName={setSupplierCreationFantasyName}
+classificacao={supplierCreationClasse}
+setClassificacao={setSupplierCreationClasse}
 onCancel={() => setIsSupplierModalOpen(false)}
 onSubmit={handleSalvarFornecedor}
 />
