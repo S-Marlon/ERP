@@ -47,6 +47,18 @@ export const sugerirValor = (p: { valorNovo: number; quantidade: number; estado:
 export const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 export const dataBr = (s: string | null | undefined) => (s ? s.split('-').reverse().join('/') : '—');
 
+/** Filtros do título das colunas da lista (Estado, Proprietário); vazio = todos. "" = sem proprietário. */
+export interface FiltrosColuna { estado?: string[] | null; proprietario?: string[] | null }
+export const filtrarPorColunas = (ativos: Ativo[], f: FiltrosColuna) => ativos.filter(a =>
+  (!f.estado?.length || f.estado.includes(a.estado)) && (!f.proprietario?.length || f.proprietario.includes(a.proprietario?.trim() || '')));
+
+/** Total da lista filtrada (todas as páginas): bens e valor atual; baixado conta como bem mas não soma valor. */
+export const totalDaLista = (ativos: Ativo[]) => ({
+  bens: ativos.length,
+  valor: Math.round(ativos.reduce((s, a) => s + (a.situacao !== 'BAIXADO' ? a.valorAtual || 0 : 0), 0) * 100) / 100,
+  semValor: ativos.filter(a => a.situacao !== 'BAIXADO' && a.valorAtual === null).length,
+});
+
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 /** Relação de bens para imprimir: agrupada por proprietário, com o valor atual e a data da avaliação (anexo da junção). */

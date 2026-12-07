@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { htmlFolhaLevantamento, htmlRelacao, sugerirValor } from './patrimonioRegras';
+import { filtrarPorColunas, htmlFolhaLevantamento, htmlRelacao, sugerirValor, totalDaLista } from './patrimonioRegras';
 import type { Ativo } from './patrimonioApi';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
@@ -33,4 +33,14 @@ teste('folha do levantamento: páginas, linhas numeradas e as opções', () => {
   assert.ok(h.includes('Folha 3 de 3'));
   assert.ok(h.includes('<td class="n">30</td>') && !h.includes('<td class="n">31</td>'));
   assert.ok(h.includes('Proprietário:') && h.includes('Ru') && h.includes('size:A4 landscape'));
+});
+
+teste('total de todas as páginas e filtros das colunas', () => {
+  const a = (x: Partial<Ativo>) => ({ estado: 'BOM', situacao: 'ATIVO', proprietario: 'Loja', valorAtual: 10, ...x }) as Ativo;
+  const lista = Array.from({ length: 60 }, (_, i) => a({ valorAtual: i === 0 ? null : 10.105 }));
+  lista.push(a({ situacao: 'BAIXADO', valorAtual: 999 }), a({ proprietario: null, estado: 'RUIM', valorAtual: 5 }));
+  assert.deepStrictEqual(totalDaLista(lista), { bens: 62, valor: 601.2, semValor: 1 });
+  assert.strictEqual(filtrarPorColunas(lista, { proprietario: [''] }).length, 1);
+  assert.strictEqual(filtrarPorColunas(lista, { estado: ['RUIM', 'BOM'], proprietario: null }).length, 62);
+  assert.strictEqual(filtrarPorColunas(lista, { estado: ['RUIM'] })[0].valorAtual, 5);
 });

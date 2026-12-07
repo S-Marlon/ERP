@@ -12,7 +12,7 @@ import { CalculatorOutlined, DeleteOutlined, FileAddOutlined, FileTextOutlined, 
 import dayjs from 'dayjs';
 import { CampoData, CampoDinheiro, CampoNumero } from '../../shared/formularios/CamposNumero';
 import { Ativo, AtivoForm, Avaliacao, AvaliacaoForm, Categoria, Criterio, Estado, ItemImportar, ItemSemFicha, PainelPatrimonio, patrimonioApi, Situacao } from './patrimonioApi';
-import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, htmlFolhaLevantamento, htmlRelacao, ORIGENS, SITUACOES, sugerirValor } from './patrimonioRegras';
+import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, filtrarPorColunas, FiltrosColuna, htmlFolhaLevantamento, htmlRelacao, ORIGENS, SITUACOES, sugerirValor, totalDaLista } from './patrimonioRegras';
 import { ordenarData, ordenarNumero, ordenarTexto } from '../../shared/core/tabelas/tabelas';
 import { usePaginacao, useTamanhoTabela } from '../../shared/core/tabelas/usePaginacao';
 
@@ -349,6 +349,8 @@ const PatrimonioPagina: React.FC = () => {
   const [situacao, setSituacao] = useState<Situacao | null>(null);
   const [baixados, setBaixados] = useState(false);
   const paginacao = usePaginacao();
+  // Filtros do título das colunas: o total do rodapé soma a lista filtrada inteira (todas as páginas)
+  const [filtrosColuna, setFiltrosColuna] = useState<FiltrosColuna>({});
   const tamanhoTabela = useTamanhoTabela();
   const carregar = useCallback(() => patrimonioApi.painel().then(setP).catch(erro), []);
   useEffect(() => { carregar(); }, [carregar]);
@@ -360,6 +362,7 @@ const PatrimonioPagina: React.FC = () => {
     const t = busca.trim().toLowerCase();
     return !t || `${a.numero} ${a.descricao} ${a.marcaModelo || ''} ${a.numeroSerie || ''} ${a.local || ''}`.toLowerCase().includes(t);
   }), [p, busca, dono, categoria, situacao, baixados]);
+  const total = useMemo(() => totalDaLista(filtrarPorColunas(lista, filtrosColuna)), [lista, filtrosColuna]);
   if (!p) return <div style={{ padding: 16 }}><Card loading /></div>;
   const aConferir = p.ativos.filter(a => a.situacao === 'A_CONFERIR').length;
   return (
@@ -415,12 +418,18 @@ const PatrimonioPagina: React.FC = () => {
         </Flex>
         <Table<Ativo> size={tamanhoTabela} rowKey="idAtivo" dataSource={lista} pagination={paginacao}
           onRow={a => ({ onClick: () => setAberto(a.idAtivo), style: { cursor: 'pointer' } })}
+          onChange={(_, f) => setFiltrosColuna({ estado: (f.estado as string[] | null) ?? null, proprietario: (f.proprietario as string[] | null) ?? null })}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={p.ativos.length ? 'Nenhum bem com esse filtro.' : 'Nenhum bem ainda. Comece pelo Levantamento rápido, andando pela loja.'} /> }}
-          summary={rows => {
-            const total = rows.reduce((s, a) => s + (a.situacao !== 'BAIXADO' ? a.valorAtual || 0 : 0), 0);
-            return rows.length ? <Table.Summary.Row><Table.Summary.Cell index={0} colSpan={7}><Text type="secondary">{rows.length} na lista</Text></Table.Summary.Cell>
-              <Table.Summary.Cell index={1} align="right"><Text strong>{brl(Math.round(total * 100) / 100)}</Text></Table.Summary.Cell></Table.Summary.Row> : null;
-          }}
+          summary={() => (total.bens ? <Table.Summary.Row>
+            <Table.Summary.Cell index={0} colSpan={7}>
+              <Text type="secondary">{total.bens} bem(ns) na lista{total.semValor ? ` · ${total.semValor} sem avaliação` : ''}</Text>
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={1} align="right">
+              <Tooltip title="Soma do valor atual de todos os bens filtrados (todas as páginas). Baixados não entram.">
+                <Text strong>{brl(total.valor)}</Text>
+              </Tooltip>
+            </Table.Summary.Cell>
+          </Table.Summary.Row> : null)}
           columns={[
             { title: 'Nº', dataIndex: 'numero', width: 92, sorter: ordenarTexto<Ativo>(a => a.numero) },
             { title: 'Bem', key: 'b', sorter: ordenarTexto<Ativo>(a => a.descricao), render: (_, a) => <>{a.descricao}{a.quantidade > 1 && <Tag style={{ marginInlineStart: 6 }}>{a.quantidade} un.</Tag>}{a.marcaModelo && <div><Text type="secondary" style={{ fontSize: 12 }}>{a.marcaModelo}</Text></div>}</> },
