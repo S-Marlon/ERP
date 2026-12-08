@@ -4,15 +4,6 @@ const API_BASE_URL = `${API_URL}/api`; // Mudado para a raiz da API para facilit
 
 // --- INTERFACES DE SOLICITAÇÃO E RESPOSTA ---
 
-export interface FornecedorQueryResponse {
-    exists: boolean;
-    supplier?: {
-        id: number;
-        name: string;
-        fantasyName: string;
-    };
-}
-
 export interface ProcessarItemXMLPayload {
     tenant_id: number;
     lote_importacao_id?: number;
@@ -40,40 +31,6 @@ export interface ProcessarItemXMLResponse {
 // ==========================================
 // MÓDULO DE FORNECEDORES
 // ==========================================
-
-export const checkSupplier = async (cnpj: string, tenantId: number) => {
-    const response = await fetch(`${API_BASE_URL}/parceiros/fornecedores/verificar?tenant_id=${tenantId}&cnpj=${cnpj}`);
-    const contentType = response.headers.get("content-type");
-    
-    if (!contentType || !contentType.includes("application/json")) {
-        throw new Error(`Erro na API (${response.status}): Rota de verificação de fornecedores não encontrada.`);
-    }
-
-    return await response.json();
-};
-
-export const createSupplier = async (supplierData: { cnpj: string; name: string; fantasyName: string }, tenantId: number = 1): Promise<any> => {
-    // CORRIGIDO: Usando a URL correta a partir da base /api
-    const response = await fetch(`${API_BASE_URL}/parceiros/fornecedores`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            tenant_id: tenantId,
-            cnpj: supplierData.cnpj.replace(/\D/g, ''),
-            nome_razao: supplierData.name,
-            nome_fantasia: supplierData.fantasyName
-        }),
-    });
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro interno no servidor de cadastro.');
-    }
-
-    return response.json();
-};
 
 // ==========================================
 // MÓDULO DE ITENS / XML & LOTES (Staging)
@@ -110,23 +67,6 @@ export const buscarItensCatalogo = async (
     if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Erro ao buscar itens do catálogo.');
-    }
-
-    return response.json();
-};
-
-export const processItemXML = async (data: ProcessarItemXMLPayload): Promise<ProcessarItemXMLResponse> => {
-    const response = await fetch(`${API_BASE_URL}/compras/staging/processar-item`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-    });
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao processar item do XML no servidor.');
     }
 
     return response.json();
@@ -263,45 +203,6 @@ export const buscarEstadoLote = async (
     return response.json();
 };
 
-/**
- * 5. BUSCA OS DADOS DE UM LOTE NA STAGING E SEUS ITENS
- */
-export const getLoteStaging = async (loteId: number, tenantId: number = 1) => {
-    const response = await fetch(`${API_BASE_URL}/compras/staging/lote/${loteId}?tenant_id=${tenantId}`);
-    
-    if (!response.ok) {
-        throw new Error('Erro ao carregar dados do lote de staging.');
-    }
-
-    return response.json();
-};
-
-/**
- * 6. CONFIRMA O ESTOQUE E FINALIZA O LOTE (Baixa definitiva no ERP)
- */
-export const confirmarEstoqueLoteAPI = async (payloadFinal: {
-    lote_importacao_id: number;
-    tenant_id: number;
-    chave_acesso: string;
-    resumo_conferencia: object;
-    frete_adicional: object;
-    itens: Array<any>;
-}) => {
-    const response = await fetch(`${API_BASE_URL}/compras/staging/confirmar-estoque`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payloadFinal),
-    });
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao confirmar entrada no estoque oficial.');
-    }
-
-    return response.json();
-};
 // ---------------------------------------------------------------------------------------------
 // Dicionário de unidades de entrada (sigla da NF -> unidade interna, geral ou por fornecedor)
 // ---------------------------------------------------------------------------------------------

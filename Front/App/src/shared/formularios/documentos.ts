@@ -110,7 +110,6 @@ const regra = (ok: (v: string) => boolean, mensagem: string): Regra => ({
 export const regraCpf = regra(cpfValido, 'CPF inválido: confira os números.');
 export const regraCnpj = (opcoes: { aceitaCompraAvulsa?: boolean } = {}) =>
   regra(v => cnpjValido(v) || (!!opcoes.aceitaCompraAvulsa && soDigitos(v) === CNPJ_COMPRA_AVULSA), 'CNPJ inválido: confira os números.');
-export const regraCpfCnpj = regra(v => (soDigitos(v).length <= 11 ? cpfValido(v) : cnpjValido(v)), 'CPF/CNPJ inválido: confira os números.');
 export const regraTelefone = regra(telefoneValido, 'Telefone com DDD: 10 ou 11 números (ex.: (11) 98888-7777).');
 export const regraCep = regra(cepValido, 'CEP com 8 números (ex.: 01310-100).');
 

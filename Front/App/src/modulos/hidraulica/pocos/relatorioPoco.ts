@@ -7,15 +7,6 @@ export type Dados = Record<string, any>;
 
 // Seções do relatório completo (as outras impressões têm layout próprio)
 export type SecaoId = 'dadosPoco' | 'perfuracao' | 'diagnostico' | 'bombeamento' | 'testeVazao' | 'financeiro' | 'assinaturas';
-export const SECOES: Array<{ id: SecaoId; titulo: string }> = [
-  { id: 'dadosPoco', titulo: 'Dados do poço' },
-  { id: 'perfuracao', titulo: 'Perfuração e revestimento' },
-  { id: 'diagnostico', titulo: 'Diagnóstico técnico' },
-  { id: 'bombeamento', titulo: 'Sistema de bombeamento' },
-  { id: 'testeVazao', titulo: 'Teste de vazão' },
-  { id: 'financeiro', titulo: 'Financeiro da obra' },
-  { id: 'assinaturas', titulo: 'Assinaturas' },
-];
 // Financeiro fora por padrão: o relatório técnico costuma ir sem valores
 export const SECOES_PADRAO: Record<SecaoId, boolean> = {
   dadosPoco: true, perfuracao: true, diagnostico: true, bombeamento: true, testeVazao: true, financeiro: false, assinaturas: true,

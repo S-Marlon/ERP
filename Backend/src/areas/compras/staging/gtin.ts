@@ -29,9 +29,6 @@ export const validarGtin = (valor: unknown): boolean => {
 
 export type SituacaoGtin = 'VALIDO' | 'INVALIDO' | 'AUSENTE';
 
-export const situacaoGtin = (valor: unknown): SituacaoGtin =>
-  isSemGtin(valor) ? 'AUSENTE' : validarGtin(valor) ? 'VALIDO' : 'INVALIDO';
-
 // GTIN efetivo do item: o informado manualmente tem prioridade sobre o do XML
 export const gtinEfetivo = (manual: unknown, xml: unknown): string | null => {
   if (!isSemGtin(manual)) return normalizarGtin(manual);

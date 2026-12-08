@@ -10,13 +10,6 @@ export const ELEGIBILIDADE: Record<string, { texto: string; cor: string }> = {
   CLOSED: { texto: 'Anúncio encerrado', cor: 'default' },
 };
 
-export const DISPUTA: Record<string, { texto: string; cor: string }> = {
-  winning: { texto: 'Ganhando o botão de compra', cor: 'green' },
-  sharing_first_place: { texto: 'Dividindo o primeiro lugar', cor: 'gold' },
-  competing: { texto: 'Disputando (perdendo)', cor: 'orange' },
-  listed: { texto: 'Só listado (não disputa)', cor: 'red' },
-};
-
 export const MOTIVOS: Record<string, string> = {
   non_trusted_seller: 'conta marcada como vendedor não confiável',
   reputation_below_threshold: 'reputação abaixo do mínimo para ganhar (melhora com vendas entregues no prazo e sem reclamação)',

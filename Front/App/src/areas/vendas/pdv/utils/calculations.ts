@@ -20,13 +20,3 @@ export const calculateCartTotals = (cart: CartItem[]) => {
   };
 };
 
-export const calculateLabor = (osData: any, itemsSubtotal: number): number => {
-  if (osData.laborType === 'percent') {
-    return itemsSubtotal * (osData.laborValue / 100);
-  }
-  if (osData.laborType === 'service') {
-    // Lógica para serviço
-    return osData.laborValue;
-  }
-  return osData.laborValue; // fixed
-};

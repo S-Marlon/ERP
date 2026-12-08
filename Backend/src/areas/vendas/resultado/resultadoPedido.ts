@@ -90,4 +90,3 @@ export const resultadoDoPedido = (e: EntradaResultado) => {
     custoCompleto: semCusto.length === 0,
   };
 };
-export type ResultadoPedido = ReturnType<typeof resultadoDoPedido>;

@@ -4,17 +4,6 @@ const API_BASE_URL = `${API_URL}/api/parceiros/fornecedores`; // Base para forne
 
 // --- INTERFACES DE SOLICITAÇÃO E RESPOSTA ---
 
-export interface FornecedorQueryResponse {
-    exists: boolean;
-    supplier?: {
-        id: number;
-        name: string;
-        fantasyName: string;
-        classificacao?: ClassificacaoFornecedor;
-        canal?: string | null;
-    };
-}
-
 export interface ProcessarItemXMLPayload {
     tenant_id: number;
     id_fornecedor: number;
@@ -170,19 +159,3 @@ export const classificarFornecedor = async (
 // -- MÓDULO DE ITENS / XML (Passo 2)
 // ==========================================
 
-export const processItemXML = async (data: ProcessarItemXMLPayload): Promise<ProcessarItemXMLResponse> => {
-    const response = await fetch(`${API_URL}/api/compras/itens/processar-xml`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-    });
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao processar item do XML no servidor.');
-    }
-
-    return response.json();
-};

@@ -128,4 +128,3 @@ export const estornoDaVenda = (pagamentos: PagamentoVendaCaixa[]) => {
   return [...porForma.entries()].filter(([, v]) => v > 0).map(([forma, v]) => ({ forma, valor: r(v) }));
 };
 
-export const sinalMovimento = (tipo: string) => SINAL[tipo as TipoMovimentoCaixa] ?? 0;

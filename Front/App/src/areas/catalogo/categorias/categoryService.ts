@@ -180,22 +180,6 @@ export const deleteCategory = async (id: string, tenantId = 1): Promise<{ succes
   return handleResponse(res, 'Erro ao deletar categoria');
 };
 
-/**
- * 🔀 [PATCH] Reordenar Categorias em Lote
- */
-export const updateCategoriesOrder = async (order: { id: string; ordem: number }[], tenantId = 1): Promise<{ success: boolean }> => {
-  const res = await fetch(`${API_BASE_URL}/cadastros/categorias/reordenar`, {
-    method: 'PATCH',
-    headers: DEFAULT_HEADERS,
-    body: JSON.stringify({
-      tenant_id: tenantId,
-      ordenacao: order,
-    }),
-  });
-
-  return handleResponse(res, 'Erro ao reordenar categorias');
-};
-
 export interface GrupoAtributo {
   id: number;
   nome: string;

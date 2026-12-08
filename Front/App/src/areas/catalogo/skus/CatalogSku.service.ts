@@ -110,8 +110,6 @@ export const updateProduto = async (
     ...payload
   };
 
-  console.log("📤 [API REQUEST] URL:", url);
-  console.log("📤 [API REQUEST] Body enviado:", bodyData);
 
   const response = await fetch(url, {
     method: 'PUT',
@@ -127,7 +125,6 @@ export const updateProduto = async (
 
   return response.json();
 };
-
 
 /**
  * 📄 GET /produtos/:id_item/detalhe
@@ -281,12 +278,6 @@ export const removerAnexo = async (idItem: number, idAnexo: number, tenantId: nu
     'Erro ao remover o anexo.'
   );
 
-export const definirImagemPrincipal = async (idItem: number, idAnexo: number, tenantId: number = 1) =>
-  handleResponse<GenericProductAPIResponse>(
-    await fetch(`${API_BASE_URL}/produtos/${idItem}/anexos/${idAnexo}/principal?tenant_id=${tenantId}`, { method: 'PUT', headers: DEFAULT_HEADERS }),
-    'Erro ao definir a imagem principal.'
-  );
-
 /** Ordem das imagens do item: a 1ª vira a principal e a de medidas fica logo depois (o servidor garante). */
 export const ordenarImagens = async (idItem: number, ids: number[], tenantId: number = 1) =>
   handleResponse<GenericProductAPIResponse>(
@@ -356,22 +347,6 @@ export const getListasCadastro = async (tenantId: number = 1) => {
 };
 
 /**
- * 🧬 GET /produtos/:id_item/atributos
- * Busca os atributos comerciais de um produto específico separados por Ficha, DNA e Grade
- */
-export const getAtributosProduto = async (idItem: number | string, tenantId: number = 1) => {
-  const response = await fetch(`${API_BASE_URL}/produtos/${idItem}/atributos?tenant_id=${tenantId}`, {
-    method: 'GET',
-    headers: DEFAULT_HEADERS,
-  });
-
-  return handleResponse<any>(response, 'Erro ao carregar os atributos do produto.');
-};
-
-
-
-
-/**
  * 🔄 POST /produtos/lote
  * Grava em lote a fila/rascunho de novos produtos criados
  */
@@ -384,7 +359,6 @@ export const saveProdutosLote = async (
     produtos
   };
   
-  console.log('📤 [saveProdutosLote] Enviando payload para /produtos/lote:', JSON.stringify(payload, null, 2));
   
   const response = await fetch(`${API_BASE_URL}/produtos/lote?tenant_id=${tenantId}`, {
     method: 'POST',

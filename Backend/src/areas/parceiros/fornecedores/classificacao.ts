@@ -9,8 +9,6 @@ export type Classificacao = typeof CLASSIFICACOES[number];
 /** Compras (notas aprovadas) em 12 meses para sugerir "tornar regular". */
 export const COMPRAS_PARA_REGULAR = 3;
 
-export const CANAIS_SUGERIDOS = ['Mercado Livre', 'Shopee', 'Amazon', 'Magalu'];
-
 export class ErroClassificacao extends Error { status = 400; }
 
 /** Classificação gravada (NULL = regular). */
@@ -34,4 +32,3 @@ export const sugerirTornarRegular = (classificacao: string | null | undefined, c
 export const motivoDispensaEcommerce = (canal: string | null | undefined) =>
   `Compra em e-commerce (${String(canal || '').trim() || 'loja virtual'}): paga no canal`.slice(0, 220);
 
-export const PREFIXO_DISPENSA_ECOMMERCE = 'Compra em e-commerce';

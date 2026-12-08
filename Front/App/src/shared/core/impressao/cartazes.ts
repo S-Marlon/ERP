@@ -37,8 +37,6 @@ export const MODELOS_CARTAZ: Record<ModeloCartazId, ModeloCartaz> = {
   A4_ATACADO_3_IMG: { id: 'A4_ATACADO_3_IMG', nome: 'Cartaz A4 · 3 faixas com imagem', faixas: 3, imagem: true, descricao: 'Com a foto do item' },
 };
 
-export const ehModeloCartaz = (id: string): id is ModeloCartazId => id in MODELOS_CARTAZ;
-
 export interface OpcoesCartaz {
   titulo: string;           // ex.: ATACADO, LEVE MAIS PAGUE MENOS
   subtitulo?: string;

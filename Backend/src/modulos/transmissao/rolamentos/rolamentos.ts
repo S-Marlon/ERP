@@ -18,10 +18,8 @@ export const SIGLA_SEGUNDA_LINHA = '2L';
 
 /** Família de um código (fica na subcategoria do tipo): Rolamento 6205, Rolamento UC207-20. */
 export const nomeFamiliaDoCodigo = (codigo: string) => `Rolamento ${codigo.trim().toUpperCase()}`;
-export const VEDACOES = ['ABERTO', '2RS', 'RS', 'ZZ', 'Z'];
 
 export interface Medidas { d: number; D: number; B: number }
-export type OrigemMedidas = 'TABELA' | 'APRENDIDA' | null;
 
 // ---------------------------------------------------------------------------------------------
 // Medidas padrão (ISO) por código base: d (furo) x D (externo) x B (largura), em mm

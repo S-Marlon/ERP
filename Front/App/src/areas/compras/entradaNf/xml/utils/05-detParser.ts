@@ -4,9 +4,6 @@ import { parseImpostosItem, ImpostosItemData } from './impostos'; // 👈 Import
 
 export const NFE_NS = 'http://www.portalfiscal.inf.br/nfe';
 
-// Reexportando ou mantendo compatibilidade com a tipagem unificada de impostos
-export type ImpostoItemData = ImpostosItemData;
-
 export interface ProdData {
     nItem: string;
     cProd: string;

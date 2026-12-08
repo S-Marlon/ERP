@@ -480,6 +480,5 @@ export const anunciosApi = {
   categoria: async (id?: string | null) => ler<CategoriaNo>(await fetch(`${API}/categorias${id ? `/${id}` : ''}?tenant_id=1`), 'Erro ao ler categorias.'),
 };
 
-export const ROTULO_TIPO_ANUNCIO: Record<string, string> = { gold_special: 'Clássico', gold_pro: 'Premium' };
 export const formatarMoeda = (v: number | null | undefined) =>
   v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

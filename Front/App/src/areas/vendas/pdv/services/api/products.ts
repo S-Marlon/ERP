@@ -84,28 +84,6 @@ export const getPdvProductDetail = async (productId: number | string): Promise<P
   return data || null;
 };
 
-export const validateProductStockPrice = async (productId: number): Promise<{ stock: number; price: number } | null> => {
-  try {
-    const product = await getPdvProductDetail(productId);
-    if (!product) return null;
-    return { stock: product.currentStock || 0, price: product.salePrice || 0 };
-  } catch (error) {
-    console.error('Error validating product:', error);
-    return null;
-  }
-};
-
-export const getPdvCategories = async (_type: 'parts' | 'services'): Promise<string[]> => {
-  try {
-    const response = await fetch(`${PDV_URL}/categorias`);
-    if (!response.ok) throw new Error('Failed to fetch categories');
-    return await response.json();
-  } catch (error) {
-    console.error('Error fetching categories:', error);
-    return ['Todas'];
-  }
-};
-
 export const getPdvBrands = async (): Promise<string[]> => {
   try {
     const response = await fetch(`${PDV_URL}/marcas`);
@@ -116,8 +94,6 @@ export const getPdvBrands = async (): Promise<string[]> => {
     return ['Todos'];
   }
 };
-
-export const getPdvStatuses = async (): Promise<string[]> => ['Ativo', 'Inativo'];
 
 // Clientes do cadastro (papel CLIENTE/CONSUMIDOR) por nome, razão social, CPF ou CNPJ
 export interface ClienteBusca {
@@ -172,14 +148,3 @@ export const getArvoreCategoriasPdv = async (): Promise<CategoriaNo[]> => {
   }
 };
 
-export const getAllBasicProducts = async (): Promise<any[]> => {
-  try {
-    const response = await fetch(`${PDV_URL}/itens?limit=500`);
-    if (!response.ok) throw new Error('Failed to fetch products');
-    const data = await response.json();
-    return data.data || [];
-  } catch (error) {
-    console.error('Error fetching basic products:', error);
-    return [];
-  }
-};

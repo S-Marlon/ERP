@@ -1,6 +1,6 @@
 // Estado global da lista de trabalho, salvo no navegador (localStorage) e sincronizado entre abas.
 // Uso: const lista = useListaTrabalho(); lista.adicionar(item, { tags: ['ETIQUETAR'] });
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   adicionarItem, alternarTag, atualizarItem, contagemPorTag, ItemBase, ItemListaTrabalho, itensComTag,
   limparTag, normalizarListaSalva, OpcoesInclusao, removerItem, removerTag, TagLista,
@@ -72,8 +72,3 @@ export const useListaTrabalho = (): ListaTrabalhoApi => {
   return ctx;
 };
 
-// Atalho para quem só precisa incluir (ex.: botões em tabelas)
-export const useIncluirNaLista = () => {
-  const { adicionar } = useListaTrabalho();
-  return useCallback((item: ItemBase, opcoes: OpcoesInclusao) => adicionar(item, opcoes), [adicionar]);
-};

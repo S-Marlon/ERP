@@ -699,7 +699,6 @@ export const FASES_CONTRATO: Record<FaseContrato, { texto: string; dica: string 
   NEGOCIACAO: { texto: 'Negociação', dica: 'orçamento' }, SINAL: { texto: 'Aguardando sinal', dica: 'aprovado, falta o sinal' },
   EXECUCAO: { texto: 'Em execução', dica: 'obra em andamento' }, FECHAMENTO: { texto: 'Fechamento', dica: 'concluída com algo pendente' },
 };
-export const GRAVIDADES: Record<Gravidade, string> = { ALTA: 'red', MEDIA: 'orange', BAIXA: 'default' };
 export interface ContratoCentral {
   idObra: number; titulo: string; cliente: string | null; telefone: string | null; idCliente: number; idPoco: number | null; poco: string | null; servicos: Servico[];
   situacao: SituacaoObra; fase: FaseContrato; total: number; recebido: number; aReceber: number; desde: string; gravidade: Gravidade;

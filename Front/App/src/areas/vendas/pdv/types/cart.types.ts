@@ -61,17 +61,6 @@ export interface CartItem extends SaleItem {
 /** Id do item no catálogo (a linha de kit configurável usa outra chave). */
 export const idItemDaLinha = (item: { id: string | number; idItemCatalogo?: number }) => Number(item.idItemCatalogo ?? item.id);
 
-export interface AutoPart extends SaleItem {
-  type: 'part';
-  brand: string;
-  oemCode: string;
-  compatibility: string;
-  location: string;
-  stock: number;
-}
-
-export type DisplayMode = 'cards' | 'lista' | 'simplificado';
-
 /**
  * ✅ NOVO: CartItemOS
  * Interface específica para Ordem de Serviço no carrinho
@@ -118,51 +107,3 @@ export function isCartItemOS(item: CartItem): item is CartItemOS {
   );
 }
 
-/**
- * ✅ NOVO: Factory Function para criar CartItemOS
- * Garante estrutura correta e valida dados
- */
-export function createCartItemOS(osData: any): CartItemOS {
-  if (!osData.osNumber) {
-    throw new Error('osNumber é obrigatório');
-  }
-  if (!osData.equipment || !osData.gauge) {
-    throw new Error('equipment e gauge são obrigatórios');
-  }
-  if (osData.remaining === undefined) {
-    throw new Error('remaining é obrigatório');
-  }
-
-  return {
-    id: `os-${Date.now()}`,
-    name: `${osData.equipment} • ${osData.gauge}`,
-    category: 'OS',
-    price: osData.remaining,  // ✅ USAR REMAINING (não total)
-    quantity: 1,              // ✅ SEMPRE 1
-    type: 'os',
-    osData: {
-      osNumber: osData.osNumber,
-      equipment: osData.equipment,
-      application: osData.application || '',
-      gauge: osData.gauge,
-      layers: osData.layers || '2',
-      finalLength: osData.finalLength || 0,
-      laborType: osData.laborType || 'fixed',
-      laborValue: osData.laborValue || 0,
-      customerName: osData.customerName || '',
-      technician: osData.technician || '',
-      status: osData.status || 'draft',
-      title: osData.title || '',
-      notes: osData.notes || '',
-      items: osData.items || [],
-      services: osData.services || [],
-      productsTotal: osData.productsTotal || 0,
-      servicesTotal: osData.servicesTotal || 0,
-      laborTotal: osData.laborTotal || 0,
-      total: osData.total || 0,
-      paid: osData.paid || 0,
-      remaining: osData.remaining,  // ✅ IMPORTANTE
-      payments: osData.payments || []
-    }
-  } as CartItemOS;
-}

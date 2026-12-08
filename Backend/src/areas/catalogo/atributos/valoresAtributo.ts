@@ -2,8 +2,6 @@
 // Cada tipo vai para a sua coluna: número em valor_numero, decimal em valor_decimal, lista em opcao_id...
 // Assim dá para ordenar/filtrar por medida (ex: diâmetro entre 20 e 30) em vez de comparar texto.
 
-export type TipoAtributo = 'texto' | 'numero' | 'decimal' | 'boolean' | 'lista' | 'data';
-
 export interface OpcaoAtributo {
   id: number;
   valor: string;

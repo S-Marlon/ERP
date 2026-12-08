@@ -11,7 +11,6 @@ const r = (v: number) => v / 100;
 export const TIPOS_ADICIONAL = ['METRO_EXCEDENTE', 'MATERIAL', 'SERVICO', 'OUTRO'] as const;
 export const SITUACOES_ADICIONAL = ['PENDENTE', 'APROVADO', 'RECUSADO', 'CANCELADO'] as const;
 export const MEIOS_APROVACAO = ['MENSAGEM', 'ASSINATURA', 'PRESENCIAL', 'TELEFONE'] as const;
-export const SINAL_QUANDO = ['ANTES', 'NO_ATO'] as const;
 export type SituacaoAdicional = typeof SITUACOES_ADICIONAL[number];
 
 const texto = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max) || null;

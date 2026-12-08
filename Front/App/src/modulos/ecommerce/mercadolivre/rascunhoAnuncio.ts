@@ -207,9 +207,6 @@ export const corposParaSalvar = (r: Rascunho) => ({
   })),
 });
 
-export const quantasAlteracoes = (r: Rascunho) =>
-  Object.keys(r.anuncio).filter(k => k !== 'atributos').length + Object.values(r.itens).reduce((s, c) => s + Object.keys(c).length, 0) + (r.anuncio.atributos ? 1 : 0);
-
 /** O anúncio como fica na tela com o rascunho aplicado (os cartões leem daqui; os números calculados seguem os salvos). */
 export const comRascunho = (det: AnuncioDetalhe, r: Rascunho): AnuncioDetalhe => {
   const a = r.anuncio;

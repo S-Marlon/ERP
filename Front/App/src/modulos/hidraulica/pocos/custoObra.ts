@@ -183,7 +183,6 @@ export const compararEstimadoReal = (est: Partial<EstimativaCusto> | null | unde
     kmReais: horas('KM'),
   };
 };
-export type ComparacaoCusto = ReturnType<typeof compararEstimadoReal>;
 
 /**
  * O que falta lançar pela estimativa (para sugerir no lançamento e no fechamento da obra): horas da equipe estimadas −

@@ -114,9 +114,7 @@ export const ModalNovoPedido: React.FC<ModalNovoPedidoProps> = ({ visible, onClo
       form.resetFields();
       setItensCarrinho([]);
       onClose();
-    }).catch(info => {
-      console.log('Validate Failed:', info);
-    });
+    }).catch(() => { /* o formulário já marca os campos com erro */ });
   };
 
   // Colunas da Tabela com Inputs editáveis livres (SKU, NCM, Nome, Quantidade e Preço)

@@ -52,9 +52,7 @@ export const useSalePreparation = (cart: CartItem[], cliente: string) => {
     saleData,
     isValid,
     prepareForSubmission: () => {
-      // Aqui seria a lógica para enviar ao backend
-      console.log('Preparando venda:', saleData);
-      // Por enquanto, apenas log
+      // Ainda não envia: a venda é gravada pelo PDVContext
     }
   };
 };

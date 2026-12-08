@@ -42,4 +42,3 @@ export const formatarPercentual = (v: unknown, casas = 2) => (v === null || v ==
 // ---------------------------------------------------------------- datas
 /** Formatos do DatePicker: o primeiro é o que aparece; os outros deixam digitar "01022026" ou "01/02/26". */
 export const FORMATOS_DATA = ['DD/MM/YYYY', 'DDMMYYYY', 'DD/MM/YY', 'DDMMYY', 'D/M/YYYY'];
-export const FORMATOS_DATA_HORA = ['DD/MM/YYYY HH:mm', 'DDMMYYYY HHmm'];

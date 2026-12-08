@@ -62,7 +62,6 @@ export const tokensDoTemplate = (template?: string): string[] => Array.from(new 
   ((template || '').match(/\{([^}]+)\}|\[([^\]]+)\]/g) || []).map(t => baseDoToken(t.replace(/^[[{]/, '').replace(/[\]}]$/, ''))).filter(Boolean),
 ));
 
-export const RESERVADOS = ['familia', 'grupo', 'sigla', 's', 'separador', 'variacao', 'marca'];
 
 export const marcaEfetiva = (papel: PapelMarca | undefined, marcaFamilia?: string, marcaItem?: unknown): string => {
   const fam = marcaReal(marcaFamilia) ? String(marcaFamilia) : '';

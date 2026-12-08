@@ -114,8 +114,6 @@ export const getFamilies = async (tenantId: number = 1): Promise<Grupo[]> => {
   }));
 };
 
-export const getGroups = getFamilies;
-
 // ==========================================
 // FUNÇÕES DE ESCRITA (CREATE, UPDATE, DELETE)
 // ==========================================
@@ -235,8 +233,6 @@ export const deleteFamilia = async (idFamilia: string, tenantId: number = 1): Pr
 
 // Aliases globais em inglês e português para compatibilidade total
 export const createFamily = createFamilia;
-export const updateFamily = updateFamilia;
-export const deleteFamily = deleteFamilia;
 
 // Marcas do cadastro ("Sem Marca" fica de fora: vale como ausência de marca)
 export const getMarcasCatalogo = async (tenantId: number = 1): Promise<Array<{ id: string; nome: string }>> => {
@@ -248,10 +244,6 @@ export const getMarcasCatalogo = async (tenantId: number = 1): Promise<Array<{ i
     .map(m => ({ id: String(m.id), nome: String(m.nome) }))
     .sort((a, b) => a.nome.localeCompare(b.nome));
 };
-
-export const createGroup = createFamilia;
-export const updateGroup = updateFamilia;
-export const deleteGroup = deleteFamilia;
 
 // ==========================================
 // ATRIBUTOS E PRODUTOS
@@ -324,8 +316,6 @@ export const getItensDaFamilia = async (familiaId: string, tenantId: number = 1)
     };
   });
 };
-
-export const getItensDoGrupo = getItensDaFamilia;
 
 export const getDiagnosticoFormalizacao = async (familiaId: string, tenantId: number = 1): Promise<any> => {
   const response = await fetch(`${API_BASE_URL}/cadastros/familias/${familiaId}/formalizacao?tenant_id=${tenantId}`, {

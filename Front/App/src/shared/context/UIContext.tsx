@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useState } from "react";
 
 type User = {
   name: string;
@@ -40,4 +40,3 @@ export const UIProvider = ({ children }: any) => {
   );
 };
 
-export const useUI = () => useContext(UIContext);

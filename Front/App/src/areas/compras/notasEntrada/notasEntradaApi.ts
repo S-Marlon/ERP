@@ -141,12 +141,6 @@ export const corrigirLinhaNota = async (
   return d;
 };
 
-export const listarCorrecoesNota = async (idLote: number) => {
-  const r = await fetch(`${API}/notas/${idLote}/correcoes`);
-  if (!r.ok) throw await lerErro(r, 'Erro ao carregar as correções.');
-  return (await r.json()).data as Array<{ id: number; idStaging: number; skuAnterior: string; skuNovo: string; fatorAnterior: number; fatorNovo: number; motivo: string; criadoEm: string }>;
-};
-
 export const descartarNota = async (idLote: number) => {
   const r = await fetch(`${API}/lotes/${idLote}`, { method: 'DELETE' });
   if (!r.ok) throw await lerErro(r, 'Erro ao descartar a nota.');

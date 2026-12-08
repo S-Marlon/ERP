@@ -1,17 +1,5 @@
 import { Familia, Grupo, Categoria, CategoriaTreeNode } from './CatalogManager.types';
 
-export const obterDicionarioOpcoes = (exemplosString: string) => {
-  const lista = exemplosString ? exemplosString.split(',').map(o => o.trim()).filter(Boolean) : [];
-
-  return lista.map(item => {
-    if (item.includes('=')) {
-      const [label, codigo] = item.split('=').map(s => s.trim());
-      return { label, value: codigo.toUpperCase() }; 
-    }
-    return { label: item, value: item.toUpperCase().replace(/\s+/g, '_') };
-  });
-};
-
 // Helper seguro para substituir todas as ocorrências sem erro de TS
 const substituirGlobal = (texto: string, busca: string, substituto: string): string => {
   if (!texto) return '';
@@ -217,15 +205,3 @@ export const construirArvoreAntd = (lista: Categoria[], paiId: string | null = n
     }));
 };
 
-export const CAMPOS_NAO_INTEGRADOS = {
-  familia: [
-    'tipoItem', 
-    'ncmPadrao', 
-    'cestPadrao', 
-    'siglaSku', 
-    'templateSku', 
-    'descricaoComercialPadrao', 
-    'observacoesPadrao'
-  ],
-  atributo: ['opcoesValidas', 'valorPadraoGrupo', 'estaSendoUtilizado', 'origem']
-};

@@ -7,9 +7,6 @@ export class ErroPedido extends Error {
   constructor(message: string, public status = 400, public detalhes?: unknown) { super(message); }
 }
 
-/** Status no banco (vendas_pedidos.status) para pedido faturado. Entregue + faturado = CONCLUIDA. */
-export const STATUS_ABERTOS = ['PEDIDO', 'FATURADO'] as const;
-
 export type Etapa = 'CONFIRMADO' | 'FATURADO' | 'ENTREGUE_SEM_NOTA' | 'CONCLUIDO' | 'CANCELADO';
 
 /** Etapa do pedido para a tela: faturar e entregar podem vir em qualquer ordem. */

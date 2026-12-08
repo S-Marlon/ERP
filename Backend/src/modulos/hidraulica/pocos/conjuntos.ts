@@ -4,7 +4,6 @@ import { ErroObra } from './obras';
 
 export const TIPOS_BOMBA = ['SUBMERSA', 'INJETORA', 'SUPERFICIE', 'OUTRA'] as const;
 export const TIPOS_FOTO_POCO = ['BOMBA', 'CABECA', 'QUADRO', 'LOCAL', 'OUTRO'] as const;
-export type TipoFotoPoco = typeof TIPOS_FOTO_POCO[number];
 
 /** Campos de texto do conjunto e o tamanho da coluna (o banco corta em silêncio, então corta aqui). */
 const TEXTOS: Record<string, number> = {

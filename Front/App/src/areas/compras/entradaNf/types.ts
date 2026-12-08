@@ -6,22 +6,6 @@ import { ProdutoNF } from '../types/NF-e';
 type ID = number;
 
 /**
- * Interface para Fornecedores (para usar no SupplierModal e no Hook)
- */
-export interface Supplier {
-  id: ID;
-  tenantId: ID;
-  name: string;
-  fantasyName: string;
-  cnpj: string;
-  stateRegistration?: string; // IE Capturada
-  address?: string;          // Endereço completo
-  cityStateZip?: string;     // Cidade/UF/CEP
-  phone?: string;            // Telefone
-  email?:string;
-}
-
-/**
  * Contrato base para a definição de um atributo
  */
 export interface BaseAtributo {
@@ -96,24 +80,5 @@ export interface Item extends ProdutoNF {
   ipi?: number;
   icmsSt?: number;
 }
-
-/**
- * Payload para o mapeamento de produtos e criação de novas famílias
- */
-export interface MappingPayload {
-  internalCode: ID;
-  categoryName: string;
-  familyId?: ID;
-  attributes: ItemAtributo[];
-}
-
-export interface FamiliaMappingPayload {
-  familiaId: ID | 'NEW';
-  isNewFamilia: boolean;
-  familiaData?: Omit<Familia, 'id'> & { id?: ID };
-  itemAttributesOverride?: ItemAtributo[];
-}
-
-export type FamiliaMap = Record<string, Familia>;
 
 export type FilterType = 'all' | 'pending' | 'confirmed' | 'divergent' | 'unmapped';

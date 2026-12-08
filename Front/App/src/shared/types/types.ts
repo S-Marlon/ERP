@@ -1,22 +1,4 @@
 
-export interface FilterState {
-  status: string;
-  category: string;
-  minPrice: string;
-  maxPrice: string;
-  minStock: string;
-  maxStock: string;
-  clientName: string;
-  clientEmail: string;
-  clientCpf: string;
-  clientPhone: string;
-  orderNumber: string;
-  serviceType: string;
-  date: string;
-  paymentMethod: string;
-}
-
-
 
 export interface Product {
     id: string;
@@ -41,8 +23,6 @@ export interface Product {
     syncEcommerce?: boolean;
 }
 
-
-
 // types/CartItem.ts
 
 export interface CartItem {
@@ -55,21 +35,6 @@ export interface CartItem {
   price: number;        // Preço unitário no momento da compra
   quantity: number;     // Quantidade no carrinho
   total: number;        // Preço total (price * quantity)
-}
-
-export interface ServiceItem {
-  orderNumber: string;
-  serviceType: string;
-  clientName: string;
-  clientDetails: string;
-  status: 'Completo' | 'Pendente' | 'Em Andamento'; // Tipos literais são ótimos aqui
-  day: string;
-  time: string;
-  date: string;
-  items: ServiceProduct[];
-  total: number;
-  tags: string[];
-  responsible: string;
 }
 
 export interface ServiceProduct {

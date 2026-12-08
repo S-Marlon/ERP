@@ -1,21 +1,6 @@
 // hooks/useFilters.ts
 import { useState, useMemo } from 'react';
 
-export interface FilterState {
-  searchTerm: string;
-  selectedCategory: string;
-  minPrice: string;
-  maxPrice: string;
-  minStock: string;
-  status: string;
-  brand: string;
-  sortOrder: string;
-  onlyInStock: boolean;
-  onlyActive: boolean;
-  currentPage: number;
-  itemsPerPage: number;
-}
-
 export const useFilters = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todas');

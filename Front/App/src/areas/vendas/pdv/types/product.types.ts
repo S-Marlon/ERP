@@ -36,17 +36,6 @@ export interface Product {
   categoryId?: number | null;
 }
 
-export interface ProductBasic {
-  id: number;
-  sku: string;
-  name: string;
-  category: string;
-  categoryParentId?: number;
-  brand?: string;
-  location?: string;
-  pictureUrl?: string;
-}
-
 export interface CategoryNode {
   id: number;
   name: string;

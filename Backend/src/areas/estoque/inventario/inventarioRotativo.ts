@@ -131,7 +131,3 @@ export const avaliarDivergencia = (contado: number, saldoNaContagem: number, cus
   return { diferenca, valor, pct, exigeSenha };
 };
 
-export const ROTULO_MOTIVO: Record<Motivo, string> = {
-  PEDIDO: 'Pedido de conferência', PROBLEMA: 'Sinal de problema', NUNCA_CONTADO: 'Nunca contado',
-  CURVA_A: 'Curva A', CURVA_B: 'Curva B', CURVA_C: 'Curva C',
-};

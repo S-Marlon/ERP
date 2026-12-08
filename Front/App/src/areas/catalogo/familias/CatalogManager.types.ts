@@ -101,24 +101,6 @@ export const STATUS_FAMILIA_CONFIG: Record<StatusFamilia, { label: string; color
 // Alias mantido caso alguma parte legada do código utilize 'Grupo'
 export type Grupo = Familia;
 
-export type TipoAba = 'estrutural' | 'variantes' | 'informativos';
-
-export const ATRIBUTO_INITIAL_STATE: Omit<AtributoConfig, 'id'> = {
-  nome: '',
-  classificacao: 'ficha', 
-  tipoDado: 'texto',
-  sufixo: '',
-  separadorSufixo: 'nenhum',
-  obrigatorio: false,
-  geraVariacao: false,
-  compoeSku: false,
-  ordemSku: 0,
-  exemplos: '',
-  opcoesValidas: [],
-  valorHerdadoDaFamilia: false,
-  valorPadraoFamilia: ''
-};
-
 export interface Categoria {
   id: string;
   nome: string;
@@ -168,11 +150,6 @@ export interface GenericFamiliaAPIResponse {
   message: string;
   id?: string;
 }
-
-// Aliases mantidos para retrocompatibilidade
-export type CreateGroupPayload = CreateFamiliaPayload;
-export type UpdateGroupPayload = UpdateFamiliaPayload;
-export type GenericGroupAPIResponse = GenericFamiliaAPIResponse;
 
 export type CategoriaTreeNode = {
   value: string;

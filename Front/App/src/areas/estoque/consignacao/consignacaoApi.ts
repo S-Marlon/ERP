@@ -115,7 +115,6 @@ export const consignacaoApi = {
 };
 
 export const ROTULO_FREQUENCIA: Record<FrequenciaAcerto, string> = { SEMANAL: 'Semanal', QUINZENAL: 'Quinzenal', MENSAL: 'Mensal' };
-export const ROTULO_DIRECAO: Record<DirecaoTroca, string> = { PARA_PARCEIRO: 'Nosso → parceiro', DO_PARCEIRO: 'Parceiro → nosso' };
 export const FORMAS_ACERTO = [
   { value: 'PIX', label: 'PIX' }, { value: 'DINHEIRO', label: 'Dinheiro' }, { value: 'TRANSFERENCIA', label: 'Transferência' },
   { value: 'MERCADORIA', label: 'Mercadoria' }, { value: 'OUTRO', label: 'Outro' },

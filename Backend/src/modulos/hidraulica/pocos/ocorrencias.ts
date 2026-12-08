@@ -4,14 +4,6 @@
 
 export type GrupoOcorrencia = 'PERFURACAO' | 'AGUA' | 'POCO' | 'BOMBA' | 'LOCAL';
 
-export const GRUPOS_OCORRENCIA: Record<GrupoOcorrencia, { titulo: string; cor: string }> = {
-  PERFURACAO: { titulo: 'Na perfuração', cor: 'volcano' },
-  AGUA: { titulo: 'Qualidade da água', cor: 'blue' },
-  POCO: { titulo: 'Poço e estrutura', cor: 'gold' },
-  BOMBA: { titulo: 'Bomba e elétrica', cor: 'purple' },
-  LOCAL: { titulo: 'Local e acesso', cor: 'default' },
-};
-
 export const OCORRENCIAS: Array<{ codigo: string; rotulo: string; grupo: GrupoOcorrencia }> = [
   { codigo: 'chkCaimento', rotulo: 'Caimento / desmoronamento', grupo: 'PERFURACAO' },
   { codigo: 'chkColapsoParede', rotulo: 'Parede instável (desbarrancando)', grupo: 'PERFURACAO' },

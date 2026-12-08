@@ -36,7 +36,6 @@ export const createCliente = async (payload: any, tenantId: number = 1): Promise
     ...payload
   };
 
-  console.log("📤 [API REQUEST] Criando cliente - Body enviado:", bodyData);
 
   const response = await fetch(`${API_BASE_URL}/clientes?tenant_id=${tenantId}`, {
     method: 'POST',
