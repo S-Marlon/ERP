@@ -94,6 +94,8 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
   Datas que voltam para o front saem formatadas no SQL (`DATE_FORMAT`) para não deslocar fuso.
 - **Front por área:** página(s) + `xApi.ts` (fetch, tipos, mensagens de erro) + regras puras testáveis.
   Estado compartilhado com `useSyncExternalStore` (ex.: `caixaStore`, `modulosStore`).
+- **Rotas do núcleo** em `app/AppLayout.tsx` com `const Tela = tela(() => import(...))` (carrega sob demanda); só a tela
+  inicial entra direto. Módulos fazem o mesmo no `registroModulos.tsx`.
 - antd 6: `destroyOnHidden`, `styles={{ body: ... }}`, `popupMatchSelectWidth`; ícones de `@ant-design/icons`.
 - Dinheiro: arredondar por linha antes de somar; `decimal(18,4)` no banco.
 - **Kit do núcleo (áreas e módulos usam; não redefinir na tela):** front `shared/utils/formatar.ts` (`brl`, `brlOuTraco`,

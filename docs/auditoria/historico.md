@@ -37,3 +37,17 @@ Notas:
   próprio (inventário, pedidos, negociação, atributos) continuam com ele. Quando houver login, a sessão entra só no kit.
 - O que sobra em "funções iguais" e "mesmo nome" são variações de propósito (com parâmetro de casas, exportadas, ou
   porcentagem que já vem em %) e helpers que entram nas próximas etapas (`pedir`, `responderErro`).
+
+## Desempenho (etapa 4: telas sob demanda)
+
+Medido com `npx vite build` no mesmo código, antes e depois de trocar os imports das telas do núcleo por `lazy`
+(`src/app/AppLayout.tsx`, função `tela`). "Primeira abertura" = o que o navegador baixa para abrir o sistema.
+
+| | Antes | Depois |
+|---|---|---|
+| Primeira abertura (JS) | 3.724 kB · **1.137 kB gzip** | 1.313 kB · **422 kB gzip** (−63%) |
+| Arquivos JS no build | 27 | 219 (cada tela no seu) |
+| Tempo do build | 41 s | 20 s |
+
+O que ainda pesa na primeira abertura: React, antd, o layout (menu, cabeçalho, painéis do caixa) e a Central do Dia.
+Cada outra tela é baixada na primeira vez que o operador a abre (alguns kB a centenas de kB) e fica em cache.
