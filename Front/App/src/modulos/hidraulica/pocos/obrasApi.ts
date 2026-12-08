@@ -45,6 +45,8 @@ export interface Obra extends Omit<ObraForm, 'idCliente'> {
   formaContrato: FormaContrato | null; fechadoEm: string | null; combinadoComo: string | null;
   /** cliente = nome do cliente de poço ou, na obra sem cliente, da empresa contratante (null = sem cliente e sem nome) */
   idObra: number; idCliente: number | null; cliente: string | null; telefone: string | null; poco: string | null; cidade: string | null;
+  /** CPF/CNPJ do cliente de poço (só números; null sem cliente ou sem documento) */
+  documento?: string | null; tipoPessoa?: 'PF' | 'PJ' | null;
   /** Bairro e UF do poço (sem poço ainda, do endereço do relatório) */
   bairro?: string | null; uf?: string | null;
   latitude: number | null; longitude: number | null;

@@ -16,7 +16,7 @@ import {
 } from './obrasApi';
 import RelatorioPocoPage from './RelatorioPocoPage';
 import { CampoCep, CampoUf } from '../../../shared/formularios/Campos';
-import { formatarCep } from '../../../shared/formularios/documentos';
+import { formatarCep, formatarDocumento, soDigitos } from '../../../shared/formularios/documentos';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { ClientePocoModal } from './ClientesPoco';
 import { FechamentoModal } from './FechamentoContrato';
@@ -81,10 +81,10 @@ const CamposLocal: React.FC<{ p: Partial<PocoForm>; mudar: (x: Partial<PocoForm>
 };
 
 /**
- * Página da obra › "Local e poço": onde é a obra (endereço, cidade, GPS com rota) e as medidas principais do poço,
- * à vista na primeira página. O local se edita aqui mesmo (grava no relatório técnico, que é o que vai nos documentos).
+ * Cabeçalho da obra › onde é a obra e as medidas do poço, compactos na faixa escura logo abaixo do cliente
+ * (antes ficavam só no relatório técnico). O local se edita ali mesmo (grava no relatório, que vai nos documentos).
  */
-const LocalEPocoCartao: React.FC<{ obra: Obra; onSalvo: () => void; onRelatorio: () => void }> = ({ obra, onSalvo, onRelatorio }) => {
+const LocalEPocoFaixa: React.FC<{ obra: Obra; faltaNoPoco: boolean; onSalvo: () => void; onRelatorio: () => void }> = ({ obra, faltaNoPoco, onSalvo, onRelatorio }) => {
   const [editando, setEditando] = useState<Partial<PocoForm> | null>(null);
   const [salvando, setSalvando] = useState(false);
   const rel = (obra.relatorio || {}) as Record<string, any>;
@@ -108,46 +108,50 @@ const LocalEPocoCartao: React.FC<{ obra: Obra; onSalvo: () => void; onRelatorio:
       onSalvo();
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao salvar o local da obra.'); } finally { setSalvando(false); }
   };
-  const nada = (t: string) => <Text type="secondary" style={{ fontWeight: 400 }}>{t}</Text>;
+  const cidade = [l.cidadeUf, l.cep ? `CEP ${formatarCep(l.cep)}` : null].filter(Boolean).join(' · ');
   return (
-    <div className="p-cartao">
-      <div className="p-cab"><h2>Local e poço</h2>
-        <Space size={16}>
-          {obra.idPoco && <button type="button" className="p-link" onClick={() => abrirFichaPoco(obra.idPoco!)}>ficha do poço</button>}
-          <button type="button" className="p-link" onClick={abrir}><EditOutlined /> editar local</button>
-        </Space>
-      </div>
-      <div className="p-blocos-grupo">
-        <div className="p-rotulo">Onde é a obra</div>
-        <div className="p-blocos">
-          <div className="p-bloco" style={{ gridColumn: 'span 2' }}><div className="p-chave">Endereço</div>
-            <div className="p-valor">{l.endereco || nada('não informado')}</div></div>
-          <div className="p-bloco"><div className="p-chave">Cidade</div>
-            <div className="p-valor">{l.cidadeUf || nada('não informada')}{l.cep && <Text type="secondary" style={{ fontSize: 13 }}> · CEP {formatarCep(l.cep)}</Text>}</div></div>
-          <div className={`p-bloco${l.gpsInvalido ? ' alerta' : ''}`}><div className="p-chave">GPS</div>
-            <div className="p-valor">
-              {l.gps ? (
-                <Space size={10} wrap>
-                  <span className="p-num" style={{ fontSize: 13 }}>{l.gps.latitude.toFixed(5)}, {l.gps.longitude.toFixed(5)}</span>
-                  <a href={`https://www.google.com/maps?q=${l.gps.latitude},${l.gps.longitude}`} target="_blank" rel="noreferrer"><GlobalOutlined /> rota</a>
-                  <a onClick={() => verNoMapa(l.gps!.latitude, l.gps!.longitude, obra.idPoco ?? undefined)}><EnvironmentOutlined /> mapa</a>
-                </Space>
-              ) : l.gpsInvalido
-                ? <Tooltip title={`Não deu para ler "${l.gpsInvalido}" como coordenada.`}><a onClick={abrir}>corrigir</a></Tooltip>
-                : <a onClick={abrir}>informar</a>}
-            </div></div>
+    <div className="p-ficha">
+      <div className="p-ficha-bloco">
+        <div className="p-ficha-rot"><EnvironmentOutlined /> Onde é a obra
+          <button type="button" className="p-ficha-acao" onClick={abrir}><EditOutlined /> editar</button></div>
+        <div className="p-ficha-v forte">{l.endereco || <span className="p-ficha-nada">endereço não informado</span>}</div>
+        <div className="p-ficha-v">
+          {cidade || <span className="p-ficha-nada">cidade não informada</span>}
+          {l.gps ? (
+            <>
+              <span className="p-ficha-sep">·</span><span className="p-num">{l.gps.latitude.toFixed(5)}, {l.gps.longitude.toFixed(5)}</span>
+              <a className="p-ficha-link" href={`https://www.google.com/maps?q=${l.gps.latitude},${l.gps.longitude}`} target="_blank" rel="noreferrer"><GlobalOutlined /> rota</a>
+              <a className="p-ficha-link" onClick={() => verNoMapa(l.gps!.latitude, l.gps!.longitude, obra.idPoco ?? undefined)}><EnvironmentOutlined /> mapa</a>
+            </>
+          ) : (
+            <>
+              <span className="p-ficha-sep">·</span>
+              {l.gpsInvalido
+                ? <Tooltip title={`Não deu para ler "${l.gpsInvalido}" como coordenada.`}><a className="p-ficha-link alerta" onClick={abrir}>GPS: corrigir</a></Tooltip>
+                : <a className="p-ficha-link" onClick={abrir}>informar GPS</a>}
+            </>
+          )}
         </div>
       </div>
-      <div className="p-blocos-grupo">
-        <div className="p-rotulo">O poço</div>
+      <div className="p-ficha-bloco">
+        <div className="p-ficha-rot">O poço
+          {obra.idPoco
+            ? <Tooltip title={faltaNoPoco ? 'Falta dado na ficha do poço' : 'Ficha do poço'}>
+                <button type="button" className="p-ficha-acao" onClick={() => abrirFichaPoco(obra.idPoco!)}>{obra.poco || 'ficha do poço'}{faltaNoPoco && <span className="p-ponto" />}</button>
+              </Tooltip>
+            : <span className="p-ficha-acao" style={{ cursor: 'default', color: '#64748b' }}>cadastrado ao concluir</span>}</div>
         {l.dados.length ? (
-          <div className="p-blocos">
-            {l.dados.map(d => <div key={d.rotulo} className="p-bloco"><div className="p-chave">{d.rotulo}</div><div className="p-valor p-num">{d.valor}</div></div>)}
+          <div className="p-ficha-medidas">
+            {l.dados.map(d => <span key={d.rotulo}><span className="p-ficha-nada">{d.rotulo}</span> <b className="p-num">{d.valor}</b></span>)}
           </div>
-        ) : <div style={{ marginTop: 6 }}>{nada('Sem medidas ainda: profundidade, vazão e níveis vêm do ')}<a onClick={onRelatorio}>relatório técnico</a>.</div>}
+        ) : (
+          <div className="p-ficha-v"><span className="p-ficha-nada">Sem medidas ainda (profundidade, vazão, níveis) · </span>
+            <a className="p-ficha-link" onClick={onRelatorio}>relatório técnico</a></div>
+        )}
       </div>
       <Modal open={!!editando} title="Onde é a obra" okText="Salvar" cancelText="Cancelar" confirmLoading={salvando} onOk={salvar} onCancel={() => setEditando(null)} width={720} destroyOnHidden>
-        {editando && <CamposLocal p={editando} mudar={x => setEditando(p => ({ ...p, ...x }))} />}
+        {editando && <CamposLocal p={editando} mudar={x => setEditando(p => ({ ...p, ...x }))}
+ />}
         {obra.idPoco && <Alert type="info" showIcon style={{ marginTop: 12 }} message="Isto muda o local desta obra (relatório e documentos). O endereço do poço cadastrado se corrige na ficha do poço." />}
       </Modal>
     </div>
@@ -757,16 +761,11 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
                   <Tooltip title="Obra sem cliente (serviço para outra empresa)"><span>{obra.cliente || 'Sem cliente'}</span></Tooltip>
                 )}
                 {fora.cliente > 0 && <span className="p-ponto" />}
+                {obra.documento && <span className="p-doc">{soDigitos(obra.documento).length > 11 ? 'CNPJ' : 'CPF'} {formatarDocumento(obra.documento)}</span>}
+                {!obra.idCliente && <span className="p-doc fraco">outra empresa</span>}
                 {obra.telefone && <span className="p-fone">{foneBr(obra.telefone)}</span>}
               </h1>
-              <div className="p-sub">
-                <EnvironmentOutlined />{' '}
-                {obra.idPoco
-                  ? <Tooltip title={fora.poco ? 'Falta dado na ficha do poço' : 'Ficha do poço'}><a onClick={() => abrirFichaPoco(obra.idPoco!)}>{obra.poco}</a></Tooltip>
-                  : 'poço: criado ao concluir'}
-                {fora.poco > 0 && <span className="p-ponto" />}
-                {obra.titulo && <> · {obra.titulo}</>}
-              </div>
+              {obra.titulo && <div className="p-sub">{obra.titulo}</div>}
             </div>
             <Space size={8} wrap>
               <Badge count={fora.dados} size="small">
@@ -786,6 +785,8 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
               {avancar && <button type="button" className="p-btn prim" onClick={() => passar(avancar)}><ArrowRightOutlined />{SITUACOES_OBRA[avancar].acao}</button>}
             </Space>
           </div>
+          <LocalEPocoFaixa obra={obra} faltaNoPoco={fora.poco > 0} onRelatorio={() => setParte('RELATORIO')}
+            onSalvo={() => obrasApi.obra(obra.idObra).then(o => { setObra(o); setVersao(v => v + 1); }).catch(e => message.error(e.message))} />
           {cancelada
             ? <div className="p-sub" style={{ color: '#fbbf24', marginTop: 12 }}>Obra cancelada. Para retomar, use Mais › Voltar para orçamento.</div>
             : (
@@ -833,7 +834,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
         </div>
       </NaFaixa>
 
-      {/* à esquerda: local e poço e, embaixo, valores e datas (blocos com o número grande); à direita, o que falta */}
+      {/* condições do contrato e, ao lado, o que falta, compacto */}
       <Row gutter={[14, 14]} style={{ marginBottom: 14 }}>
         <Col xs={{ span: 24, order: 2 }} xl={{ span: 10, order: 2 }} xxl={{ span: 9, order: 2 }}>
           <div className="p-cartao p-compacta" style={{ height: '100%' }}>
@@ -863,11 +864,8 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
             )}
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 1 }} xl={{ span: 14, order: 1 }} xxl={{ span: 15, order: 1 }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* onde é a obra e as medidas do poço, à vista (antes ficavam só no relatório técnico) */}
-          <LocalEPocoCartao obra={obra} onRelatorio={() => setParte('RELATORIO')}
-            onSalvo={() => obrasApi.obra(obra.idObra).then(o => { setObra(o); setVersao(v => v + 1); }).catch(e => message.error(e.message))} />
-          <div className="p-cartao" style={{ flex: 1 }}>
+        <Col xs={{ span: 24, order: 1 }} xl={{ span: 14, order: 1 }} xxl={{ span: 15, order: 1 }}>
+          <div className="p-cartao" style={{ height: '100%' }}>
             <div className="p-cab"><h2>Condições do contrato</h2>
               <button type="button" className="p-link" onClick={() => setEditando(true)}><EditOutlined /> editar dados da obra</button></div>
             <div className="p-blocos-grupo">

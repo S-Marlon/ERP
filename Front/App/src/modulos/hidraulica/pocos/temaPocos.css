@@ -139,6 +139,24 @@
 .pocos-faixa .p-obra h1 a:hover, .pocos-faixa .p-obra .p-sub a:hover { text-decoration: underline; }
 .pocos-faixa .p-obra .p-sub a { color: #e2e8f0; }
 .pocos-faixa .p-fone { color: #94a3b8; font-size: 16px; font-weight: 500; margin-left: 12px; }
+.pocos-faixa .p-doc { display: inline-block; vertical-align: middle; margin-left: 12px; padding: 2px 10px; border-radius: 6px; background: rgba(255, 255, 255, .1);
+  color: #f1f5f9; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.pocos-faixa .p-doc.fraco { color: #94a3b8; font-weight: 500; font-size: 13px; }
+/* onde é a obra e o poço, compactos abaixo do cliente */
+.pocos-faixa .p-ficha { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; margin-top: 14px; }
+@media (max-width: 900px) { .pocos-faixa .p-ficha { grid-template-columns: 1fr; } }
+.pocos-faixa .p-ficha-bloco { background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.pocos-faixa .p-ficha-rot { display: flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
+.pocos-faixa .p-ficha-acao { margin-left: auto; background: none; border: none; padding: 0; cursor: pointer; color: #7dd3fc; font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.pocos-faixa .p-ficha-acao:hover { text-decoration: underline; }
+.pocos-faixa .p-ficha-v { color: #cbd5e1; font-size: 13.5px; line-height: 1.6; }
+.pocos-faixa .p-ficha-v.forte { color: #f8fafc; font-size: 15px; font-weight: 600; }
+.pocos-faixa .p-ficha-nada { color: #64748b; font-weight: 400; }
+.pocos-faixa .p-ficha-sep { margin: 0 6px; color: #475569; }
+.pocos-faixa .p-obra .p-ficha-link { color: #7dd3fc; margin-left: 10px; cursor: pointer; }
+.pocos-faixa .p-obra .p-ficha-link:first-child { margin-left: 0; }
+.pocos-faixa .p-obra .p-ficha-link.alerta { color: #fbbf24; }
+.pocos-faixa .p-ficha-medidas { display: flex; flex-wrap: wrap; gap: 4px 16px; color: #f8fafc; font-size: 14px; line-height: 1.6; }
 .pocos-faixa .p-ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f87171; margin-left: 4px; vertical-align: super; }
 .pocos-faixa .p-etapas { display: flex; align-items: center; margin-top: 18px; flex-wrap: wrap; row-gap: 8px; }
 .pocos-faixa .p-etapa { display: flex; align-items: center; gap: 8px; color: #64748b; font-weight: 500; }

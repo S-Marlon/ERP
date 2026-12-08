@@ -139,6 +139,7 @@ const formatarObra = (r: any, comRelatorio = false) => {
   const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   return {
     idObra: Number(r.id_obra), idCliente: nulo(r.id_cliente), cliente: r.cliente || null, contratante: r.contratante || null, telefone: r.telefone || null,
+    documento: r.cliente_documento || null, tipoPessoa: r.cliente_tipo_pessoa || null,
     idPoco: nulo(r.id_poco), poco: r.poco_identificacao || null, cidade: r.poco_cidade || texto(rel?.cidade),
     bairro: r.poco_bairro || texto(rel?.bairro), uf: r.poco_uf || texto(rel?.uf),
     latitude: nulo(r.poco_latitude), longitude: nulo(r.poco_longitude),
@@ -155,7 +156,7 @@ const formatarObra = (r: any, comRelatorio = false) => {
     ...(comRelatorio ? { relatorio: lerJson(r.dados_relatorio), estimativaCusto: r.estimativa_custo ? lerJson(r.estimativa_custo) : null } : {}),
   };
 };
-const SELECT_OBRA = `SELECT o.*, ${NOME_CLIENTE_OBRA} AS cliente, c.telefone,
+const SELECT_OBRA = `SELECT o.*, ${NOME_CLIENTE_OBRA} AS cliente, c.telefone, c.documento AS cliente_documento, c.tipo_pessoa AS cliente_tipo_pessoa,
          po.identificacao AS poco_identificacao, po.cidade AS poco_cidade, po.bairro AS poco_bairro, po.uf AS poco_uf, po.latitude AS poco_latitude, po.longitude AS poco_longitude,
          DATE_FORMAT(o.data_previsao, '%Y-%m-%d') AS data_previsao_txt, DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS data_inicio_txt,
          DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS data_termino_txt, DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada_txt,
