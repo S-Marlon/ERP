@@ -7,10 +7,9 @@ import { API_URL } from '../../../shared/api/config';
 import ProductCommercialSalesConfig from '../precos/ProductCommercialSalesConfig';
 import { TagMarca } from '../../../shared/components/TagMarca';
 import type { Marca } from './services/comercialMarcas.service';
+import { brl, brl0 } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const pct = (v: number | null) => (v === null || v === undefined ? '—' : `${Math.round(v * 100)}%`);
 const COR_CLASSE: Record<string, string> = { A: '#389e0d', B: '#d48806', C: '#8c8c8c', P: '#cf1322', N: '#1677ff', '-': '#bfbfbf' };

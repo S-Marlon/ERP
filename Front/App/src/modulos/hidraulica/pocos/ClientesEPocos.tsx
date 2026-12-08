@@ -12,9 +12,9 @@ import MapaPocos, { MapaEmbutido } from './MapaPocos';
 import { useRecursosPocos } from './recursosPocos';
 import { filtrarClientesEPocos } from './clientesEPocosFiltro';
 import { BarraFiltros } from './uiPocos';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const FILTROS: { value: FiltroClientes | 'TODOS'; label: string }[] = [
   { value: 'TODOS', label: 'Todos' }, { value: 'ABERTA', label: 'Com obra aberta' }, { value: 'VENCIDO', label: 'Com vencido' }, { value: 'SEM_TELEFONE', label: 'Sem telefone' },
 ];

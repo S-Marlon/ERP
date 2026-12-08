@@ -20,8 +20,8 @@ import {
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
 import CartazesAtacado from './CartazesAtacado';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl as money } from '../../../shared/utils/formatar';
 
-const money = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const lerPreferencia = <T,>(chave: string, padrao: T): T => {
   try { const v = localStorage.getItem(chave); return v ? (JSON.parse(v) as T) : padrao; } catch { return padrao; }

@@ -10,9 +10,9 @@ import { caixaStore, useCaixa } from '../vendas/caixa/caixaStore';
 import { buscarClientesPdv, ClienteBusca } from '../vendas/pdv/services/api/products';
 import { VendaCompletaDrawer } from '../vendas/ajustes/VendaCompletaDrawer';
 import { CampoDinheiro } from '../../shared/formularios/CamposNumero';
+import { brl } from '../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const erroDe = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao);
 const FORMAS = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
 

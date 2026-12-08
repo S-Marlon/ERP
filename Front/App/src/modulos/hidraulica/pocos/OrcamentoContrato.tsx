@@ -18,11 +18,10 @@ import { abrirObra } from './navPocos';
 import { CustoMargemObra } from './CustoMargemObra';
 import { EstimativaCusto, travaPrecoMinimo } from './custoObra';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brlOuTraco as brl, hojeIso } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /**
  * Abre a janela de impressão já no clique (senão o navegador bloqueia por vir depois de uma espera) e escreve o

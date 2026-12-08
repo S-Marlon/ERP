@@ -6,10 +6,9 @@ import { imprimirOrcamento, PedidoAbertoResumo, pedidosAbertosApi } from '../ser
 import { buscarClientesPdv, cadastrarClienteRapido, ClienteBusca } from '../services/api/products';
 import { formatarTelefone, telefoneBr } from '../../../../shared/utils/whatsapp';
 import { CampoNumero } from '../../../../shared/formularios/CamposNumero';
+import { brl, dataBr } from '../../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const dataBr = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');
 
 export const SITUACAO_PEDIDO: Record<string, { label: string; color: string }> = {
   VALIDO: { label: 'Válido', color: 'green' },

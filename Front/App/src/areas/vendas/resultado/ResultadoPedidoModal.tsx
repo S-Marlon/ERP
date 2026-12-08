@@ -3,10 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Card, Col, Descriptions, Empty, Modal, Row, Space, Statistic, Table, Tag, Tooltip, Typography } from 'antd';
 import { carregarResultadoPedido, ItemDoResultado, NivelResultado, ResultadoPedido } from './resultadoApi';
+import { brl, pct } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
 const dataBr = (s: string) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}` : '');
 
 const NIVEL: Record<NivelResultado, { tag: string; cor: string; alerta: 'success' | 'info' | 'warning' | 'error' }> = {

@@ -7,13 +7,11 @@ import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { baixarArquivo } from '../../../shared/core/impressao/saida';
 import { ClasseExibida, classeExibida, Curva, resumir } from './curvaAbc';
 import { AJUDA_CLASSE, AJUDA_XYZ, COR_CLASSE, csvCurva, curvaAbcApi, ItemCurvaTela, RespostaCurva, ROTULO_CLASSE } from './curvaAbcApi';
+import { brl as brl2, dataBr, pct } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
 const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-const brl2 = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
-const dataBr = (s: string | null) => (s ? s.split('-').reverse().join('/') : '—');
 
 const ROTULO_CURVA: Record<Curva, { titulo: string; ajuda: string; valor: string }> = {
   VENDA: { titulo: 'Venda', ajuda: 'O que traz dinheiro: faturamento no período (devoluções descontadas)', valor: 'Faturamento' },

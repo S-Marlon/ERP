@@ -3,8 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { Select, Space, Typography, message } from 'antd';
 import { Link } from 'react-router-dom';
 import { GrupoPreco, gruposPrecoApi } from './gruposPrecoApi';
+import { pct0 as pct } from '../../../shared/utils/formatar';
 
-const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export const GrupoPrecoCliente: React.FC<{ idPessoa: number }> = ({ idPessoa }) => {
   const [grupos, setGrupos] = useState<GrupoPreco[]>([]);

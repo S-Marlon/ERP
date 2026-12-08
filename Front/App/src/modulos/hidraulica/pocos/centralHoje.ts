@@ -2,6 +2,7 @@
 // resposta, alertas dos sensores, parcelas vencidas e as pendências de cada contrato), e a situação de hoje da equipe e das
 // máquinas (livre, em obra, em manutenção) pela agenda do dia.
 import type { AcaoPendencia, Central, Compromisso, Equipamento, Gravidade, Membro } from './obrasApi';
+import { brl0 } from '../../../shared/utils/formatar';
 
 export type AcaoTarefa = AcaoPendencia | 'CONTATOS' | 'SENSORES' | 'RECEBER';
 export interface Tarefa {
@@ -23,7 +24,6 @@ export const GRUPOS_TAREFA: { gravidade: Gravidade; titulo: string }[] = [
   { gravidade: 'ALTA', titulo: 'Importante' }, { gravidade: 'MEDIA', titulo: 'Esta semana' }, { gravidade: 'BAIXA', titulo: 'Quando puder' },
 ];
 const PESO: Record<Gravidade, number> = { ALTA: 0, MEDIA: 1, BAIXA: 2 };
-const brl0 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
 /** Tudo o que pede ação, numa lista só: primeiro o importante; no mesmo nível, a obra de maior valor primeiro. */
 export function tarefasDoDia(c: Pick<Central, 'hoje' | 'contratos'>): Tarefa[] {

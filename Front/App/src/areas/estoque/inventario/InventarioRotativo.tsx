@@ -11,9 +11,9 @@ import {
   AreaInventario, ConfigInventario, ErroInventario, htmlFolha, inventarioApi, ListaHistorico, ListaInventario, PainelInventario, ROTULO_MOTIVO,
 } from './inventarioApi';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 }));
 const dataHora = (s?: string | null) => (s ? `${s.slice(0, 10).split('-').reverse().join('/')}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : '—');
 const COR_MOTIVO: Record<string, string> = { PEDIDO: 'magenta', PROBLEMA: 'red', NUNCA_CONTADO: 'blue', CURVA_A: 'gold', CURVA_B: 'cyan', CURVA_C: 'default' };

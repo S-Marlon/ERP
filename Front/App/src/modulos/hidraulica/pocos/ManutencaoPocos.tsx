@@ -13,10 +13,10 @@ import { abrirFichaPoco, abrirObra, agendarObra } from './navPocos';
 import { BarraFiltros } from './uiPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { GRUPOS_OCORRENCIA, GrupoOcorrencia, itensDosGrupos } from './ocorrencias';
+import { hojeIso as hoje } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
-const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const SERVICOS_PLANO: ServicoPlano[] = ['LIMPEZA', 'MANUTENCAO', 'TROCA_BOMBA', 'TESTE_VAZAO', 'OUTRO'];
 const num = (v: number | null) => (v === null ? '—' : String(v).replace('.', ','));
 

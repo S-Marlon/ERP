@@ -4,6 +4,7 @@
 // ficha do poço. Puro, com teste.
 
 import { barrasDoTrecho, textoBarras } from './materiaisPoco';
+import { esc } from '../../../shared/utils/formatar';
 
 export type Dados = Record<string, any>;
 
@@ -29,7 +30,6 @@ const corDaCamada = (v: unknown) => CAMADAS_GEOLOGICAS.find(c => c.valor === v)?
 
 const num = (v: unknown) => { const x = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0; };
 const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
 /** Diâmetro em polegadas (o relatório aceita " ou mm). */
 export const emPolegadas = (diam: unknown, unidade: unknown) => (unidade === 'mm' ? num(diam) / 25.4 : num(diam));

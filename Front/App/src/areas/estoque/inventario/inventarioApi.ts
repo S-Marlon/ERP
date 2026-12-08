@@ -2,6 +2,7 @@
 import { API_URL } from '../../../shared/api/config';
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
+import { esc } from '../../../shared/utils/formatar';
 
 const API = `${API_URL}/api/estoque/inventario`;
 
@@ -62,7 +63,6 @@ export const ROTULO_MOTIVO: Record<string, string> = {
   PEDIDO: 'Pedido', PROBLEMA: 'Problema', NUNCA_CONTADO: 'Nunca contado', CURVA_A: 'Curva A', CURVA_B: 'Curva B', CURVA_C: 'Curva C',
 };
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const dataHora = (s: string) => `${s.slice(0, 10).split('-').reverse().join('/')} ${s.slice(11, 16)}`;
 

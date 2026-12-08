@@ -6,9 +6,9 @@ import { AutoComplete, Input, Space, Tag, Typography } from 'antd';
 import { EnvironmentOutlined, FileTextOutlined, SearchOutlined, UserOutlined } from '@ant-design/icons';
 import { foneBr, obrasApi, ResultadoBusca, SERVICOS, SITUACOES_OBRA, TIPOS_CONTRATO } from './obrasApi';
 import { abrirFichaCliente, abrirFichaPoco, abrirObra } from './navPocos';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const Linha: React.FC<{ titulo: React.ReactNode; detalhe: Array<React.ReactNode | null | false> }> = ({ titulo, detalhe }) => (
   <div style={{ lineHeight: 1.3, padding: '2px 0' }}>

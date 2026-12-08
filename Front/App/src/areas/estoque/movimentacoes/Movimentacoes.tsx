@@ -3,10 +3,9 @@ import React, { useEffect, useState } from 'react';
 import { Button, Card, Input, Select, Space, Table, Tag, Tooltip, message } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { Deposito, DEPOSITOS_ESTOQUE, getMovimentos, Movimento, ORIGENS_MOVIMENTO } from '../api/estoqueItensApi';
+import { brl as money, hojeIso as hoje } from '../../../shared/utils/formatar';
 
-const money = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
-const hoje = () => new Date().toISOString().slice(0, 10);
 const diasAtras = (d: number) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
 
 const Movimentacoes: React.FC = () => {

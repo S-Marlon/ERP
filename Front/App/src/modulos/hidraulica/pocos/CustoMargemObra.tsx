@@ -11,10 +11,9 @@ import { useCatalogoMateriais } from './CampoMaterial';
 import { consumoDoRelatorio } from './materiaisPoco';
 import { CAMADAS_GEOLOGICAS } from './estruturaPoco';
 import { lerGpsTexto } from './mapaRegional';
+import { brlOuTraco as brl, pct } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** preco: o total dos itens na tela (ainda não salvo); onResultado: a estimativa para a trava do preço mínimo. */

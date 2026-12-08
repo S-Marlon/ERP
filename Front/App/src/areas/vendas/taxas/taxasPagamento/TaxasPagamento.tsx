@@ -8,6 +8,7 @@ import { CalculatorOutlined, DeleteOutlined, InfoCircleOutlined, PlusOutlined, S
 import { ConfigTaxas, invalidarTaxas, ROTULO_FORMA_TAXA, TaxaPagamento, taxasApi } from '../taxasVenda';
 import { carregarTaxaPreco, percentualTaxaPreco } from '../../../../shared/core/precos/taxaPreco';
 import { CampoDinheiro, CampoNumero } from '../../../../shared/formularios/CamposNumero';
+import { brl } from '../../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
 const FORMAS = ['CREDITO', 'DEBITO', 'PIX', 'DINHEIRO', 'TRANSFERENCIA', 'PRAZO'];
@@ -18,7 +19,6 @@ const LARANJA = '#d48806';
 // tipoFixa: como a taxa fixa por venda é informada (% vai para vendaPercentual, R$ para fixa)
 type Linha = TaxaPagamento & { chave: number; tipoFixa: 'PCT' | 'RS' };
 const totalPct = (l: TaxaPagamento) => (Number(l.percentual) || 0) + (Number(l.vendaPercentual) || 0);
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = (v: number) => `${v.toFixed(2).replace('.', ',')}%`;
 
 // Mesma conta do servidor (Backend/src/routes/Venda/taxas/taxas.ts), para a prévia enquanto edita

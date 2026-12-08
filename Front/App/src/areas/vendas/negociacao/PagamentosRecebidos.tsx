@@ -6,9 +6,9 @@ import { Alert, Button, Card, Flex, Input, Select, Table, Tag, Typography, messa
 import { DollarOutlined } from '@ant-design/icons';
 import { CampoDinheiro } from '../../../shared/formularios/CamposNumero';
 import { Adiantamento, adiantamentosApi } from '../pdv/services/adiantamentosApi';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const FORMAS = [
   { value: 'PIX', label: 'PIX' }, { value: 'DINHEIRO', label: 'Dinheiro' }, { value: 'TRANSFERENCIA', label: 'Transferência' },
   { value: 'DEBITO', label: 'Débito' }, { value: 'CREDITO', label: 'Crédito' },

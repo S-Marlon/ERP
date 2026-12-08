@@ -15,6 +15,7 @@ import { formatarDocumento } from '../../../shared/formularios/documentos';
 import { OrcamentoRapido } from './OrcamentoContrato';
 import { CaixaAvisos, CampoForm, ItemLista, QuadroValores } from './uiPocos';
 import { COR_CONTA, FichaVisual } from './FichaVisual';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 
@@ -22,7 +23,6 @@ const vazio = (): ClientePocoForm => ({
   nome: '', tipoPessoa: 'PF', telefone: null, telefone2: null, documento: null, rgIe: null, estadoCivil: null, profissao: null, email: null, endereco: null,
   bairro: null, cidade: null, uf: null, cep: null, representante: null, representanteDocumento: null, observacao: null,
 });
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const docBr = formatarDocumento;
 
 /** Escolher o cliente da obra (ou do poço): busca por nome, telefone, documento ou cidade, e cadastro rápido. */

@@ -16,13 +16,13 @@ import { CampoClassificacao, EscolhaClassificacao, TagClassificacao } from './Es
 import { contarPorFiltro, FiltroClassificacao } from './classificacaoFornecedor';
 import { CampoCep, CampoCpfCnpj, CampoTelefone, CampoUf } from '../../../shared/formularios/Campos';
 import { formatarCep, formatarDocumento, formatarTelefone, regraCep, regraCnpj, regraTelefone } from '../../../shared/formularios/documentos';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Sider, Content } = Layout;
 const { Title, Text } = Typography;
 
 const CORES = ['#722ed1', '#1677ff', '#13c2c2', '#52c41a', '#fa8c16', '#eb2f96', '#2f54eb', '#a0d911'];
 
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (v: string | null | undefined) => (v ? new Date(v.length === 10 ? `${v}T12:00:00` : v).toLocaleDateString('pt-BR') : '—');
 const formatarCnpj = formatarDocumento;
 const iniciais = (nome: string) => nome.replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';

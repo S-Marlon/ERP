@@ -4,6 +4,7 @@
 import type { AcaoPendencia, Gravidade, SituacaoObra } from './obrasApi';
 import type { ParteObra } from './navPocos';
 import { parteDaSituacao } from './proximoPasso';
+import { brl } from '../../../shared/utils/formatar';
 
 export type FaseObra = 'VENDA' | 'EXECUCAO' | 'FECHAMENTO';
 export const FASES_OBRA: { fase: FaseObra; titulo: string }[] = [
@@ -80,7 +81,6 @@ export const localDaObra = (o: { bairro?: string | null; cidade?: string | null;
   return [o.bairro, cidade].filter(Boolean).join(' · ') || null;
 };
 
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /**
  * O "metro excedente" é o preço de 1 metro. Bem acima do preço por metro do contrato (3x ou mais) parece o total do

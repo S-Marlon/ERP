@@ -6,10 +6,10 @@ import { ColumnWidthOutlined, PlusOutlined } from '@ant-design/icons';
 import type { PdvExtensaoProps } from '../../registroModulos';
 import { rolamentosApi, TIPOS, TipoRolamento, VEDACOES } from './rolamentosApi';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const mm = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 3 }));
-const brl = (v: number | null) => (v === null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 
 type Medidas = { d: number | null; D: number | null; B: number | null };
 interface Achado {

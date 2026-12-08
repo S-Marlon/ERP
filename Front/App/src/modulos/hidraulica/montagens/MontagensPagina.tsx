@@ -17,9 +17,9 @@ import { imprimirOs } from './impressaoOs';
 import { CHAVE_ENTREGAR_OS } from './MontagemPdv';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
+import { dataBr } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const dataBr = (iso?: string | null) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
 const erroDe = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao);
 const ETAPAS_FLUXO: EtapaOs[] = ['ABERTA', 'AGUARDANDO_MATERIAL', 'EM_MONTAGEM', 'PRONTA'];
 

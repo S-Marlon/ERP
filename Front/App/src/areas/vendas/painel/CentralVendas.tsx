@@ -13,10 +13,10 @@ import { caixaStore } from '../caixa/caixaStore';
 import { ROTULO_FORMA } from '../caixa/caixaApi';
 import GraficoBarras from '../../../shared/components/graficos/GraficoBarras';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
 const API = `${API_URL}/api/vendas/painel`;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const COR_FORMA: Record<string, string> = { DINHEIRO: '#52c41a', PIX: '#13c2c2', DEBITO: '#1677ff', CREDITO: '#722ed1', PRAZO: '#fa8c16', TRANSFERENCIA: '#8c8c8c' };
 
 interface Painel {

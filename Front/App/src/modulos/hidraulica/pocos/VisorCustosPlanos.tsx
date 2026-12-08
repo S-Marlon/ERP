@@ -7,10 +7,9 @@ import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { CustosPlano, PlanoSimulado, PocoSimulado } from './obrasApi';
 import { composicaoDoPreco, FATIAS } from './planoMensalAnalise';
 import { TagRisco } from './AnalisePlanoCarteira';
+import { brl, brl0 } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
 /** Poços de referência para ver o comportamento dos custos. */
 const REFERENCIAS: Array<{ rotulo: string; poco: PocoSimulado }> = [

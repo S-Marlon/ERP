@@ -3,9 +3,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Card, Modal, Select, Space, Statistic, Tag, Typography } from 'antd';
 import { calcularKit, EscolhaKitPdv, escolhasPadrao, PosicaoKit } from '../utils/kitPdv';
 import { CampoNumero } from '../../../../shared/formularios/CamposNumero';
+import { brl } from '../../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
 export interface KitPendente {

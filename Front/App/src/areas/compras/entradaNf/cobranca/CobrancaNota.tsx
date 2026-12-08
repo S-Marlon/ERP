@@ -6,9 +6,9 @@ import { Alert, Button, Input, Popconfirm, Select, Space, Table, Tag, Typography
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { CobrancaDaNota, dataBr, FORMAS_PAGAMENTO, FormaPagamento, ParcelaLancamento, pagarApi } from '../../../financeiro/pagar/pagarApi';
 import { CampoNumero } from '../../../../shared/formularios/CamposNumero';
+import { brl } from '../../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 interface LinhaEdicao extends ParcelaLancamento { chave: number }
 

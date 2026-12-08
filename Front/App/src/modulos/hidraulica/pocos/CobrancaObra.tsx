@@ -13,9 +13,9 @@ import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNu
 import { previaParcelas } from './previaParcelas';
 import { contaSaldo } from './contaSaldoObra';
 import { BarraFiltros, LinhaConta } from './uiPocos';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
 
 const AdicionalModal: React.FC<{ aberto: Adicional | AdicionalForm | 'novo' | null; idObra: number; onFechar: () => void; onSalvo: () => void }> = ({ aberto, idObra, onFechar, onSalvo }) => {

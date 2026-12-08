@@ -12,10 +12,10 @@ import {
   dataBr, ESTADOS_ETAPA, ETAPAS_FOTO, EtapaFoto, FotoObra, ItemChecklist, ORIGENS_LEAD, processoApi, ProcessoObra as Processo, urlArquivo,
 } from './obrasApi';
 import { htmlAdesivo, htmlLaudo, htmlOrcamento } from './documentosPocos';
+import { hojeIso } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
-const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const quando = (s: string | null) => (s ? `${dataBr(s)}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : '');
 const GRUPOS: Record<ItemChecklist['grupo'], string> = { ORCAMENTO: '1 · Atendimento e orçamento', OBRA: '2 · Obra (fotos)', ENTREGA: '3 · Entrega', POS_VENDA: '4 · Pós-venda' };
 

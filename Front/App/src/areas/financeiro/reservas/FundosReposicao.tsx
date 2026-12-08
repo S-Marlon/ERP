@@ -7,9 +7,9 @@ import dayjs from 'dayjs';
 import { DadosFundo, Fundo, ListaFundos, MovimentoFundo, reservasApi } from './reservasApi';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (s: string) => s.split('-').reverse().join('/');
 const COR_TIPO: Record<MovimentoFundo['tipo'], string> = { VENDA: 'green', DEVOLUCAO: 'orange', COMPRA: 'red', AJUSTE: 'blue', INICIAL: 'purple' };
 const ROTULO_TIPO: Record<MovimentoFundo['tipo'], string> = { VENDA: 'Vendas', DEVOLUCAO: 'Devolução', COMPRA: 'Compra', AJUSTE: 'Ajuste', INICIAL: 'Inicial' };

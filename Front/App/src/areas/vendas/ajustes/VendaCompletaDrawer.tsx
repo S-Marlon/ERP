@@ -11,9 +11,9 @@ import { getPdvProducts } from '../pdv/services/api/products';
 import type { Product } from '../pdv/types/product.types';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 const dataBr = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : '—');
 const COR_STATUS: Record<string, string> = { ABERTO: 'blue', PAGO: 'green', CANCELADO: 'default' };

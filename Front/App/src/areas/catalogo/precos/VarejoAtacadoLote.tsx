@@ -9,9 +9,9 @@ import { FaixaPrevia, FiltroPolitica, ItemPrevia, NivelAtacado, OpcoesPolitica, 
 import { resumoPrevia } from './politicaPrecoTela';
 import FiltroItensLote from '../FiltroItensLote';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const x = (m: number) => `${Number(m).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x`;
 
 type ModoVarejo = RegraVarejo['modo'];

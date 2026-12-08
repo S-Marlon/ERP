@@ -1,6 +1,7 @@
 // API das notas fiscais de saída (/api/fiscal): configuração, fila do dia, emissão, cancelamento e envio
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
 import { API_URL } from '../../../shared/api/config';
+import { brl } from '../../../shared/utils/formatar';
 
 const API = `${API_URL}/api/fiscal`;
 
@@ -66,7 +67,6 @@ export const fiscalApi = {
   eventos: (idDocumento: number) => requisitar<{ eventos: EventoNota[] }>(`${API}/notas/${idDocumento}`, undefined, 'Erro ao carregar o histórico.'),
 };
 
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** Texto enviado ao cliente: link do DANFE quando o emissor devolve; senão a chave e a consulta pública. */
 export const mensagemDaNota = (n: NotaDaFila, loja: string, consultaUrl: string | null) => {

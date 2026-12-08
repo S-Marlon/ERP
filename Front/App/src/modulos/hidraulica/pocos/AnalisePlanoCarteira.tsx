@@ -6,11 +6,9 @@ import { Alert, Button, Card, Col, Empty, Popover, Progress, Row, Segmented, Sel
 import { EnvironmentOutlined, ExperimentOutlined } from '@ant-design/icons';
 import { ClienteAnalisado, CustosPlano, NivelPlano, planoMensalApi, RiscoPlano } from './obrasApi';
 import { analisarCarteira, EscolhaPlano, LinhaAnalise, planejamentoCarteira } from './planoMensalAnalise';
+import { brl, brl0, pct } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
 const cor = (v: number) => (v < 0 ? '#cf1322' : '#389e0d');
 
 export const RISCO: Record<RiscoPlano['nivel'], { texto: string; cor: string }> = {

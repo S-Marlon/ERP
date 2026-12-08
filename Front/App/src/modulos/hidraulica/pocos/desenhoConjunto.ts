@@ -3,6 +3,7 @@
 // quadro e a cabeça do poço na superfície. E a conferência: os tubos batem com a profundidade da bomba? o fio e a corda
 // chegam lá? a bomba está abaixo do nível dinâmico e acima do fundo? Puro, com teste.
 import { corPadrao } from './materiaisPoco';
+import { esc } from '../../../shared/utils/formatar';
 
 export interface ConjuntoDesenho {
   bombaTipo?: string | null; bombaMarca?: string | null; bombaModelo?: string | null; potenciaCv?: number | null; tensao?: string | null; estagios?: number | null;
@@ -16,7 +17,6 @@ export interface PocoDoConjunto { profundidadeM?: number | null; nivelEstaticoM?
 
 const num = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const junta = (...v: unknown[]) => v.filter(x => x !== null && x !== undefined && String(x).trim() !== '').join(' ');
 
 /** Tubo por barra: quantas, de quantos metros cada e o total (o comprimento sai de metros ÷ barras). */

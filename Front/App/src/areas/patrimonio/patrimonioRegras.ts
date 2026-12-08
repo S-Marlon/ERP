@@ -1,5 +1,6 @@
 // Patrimônio: regras puras da tela (rótulos, a sugestão de valor igual à do backend e a relação de bens para imprimir).
 import type { Ativo, Categoria, Criterio, Estado, Origem, Situacao } from './patrimonioApi';
+import { esc } from '../../shared/utils/formatar';
 
 export const CATEGORIAS: Record<Categoria, { rotulo: string; vidaUtilAnos: number }> = {
   FERRAMENTA_MAQUINA: { rotulo: 'Máquinas e ferramentas', vidaUtilAnos: 10 },
@@ -59,7 +60,6 @@ export const totalDaLista = (ativos: Ativo[]) => ({
   semValor: ativos.filter(a => a.situacao !== 'BAIXADO' && a.valorAtual === null).length,
 });
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 /** Relação de bens para imprimir: agrupada por proprietário, com o valor atual e a data da avaliação (anexo da junção). */
 export const htmlRelacao = (ativos: Ativo[], titulo: string, hoje: string) => {

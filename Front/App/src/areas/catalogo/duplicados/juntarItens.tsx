@@ -7,10 +7,10 @@ import { MergeCellsOutlined } from '@ant-design/icons';
 import { getTipoRecursoConfig } from '../../compras/entradaNf/tipoRecurso';
 import { getItensParaJuntar, ItemSuspeito, ResultadoUnificacao, unificarItens } from './duplicadosApi';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl4 as money } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
-const money = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 export /** Itens com a escolha de qual fica e o botão de juntar cada outro nele. */
 const TabelaJuntar: React.FC<{

@@ -8,10 +8,9 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { CustosObraDados, custosObraApi, CustosPlano, planoMensalApi, Servico } from './obrasApi';
 import { EntradaCusto, EstimativaCusto, estimarCusto, incluirPelosServicos, kmAteOPoco } from './custoObra';
+import { brlOuTraco as brl, pct } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export interface EstimativaRapida { entrada: EntradaCusto; resultado: EstimativaCusto }

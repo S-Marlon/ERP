@@ -10,11 +10,9 @@ import { inventarioApi } from '../inventario/inventarioApi';
 import { ClasseExibida, classeExibida } from './curvaAbc';
 import { AJUDA_CLASSE, AJUDA_XYZ, COR_CLASSE, csvCurva, ItemCurvaTela } from './curvaAbcApi';
 import { CategoriaFoco, descontoMaximo, ItemPropaganda, QUADRANTES, textoPromocao } from './ondeFocarApi';
+import { brl, brl0, pct0 as pct } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 type Item = ItemCurvaTela & { precoVenda?: number };
 type Filtro = 'TODOS' | 'PARADOS' | 'VENDEM' | 'RECOMENDACAO';

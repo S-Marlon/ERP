@@ -9,9 +9,9 @@ import { getTipoRecursoConfig } from '../tipoRecurso';
 import type { AtributoFicha } from '../../../catalogo/skus/CatalogSku.service';
 import CampoAtributo, { PAPEL_ATRIBUTO, valorVazio } from '../../../catalogo/skus/CampoAtributo';
 import { CampoNumero } from '../../../../shared/formularios/CamposNumero';
+import { brl } from '../../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export type ValoresPorItem = Record<string, Record<number, unknown>>;
 

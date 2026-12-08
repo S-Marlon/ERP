@@ -2,8 +2,8 @@
 // data e validade, cliente, uma tabela só (cabeçalho azul-marinho uma vez; cada categoria é uma faixa fina com o número,
 // o nome e o subtotal) e, no rodapé (embaixo da folha), as condições, os totais e o aceite do cliente. O PDF (orcamentoPdf) desenha o mesmo a partir de modeloOrcamento.
 import type { ModeloOrcamento } from './modeloOrcamento';
+import { esc } from '../../../shared/utils/formatar';
 
-const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export const htmlOrcamento = (m: ModeloOrcamento) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orçamento ${m.numero}</title><style>
   @page { size: A4; margin: 12mm 13mm; }

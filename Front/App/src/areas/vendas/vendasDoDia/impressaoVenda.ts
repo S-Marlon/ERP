@@ -2,6 +2,7 @@
 // em A4 (para digitar a NF à mão no emissor da SEFAZ; na janela de impressão, "Salvar como PDF").
 import { API_URL } from '../../../shared/api/config';
 import { imprimirExtratoElgin } from '../../../shared/utils/printService';
+import { esc } from '../../../shared/utils/formatar';
 
 const ROTULO_FORMA: Record<string, string> = {
   DINHEIRO: 'Dinheiro', PIX: 'PIX', DEBITO: 'Débito', CREDITO: 'Crédito', PRAZO: 'Crediário', TRANSFERENCIA: 'Transferência', ADIANTAMENTO: 'Sinal / crédito',
@@ -46,7 +47,6 @@ const ORIGEM: Record<number, string> = {
   0: 'Nacional', 1: 'Estrangeira – importação direta', 2: 'Estrangeira – mercado interno', 3: 'Nacional, importado 40–70%',
   4: 'Nacional, processo básico', 5: 'Nacional, importado ≤ 40%', 6: 'Estrangeira – importação direta, sem similar', 7: 'Estrangeira – mercado interno, sem similar', 8: 'Nacional, importado > 70%',
 };
-const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const moeda = (v: number) => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 const doc = (d: string | null | undefined) => {

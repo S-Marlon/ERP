@@ -9,6 +9,7 @@ import { ResultadoPedidoModal } from '../resultado/ResultadoPedidoModal';
 import Swal from 'sweetalert2';
 import { ModalDevolucao } from '../pdv/components/ModalDevolucao';
 import { salesService, VendaResumo } from '../pdv/services/salesService';
+import { brl as money, hojeIso as hoje } from '../../../shared/utils/formatar';
 
 const API_VENDAS = `${API_URL}/api/vendas/pdv/vendas`;
 
@@ -21,11 +22,6 @@ const FORMAS: Record<string, { label: string; cor: string }> = {
   TRANSFERENCIA: { label: 'Transferência', cor: 'purple' },
 };
 
-const money = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const hoje = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 interface DetalheVenda {

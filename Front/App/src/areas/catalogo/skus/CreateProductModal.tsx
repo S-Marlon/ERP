@@ -17,8 +17,8 @@ import { fatorTaxaPreco } from '../../../shared/core/precos/taxaPreco';
 import SeletorUnidade from '../unidades/SeletorUnidade';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
+import { brl } from '../../../shared/utils/formatar';
 
-const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const MARKUP_PADRAO = 1.8;
 
 interface CreateProductModalProps {

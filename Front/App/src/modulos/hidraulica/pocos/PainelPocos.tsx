@@ -8,9 +8,9 @@ import GraficoBarras from '../../../shared/components/graficos/GraficoBarras';
 import { dataBr, LucroObra, painelApi, PainelPocos as Painel, periodoRapido, SERVICOS, SITUACOES_OBRA, SituacaoObra } from './obrasApi';
 import { abrirObra, navPocos } from './navPocos';
 import { AbasNaFaixa, NumerosNaFaixa } from './faixaPocos';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const brlCurto = (v: number) => (Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : brl(v));
 const VERDE = '#52c41a', AZUL = '#1677ff';
 type Rapido = 'MES' | 'MES_ANTERIOR' | 'ANO' | 'OUTRO';

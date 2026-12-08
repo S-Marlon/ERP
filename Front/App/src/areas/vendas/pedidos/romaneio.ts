@@ -4,10 +4,9 @@
 import type { DadosEmpresa } from '../../../shared/core/configuracoes/configuracoes';
 import { formatarDocumento, formatarTelefone } from '../../../shared/formularios/documentos';
 import type { PedidoFaturadoDetalhe } from './pedidosFaturadosApi';
+import { brl, esc } from '../../../shared/utils/formatar';
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (s: string | null | undefined) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '');
 
 export interface LinhaRomaneio { n: string; sku: string; nome: string; local: string | null; unidade: string; quantidade: number; preco: number | null; total: number | null; componente: boolean }

@@ -2,6 +2,7 @@
 // Backend: GET/PUT /api/compras/lotes/:id/pagamento.
 import { API_URL } from '../../../../shared/api/config';
 import { formatarDocumento } from '../../../../shared/formularios/documentos';
+import { brl } from '../../../../shared/utils/formatar';
 
 export type OrigemPagamento = 'LOJA' | 'SOCIO' | 'TERCEIRO';
 
@@ -19,7 +20,6 @@ export interface PagamentoDaNota {
 
 export interface EscolhaPagamento { origem: OrigemPagamento; nome?: string | null; reembolsar?: boolean; vencimento?: string | null; forma?: string }
 
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (v: string) => v.split('-').reverse().join('/');
 
 /** Mostra o aviso quando a nota não saiu para a loja ou quando já foi dito que outro pagou. */

@@ -7,10 +7,10 @@ import type { ColumnsType } from 'antd/es/table';
 import { API_URL } from '../../../shared/api/config';
 import { formatarDocumento } from '../../../shared/formularios/documentos';
 import { ArquivoDocumento, dataBr, AnexoObra, documentosObraApi, TipoDocumentoObra, TIPOS_DOCUMENTO_OBRA } from './obrasApi';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const LIMITE = 10 * 1024 * 1024;
-const brl = (v: number | null) => (v === null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const link = (u: string | null) => (u ? (/^https?:/.test(u) ? u : `${API_URL}${u}`) : null);
 
 /** Lê o arquivo escolhido como data URL; XML com tipo vazio ou genérico vai como application/xml. */

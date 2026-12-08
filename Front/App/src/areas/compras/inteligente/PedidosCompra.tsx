@@ -7,10 +7,9 @@ import dayjs from 'dayjs';
 import { compraInteligenteApi, PedidoDetalhe, PedidoResumo, StatusPedido } from './compraInteligenteApi';
 import { CampoDinheiro } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
+import { brlOuTraco as brl, dataBr } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-const dataBr = (d: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—');
 
 export const COR_STATUS: Record<StatusPedido, { cor: string; rotulo: string }> = {
   RASCUNHO: { cor: 'default', rotulo: 'Rascunho' },

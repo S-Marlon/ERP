@@ -17,9 +17,9 @@ import { conclusaoDaProposta } from './conclusaoProposta';
 import { tituloSecao } from './propostaNegociacao';
 import { PagamentosRecebidos, totalRecebido } from './PagamentosRecebidos';
 import type { Adiantamento } from '../pdv/services/adiantamentosApi';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = (v: number | null | undefined, casas = 1) => (v === null || v === undefined ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: casas })}%`);
 const dataBr = (s: string) => s.slice(0, 10).split('-').reverse().join('/');
 

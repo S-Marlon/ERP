@@ -6,9 +6,9 @@ import { atualizarKit, buscarItensParaKit, criarKit, ItemParaKit, Kit } from './
 import { adicionarLinha, custoDaLinha, custoDoKit, LinhaKit, podeMontar, precoPorMarkup } from './kitsCalculo';
 import { fatorTaxaPreco, lucroLiquido, margemLiquidaPct, useTaxaPreco } from '../../../shared/core/precos/taxaPreco';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 type Linha = LinhaKit & { nome: string; sku: string; unidade: string; permiteTrocar: boolean; permiteAlterarQtd: boolean; familia: string | null };
 

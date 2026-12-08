@@ -4,9 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Card, Col, Input, Modal, Row, Space, Typography } from 'antd';
 import { FileProtectOutlined, MessageOutlined } from '@ant-design/icons';
 import type { FechamentoContrato, FormaContrato } from './obrasApi';
+import { hojeIso as hoje } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 const OPCOES: { forma: FormaContrato; titulo: string; texto: string; icone: React.ReactNode }[] = [
   { forma: 'ESCRITO', titulo: 'Escrito', texto: 'Contrato em papel assinado pelo cliente.', icone: <FileProtectOutlined style={{ fontSize: 22, color: '#1677ff' }} /> },

@@ -10,9 +10,9 @@ import { FiltroPolitica, OpcoesPolitica, politicaPrecoApi } from '../precos/poli
 import { EmbalagemCatalogo, FaltaLogistica, ItemLogistica, logisticaApi, RegraEmbalagem, ROTULO_FALTA, textoMedidas } from './logisticaApi';
 import { alteracoes, aplicarNosMarcados, Rascunho, ValoresLogistica, valoresDaLinha } from './logisticaTela';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const COR_FALTA: Record<FaltaLogistica, string> = { PESO: 'red', MEDIDAS: 'orange', EMBALAGEM: 'gold', FOTO: 'default' };
 
 const nomeEmb = (e: EmbalagemCatalogo) => `${e.nome} · ${textoMedidas(e.medidas)}${e.custo ? ` · ${brl(e.custo)}` : ''}`;

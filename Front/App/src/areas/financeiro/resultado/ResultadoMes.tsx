@@ -7,9 +7,9 @@ import { InfoCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import GraficoCascata from '../../../shared/components/graficos/GraficoCascata';
 import GraficoBarras from '../../../shared/components/graficos/GraficoBarras';
 import { linhasDaComparacao, MesResultado, resultadoApi } from './resultadoApi';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const brlCurto = (v: number) => {
   const a = Math.abs(v);
   return a >= 1000 ? `${v < 0 ? '-' : ''}R$ ${(a / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : `${v < 0 ? '-' : ''}R$ ${a.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;

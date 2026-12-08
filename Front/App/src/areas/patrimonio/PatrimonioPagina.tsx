@@ -17,10 +17,10 @@ import { ordenarData, ordenarNumero, ordenarTexto } from '../../shared/core/tabe
 import { usePaginacao, useTamanhoTabela } from '../../shared/core/tabelas/usePaginacao';
 import { EtiquetasPatrimonioModal } from './etiquetas/EtiquetasPatrimonioModal';
 import { imprimirHtml } from '../../shared/core/impressao/saida';
+import { hojeIso as hoje } from '../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
-const hoje = () => dayjs().format('YYYY-MM-DD');
 const opcoes = <K extends string>(r: Record<K, { rotulo: string } | string>) =>
   (Object.keys(r) as K[]).map(k => ({ value: k, label: typeof r[k] === 'string' ? (r[k] as string) : (r[k] as { rotulo: string }).rotulo }));
 

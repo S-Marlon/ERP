@@ -9,6 +9,7 @@ import { CheckCircleOutlined, DollarOutlined, ReloadOutlined, StopOutlined, Warn
 import ProductCommercialSalesConfig from '../../catalogo/precos/ProductCommercialSalesConfig';
 import { TagMarca } from '../../../shared/components/TagMarca';
 import { AlertaGrupo, CONFIANCA, DecisaoCompra, equivalenciasApi, GrupoEquivalente, ItemGrupo, PAPEL, RelatorioEquivalencias, SugestaoMarca } from './equivalenciasApi';
+import { brl, brl0, pct0 as pct } from '../../../shared/utils/formatar';
 
 /** "[TETIS] tem 78% do estoque e 0% das vendas · o cliente prefere [EBARA]" com as marcas em etiqueta. */
 export const AlertaMarcas: React.FC<{ a: AlertaGrupo }> = ({ a }) => (
@@ -56,10 +57,7 @@ const MarcaNoNome: React.FC<{ onAplicado: () => void }> = ({ onAplicado }) => {
 };
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const pct = (v: number) => `${Math.round(v * 100)}%`;
 type Filtro = 'ALERTA' | 'TODOS' | 'DECISAO';
 
 const GrupoCard: React.FC<{ g: GrupoEquivalente; onDecidir: (i: ItemGrupo, d: DecisaoCompra, sugestao: string) => void; onPreco: (i: ItemGrupo) => void }> = ({ g, onDecidir, onPreco }) => (

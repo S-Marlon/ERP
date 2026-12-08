@@ -5,9 +5,9 @@ import { Alert, Checkbox, Col, Input, Modal, Row, Select, Space, Typography, mes
 import { FORMAS_PAGAMENTO, hojeIso, NovaConta, pagarApi } from './pagarApi';
 import { QuemRecebe, SelectCategoria, useDadosConta } from './camposConta';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const vazio = (): NovaConta => ({
   descricao: '', idCategoria: null, idFornecedor: null, favorecido: null, vencimento: hojeIso(), valor: 0, parcelas: 1, forma: 'BOLETO', codigoBarras: null, estimado: false,
 });

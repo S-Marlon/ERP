@@ -30,13 +30,12 @@ import { baixarArquivo, imprimirHtml } from '../../../shared/core/impressao/said
 import {
   csvDuplicatasDasNotas, csvItensDasNotas, htmlListaNotas, juntarDanfes, linhaDuplicata, nomeArquivoXml, podeDescartar, rotuloDuplicatas, totalSelecionado,
 } from './operacoesNotas';
+import { brl as money, hojeIso as hoje } from '../../../shared/utils/formatar';
 
-const money = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 const data = (v?: string | null) => (v ? new Date(v).toLocaleDateString('pt-BR') : '-');
 const dataHora = (v?: string | null) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const diasAtras = (d: number) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
-const hoje = () => new Date().toISOString().slice(0, 10);
 const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // Atalhos de período (de, até) para o filtro de data
 const PERIODOS: Array<{ label: string; faixa: () => [string, string] }> = [

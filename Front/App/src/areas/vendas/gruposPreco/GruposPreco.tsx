@@ -8,9 +8,9 @@ import type { ColumnsType } from 'antd/es/table';
 import { API_URL } from '../../../shared/api/config';
 import { CampoNumero, CampoPercentual } from '../../../shared/formularios/CamposNumero';
 import { AlvoRegra, ClienteDoGrupo, GrupoPreco, gruposPrecoApi, OpcoesGrupos, RegraGrupo, ROTULO_ALVO } from './gruposPrecoApi';
+import { brl as real } from '../../../shared/utils/formatar';
 
 const { Title, Text, Paragraph } = Typography;
-const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const NOVO: Omit<GrupoPreco, 'idGrupo' | 'clientes'> & { idGrupo?: number } = { nome: '', descricao: '', markupMinimo: 1.3, ativo: true, regras: [] };
 
 type Rascunho = typeof NOVO;

@@ -2,10 +2,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Drawer, Empty, Spin, Table, Tag, Typography, message } from 'antd';
 import { compraInteligenteApi, PrecoHistorico } from './compraInteligenteApi';
+import { brl4 as brl, dataBr } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
-const dataBr = (d: string | null) => (d ? d.split('-').reverse().join('/') : '—');
 
 interface Props {
   item: { idItem: number; sku: string; nome: string; unidade: string } | null;

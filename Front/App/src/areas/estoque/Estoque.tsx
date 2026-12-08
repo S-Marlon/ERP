@@ -11,9 +11,9 @@ import {
   Deposito, DEPOSITOS_ESTOQUE, getMovimentos, getSaldos, Movimento, ORIGENS_MOVIMENTO, ResumoSaldos,
 } from './api/estoqueItensApi';
 import { useListaTrabalho } from '../../shared/core/listaTrabalho/ListaTrabalhoContext';
+import { brl } from '../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const DEPOSITOS = Object.keys(DEPOSITOS_ESTOQUE) as Deposito[];
 

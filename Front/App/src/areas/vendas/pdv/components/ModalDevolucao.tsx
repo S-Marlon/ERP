@@ -5,9 +5,9 @@ import { Alert, Button, Checkbox, Input, Modal, Radio, Space, Spin, Table, Tag, 
 import { DadosDevolucao, devolucoesService, ReembolsoDevolucao } from '../services/salesService';
 import { caixaStore } from '../../caixa/caixaStore';
 import { CampoNumero } from '../../../../shared/formularios/CamposNumero';
+import { brl } from '../../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const REEMBOLSOS: Array<{ valor: ReembolsoDevolucao; rotulo: string; ajuda: string }> = [
   { valor: 'DINHEIRO', rotulo: 'Dinheiro', ajuda: 'sai do caixa aberto' },

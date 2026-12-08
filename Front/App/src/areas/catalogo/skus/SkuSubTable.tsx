@@ -14,9 +14,9 @@ import { vincularItensFamilia } from '../familias/FamilyManager.api';
 import type { SkuChildType } from './CatalogSku.types';
 import type { Linha } from './catalogoVisoes';
 import type { ItemParaMover } from './MoverParaFamiliaModal';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const porTexto = (a: unknown, b: unknown) => String(a || '').localeCompare(String(b || ''), 'pt-BR', { numeric: true, sensitivity: 'base' });
 

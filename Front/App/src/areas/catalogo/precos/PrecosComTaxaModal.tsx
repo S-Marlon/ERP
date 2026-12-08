@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Empty, Modal, Space, Table, Tag, Typography, message } from 'antd';
 import { API_URL } from '../../../shared/api/config';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const API = `${API_URL}/api/catalogo/precos/taxa`;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 interface FaixaPrevia {
   idFaixa: number; sigla: string; tipo: string; quantidadeMinima: number; markup: number;

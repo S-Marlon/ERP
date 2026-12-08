@@ -2,8 +2,8 @@
 // (R$/L, R$/kg, R$/m quando a embalagem tem várias), faixas por quantidade, condição de pagamento, validade, vendedor e
 // código do cliente. Custo e margem nunca entram. Puro (sem tela), com teste; a impressão e o PDF usam estas linhas.
 import type { PedidoAbertoDetalhe } from '../pdv/services/pedidosAbertosApi';
+import { brlTexto as brl } from '../../../shared/utils/formatar';
 
-const brl = (v: number) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
 export interface ItemProposta {

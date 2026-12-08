@@ -14,12 +14,11 @@ import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 import { htmlRomaneio } from './romaneio';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
+import { brl, hojeIso as hoje } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (s?: string | null) => (s ? `${s.slice(0, 10).split('-').reverse().join('/')}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : '—');
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
-const hoje = () => dayjs().format('YYYY-MM-DD');
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 const ROTULO_FORMA: Record<string, string> = { BOLETO: 'Boleto', PIX: 'PIX', DEPOSITO: 'Depósito', DINHEIRO: 'Dinheiro', CHEQUE: 'Cheque' };
 

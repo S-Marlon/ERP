@@ -6,10 +6,9 @@ import { Alert, Card, Col, Empty, Row, Table, Tag, Tooltip, Typography } from 'a
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { CustosPlano, PlanoSimulado } from './obrasApi';
 import { analisarAdesao, multaProporcional } from './adesaoPlano';
+import { brl, brl0 } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const meses = (m: number | null) => (m === null ? 'não se paga' : m === 0 ? '—' : `${m} ${m === 1 ? 'mês' : 'meses'}`);
 
 export const DescontoAdesao: React.FC<{ planos: PlanoSimulado[]; custos: CustosPlano }> = ({ planos, custos }) => {

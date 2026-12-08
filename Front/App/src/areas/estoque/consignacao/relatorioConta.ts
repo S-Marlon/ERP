@@ -2,11 +2,11 @@
 // e a posição por dono (o que é nosso e o que é dele na prateleira, por categoria). Puro (textos e HTML), com teste.
 import type { DadosEmpresa } from '../../../shared/core/configuracoes/configuracoes';
 import type { ContaParceiro, LinhaConta, PosicaoDono, PrestacaoContas } from './consignacaoApi';
+import { esc } from '../../../shared/utils/formatar';
 
 export const brlDoc = (v: number) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 export const dataHoraBr = (s: string) => `${s.slice(0, 10).split('-').reverse().join('/')}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}`;
-const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const ROTULO_FORMA: Record<string, string> = { PIX: 'PIX', DINHEIRO: 'dinheiro', TRANSFERENCIA: 'transferência', MERCADORIA: 'mercadoria', OUTRO: 'outro' };
 
 /** O que aconteceu, em palavras: "Entregue a Loja X", "Troca de dono: nosso → Loja X", "Loja X nos pagou (PIX)"... */

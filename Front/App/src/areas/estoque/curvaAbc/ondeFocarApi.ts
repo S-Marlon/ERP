@@ -2,6 +2,7 @@
 import { API_URL } from '../../../shared/api/config';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import type { ListaFundos } from '../../financeiro/reservas/reservasApi';
+import { brl, brl0, esc, pct0 as pct } from '../../../shared/utils/formatar';
 
 export type Quadrante = 'PROTEGER' | 'REVER_PRECO' | 'DIVULGAR' | 'LIQUIDAR' | 'ACOMPANHAR';
 export interface CategoriaFoco {
@@ -46,11 +47,7 @@ export const descontoMaximo = (preco: number, custo: number, margemMinima: numbe
   return Math.max(0, Math.floor((1 - custo / (1 - margemMinima) / preco) * 100) / 100);
 };
 
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
 /** Texto de promoção (WhatsApp/redes) com os itens escolhidos. */
 export const textoPromocao = (itens: ItemPropaganda[]) => {

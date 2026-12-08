@@ -4,8 +4,8 @@ import { jsPDF } from 'jspdf';
 import type { DadosEmpresa } from '../../../shared/core/configuracoes/configuracoes';
 import type { PedidoAbertoDetalhe } from '../pdv/services/pedidosAbertosApi';
 import { modeloOrcamento } from './modeloOrcamento';
+import { brlTexto as brl } from '../../../shared/utils/formatar';
 
-const brl = (v: number) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const dataBr = (iso?: string | null) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '-');
 // A fonte padrão do PDF só tem Latin-1: troca o que ficaria em branco (travessão, reticências, aspas curvas)
 const texto = (v: unknown) => String(v ?? '')

@@ -12,13 +12,13 @@ import { semImpressao } from './documentosEmBranco';
 import { abrirObra, navPocos, useNavPocos } from './navPocos';
 import { ListaEtapas } from './uiPocos';
 import { AbasNaFaixa, SobeAteAFaixa, useFaixaEstreita } from './faixaPocos';
+import { hojeIso } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 type Aba = 'KIT' | 'OBRA';
 /** "Sem obra" na escolha da obra: o relatório técnico avulso */
 const AVULSO = -1;
 
-const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const imprimir = (html: string) => {
   const w = window.open('', '_blank');
   if (!w) { message.warning('O navegador bloqueou a janela: libere os pop-ups para este endereço.'); return; }

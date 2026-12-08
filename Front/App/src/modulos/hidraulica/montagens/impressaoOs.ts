@@ -3,10 +3,8 @@ import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuraco
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { formatarDocumento, formatarTelefone } from '../../../shared/formularios/documentos';
 import { ETAPAS_OS, OsDetalhe } from './montagensApi';
+import { brl, dataBr, esc } from '../../../shared/utils/formatar';
 
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const dataBr = (iso?: string | null) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
-const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
 export const imprimirOs = (os: OsDetalhe) => {
   const e = lerConfiguracoes().empresa;

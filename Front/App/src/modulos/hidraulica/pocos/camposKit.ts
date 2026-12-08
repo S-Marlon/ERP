@@ -3,6 +3,7 @@
 // visita (o cliente digitado na proposta já aparece no contrato). Na pré-visualização o que falta fica marcado de
 // amarelo e o campo em edição em amarelo forte (só na tela, nunca na impressão). Regras puras, com teste.
 import { escapar } from './documentosPocos';
+import { brl } from '../../../shared/utils/formatar';
 
 export type TipoCampo = 'texto' | 'longo' | 'numero' | 'moeda' | 'data' | 'extenso_data' | 'escolha';
 export interface CampoKit {
@@ -15,7 +16,6 @@ export interface CampoKit {
 export type ValoresKit = Record<string, string | number | null | undefined>;
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const numero = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 const C = (chave: string, rotulo: string, tipo: TipoCampo, largura: number, extra: Partial<CampoKit> = {}): CampoKit => ({ chave, rotulo, tipo, largura, ...extra });

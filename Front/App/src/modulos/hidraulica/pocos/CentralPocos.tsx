@@ -15,16 +15,15 @@ import { abrirFichaCliente, abrirFichaPoco, abrirObra, documentosDaObra, navPoco
 import { OrcamentoRapido } from './OrcamentoContrato';
 import { PrimeirosPassos } from './InicioPocos';
 import { GRUPOS_TAREFA, recursosDeHoje, resumoTarefas, ROTULO_ACAO, SituacaoRecurso, Tarefa, tarefasDoDia } from './centralHoje';
+import { brl0, hojeIso } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl0 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const FASES: FaseContrato[] = ['NEGOCIACAO', 'SINAL', 'EXECUCAO', 'FECHAMENTO'];
 const COR_GRAVIDADE = { ALTA: 'var(--p-vermelho)', MEDIA: 'var(--p-laranja)', BAIXA: 'var(--p-cinza)' };
 const SELO: Record<SituacaoRecurso, { classe: string; texto: string }> = {
   EM_USO: { classe: 's-uso', texto: 'em obra' }, LIVRE: { classe: 's-livre', texto: 'livre' },
   PRONTO: { classe: 's-ok', texto: 'pronta' }, MANUTENCAO: { classe: 's-manut', texto: 'manutenção' },
 };
-const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const dataDeHoje = () => { const t = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return t[0].toUpperCase() + t.slice(1); };
 

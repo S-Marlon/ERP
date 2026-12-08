@@ -12,9 +12,9 @@ import { getFornecedores } from '../parceiros/fornecedores/fornecedores.api';
 import { getSaldos, ResumoSaldos, SaldoItem } from '../estoque/api/estoqueItensApi';
 import { useListaTrabalho } from '../../shared/core/listaTrabalho/ListaTrabalhoContext';
 import { API_URL } from '../../shared/api/config';
+import { brl } from '../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const isoDia = (d: Date) => d.toISOString().slice(0, 10);
 const inicioMes = (deslocamento = 0) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + deslocamento); return d; };

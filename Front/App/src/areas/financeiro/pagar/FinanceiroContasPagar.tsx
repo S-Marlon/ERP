@@ -9,9 +9,9 @@ import NovaContaModal from './NovaContaModal';
 import { SelectCategoria, useDadosConta } from './camposConta';
 import { opcoesDeCategoria } from './contasForm';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const SITUACOES = [
   { value: 'ABERTOS', label: 'Em aberto' }, { value: 'VENCIDOS', label: 'Vencidos' },

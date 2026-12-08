@@ -6,6 +6,7 @@ import { CloseOutlined, ReloadOutlined, RightOutlined, SaveOutlined, SettingOutl
 import { finalizada, NotaNaFila, SituacaoFila } from './filaNotas';
 import { PredefinicoesFila, resumoPredefinicoes } from './predefinicoes';
 import { ordenarData, ordenarNumero, ordenarTexto } from '../../../../shared/core/tabelas/tabelas';
+import { brlOuTraco as brl, dataBr } from '../../../../shared/utils/formatar';
 
 const { Text } = Typography;
 
@@ -15,8 +16,6 @@ const SITUACAO: Record<SituacaoFila, { rotulo: string; cor: string; ajuda: strin
   IMPORTADO: { rotulo: 'Aprovada', cor: 'green', ajuda: 'Entrada aprovada: estoque lançado.' },
   DESCARTADO: { rotulo: 'Descartada', cor: 'red', ajuda: 'Nota descartada na Staging.' },
 };
-const brl = (v: number | null) => (v === null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-const dataBr = (s: string | null) => (s ? s.split('-').reverse().join('/') : '—');
 
 export const ListaFilaNotas: React.FC<{
   fila: NotaNaFila[]; chaveAtual: string | null; ocupado: boolean;

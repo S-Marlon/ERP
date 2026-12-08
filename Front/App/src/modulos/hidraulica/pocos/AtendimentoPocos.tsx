@@ -17,10 +17,10 @@ import { OrcamentoRapido } from './OrcamentoContrato';
 import ConfigPocos from './ConfigPocos';
 import { BarraFiltros, CaixaAvisos, CampoForm, QuadroValores } from './uiPocos';
 import { AbasNaFaixa } from './faixaPocos';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const quando = (s: string | null) => (s ? `${dataBr(s)} ${s.slice(11, 16)}` : '—');
 const agoraInput = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 

@@ -11,9 +11,9 @@ import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNu
 import { Bolinha, catalogoMateriais } from './CampoMaterial';
 import { corDoMaterial, corPadrao, sugerirDadosTecnicos } from './materiaisPoco';
 import { BarraFiltros, CampoForm } from './uiPocos';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
 
 /** Número editável na tabela: grava ao sair do campo (ou Enter) quando mudou. */

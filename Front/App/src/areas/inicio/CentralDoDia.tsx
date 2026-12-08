@@ -19,6 +19,7 @@ import {
 } from './inicioApi';
 import { operadorAtual } from '../vendas/caixa/caixaApi';
 import { CampoData } from '../../shared/formularios/CamposNumero';
+import { brl } from '../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
 
@@ -27,7 +28,6 @@ const ICONE_AREA: Record<AreaTarefa, React.ReactNode> = {
   FINANCEIRO: <DollarOutlined />, PRECOS: <TagsOutlined />, MANUAL: <AuditOutlined />,
 };
 const PRIORIDADES: Array<{ value: Prioridade; label: string }> = [{ value: 'ALTA', label: 'Alta' }, { value: 'NORMAL', label: 'Normal' }, { value: 'BAIXA', label: 'Baixa' }];
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** Atalhos do dia a dia (abrem a tela direto). */
 const ATALHOS = [

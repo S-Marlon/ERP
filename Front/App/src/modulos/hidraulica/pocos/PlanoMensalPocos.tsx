@@ -15,10 +15,10 @@ import { VisorCustosPlanos } from './VisorCustosPlanos';
 import { CustosObraConfig } from './CustosObraConfig';
 import { AbasNaFaixa } from './faixaPocos';
 import { Blocos, CaixaAvisos, Nota } from './uiPocos';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pctTxt = (v: number) => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
 /** Campos dos custos: rótulo, sufixo, passo e se é percentual (a tela mostra 6, o banco guarda 0,06). */

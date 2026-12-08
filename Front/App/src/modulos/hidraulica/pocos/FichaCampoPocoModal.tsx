@@ -7,9 +7,9 @@ import { ConfigProcesso, conjuntoApi, ConjuntoDoPoco, PocoCompleto, processoApi,
 import { CAMPOS_DO_MODELO, htmlEmBranco, semImpressao } from './documentosEmBranco';
 import { camposVazios, destaquePrevia } from './camposKit';
 import { valoresFichaDoPoco } from './fichaCampoPoco';
+import { hojeIso } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export const FichaCampoPocoModal: React.FC<{ aberto: boolean; ficha: PocoCompleto | null; onFechar: () => void }> = ({ aberto, ficha, onFechar }) => {
   const [cfg, setCfg] = useState<ConfigProcesso | null>(null);

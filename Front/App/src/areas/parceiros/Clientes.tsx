@@ -55,6 +55,7 @@ import {
   RiseOutlined,
   EditOutlined,
 } from '@ant-design/icons';
+import { brl as brlCliente } from '../../shared/utils/formatar';
 
 const { Sider, Content } = Layout;
 const { Title, Text } = Typography;
@@ -104,7 +105,6 @@ interface ClienteAggregate {
   enderecos: Endereco[];
 }
 
-const brlCliente = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 /** "2026-11-24 15:42" → "24/11/2026 15:42" */
 const dataHoraBr = (s: string) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : '');
 const SITUACAO_VENDA: Record<string, { texto: string; cor: string }> = {

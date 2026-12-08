@@ -9,9 +9,9 @@ import { QuemRecebe, SelectCategoria, useDadosConta } from './camposConta';
 import { primeiroMesSugerido } from './contasForm';
 import CategoriasDrawer from './CategoriasDrawer';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const COR_STATUS = { ATIVA: 'green', PAUSADA: 'gold', ENCERRADA: 'default' } as const;
 const ROTULO_STATUS = { ATIVA: 'Ativa', PAUSADA: 'Pausada', ENCERRADA: 'Encerrada' } as const;
 

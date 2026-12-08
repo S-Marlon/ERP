@@ -8,9 +8,9 @@ import { compraInteligenteApi, ItemMargemBaixa } from './compraInteligenteApi';
 import HistoricoPrecosDrawer from './HistoricoPrecosDrawer';
 import { useListaTrabalho } from '../../../shared/core/listaTrabalho/ListaTrabalhoContext';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl4 as brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const pct = (v: number) => `${(Number(v) || 0).toFixed(1).replace('.', ',')}%`;
 const num = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 

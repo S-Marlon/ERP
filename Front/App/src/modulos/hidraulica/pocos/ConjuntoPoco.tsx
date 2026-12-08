@@ -11,10 +11,10 @@ import {
 import { reduzirImagem } from './ProcessoObra';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { conferirConjunto, LUVAS, luvaPeloMaterial, PocoDoConjunto, precisaCorda, sugestoesTubo, svgConjunto, textoTubo, tipoLuva } from './desenhoConjunto';
+import { hojeIso } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
-const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const num = (v: number | null) => (v === null ? '' : String(v).replace('.', ','));
 /** Bomba com esse tempo de uso já pede atenção (igual à prévia do plano mensal). */
 const BOMBA_VELHA_ANOS = 5;

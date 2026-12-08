@@ -5,8 +5,8 @@ import FotoComGaleria from '../../../../shared/components/ui/ImageGallery/FotoCo
 import { EnvironmentOutlined, PlusOutlined } from '@ant-design/icons';
 import { getPdvProductDetail } from '../services/api/products';
 import { UnidadeCarrinho } from '../utils/precoCarrinho';
+import { brl as money } from '../../../../shared/utils/formatar';
 
-const money = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 
 interface Props {

@@ -4,6 +4,7 @@
 import { resumoEstrutura, svgPerfil, temEstrutura } from './estruturaPoco';
 import { conferirConjunto, ConjuntoDesenho, svgConjunto, textoTubo } from './desenhoConjunto';
 import { blocoAssinaturas, cabecalho, celula, listaCondicoes, pagina } from './documentosPocos';
+import { esc } from '../../../shared/utils/formatar';
 
 export type SecaoCliente = 'servicos' | 'estrutura' | 'conjunto' | 'observacoes' | 'fotos';
 export const SECOES_CLIENTE: Array<{ id: SecaoCliente; titulo: string }> = [
@@ -28,7 +29,6 @@ export interface DadosRelatorioCliente {
   hoje: string;
 }
 
-const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
 const dataBr = (s: string | null | undefined) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '');
 /** Telefone só com números → (11) 98888-7777. */

@@ -18,6 +18,7 @@ import { abrirPoco } from './navPocos';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { AbasNaFaixa, NumerosNaFaixa } from './faixaPocos';
 import { BarraAcoes, Blocos, CaixaAvisos, Nota } from './uiPocos';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 /** Situação do aparelho no selo do cartão */
 const SELO_IOT: Record<string, string> = { ONLINE: 's-ok', ATRASADO: 's-manut', SEM_SINAL: 's-conflito', OFFLINE: 's-uso' };
@@ -25,7 +26,6 @@ const SELO_IOT: Record<string, string> = { ONLINE: 's-ok', ATRASADO: 's-manut', 
 const { Text, Paragraph } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
 const num = (v: number | null | undefined, un = '') => (v === null || v === undefined ? '—' : `${v.toLocaleString('pt-BR')}${un ? ` ${un}` : ''}`);
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const hora = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)} ${s.slice(11, 16)}`;
 const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const baixar = (nome: string, conteudo: string, tipo = 'text/csv;charset=utf-8') => {

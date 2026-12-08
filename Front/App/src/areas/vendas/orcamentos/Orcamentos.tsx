@@ -15,10 +15,9 @@ import { telefoneDoTexto } from '../../../shared/utils/whatsapp';
 import { AberturaNegociacao, NegociacaoDrawer } from '../negociacao/NegociacaoDrawer';
 import { aberturaDoOrcamento } from '../negociacao/negociacaoApi';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
+import { brl, dataBr } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const dataBr = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');
 
 const ItensDoOrcamento: React.FC<{ id: number }> = ({ id }) => {
   const [d, setD] = useState<PedidoAbertoDetalhe | null>(null);

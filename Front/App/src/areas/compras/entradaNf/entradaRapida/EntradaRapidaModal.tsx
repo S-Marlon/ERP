@@ -5,9 +5,9 @@ import { Alert, Button, Checkbox, Modal, Segmented, Space, Table, Tag, Tooltip, 
 import { CampoQuantidade } from '../../../../shared/formularios/CamposNumero';
 import { DestinoRapido, EscolhaLinha, escolhasIniciais, situacaoDaLinha } from './entradaRapida';
 import { ordenarNumero, ordenarTexto } from '../../../../shared/core/tabelas/tabelas';
+import { brl } from '../../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const DESTINOS: Array<{ value: DestinoRapido; label: string }> = [
   { value: 'PATRIMONIO', label: 'Patrimônio' },

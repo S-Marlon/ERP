@@ -19,9 +19,9 @@ import { FichaCampoPocoModal } from './FichaCampoPocoModal';
 import { ConferenciaPoco } from './ConferenciaPoco';
 import { CaixaAvisos, ItemLista, QuadroValores } from './uiPocos';
 import { COR_CONTA, FichaVisual } from './FichaVisual';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const SITUACAO_POCO: Record<string, { texto: string; cor: string }> = { ATIVO: { texto: 'Ativo', cor: 'green' }, SECO: { texto: 'Seco', cor: 'default' }, DESATIVADO: { texto: 'Desativado', cor: 'default' } };
 
 type SecaoPoco = 'CONTRATOS' | 'DADOS' | 'ESTRUTURA' | 'BOMBA' | 'HISTORICO';

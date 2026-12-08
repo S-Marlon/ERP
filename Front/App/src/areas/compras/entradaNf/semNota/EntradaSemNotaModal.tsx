@@ -11,8 +11,8 @@ import {
 } from './entradaSemNota';
 import { CampoDinheiro, CampoNumero } from '../../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../../shared/formularios/numeros';
+import { brl } from '../../../../shared/utils/formatar';
 
-const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const cnpjFmt = (c: string) => (c === CNPJ_COMPRA_AVULSA ? 'sem fornecedor' : c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'));
 
 export type AlteracoesLista = ReturnType<typeof alteracoesDaLista>;

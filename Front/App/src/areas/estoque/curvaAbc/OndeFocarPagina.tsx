@@ -11,11 +11,9 @@ import { curvaAbcApi, ItemCurvaTela } from './curvaAbcApi';
 import { CategoriaFocoDrawer } from './CategoriaFocoDrawer';
 import { equivalenciasApi, GrupoEquivalente } from './equivalenciasApi';
 import { AlertaMarcas } from './EquivalenciasPagina';
+import { brl, brl0, pct0 as pct } from '../../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
-const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const brl0 = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 const OndeFocarPagina: React.FC = () => {

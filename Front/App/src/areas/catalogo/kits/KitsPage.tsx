@@ -9,9 +9,9 @@ import { atualizarCustosKits, desfazerKit, Kit, listarKits, relatorioKits, Relat
 import KitEditorDrawer from './KitEditorDrawer';
 import { corCobertura } from './kitsCalculo';
 import { margemLiquidaPct, useTaxaPreco } from '../../../shared/core/precos/taxaPreco';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Title, Text } = Typography;
-const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
 const PERIODOS = [

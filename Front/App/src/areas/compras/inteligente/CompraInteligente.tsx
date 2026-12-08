@@ -12,9 +12,9 @@ import PedidosCompra, { copiarTexto } from './PedidosCompra';
 import MargemAbaixoAlvo from './MargemAbaixoAlvo';
 import { useSearchParams } from 'react-router-dom';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Title, Text } = Typography;
-const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 const COR_CLASSE: Record<string, string> = { A: '#389e0d', B: '#d48806', C: '#8c8c8c', P: '#cf1322', N: '#1677ff', '-': '#bfbfbf' };

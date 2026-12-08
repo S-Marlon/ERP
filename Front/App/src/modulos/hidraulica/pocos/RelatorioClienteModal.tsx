@@ -7,9 +7,9 @@ import {
   ConfigProcesso, ConjuntoDoPoco, conjuntoApi, ETAPAS_FOTO, PocoCompleto, processoApi, SERVICOS, TIPOS_FOTO_POCO, urlArquivo,
 } from './obrasApi';
 import { DadosRelatorioCliente, htmlRelatorioCliente, SecaoCliente, SECOES_CLIENTE, verificarRelatorio } from './relatorioCliente';
+import { hojeIso } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export const RelatorioClienteModal: React.FC<{ aberto: boolean; ficha: PocoCompleto | null; onFechar: () => void }> = ({ aberto, ficha, onFechar }) => {
   const [conj, setConj] = useState<ConjuntoDoPoco | null>(null);

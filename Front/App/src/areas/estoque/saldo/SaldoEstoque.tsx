@@ -14,8 +14,8 @@ import {
   ResumoSaldos, ROTULO_SITUACAO, SaldoItem, salvarParametrosEstoque, TipoAjuste, transferirEstoque,
 } from '../api/estoqueItensApi';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl as money } from '../../../shared/utils/formatar';
 
-const money = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 const dataHora = (v: string | null) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 

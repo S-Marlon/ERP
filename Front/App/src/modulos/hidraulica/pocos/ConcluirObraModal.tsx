@@ -7,10 +7,9 @@ import dayjs from 'dayjs';
 import { CampoData, CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { CustoRealForm, custosReaisApi, CustosReaisDados } from './obrasApi';
 import { compararEstimadoReal, faltaDaEstimativa, TIPOS_CUSTO_REAL, TipoCustoReal } from './custoObra';
+import { brlOuTraco as brl, pct } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
 const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const r2 = (v: number) => Math.round(v * 100) / 100;
 

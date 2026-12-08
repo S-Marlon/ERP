@@ -12,9 +12,9 @@ import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { buscarItensEtiqueta, getDadosEtiquetas, ItemEtiquetaApi } from '../api/etiquetasApi';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
+import { brl as money } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-const money = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const CHAVE = 'erp.cartazes.v1';
 
 type Ajustes = Pick<CartazDados, 'detalhe' | 'observacao' | 'mostrarVarejo' | 'mostrarCodigo' | 'faixasOcultas'> & { nome?: string };

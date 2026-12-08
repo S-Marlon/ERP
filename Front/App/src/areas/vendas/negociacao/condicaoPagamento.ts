@@ -2,6 +2,7 @@
 // proposta, o custo da condição (taxa da maquininha + prazo médio para receber) que entra na margem da negociação, os
 // pagamentos que o PDV lança e a conferência "o caixa trocou por um pagamento mais caro que o combinado?" (pede senha).
 // Puro, com teste. Cópia de Backend/src/areas/vendas/negociacao/condicaoPagamento.ts (manter as duas iguais).
+import { brlTexto as brl } from '../../../shared/utils/formatar';
 
 export const FORMAS_CONDICAO = ['PIX', 'DINHEIRO', 'DEBITO', 'CREDITO', 'PRAZO'] as const;
 export type FormaCondicao = typeof FORMAS_CONDICAO[number];
@@ -29,7 +30,6 @@ export type TaxaDe = (forma: string, parcelas: number) => { percentual: number; 
 export interface PagamentoFeito { forma: string; valor: number; parcelas?: number; intervaloDias?: number | null; semPrazo?: boolean }
 
 const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
-const brl = (v: number) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Lê a condição vinda da tela; null = "a combinar". Erro com a mensagem para o operador. */
 export const lerCondicao = (c: any, total?: number): CondicaoPagamento | null => {
