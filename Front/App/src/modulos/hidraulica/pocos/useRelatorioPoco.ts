@@ -19,7 +19,18 @@ const gravar = (chave: string, valor: unknown) => {
 };
 
 /** Relatório de uma obra: os dados gravados e como gravar (o hook chama a cada alteração, com uma pausa). */
-export interface RelatorioDaObra { dados: Dados; salvar: (dados: Dados) => Promise<unknown>; /** Para lançar os materiais do relatório na obra. */ idObra?: number }
+export interface RelatorioDaObra {
+  dados: Dados; salvar: (dados: Dados) => Promise<unknown>;
+  /** Para lançar os materiais do relatório na obra. */
+  idObra?: number;
+  /** Cliente da obra (ficha do cliente de poço) */
+  idCliente?: number | null;
+  /**
+   * O que vem da obra e não se digita no relatório (nome, CPF/CNPJ e telefone do cadastro do cliente):
+   * sobrepõe o gravado ao abrir, para o relatório sempre acompanhar o cadastro.
+   */
+  fixos?: Dados;
+}
 
 export function useRelatorioPoco(obra?: RelatorioDaObra) {
   const [form] = Form.useForm();
@@ -35,7 +46,7 @@ export function useRelatorioPoco(obra?: RelatorioDaObra) {
 
   // Abre o relatório da obra ou o último rascunho (se houver)
   useEffect(() => {
-    if (obra) { form.setFieldsValue({ ...VALORES_INICIAIS, ...deRascunho(obra.dados || {}) }); return; }
+    if (obra) { form.setFieldsValue({ ...VALORES_INICIAIS, ...deRascunho(obra.dados || {}), ...(obra.fixos || {}) }); return; }
     try {
       const bruto = localStorage.getItem(CHAVE_RASCUNHO);
       if (bruto) {

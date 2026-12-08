@@ -16,7 +16,7 @@ import {
 } from './obrasApi';
 import RelatorioPocoPage from './RelatorioPocoPage';
 import { CampoCep, CampoUf } from '../../../shared/formularios/Campos';
-import { formatarCep, formatarDocumento, soDigitos } from '../../../shared/formularios/documentos';
+import { formatarCep, formatarDocumento, mascaraCpfCnpj, mascaraTelefone, soDigitos } from '../../../shared/formularios/documentos';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { ClientePocoModal } from './ClientesPoco';
 import { FechamentoModal } from './FechamentoContrato';
@@ -888,7 +888,13 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
       {parte === 'RELATORIO'
         ? (
           <RelatorioPocoPage key={versao}
-            obra={{ idObra: obra.idObra, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados) }} />
+            obra={{
+              idObra: obra.idObra, idCliente: obra.idCliente, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados),
+              // o cliente vem do cadastro (o relatório acompanha); o que o cadastro não tem fica como está no relatório
+              fixos: Object.fromEntries(Object.entries({
+                cliente: obra.cliente, documento: obra.documento ? mascaraCpfCnpj(obra.documento) : null, celular: obra.telefone ? mascaraTelefone(obra.telefone) : null,
+              }).filter(([, v]) => v)),
+            }} />
         )
         : parte === 'ORCAMENTO'
           ? <OrcamentoEContrato obra={obra} onMudou={() => { carregar(); setVersaoCobranca(v => v + 1); }} />

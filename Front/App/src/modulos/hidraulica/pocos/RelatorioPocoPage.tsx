@@ -2,7 +2,7 @@
 // impressão (completo, cobrança, teste de vazão, garantia, em branco) com pré-visualização e arquivo XML para guardar/reabrir.
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AutoComplete, Button, Card, Checkbox, Col, DatePicker, Drawer, Dropdown, Flex, Form, Input, Row, Segmented, Select, Space, Statistic, Switch, Tag, Tooltip, Typography, Upload, theme } from 'antd';
+import { AutoComplete, Button, Card, Checkbox, Col, DatePicker, Descriptions, Drawer, Dropdown, Flex, Form, Input, Row, Segmented, Select, Space, Statistic, Switch, Tag, Tooltip, Typography, Upload, theme } from 'antd';
 import {
   ArrowLeftOutlined, BuildOutlined, MoreOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, DownloadOutlined, ExperimentOutlined, EyeOutlined,
   FileAddOutlined, LineChartOutlined, PlusOutlined, PrinterOutlined, SettingOutlined, UnorderedListOutlined, UploadOutlined, UserOutlined,
@@ -22,7 +22,8 @@ import { LUVAS } from './desenhoConjunto';
 import type { MaterialPoco } from './obrasApi';
 import { CampoGps } from './CampoGps';
 import { preencherVazios } from './mapaRegional';
-import { mascaraCep, mascaraCnpj, mascaraCpfCnpj, mascaraTelefone, UFS } from '../../../shared/formularios/documentos';
+import { formatarCep, mascaraCep, mascaraCnpj, mascaraCpfCnpj, mascaraTelefone, UFS } from '../../../shared/formularios/documentos';
+import { abrirFichaCliente } from './navPocos';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 
@@ -35,7 +36,7 @@ const ROTULO_CURTO: Record<ModeloId, string> = { completo: 'Completo', cobranca:
 
 /** Seções do relatório na lista da esquerda: nome e para que servem (padrão das telas do módulo). */
 const INFO_SECOES: Record<string, { titulo: string; ajuda: string }> = {
-  cliente: { titulo: 'Cliente', ajuda: 'Quem é o dono do poço e onde ele fica. Na obra, já vem preenchido.' },
+  cliente: { titulo: 'Cliente', ajuda: 'Quem é o dono do poço e onde ele fica. Na obra, vem do cadastro do cliente e do local da obra.' },
   dadosPoco: { titulo: 'Dados do poço', ajuda: 'Localização, profundidade, vazão e níveis medidos. Ao concluir a obra, viram a ficha do poço.' },
   perfuracao: { titulo: 'Perfuração e revestimento', ajuda: 'As etapas de perfuração (de, até e diâmetro), o revestimento e o perfil geológico.' },
   diagnostico: { titulo: 'Diagnóstico técnico', ajuda: 'O que foi encontrado e as ocorrências da obra.' },
@@ -49,6 +50,8 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const p = useRelatorioPoco(obra);
+  // dentro da obra (com o que vem dela): cliente e local não se digitam aqui
+  const daObra = !!obra?.fixos;
   const { form, valores } = p;
   const [previa, setPrevia] = useState<ModeloId | null>(null);
   // seção aberta à direita (as outras ficam montadas e escondidas: o formulário é um só e grava tudo)
@@ -230,34 +233,65 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
     </Card>
   );
 
+  // campos do cliente e do endereço (no relatório avulso, digitados; na obra, vêm da obra e ficam escondidos)
+  const camposCliente = (
+    <Row gutter={12}>
+      <Col xs={24} md={12}><Form.Item label="Nome / razão social" name="cliente"><Input placeholder="Nome completo" /></Form.Item></Col>
+      <Col xs={12} md={6}><Form.Item label="CPF / CNPJ" name="documento" normalize={v => mascaraCpfCnpj(v)}><Input inputMode="numeric" placeholder="CPF ou CNPJ" /></Form.Item></Col>
+      <Col xs={12} md={6}><Form.Item label="Telefone" name="celular" normalize={v => mascaraTelefone(v)}><Input inputMode="tel" placeholder="(00) 00000-0000" /></Form.Item></Col>
+      <Col xs={24} md={10}><Form.Item label="Endereço (rua, nº)" name="endereco"><Input placeholder="Estrada Municipal, km 4" /></Form.Item></Col>
+      <Col xs={12} md={5}><Form.Item label="Bairro" name="bairro"><Input /></Form.Item></Col>
+      <Col xs={12} md={4}><Form.Item label="Cidade" name="cidade"><Input /></Form.Item></Col>
+      <Col xs={8} md={2}><Form.Item label="UF" name="uf"><Select showSearch allowClear options={UFS.map(u => ({ value: u, label: u }))} /></Form.Item></Col>
+      <Col xs={16} md={3}><Form.Item label="CEP" name="cep" normalize={v => mascaraCep(v)}><Input inputMode="numeric" placeholder="00000-000" /></Form.Item></Col>
+    </Row>
+  );
+
   const secoes = [
     {
       key: 'cliente', label: cabecalho(<UserOutlined style={{ color: token.colorPrimary }} />, 'Cliente / proprietário', 'cliente'),
-      children: (
-        <Row gutter={12}>
-          <Col xs={24} md={12}><Form.Item label="Nome / razão social" name="cliente"><Input placeholder="Nome completo" /></Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="CPF / CNPJ" name="documento" normalize={v => mascaraCpfCnpj(v)}><Input inputMode="numeric" placeholder="CPF ou CNPJ" /></Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="Telefone" name="celular" normalize={v => mascaraTelefone(v)}><Input inputMode="tel" placeholder="(00) 00000-0000" /></Form.Item></Col>
-          <Col xs={24} md={10}><Form.Item label="Endereço (rua, nº)" name="endereco"><Input placeholder="Estrada Municipal, km 4" /></Form.Item></Col>
-          <Col xs={12} md={5}><Form.Item label="Bairro" name="bairro"><Input /></Form.Item></Col>
-          <Col xs={12} md={4}><Form.Item label="Cidade" name="cidade"><Input /></Form.Item></Col>
-          <Col xs={8} md={2}><Form.Item label="UF" name="uf"><Select showSearch allowClear options={UFS.map(u => ({ value: u, label: u }))} /></Form.Item></Col>
-          <Col xs={16} md={3}><Form.Item label="CEP" name="cep" normalize={v => mascaraCep(v)}><Input inputMode="numeric" placeholder="00000-000" /></Form.Item></Col>
-        </Row>
-      ),
+      children: daObra ? (
+        // na obra não se digita de novo: o cliente vem do cadastro e o local, de "Onde é a obra" (topo da página)
+        <div>
+          <Descriptions size="small" bordered column={{ xs: 1, md: 2 }} items={[
+            { key: 'n', label: 'Nome / razão social', children: valores.cliente || '—' },
+            { key: 'd', label: 'CPF / CNPJ', children: valores.documento || '—' },
+            { key: 't', label: 'Telefone', children: valores.celular || '—' },
+            { key: 'e', label: 'Endereço', children: [valores.endereco, valores.bairro].filter(Boolean).join(' · ') || '—' },
+            { key: 'c', label: 'Cidade / UF', children: [valores.cidade, valores.uf].filter(Boolean).join('/') || '—' },
+            { key: 'p', label: 'CEP', children: formatarCep(valores.cep) || '—' },
+          ]} />
+          <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
+            Vem da obra: o cliente, do cadastro
+            {obra?.idCliente ? <> (<a onClick={() => abrirFichaCliente(obra.idCliente!)}>abrir a ficha do cliente</a>)</> : ''}; o endereço e o GPS, de
+            {' '}<b>Onde é a obra</b>, no topo da página. Mude lá que o relatório acompanha.
+          </Text>
+          {/* os campos continuam no formulário (vão para o impresso), só não aparecem */}
+          <div style={{ display: 'none' }}>{camposCliente}</div>
+        </div>
+      ) : camposCliente,
     },
     {
       key: 'dadosPoco', label: cabecalho(<DashboardOutlined style={{ color: token.colorPrimary }} />, 'Dados do poço', 'dadosPoco', 'dadosPoco'),
       children: (
         <Row gutter={12}>
           <Col span={24}>
-            <Form.Item label="Localização (GPS)" name="localizacao">
-              <CampoGps onEndereco={e => {
-                // o endereço do relatório fica na seção Cliente / proprietário
-                const novo = preencherVazios(form.getFieldsValue(['endereco', 'bairro', 'cidade', 'uf', 'cep']), { ...e, cep: e.cep ? `${e.cep.slice(0, 5)}-${e.cep.slice(5)}` : null });
-                form.setFieldsValue(novo); p.aoMudar({});
-              }} />
-            </Form.Item>
+            {daObra ? (
+              // na obra, o GPS se edita em "Onde é a obra" (topo da página)
+              <Form.Item label="Localização (GPS)">
+                <Form.Item name="localizacao" hidden><Input /></Form.Item>
+                <Text>{valores.localizacao || '—'}</Text>
+                <Text type="secondary" style={{ fontSize: 13 }}> · muda em <b>Onde é a obra</b>, no topo da página</Text>
+              </Form.Item>
+            ) : (
+              <Form.Item label="Localização (GPS)" name="localizacao">
+                <CampoGps onEndereco={e => {
+                  // o endereço do relatório fica na seção Cliente / proprietário
+                  const novo = preencherVazios(form.getFieldsValue(['endereco', 'bairro', 'cidade', 'uf', 'cep']), { ...e, cep: e.cep ? `${e.cep.slice(0, 5)}-${e.cep.slice(5)}` : null });
+                  form.setFieldsValue(novo); p.aoMudar({});
+                }} />
+              </Form.Item>
+            )}
           </Col>
           <Col xs={12} md={5}>
             <Form.Item label="Profundidade" name="profundidade"

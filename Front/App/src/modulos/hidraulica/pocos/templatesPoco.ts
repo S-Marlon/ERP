@@ -1,6 +1,7 @@
 // Modelos de impressão do módulo Poços: relatório completo (várias páginas), cobrança, teste de vazão,
 // certificado de garantia e formulário de campo em branco. Mesmo cabeçalho (empresa) e estilo em todos.
 import dayjs, { Dayjs } from 'dayjs';
+import { formatarCep } from '../../../shared/formularios/documentos';
 import { GRUPOS_OCORRENCIA, GrupoOcorrencia, itensDosGrupos } from './ocorrencias';
 import { camadasDe, completacaoDe, resumoEstrutura, svgPerfil, temEstrutura, tipoRevestimento } from './estruturaPoco';
 import { barrasDoTrecho, textoBarras } from './materiaisPoco';
@@ -85,7 +86,7 @@ const blocoCliente = (d: Dados, b = false) => {
   const f = (c: string, r: string, v: string) => campoHtml(c, r, v, '', b);
   return `<div class="section"><div class="section-title">Cliente / proprietário</div><div class="grid">
     ${f('c6', 'Nome / razão social', d.cliente)}${f('c3', 'CPF / CNPJ', d.documento)}${f('c3', 'Telefone', d.celular)}
-    ${f('c6', 'Endereço', d.endereco)}${f('c2', 'Bairro', d.bairro)}${f('c2', 'CEP', d.cep)}${f('c2', 'Cidade / UF', [d.cidade, d.uf].filter(Boolean).join(' - '))}
+    ${f('c6', 'Endereço', d.endereco)}${f('c2', 'Bairro', d.bairro)}${f('c2', 'CEP', d.cep ? formatarCep(d.cep) : d.cep)}${f('c2', 'Cidade / UF', [d.cidade, d.uf].filter(Boolean).join(' - '))}
   </div></div>`;
 };
 
