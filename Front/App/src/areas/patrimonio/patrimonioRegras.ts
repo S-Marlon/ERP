@@ -130,11 +130,11 @@ export const htmlFolhaLevantamento = (paginas = 4, linhasPorPagina = 15) => {
     .topo{margin-bottom:5px}h1{font-size:16px;margin:0}h1 small{font-size:11px;font-weight:400;color:#555}.sub{font-size:10px;color:#555;margin:2px 0 6px}
     .campos{display:grid;grid-template-columns:1fr 1fr;gap:7px 18px;font-size:12px}
     .campos div{display:flex;align-items:flex-end;gap:6px}.linha{flex:1;border-bottom:1px solid #333;height:15px;font-size:12px}.linha.curta{flex:0 0 32mm}
-    table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #888;padding:1px 4px;font-size:10.5px}
+    table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:0.3mm solid #444;padding:1px 4px;font-size:10.5px}
     th{background:#e5e7eb;text-align:left;line-height:1.1;height:5mm}th.c,td.n,td.ok{text-align:center}.th2{font-weight:400;font-size:9px;color:#555}
-    tr.h2 th{background:#f3f4f6;font-weight:400;font-style:italic}thead tr.h2 th,tbody tr.l2 td{border-bottom:2px solid #111}
-    tbody tr{page-break-inside:avoid}tr.l1 td{height:8mm}tr.l2 td{height:6.6mm}
-    td.n{color:#777;border-bottom:2px solid #111}td.ok{font-size:15px;border-bottom:2px solid #111}
+    tr.h2 th{background:#f3f4f6;font-weight:400;font-style:italic}thead tr.h2 th,tbody tr.l2 td{border-bottom:0.7mm solid #111}
+    tbody tr{page-break-inside:avoid}tr.l1 td{height:8mm;border-bottom:0.2mm dashed #888}tr.l2 td{height:6.6mm}
+    td.n{color:#555;border-bottom:0.7mm solid #111}td.ok{font-size:15px;border-bottom:0.7mm solid #111}
     td.op{font-size:10px;white-space:nowrap}.cx{font-size:12.5px;margin-right:1px}td.rs{color:#999;font-size:9.5px;vertical-align:middle}
     .leg{display:flex;flex-wrap:wrap;gap:3px 16px;font-size:9.5px;color:#333;margin-top:5px}
     </style></head><body>${Array.from({ length: paginas }, (_, i) => folha(i + 1)).join('')}</body></html>`;
