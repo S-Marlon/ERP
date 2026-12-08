@@ -144,7 +144,7 @@ const LocalEPocoCartao: React.FC<{ obra: Obra; onSalvo: () => void; onRelatorio:
           <div className="p-blocos">
             {l.dados.map(d => <div key={d.rotulo} className="p-bloco"><div className="p-chave">{d.rotulo}</div><div className="p-valor p-num">{d.valor}</div></div>)}
           </div>
-        ) : <div style={{ marginTop: 6 }}>{nada('Sem medidas ainda (profundidade, vazão, níveis): ')}<a onClick={onRelatorio}>preencher no relatório técnico</a></div>}
+        ) : <div style={{ marginTop: 6 }}>{nada('Sem medidas ainda: profundidade, vazão e níveis vêm do ')}<a onClick={onRelatorio}>relatório técnico</a>.</div>}
       </div>
       <Modal open={!!editando} title="Onde é a obra" okText="Salvar" cancelText="Cancelar" confirmLoading={salvando} onOk={salvar} onCancel={() => setEditando(null)} width={720} destroyOnHidden>
         {editando && <CamposLocal p={editando} mudar={x => setEditando(p => ({ ...p, ...x }))} />}
@@ -694,21 +694,8 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
   const excedenteRuim = avisoMetroExcedente(obra.valorContratado, obra.metrosPrevistos, obra.valorMetroExcedente);
   const infoParte = partes.find(p => p.parte === parte);
   const corBarra = (g: ParteNaObra['gravidade'] | 'ALTA' | 'MEDIA' | 'BAIXA') => (g === 'ALTA' ? 'var(--p-vermelho)' : g === 'MEDIA' ? 'var(--p-laranja)' : 'var(--p-cinza)');
+  // só o que não está nos números do topo (contratado, perfurado, recebido, início/garantia)
   const valores = [
-    { key: 'v', label: 'Contratado', children: <>{brl(obra.valorContratado)}{obra.metrosPrevistos ? <Text type="secondary" style={{ fontSize: 13 }}> · {obra.metrosPrevistos} m</Text> : null}</> },
-    // metros perfurados além do contratado (relatório técnico): o excedente precisa virar adicional cobrado
-    ...(metragem.excedente > 0 ? [{
-      key: 'pf', label: 'Perfurado', children: (
-        <Space size={6} wrap>
-          <Text>{metragem.perfurados} m <Text type="warning">(+{metragem.excedente} m)</Text></Text>
-          {metragem.naoCobrado && (
-            <Tooltip title={excedenteRuim || (obra.valorMetroExcedente ? 'Lance o adicional sugerido em Sinal e cobrança.' : 'Informe o preço do metro excedente em Dados da obra para o sistema calcular.')}>
-              <a onClick={() => (excedenteRuim || !obra.valorMetroExcedente ? setEditando(true) : setParte('COBRANCA'))}><span className="p-selo s-conflito">não cobrado</span></a>
-            </Tooltip>
-          )}
-        </Space>
-      ),
-    }] : []),
     ...(obra.valorMetroExcedente ? [{
       key: 'ex', label: 'Metro excedente', children: excedenteRuim
         ? <Tooltip title={excedenteRuim}><a onClick={() => setEditando(true)}><Text type="danger">{brl(obra.valorMetroExcedente)}/m</Text> <span className="p-selo s-conflito">conferir</span></a></Tooltip>
@@ -726,18 +713,11 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
       ),
     }] : []),
     ...(obra.valorSinal ? [{ key: 's', label: 'Sinal', children: <>{brl(obra.valorSinal)} <Text type="secondary" style={{ fontSize: 13 }}>{obra.sinalQuando === 'ANTES' ? 'antes do início' : 'no ato'}</Text></> }] : []),
-    { key: 'p', label: 'Início previsto', children: dataBr(obra.dataPrevisao) },
     {
       key: 'i', label: 'Início', children: obra.situacao === 'EM_EXECUCAO' || obra.situacao === 'CONCLUIDA'
         ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataInicio)} <EditOutlined /></a></Tooltip>
         : dataBr(obra.dataInicio),
     },
-    {
-      key: 't', label: 'Conclusão', children: obra.situacao === 'CONCLUIDA'
-        ? <Tooltip title="Corrigir as datas reais (obra já feita lançada depois)"><a onClick={() => setCorrigindoDatas(true)}>{dataBr(obra.dataTermino)} <EditOutlined /></a></Tooltip>
-        : dataBr(obra.dataTermino),
-    },
-    { key: 'g', label: 'Garantia até', children: dataBr(obra.garantiaAte) },
     {
       key: 'k', label: 'Contrato', children: obra.formaContrato
         ? <Tooltip title={obra.combinadoComo || undefined}>
@@ -785,7 +765,6 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
                   ? <Tooltip title={fora.poco ? 'Falta dado na ficha do poço' : 'Ficha do poço'}><a onClick={() => abrirFichaPoco(obra.idPoco!)}>{obra.poco}</a></Tooltip>
                   : 'poço: criado ao concluir'}
                 {fora.poco > 0 && <span className="p-ponto" />}
-                {localDaObra(obra) && <> · {localDaObra(obra)}</>}
                 {obra.titulo && <> · {obra.titulo}</>}
               </div>
             </div>
@@ -823,7 +802,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
             {metragem.perfurados
               ? kpi('Perfurado', `${metragem.perfurados} m`, metragem.excedente > 0 ? `+${metragem.excedente} m${metragem.naoCobrado ? ' · excedente não cobrado' : ' · excedente lançado'}` : 'dentro do contratado',
                 metragem.naoCobrado ? 'ruim' : metragem.excedente > 0 ? 'ok' : '', () => setParte(metragem.naoCobrado ? 'COBRANCA' : 'RELATORIO'))
-              : kpi('Perfurado', '—', 'preencha o relatório técnico', '', () => setParte('RELATORIO'))}
+              : kpi('Perfurado', '—', 'sem relatório ainda', '', () => setParte('RELATORIO'))}
             {kpi('Recebido', brl(resumo?.recebido ?? 0),
               !totalFinal ? 'sem valor ainda' : resumo && resumo.aReceber <= 0.004 ? 'quitado' : `falta ${brl(resumo?.aReceber ?? totalFinal)}`,
               resumo && totalFinal && resumo.aReceber <= 0.004 ? 'ok' : '', () => setParte('COBRANCA'))}
@@ -889,24 +868,19 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
           <LocalEPocoCartao obra={obra} onRelatorio={() => setParte('RELATORIO')}
             onSalvo={() => obrasApi.obra(obra.idObra).then(o => { setObra(o); setVersao(v => v + 1); }).catch(e => message.error(e.message))} />
           <div className="p-cartao" style={{ flex: 1 }}>
-            <div className="p-cab"><h2>Valores e datas</h2>
+            <div className="p-cab"><h2>Condições do contrato</h2>
               <button type="button" className="p-link" onClick={() => setEditando(true)}><EditOutlined /> editar dados da obra</button></div>
-            {[
-              { titulo: 'Valores', chaves: ['v', 'tf', 'pf', 'ex', 's'] },
-              { titulo: 'Datas e contrato', chaves: ['p', 'i', 't', 'g', 'k'] },
-            ].map(g => (
-              <div key={g.titulo} className="p-blocos-grupo">
-                <div className="p-rotulo">{g.titulo}</div>
-                <div className="p-blocos">
-                  {valores.filter(v => g.chaves.includes(v.key)).map(v => (
-                    <div key={v.key} className={`p-bloco${(v.key === 'pf' && metragem.naoCobrado) || (v.key === 'ex' && excedenteRuim) ? ' alerta' : ''}${v.key === 'v' || v.key === 'tf' ? ' forte' : ''}`}>
-                      <div className="p-chave">{v.label}</div>
-                      <div className="p-valor p-num">{v.children}</div>
-                    </div>
-                  ))}
-                </div>
+            <div className="p-blocos-grupo">
+              <div className="p-blocos">
+                {/* o início real só aqui depois de concluída (no topo passa a aparecer a garantia) */}
+                {valores.filter(v => v.key !== 'i' || obra.situacao === 'CONCLUIDA').map(v => (
+                  <div key={v.key} className={`p-bloco${v.key === 'ex' && excedenteRuim ? ' alerta' : ''}${v.key === 'tf' ? ' forte' : ''}`}>
+                    <div className="p-chave">{v.label}</div>
+                    <div className="p-valor p-num">{v.children}</div>
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
           </div>
         </Col>
       </Row>
