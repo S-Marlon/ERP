@@ -16,6 +16,7 @@ import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, filtrarPorColunas, Filtros
 import { ordenarData, ordenarNumero, ordenarTexto } from '../../shared/core/tabelas/tabelas';
 import { usePaginacao, useTamanhoTabela } from '../../shared/core/tabelas/usePaginacao';
 import { EtiquetasPatrimonioModal } from './etiquetas/EtiquetasPatrimonioModal';
+import { imprimirHtml } from '../../shared/core/impressao/saida';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -34,11 +35,8 @@ const Data: React.FC<{ valor: string | null | undefined; onChange: (v: string | 
   <CampoData style={{ width: '100%' }} value={valor ? dayjs(valor) : null} onChange={d => { const x = Array.isArray(d) ? d[0] : d; onChange(x ? x.format('YYYY-MM-DD') : null); }} />
 );
 
-const imprimir = (html: string) => {
-  const w = window.open('', '_blank');
-  if (!w) { message.warning('O navegador bloqueou a janela: libere os pop-ups para este endereço.'); return; }
-  w.document.open(); w.document.write(html); w.document.close();
-};
+// Abre direto a janela de impressão (sem aba nova); dá para salvar em PDF por ela
+const imprimir = (html: string) => { void imprimirHtml(html); };
 
 // ---------- levantamento rápido ----------
 
