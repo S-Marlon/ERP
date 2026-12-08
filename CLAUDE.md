@@ -155,3 +155,6 @@ Planos e decisões: `docs/` (`plano-vendas.md`, `entrada-nf.md`, `plano-usuarios
 - Telas com dados de exemplo fixos (Financeiro › Faturamento, Emissão Faturado, Funcionários, modal antigo
   de novo produto do catálogo).
 - Erros de TypeScript antigos no front (concentrados em telas legadas).
+- Mercado Livre fora do cliente único: `modulos/ecommerce/mercadolivre/mercadoLivreApi.ts` ainda chama `fetch` direto
+  (66 chamadas). O dono vai mexer no ML mais para frente; converter para `pedir` só quando ele retomar
+  (ver "O que falta" em `docs/auditoria/historico.md`).

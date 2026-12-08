@@ -82,3 +82,11 @@ Medido com `npx vite build` no mesmo código, antes e depois de trocar os import
 
 O que ainda pesa na primeira abertura: React, antd, o layout (menu, cabeçalho, painéis do caixa) e a Central do Dia.
 Cada outra tela é baixada na primeira vez que o operador a abre (alguns kB a centenas de kB) e fica em cache.
+
+## O que falta (combinado com o dono)
+
+- **Mercado Livre no cliente único** (adiado em 2026-12-08, o dono vai mexer no ML mais para frente):
+  `modulos/ecommerce/mercadolivre/mercadoLivreApi.ts` tem 66 `fetch` diretos, as únicas chamadas ao backend fora do
+  `pedir`. Cuidado ao converter: publicação, preço e trava de prejuízo no canal. Depois disso a regra "fetch fora do
+  cliente" deve ficar em 0 (só ficam de fora de propósito o ViaCEP e o `dataUrl` do editor de imagem).
+- `localStorage` direto na tela (49 em 20 arquivos): próximo lote da etapa 5.
