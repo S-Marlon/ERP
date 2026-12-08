@@ -1,6 +1,7 @@
 // backend/src/modules/Catalogo/Atributos/gruposAtributos.controller.ts
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
+import { responderErro } from '../../../infra/erros';
 
 /**
  * 🔍 LISTAR GRUPOS DE ATRIBUTOS
@@ -19,8 +20,7 @@ export const getGruposAtributos = async (req: Request, res: Response): Promise<v
 
     res.status(200).json(rows || []);
   } catch (error: any) {
-    console.error('❌ Erro ao listar grupos de atributos:', error);
-    res.status(500).json({ error: 'Erro interno ao buscar grupos de atributos.' });
+    responderErro(res, error, 'Erro interno ao buscar grupos de atributos.');
   }
 };
 
@@ -58,8 +58,7 @@ export const createGrupoAtributo = async (req: Request, res: Response): Promise<
 
     res.status(201).json({ id: result.insertId, message: 'Grupo criado com sucesso!' });
   } catch (error: any) {
-    console.error('❌ Erro ao criar grupo de atributo:', error);
-    res.status(500).json({ error: 'Erro ao salvar o grupo de atributo.' });
+    responderErro(res, error, 'Erro ao salvar o grupo de atributo.');
   }
 };
 
@@ -100,8 +99,7 @@ export const updateGrupoAtributo = async (req: Request, res: Response): Promise<
 
     res.status(200).json({ message: 'Grupo atualizado com sucesso.' });
   } catch (error: any) {
-    console.error('❌ Erro ao atualizar grupo de atributo:', error);
-    res.status(500).json({ error: 'Erro ao modificar o grupo de atributo.' });
+    responderErro(res, error, 'Erro ao modificar o grupo de atributo.');
   }
 };
 
@@ -131,7 +129,6 @@ export const deleteGrupoAtributo = async (req: Request, res: Response): Promise<
 
     res.status(200).json({ message: 'Grupo removido com sucesso.' });
   } catch (error: any) {
-    console.error('❌ Erro ao deletar grupo de atributo:', error);
-    res.status(500).json({ error: 'Erro ao remover o grupo de atributo.' });
+    responderErro(res, error, 'Erro ao remover o grupo de atributo.');
   }
 };

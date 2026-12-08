@@ -8,6 +8,7 @@ import { ehImagemDeMedidas, lerIds, lerPosicao, ordemComNovaNaPosicao, ordemFina
 import { normalizarGtin, validarGtin } from '../../compras/staging/gtin';
 import { arquivoEmUso } from '../arquivosEmUso';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
@@ -122,8 +123,7 @@ export const getProdutoDetalhe = async (req: Request, res: Response) => {
       })),
     });
   } catch (error: any) {
-    console.error('Erro ao carregar detalhe do produto:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -259,8 +259,7 @@ export const updateProdutoParcial = async (req: Request, res: Response) => {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Já existe outro item com este SKU.' });
     }
-    console.error('Erro ao atualizar produto:', error);
-    return res.status(500).json({ error: 'Erro ao atualizar produto.', details: error.message });
+    return responderErro(res, error, 'Erro ao atualizar produto.');
   } finally {
     connection.release();
   }
@@ -370,8 +369,7 @@ export const adicionarAnexo = async (req: Request, res: Response) => {
     return res.json({ success: true, message: 'Anexo adicionado.' });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao adicionar anexo:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -407,8 +405,7 @@ export const removerAnexo = async (req: Request, res: Response) => {
     return res.json({ success: true, message: 'Anexo removido.' });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao remover anexo:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -434,8 +431,7 @@ export const enviarArquivoAnexo = async (req: Request, res: Response) => {
     return adicionarAnexo(req, res);
   } catch (error: any) {
     if (error instanceof ErroArquivo) return res.status(400).json({ success: false, error: error.message });
-    console.error('Erro ao enviar arquivo:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -463,8 +459,7 @@ export const definirImagemPrincipal = async (req: Request, res: Response) => {
     return res.json({ success: true, message: 'Imagem principal definida.' });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao definir imagem principal:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -487,8 +482,7 @@ export const ordenarImagens = async (req: Request, res: Response) => {
     return res.json({ success: true, message: 'Ordem das fotos salva.' });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao ordenar imagens:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -540,8 +534,7 @@ export const listarImagensDosItens = async (req: Request, res: Response) => {
     }));
     return res.json({ success: true, itens });
   } catch (error: any) {
-    console.error('Erro ao listar imagens:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -586,8 +579,7 @@ export const copiarImagem = async (req: Request, res: Response) => {
     return res.json({ success: true, copiados, message: copiados ? `Foto copiada para ${copiados} item(ns).` : 'Os itens escolhidos já tinham esta foto.' });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao copiar imagem:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -656,8 +648,7 @@ export const salvarGtin = async (req: Request, res: Response) => {
     return res.json({ success: true, message: gtin ? 'Código de barras salvo.' : 'Código de barras retirado.' });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao salvar o código de barras:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -764,8 +755,7 @@ export const getAtributosParaItem = async (req: Request, res: Response) => {
     const atributos = await montarAtributosEfetivos(pool as any, tenant, efetivos);
     return res.json({ success: true, ...classificacao, atributos });
   } catch (error: any) {
-    console.error('Erro ao carregar atributos para o item:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -844,8 +834,7 @@ export const getFichaTecnica = async (req: Request, res: Response) => {
     if (!ficha) return res.status(404).json({ success: false, error: 'Item não encontrado.' });
     return res.json({ success: true, ...ficha });
   } catch (error: any) {
-    console.error('Erro ao carregar ficha técnica:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 

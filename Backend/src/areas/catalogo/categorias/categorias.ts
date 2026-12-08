@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { carregarArvore, carregarAtributosDaCategoria, criaCiclo, gerarSlug, slugUnico } from './herancaCategorias';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro as responderErroKit } from '../../../infra/erros';
 
 type DbConnection = Awaited<ReturnType<typeof pool.getConnection>>;
 
@@ -93,12 +94,8 @@ const sincronizarVinculos = async (conn: DbConnection, tenantId: number, categor
   }
 };
 
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error?.status) return res.status(error.status).json({ error: error.message });
-  if (erroDuplicado(error)) return res.status(409).json({ error: 'Já existe uma categoria com este nome no mesmo nível.' });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao });
-};
+const responderErro = (res: Response, e: unknown, padrao: string) =>
+  responderErroKit(res, e, padrao, { duplicado: 'Já existe uma categoria com este nome no mesmo nível.' });
 
 /**
  * 🔌 [READ] Categorias com os vínculos próprios (papel, sufixo, unidade, ajustes e bloqueios) e o uso real
@@ -167,8 +164,7 @@ export const getCategoriasSelect = async (req: Request, res: Response) => {
 
     return res.json(resultado);
   } catch (error) {
-    console.error('Erro ao buscar categorias:', error);
-    return res.status(500).json({ error: 'Erro interno ao buscar categorias' });
+    return responderErro(res, error, 'Erro ao buscar categorias.');
   }
 };
 
@@ -366,8 +362,7 @@ export const updateCategoriesOrder = async (req: Request, res: Response) => {
     return res.json({ success: true });
   } catch (error) {
     await connection.rollback();
-    console.error('Erro ao reordenar:', error);
-    return res.status(500).json({ error: 'Erro interno ao reordenar' });
+    return responderErro(res, error, 'Erro ao reordenar.');
   } finally {
     connection.release();
   }
@@ -403,8 +398,7 @@ export const getAtributosByCategoria = async (req: Request, res: Response) => {
       origemCategoriaNome: attr.origemCategoriaNome,
     })));
   } catch (error: any) {
-    console.error('Erro ao buscar atributos:', error);
-    return res.status(500).json({ error: 'Erro ao buscar atributos', detail: error.message });
+    return responderErro(res, error, 'Erro ao buscar atributos.');
   }
 };
 
@@ -441,8 +435,7 @@ export const getUsoCategoria = async (req: Request, res: Response) => {
       itensPelasFamilias: familias.reduce((a: number, f: any) => a + (Number(f.qtd_itens) || 0), 0),
     });
   } catch (error: any) {
-    console.error('Erro ao carregar o uso da categoria:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, 'Erro ao carregar o uso da categoria.');
   }
 };
 
@@ -493,8 +486,7 @@ export const vincularItensCategoria = async (req: Request, res: Response) => {
     return res.json({ success: true, alterados: livres.length, ignorados });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao vincular itens à categoria:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, 'Erro ao vincular itens à categoria.');
   } finally {
     connection.release();
   }

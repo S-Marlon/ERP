@@ -12,16 +12,13 @@ import { custoProprioNaSaida, estornarParteDaLinha } from '../consignacao/consig
 import { abaterParcelas, calcularDevolucao, ErroDevolucao, LinhaVendida, Reembolso, REEMBOLSOS, REEMBOLSOS_CAIXA } from './devolucoes';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 export const ORIGEM_DEVOLUCAO = 'DEVOLUCAO_VENDA';
 export const ORIGEM_CREDITO_DEVOLUCAO = 'DEVOLUCAO';
 
 
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroDevolucao || typeof error?.status === 'number') return res.status(error.status || 400).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
+
 
 /** Linhas da venda com o que já foi devolvido. */
 const carregarLinhas = async (conn: any, tenant: number, idVenda: number, trava = false) => {

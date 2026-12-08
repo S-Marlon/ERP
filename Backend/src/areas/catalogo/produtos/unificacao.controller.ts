@@ -8,6 +8,7 @@ import { lancarMovimentoEstoque, Deposito, ehDeposito } from '../../estoque/depo
 import { agruparDuplicados } from './duplicados';
 import { avaliarPublicacaoItens } from './publicacaoProdutos';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 
@@ -96,8 +97,7 @@ export const listarDuplicados = async (req: Request, res: Response) => {
       grupos: grupos.map(g => ({ ...g, itens: g.idsItens.map(id => porId.get(id)).filter(Boolean) })),
     });
   } catch (error: any) {
-    console.error('Erro ao listar itens duplicados:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };
 
@@ -222,8 +222,7 @@ export const unificarItens = async (req: Request, res: Response) => {
   } catch (error: any) {
     await conn.rollback();
     if (error instanceof ErroNegocio) return res.status(error.status).json({ error: error.message, detalhes: error.extra });
-    console.error('Erro ao unificar itens:', error);
-    return res.status(500).json({ error: 'Erro ao unificar os itens.', details: error.message });
+    return responderErro(res, error, 'Erro ao unificar os itens.');
   } finally {
     conn.release();
   }
@@ -244,7 +243,6 @@ export const resumoItensParaJuntar = async (req: Request, res: Response) => {
     const porId = new Map<number, any>(rows.map((r: any) => [Number(r.id_item), itemParaResposta(r)]));
     return res.json({ itens: ids.map(id => porId.get(id)).filter(Boolean) });
   } catch (error: any) {
-    console.error('Erro ao carregar os itens para juntar:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };

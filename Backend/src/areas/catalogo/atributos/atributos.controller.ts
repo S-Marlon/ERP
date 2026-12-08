@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
+import { responderErro } from '../../../infra/erros';
 
 /**
  * 🔌 [READ] GET /produtos/:id_item_ou_sku/atributos
@@ -105,7 +106,6 @@ export const getAtributosPorProduto = async (req: Request, res: Response) => {
     });
 
   } catch (error: any) {
-    console.error('Erro ao buscar atributos comerciais do produto:', error);
-    return res.status(500).json({ error: 'Erro ao carregar os atributos do produto.', details: error.message });
+    return responderErro(res, error, 'Erro ao carregar os atributos do produto.');
   }
 };

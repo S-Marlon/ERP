@@ -3,6 +3,7 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const txt = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max) || null;
 
@@ -50,8 +51,7 @@ export const salvarFichasDaVenda = async (req: Request, res: Response) => {
     return res.status(201).json({ success: true, ids });
   } catch (error: any) {
     await connection.rollback().catch(() => undefined);
-    console.error('Erro ao salvar fichas de montagem:', error);
-    return res.status(500).json({ error: 'Erro ao salvar as fichas.', details: error?.message });
+    return responderErro(res, error, 'Erro ao salvar as fichas.');
   } finally {
     connection.release();
   }
@@ -87,7 +87,6 @@ export const listarFichas = async (req: Request, res: Response) => {
       observacao: m.observacao, criadoEm: m.created_at,
     })));
   } catch (error: any) {
-    console.error('Erro ao listar fichas de montagem:', error);
-    return res.status(500).json({ error: 'Erro ao listar as fichas.', details: error?.message });
+    return responderErro(res, error, 'Erro ao listar as fichas.');
   }
 };

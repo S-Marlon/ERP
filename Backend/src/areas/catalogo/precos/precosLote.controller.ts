@@ -7,6 +7,7 @@ import { temTaxaEmbutida } from './taxaEmbutida';
 import { ErroLote, FaixaAtual, PedidoPreco, planejarItem } from './precificacaoLote';
 import { obterOuCriarUnidade } from './configVendas.controller';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 
 const lerPedidos = (corpo: unknown): PedidoPreco[] => {
@@ -140,8 +141,7 @@ export const salvarPrecosLote = async (req: Request, res: Response) => {
     return res.json({ resultados, atualizados: resultados.filter(r => r.ok).length, taxaPercentual: taxa.percentual });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro na precificação em lote:', error);
-    return res.status(500).json({ error: 'Erro ao gravar os preços.', details: error.message });
+    return responderErro(res, error, 'Erro ao gravar os preços.');
   } finally {
     connection.release();
   }

@@ -8,6 +8,7 @@ import { atacadoIgual, normalizarAtacado, PlanoAtacado, planejarAtacado } from '
 import { codigoDaFamilia } from './precoLinhas';
 import { carregarConfig } from './rolamentos.controller';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 
 interface ItemAtacado {
@@ -76,8 +77,7 @@ export const previaAtacado = async (req: Request, res: Response) => {
     const { regra, itens } = await carregarAtacado(pool, tenantDe(req), null);
     return res.json({ regra, itens: itens.map(({ idUnidade: _u, idFaixaVarejo: _f, ...resto }: ItemAtacado) => resto) });
   } catch (e: any) {
-    console.error('Erro na prévia do atacado:', e);
-    return res.status(500).json({ error: 'Erro ao montar a prévia do atacado.', details: e?.message });
+    return responderErro(res, e, 'Erro ao montar a prévia do atacado.');
   }
 };
 
@@ -121,8 +121,7 @@ export const aplicarAtacado = async (req: Request, res: Response) => {
     return res.json({ alterados, ignorados });
   } catch (e: any) {
     await conn.rollback().catch(() => undefined);
-    console.error('Erro ao gravar o atacado:', e);
-    return res.status(500).json({ error: 'Erro ao gravar o atacado.', details: e?.message });
+    return responderErro(res, e, 'Erro ao gravar o atacado.');
   } finally {
     conn.release();
   }

@@ -4,6 +4,7 @@ import pool from '../../../infra/db';
 import { dadosParaEtiqueta } from '../../vendas/pdv/pdv.controller';
 import { CategoriaRegra, EtiquetaImpressa, lerImpressas, motivoDesatualizada, regraDaCategoria } from './etiquetasGondola';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 
 /**
@@ -27,8 +28,7 @@ export const registrarImpressas = async (req: Request, res: Response) => {
     }
     return res.json({ registradas: itens.length });
   } catch (error: any) {
-    console.error('Erro ao registrar etiquetas impressas:', error);
-    return res.status(500).json({ error: 'Erro ao registrar as etiquetas impressas.', details: error.message });
+    return responderErro(res, error, 'Erro ao registrar as etiquetas impressas.');
   }
 };
 
@@ -105,7 +105,6 @@ export const etiquetasDesatualizadas = async (req: Request, res: Response) => {
     itens.sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
     return res.json({ itens });
   } catch (error: any) {
-    console.error('Erro ao listar etiquetas desatualizadas:', error);
-    return res.status(500).json({ error: 'Erro ao listar as etiquetas desatualizadas.', details: error.message });
+    return responderErro(res, error, 'Erro ao listar as etiquetas desatualizadas.');
   }
 };

@@ -7,6 +7,7 @@ import { Request, Response } from 'express';
 import db from '../../../infra/db';
 import { validarGtin } from '../staging/gtin';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 
 const buscarFornecedorId = async (tenant: number, cnpj: unknown): Promise<number | null> => {
@@ -147,8 +148,7 @@ export const sugerirVinculos = async (req: Request, res: Response) => {
 
     return res.json({ fornecedorCadastrado: idFornecedor !== null, sugestoes });
   } catch (error: any) {
-    console.error('Erro ao sugerir vínculos:', error);
-    return res.status(500).json({ error: 'Erro ao sugerir vínculos.', details: error.message });
+    return responderErro(res, error, 'Erro ao sugerir vínculos.');
   }
 };
 
@@ -181,7 +181,6 @@ export const classificacaoItens = async (req: Request, res: Response) => {
     }
     return res.json({ itens });
   } catch (error: any) {
-    console.error('Erro ao carregar a classificação dos itens:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };

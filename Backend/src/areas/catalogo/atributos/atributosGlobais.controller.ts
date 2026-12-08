@@ -4,6 +4,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { codigoOpcao, diferencaOpcoes, normalizarTexto, separarOpcaoCodigo, templateUsaAtributo, trocarTokenTemplate } from './atributosRegras';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro as responderErroKit } from '../../../infra/erros';
 
 type Conn = { query: (sql: string, params?: any[]) => Promise<any>; execute?: (sql: string, params?: any[]) => Promise<any> };
 
@@ -19,7 +20,7 @@ const gerarCodigo = (nome: string): string => String(nome || '')
 const listaOpcoes = (valor: unknown): string[] =>
   Array.isArray(valor) ? valor.map(String) : String(valor ?? '').split(',').map(v => v.trim()).filter(Boolean);
 
-class ErroNegocio extends Error {}
+class ErroNegocio extends Error { status = 400; }
 
 /** Uso real do atributo: itens com valor, vínculos com família/categoria e templates que o citam */
 const carregarUso = async (conn: Conn, tenant: number, idAtributo: number) => {
@@ -98,11 +99,7 @@ const sincronizarOpcoes = async (conn: Conn, tenant: number, idAtributo: number,
   }
 };
 
-const responderErro = (res: Response, error: any, contexto: string) => {
-  if (error instanceof ErroNegocio) return res.status(400).json({ error: error.message });
-  console.error(`❌ ${contexto}:`, error);
-  return res.status(500).json({ error: `${contexto}.` });
-};
+const responderErro = (res: Response, e: unknown, contexto: string) => responderErroKit(res, e, `${contexto}.`);
 
 /**
  * 🔍 LISTAR ATRIBUTOS GLOBAIS (com uso real e opções)

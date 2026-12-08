@@ -5,15 +5,10 @@ import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../infra/db';
 import { categoriaPorNcm, ErroPatrimonio, observacaoDaNota, proximoNumero, totais, validarAtivo, validarAvaliacao, AtivoEntrada, Categoria, Situacao } from './patrimonio';
 import { operadorDe, tenantDe } from '../../infra/requisicao';
+import { responderErro } from '../../infra/erros';
 
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
-
-const responderErro = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroPatrimonio) return res.status(e.status).json({ error: e.message });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao });
-};
 
 const emTransacao = async <T>(f: (conn: PoolConnection) => Promise<T>): Promise<T> => {
   const conn = await pool.getConnection();

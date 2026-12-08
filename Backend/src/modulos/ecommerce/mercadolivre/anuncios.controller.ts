@@ -23,16 +23,13 @@ import { pausadoPelaTrava, recusaPorPrejuizo } from './travaPrejuizo';
 import { ehModeracao } from './moderacao';
 import { embalagensDosItens, pacoteDoItem } from '../../../areas/catalogo/logistica/embalagensBanco';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro as responderErroKit } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
 
-export const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroML) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });
-  if (error?.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Este item já está anunciado nessa unidade (neste ou em outro anúncio do Mercado Livre).' });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
+export const responderErro = (res: Response, e: unknown, padrao: string) =>
+  responderErroKit(res, e, padrao, { duplicado: 'Este item já está anunciado nessa unidade (neste ou em outro anúncio do Mercado Livre).' });
 
 const TIPOS_ANUNCIO = ['gold_special', 'gold_pro'];
 

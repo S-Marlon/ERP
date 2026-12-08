@@ -7,17 +7,12 @@ import { areaDaCategoria } from '../../estoque/inventario/inventarioRotativo';
 import { ErroReserva, extratoComSaldo, MovimentoFundo, resumoDoFundo, validarAjuste, validarFundo } from './reservasReposicao';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 const limpo = (s: unknown) => String(s ?? '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
 const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const brl = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroReserva) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 /** Fundos, categorias e os movimentos (vendas, devoluções, compras, ajustes) de cada fundo, já com saldo. */
 export const calcularFundos = async (tenant: number) => {

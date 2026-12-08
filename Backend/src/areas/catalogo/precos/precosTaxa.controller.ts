@@ -7,6 +7,7 @@ import { calcularPrecoUnidade, margemLiquida, precoSegueMarkup } from './precifi
 import { carregarTaxaPreco } from '../../vendas/taxas/taxas.controller';
 import { colunaTaxaEmbutida, temTaxaEmbutida } from './taxaEmbutida';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
@@ -72,8 +73,7 @@ export const previaPrecosComTaxa = async (req: Request, res: Response) => {
     }
     return res.json({ taxaPercentual: taxa.percentual, fator: Number(taxa.fator.toFixed(6)), itens: [...porItem.values()] });
   } catch (error: any) {
-    console.error('Erro na prévia de preços com taxa:', error);
-    return res.status(500).json({ error: 'Erro ao calcular a prévia.' });
+    return responderErro(res, error, 'Erro ao calcular a prévia.');
   }
 };
 
@@ -123,8 +123,7 @@ export const aplicarPrecosComTaxa = async (req: Request, res: Response) => {
     return res.json({ success: true, itens: itens.size, faixas: alteradas, taxaPercentual: taxa.percentual });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao aplicar preços com taxa:', error);
-    return res.status(500).json({ error: 'Erro ao aplicar os preços.' });
+    return responderErro(res, error, 'Erro ao aplicar os preços.');
   } finally {
     connection.release();
   }

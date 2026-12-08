@@ -5,6 +5,7 @@ import { carregarCurva } from '../../estoque/curvaAbc/curvaAbc.controller';
 import { classeExibida } from '../../estoque/curvaAbc/curvaAbc';
 import { tenantDe } from '../../../infra/requisicao';
 import { r2 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 
 /** GET /api/catalogo/marcas/:id/produtos?dias=90 — produtos da marca (no item ou, sem marca no item, na família). */
@@ -41,8 +42,7 @@ export const produtosDaMarca = async (req: Request, res: Response) => {
       itens,
     });
   } catch (error: any) {
-    console.error('Erro nos produtos da marca:', error);
-    return res.status(500).json({ error: 'Erro ao carregar os produtos da marca.', details: error?.message });
+    return responderErro(res, error, 'Erro ao carregar os produtos da marca.');
   }
 };
 
@@ -63,8 +63,7 @@ export const atualizarMarca = async (req: Request, res: Response) => {
     return res.json({ success: true });
   } catch (error: any) {
     if (error?.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: 'Já existe uma marca com este nome.' });
-    console.error('Erro ao salvar marca:', error);
-    return res.status(500).json({ error: 'Erro ao salvar a marca.', details: error?.message });
+    return responderErro(res, error, 'Erro ao salvar a marca.');
   }
 };
 
@@ -84,7 +83,7 @@ export const definirSiglaMarca = async (req: Request, res: Response) => {
     return res.json({ success: true, codigo });
   } catch (error: any) {
     if (error?.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: `A sigla ${codigo} já está em uso.` });
-    return res.status(500).json({ error: 'Erro ao salvar a sigla da marca.', details: error?.message });
+    return responderErro(res, error, 'Erro ao salvar a sigla da marca.');
   }
 };
 
@@ -101,6 +100,6 @@ export const trocarMarcaDoItem = async (req: Request, res: Response) => {
     if (!r.affectedRows) return res.status(404).json({ error: 'Item não encontrado.' });
     return res.json({ success: true });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Erro ao trocar a marca do item.', details: error?.message });
+    return responderErro(res, error, 'Erro ao trocar a marca do item.');
   }
 };

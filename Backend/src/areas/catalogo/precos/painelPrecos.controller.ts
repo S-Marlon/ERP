@@ -8,6 +8,7 @@ import { colunaTaxaEmbutida, temTaxaEmbutida } from './taxaEmbutida';
 import { analisarDefasagem } from './precificacao';
 import { tenantDe } from '../../../infra/requisicao';
 import { nulo } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const TIPOS_FORA_DA_VENDA = ['CONSUMO', 'INSUMO', 'ATIVO'];
 
@@ -118,7 +119,6 @@ export const painelPrecos = async (req: Request, res: Response) => {
       situacoes: SITUACOES_PRECO,
     });
   } catch (error: any) {
-    console.error('Erro ao montar o painel de preços:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };

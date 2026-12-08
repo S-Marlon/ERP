@@ -8,6 +8,7 @@ import { Classe, ClasseExibida, classeExibida, classificarItens, ItemCurva } fro
 import { categoriasEmFoco, chamarizes, evolucao, ItemFoco, listaPropaganda, listasDeCompra } from './ondeFocar';
 import { carregarMargensNegociacao } from '../../vendas/regras/regrasVenda.controller';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 const limpo = (s: unknown) => (s ? String(s).replace(/^[^\p{L}\p{N}]+/u, '').trim() : null);
@@ -119,8 +120,7 @@ export const curvaAbcItens = async (req: Request, res: Response) => {
     fotoEmSegundoPlano(tenant);
     return res.json(curva);
   } catch (error: any) {
-    console.error('Erro na curva ABC:', error);
-    return res.status(500).json({ error: 'Erro ao calcular a curva ABC.', details: error?.message });
+    return responderErro(res, error, 'Erro ao calcular a curva ABC.');
   }
 };
 
@@ -155,7 +155,6 @@ export const ondeFocarRelatorio = async (req: Request, res: Response) => {
       totais: { receita: soma(i => i.receita), lucro: soma(i => i.lucro), estoque: soma(i => i.valorEstoque), parado: soma(i => (i.situacao === 'PARADO' ? i.valorEstoque : 0)) },
     });
   } catch (error: any) {
-    console.error('Erro no Onde focar:', error);
-    return res.status(500).json({ error: 'Erro ao montar o relatório.', details: error?.message });
+    return responderErro(res, error, 'Erro ao montar o relatório.');
   }
 };

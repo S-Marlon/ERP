@@ -6,6 +6,7 @@ import { alertasDaLinha, AlertaEntrada } from '../staging/auditoriaEntrada';
 import { validarGtin } from '../staging/gtin';
 import { duplicatasDoXml, passaFiltroDuplicatas } from '../staging/duplicatasNfe';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 
@@ -120,8 +121,7 @@ export const listarNotasEntrada = async (req: Request, res: Response) => {
       },
     });
   } catch (error: any) {
-    console.error('Erro ao listar notas de entrada:', error);
-    return res.status(500).json({ error: 'Erro ao listar as notas de entrada.', details: error.message });
+    return responderErro(res, error, 'Erro ao listar as notas de entrada.');
   }
 };
 
@@ -335,7 +335,6 @@ export const detalheNotaEntrada = async (req: Request, res: Response) => {
       resumo: { totalItens: total, conferidos, semVinculo, comAlerta: [...alertas.values()].filter(a => a.length > 0).length },
     });
   } catch (error: any) {
-    console.error('Erro ao carregar a nota de entrada:', error);
-    return res.status(500).json({ error: 'Erro ao carregar a nota.', details: error.message });
+    return responderErro(res, error, 'Erro ao carregar a nota.');
   }
 };

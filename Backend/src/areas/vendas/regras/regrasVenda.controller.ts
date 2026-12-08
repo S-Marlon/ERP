@@ -4,6 +4,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { conferirSenha, gerarHashSenha, POLITICAS_ABAIXO_CUSTO, PoliticaAbaixoCusto, REGRAS_PADRAO, RegrasVenda, validarNovaSenha } from './regrasVenda';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
@@ -39,8 +40,7 @@ export const obterConfiguracoes = async (req: Request, res: Response) => {
   try {
     return res.json(publicas(await carregarRegras(pool as any, tenantDe(req)), await carregarMargensNegociacao(pool as any, tenantDe(req))));
   } catch (error: any) {
-    console.error('Erro ao carregar as regras de venda:', error);
-    return res.status(500).json({ error: 'Erro ao carregar as regras de venda.' });
+    return responderErro(res, error, 'Erro ao carregar as regras de venda.');
   }
 };
 
@@ -87,7 +87,6 @@ export const salvarConfiguracoes = async (req: Request, res: Response) => {
     return res.json(publicas({ descontoMaxPercentual: desconto, politicaAbaixoCusto: politica, senhaHash: hash },
       { margemAlvoPadrao: margemAlvo, margemMinimaNegociacao: margemMinima }));
   } catch (error: any) {
-    console.error('Erro ao salvar as regras de venda:', error);
-    return res.status(500).json({ error: 'Erro ao salvar as regras de venda.' });
+    return responderErro(res, error, 'Erro ao salvar as regras de venda.');
   }
 };

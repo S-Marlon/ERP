@@ -14,16 +14,11 @@ import { carregarComposicoes, carregarDadosComponentes, DadosComponenteBanco, id
 import { opcoesDoKit } from './kitsVenda';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
 const diasDe = (req: Request) => Math.min(730, Math.max(1, Number(req.query.dias) || 90));
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroKit) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 const paraComponente = (c: ComponenteKit, d?: DadosComponenteBanco) => ({
   idItem: c.idItem,

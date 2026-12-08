@@ -8,6 +8,7 @@ import {
   FamiliaNoTemplate, impactoDoLote, impactoEdicaoOpcao, planoConversaoLista, travasDoAtributo, usoNoTemplate, validarOpcao,
 } from './atributosEdicao';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro as responderErroKit } from '../../../infra/erros';
 
 type Conn = { query: (sql: string, params?: any[]) => Promise<any> };
 
@@ -16,11 +17,7 @@ class ErroAtributo extends Error {
   constructor(message: string, public status = 400, public detalhes?: unknown) { super(message); }
 }
 
-const responderErro = (res: Response, error: any, contexto: string) => {
-  if (error instanceof ErroAtributo) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });
-  console.error(`❌ ${contexto}:`, error);
-  return res.status(500).json({ error: `${contexto}.` });
-};
+const responderErro = (res: Response, e: unknown, contexto: string) => responderErroKit(res, e, `${contexto}.`);
 
 const carregarAtributo = async (conn: Conn, tenant: number, id: number, trava = false) => {
   const [[a]]: any = await conn.query(

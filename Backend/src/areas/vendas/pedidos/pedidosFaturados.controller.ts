@@ -17,6 +17,7 @@ import {
 } from './pedidosFaturados';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -25,11 +26,7 @@ const texto = (s: unknown, max: number) => String(s ?? '').trim().slice(0, max) 
 
 const ORIGEM_ENTREGA = 'PEDIDO_ENTREGA';
 
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroPedido || error instanceof ErroReceber) return res.status(error.status).json({ error: error.message, detalhes: (error as any).detalhes });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
+
 
 // ------------------------------------------------------------------ reserva
 

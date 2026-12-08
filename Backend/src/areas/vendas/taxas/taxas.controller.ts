@@ -6,6 +6,7 @@ import { conferirSenha } from '../regras/regrasVenda';
 import { carregarRegras } from '../regras/regrasVenda.controller';
 import { ajusteDaForma, ConfigTaxas, ErroTaxa, fatorTaxa, taxaReferencia, TaxaPagamento, validarTaxas } from './taxas';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
@@ -53,8 +54,7 @@ export const obterTaxas = async (req: Request, res: Response) => {
   try {
     return res.json(comAjustes(await carregarConfigTaxas(pool as any, tenantDe(req))));
   } catch (error: any) {
-    console.error('Erro ao carregar as taxas:', error);
-    return res.status(500).json({ error: 'Erro ao carregar as taxas.' });
+    return responderErro(res, error, 'Erro ao carregar as taxas.');
   }
 };
 
@@ -107,8 +107,7 @@ export const salvarTaxas = async (req: Request, res: Response) => {
   } catch (error: any) {
     await connection.rollback().catch(() => undefined);
     if (error instanceof ErroTaxa) return res.status(error.status).json({ error: error.message });
-    console.error('Erro ao salvar as taxas:', error);
-    return res.status(500).json({ error: 'Erro ao salvar as taxas.' });
+    return responderErro(res, error, 'Erro ao salvar as taxas.');
   } finally {
     connection.release();
   }

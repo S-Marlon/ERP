@@ -24,6 +24,7 @@ import {
   STATUS_LOTE_FINALIZADO,
 } from '../staging/penteFino';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 // Conexão do pool (mysql2/promise): usada tanto fora quanto dentro de transação
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
@@ -149,8 +150,7 @@ export const getCabecalhoLote = async (req: Request, res: Response): Promise<Res
     const { xml_conteudo, ...semXml } = lote;
     return res.json({ success: true, lote: semXml });
   } catch (error: any) {
-    console.error('Erro ao buscar cabeçalho do lote:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -188,8 +188,7 @@ export const getEstadoLote = async (req: Request, res: Response): Promise<Respon
       itens,
     });
   } catch (error: any) {
-    console.error('Erro ao buscar estado do lote:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -207,8 +206,7 @@ export const analisarLote = async (req: Request, res: Response): Promise<Respons
     const { ctx } = await montarContexto(db, tenant, lote, itens);
     return res.json({ success: true, analise: avaliarPenteFino(loteParaPenteFino(lote), itens, ctx) });
   } catch (error: any) {
-    console.error('Erro ao analisar lote:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -508,8 +506,7 @@ export const aprovarLote = async (req: Request, res: Response): Promise<Response
       return res.status(409).json({ success: false, error: 'SKU ou GTIN de um item novo já existe no catálogo. Ajuste o mapeamento e tente de novo.' });
     }
     if (error.negocio) return res.status(400).json({ success: false, error: error.message });
-    console.error('Erro ao aprovar lote:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -545,8 +542,7 @@ export const descartarLote = async (req: Request, res: Response): Promise<Respon
     return res.json({ success: true, message: `Lote #${loteId} descartado.` });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao descartar lote:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }

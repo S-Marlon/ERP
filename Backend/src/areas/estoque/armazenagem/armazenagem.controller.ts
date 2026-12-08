@@ -10,14 +10,9 @@ import {
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const DEPOSITO = 'VENDA';
-
-const responderErro = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroArmazenagem) return res.status(e.status).json({ error: e.message });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao });
-};
 
 interface MovelBanco extends RegraMovel {
   idMovel: number; nome: string; situacao: string; lugar: string | null; ordem: number; observacao: string | null;

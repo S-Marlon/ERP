@@ -10,6 +10,7 @@ import { apagarArquivos, semUso } from '../arquivosEmUso';
 import { ehImagemGeradaNoEditor, lerIds, ordemComNovaNaPosicao, lerPosicao } from '../produtos/ordemAnexos';
 import { CampoEtiqueta, camposQueVariam, modeloPadraoDosCampos } from '../imagens/camposEtiqueta';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 export const USOS_FOTO_FAMILIA = ['PRINCIPAL', 'COMUM', 'EDITOR'];
@@ -104,8 +105,7 @@ const comConexao = async (res: Response, padrao: string, fn: (conn: Conn) => Pro
     await connection.rollback().catch(() => null);
     if (error instanceof ErroFotoFamilia) return res.status(error.status).json({ error: error.message });
     if (error instanceof ErroArquivo) return res.status(400).json({ error: error.message });
-    console.error(padrao, error);
-    return res.status(500).json({ error: padrao, details: error?.message });
+    return responderErro(res, error, padrao);
   } finally {
     connection.release();
   }
@@ -116,8 +116,7 @@ export const listarFotosFamilia = async (req: Request, res: Response) => {
   try {
     return res.json({ fotos: await listar(pool as any, tenantDe(req), Number(req.params.idFamilia)) });
   } catch (error: any) {
-    console.error('Erro ao listar as fotos da família:', error);
-    return res.status(500).json({ error: 'Erro ao listar as fotos da família.' });
+    return responderErro(res, error, 'Erro ao listar as fotos da família.');
   }
 };
 
@@ -209,8 +208,7 @@ export const lerModeloEditor = async (req: Request, res: Response) => {
     if (!f) return res.status(404).json({ error: 'Foto não encontrada.' });
     return res.json({ modelo: f.modelo_editor || null });
   } catch (error: any) {
-    console.error('Erro ao ler o modelo do editor:', error);
-    return res.status(500).json({ error: 'Erro ao ler o modelo do editor.' });
+    return responderErro(res, error, 'Erro ao ler o modelo do editor.');
   }
 };
 
@@ -229,8 +227,7 @@ export const salvarModeloEditor = async (req: Request, res: Response) => {
     if (!r.affectedRows) return res.status(404).json({ error: 'Foto não encontrada.' });
     return res.json({ success: true });
   } catch (error: any) {
-    console.error('Erro ao guardar o modelo do editor:', error);
-    return res.status(500).json({ error: 'Erro ao guardar o modelo do editor.' });
+    return responderErro(res, error, 'Erro ao guardar o modelo do editor.');
   }
 };
 
@@ -289,8 +286,7 @@ export const dadosDoEditorFamilia = async (req: Request, res: Response) => {
     const variam = camposQueVariam(saida);
     return res.json({ familia: { id: Number(familia.id), nome: familia.nome }, fotos: await listar(pool as any, tenant, idFamilia), itens: saida, variam, modeloPadrao: modeloPadraoDosCampos(variam) });
   } catch (error: any) {
-    console.error('Erro ao ler os dados do editor da família:', error);
-    return res.status(500).json({ error: 'Erro ao ler os itens da família.' });
+    return responderErro(res, error, 'Erro ao ler os itens da família.');
   }
 };
 

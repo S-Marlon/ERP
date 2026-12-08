@@ -6,15 +6,12 @@ import { carregarArvore } from '../../catalogo/categorias/herancaCategorias';
 import { titulosAtivosDoLote } from '../../financeiro/pagar/cobrancaLote';
 import { dadosDoXmlParaDono, donoDaCategoria, sugerirDonoDaNota } from '../../estoque/consignacao/consignacao';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro as responderErroKit } from '../../../infra/erros';
 
 export const PREFIXO_DISPENSA_PARCEIRO = 'Compra do parceiro';
 
 class ErroDono extends Error { constructor(m: string, public status = 400) { super(m); } }
-const responder = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroDono) return res.status(e.status).json({ success: false, error: e.message });
-  console.error(padrao, e);
-  return res.status(500).json({ success: false, error: padrao, details: e?.message });
-};
+const responder = (res: Response, e: unknown, padrao: string) => responderErroKit(res, e, padrao, { extra: { success: false } });
 
 /** GET /compras/lotes/:loteId/dono : o dono atual, os parceiros ativos e a sugestão (quando a nota ainda é nossa). */
 export const donoDaNota = async (req: Request, res: Response) => {

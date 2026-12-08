@@ -9,13 +9,9 @@ import {
   tarefasPagar, tarefasPedidos, tarefasPedidosCompra, tarefasPrecos, tarefasReceber, Titulos,
 } from './tarefasDoDia';
 import { operadorDe, tenantDe } from '../../infra/requisicao';
+import { responderErro as responder, responderErro } from '../../infra/erros';
 
 const hojeDoBanco = async () => { const [[d]]: any = await pool.query(`SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS hoje`); return String(d.hoje); };
-const responder = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroTarefa) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 const n = (v: unknown) => Number(v) || 0;
 
 /** Resumo do painel de preços (quantos itens em cada situação), pelo mesmo cálculo da tela Catálogo › Preços. */
@@ -144,8 +140,7 @@ export const tarefasDoDia = async (req: Request, res: Response) => {
       feitasHoje: n(feitas.n),
     });
   } catch (error: any) {
-    console.error('Erro na central do dia:', error);
-    return res.status(500).json({ error: 'Erro ao montar as tarefas do dia.', details: error?.message });
+    return responderErro(res, error, 'Erro ao montar as tarefas do dia.');
   }
 };
 

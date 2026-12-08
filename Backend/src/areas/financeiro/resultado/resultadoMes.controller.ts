@@ -7,6 +7,7 @@ import { rotuloMes, ultimosMeses } from '../painel/painelFinanceiro';
 import { gerarTitulosRecorrentes } from '../pagar/recorrentes.controller';
 import { DadosDoMes, ehCompraDeMercadoria, montarResultado } from './resultadoMes';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
 
@@ -63,7 +64,6 @@ export const resultadoDosMeses = async (req: Request, res: Response) => {
     });
     return res.json({ hoje, meses: resultado });
   } catch (error: any) {
-    console.error('Erro no resultado do mês:', error);
-    return res.status(500).json({ error: 'Erro ao montar o resultado do mês.', details: error?.message });
+    return responderErro(res, error, 'Erro ao montar o resultado do mês.');
   }
 };

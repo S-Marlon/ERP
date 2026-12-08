@@ -4,16 +4,12 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { ErroTag, juntarTags, slugTag, validarTag } from './tags';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const lista = (n: number) => Array(n).fill('?').join(',');
 const MAX_FAMILIAS = 500;
 
-const erro = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroTag) return res.status(e.status).json({ error: e.message });
-  if (e?.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe uma tag com esse nome.' });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao, details: e?.message });
-};
+const erro = (res: Response, e: unknown, padrao: string) => responderErro(res, e, padrao, { duplicado: 'Já existe uma tag com esse nome.' });
 
 const idsDe = (v: unknown) => [...new Set<number>((Array.isArray(v) ? v : []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
 

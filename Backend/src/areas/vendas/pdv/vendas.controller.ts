@@ -28,16 +28,11 @@ import { precoMinimoParceiro } from '../consignacao/consignacaoVenda';
 import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const ORIGEM_VENDA = 'VENDA_PDV';
 const ORIGEM_CANCELAMENTO = 'CANCELAMENTO_VENDA';
 
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroVenda || error instanceof ErroReceber) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 type ConnVenda = { execute: (sql: string, params?: any[]) => Promise<any> };
 

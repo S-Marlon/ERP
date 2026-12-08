@@ -4,6 +4,7 @@ import { analisarDefasagem, calcularPrecoUnidade, margemLiquida } from './precif
 import { carregarTaxaPreco } from '../../vendas/taxas/taxas.controller';
 import { colunaTaxaEmbutida, FaixaGravada, taxaParaGravar, temTaxaEmbutida } from './taxaEmbutida';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 // Conexão do pool (mysql2/promise), dentro ou fora de transação
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
@@ -129,8 +130,7 @@ export const getConfigVendas = async (req: Request, res: Response) => {
     if (!config) return res.status(404).json({ success: false, error: 'Item não encontrado.' });
     return res.json({ success: true, ...config });
   } catch (error: any) {
-    console.error('Erro ao carregar configuração de vendas:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -330,8 +330,7 @@ export const salvarConfigVendas = async (req: Request, res: Response) => {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ success: false, error: 'GTIN já usado em outra unidade/item.' });
     }
-    console.error('Erro ao salvar configuração de vendas:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -393,8 +392,7 @@ export const atualizarCustoGerencial = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao atualizar custo gerencial:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -411,8 +409,7 @@ export const listarUnidadesItens = async (req: Request, res: Response) => {
     );
     return res.json({ success: true, unidades: rows });
   } catch (error: any) {
-    console.error('Erro ao listar unidades dos itens:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -436,7 +433,6 @@ export const criarUnidadeItem = async (req: Request, res: Response) => {
     const id = await obterOuCriarUnidade(pool as any, tenant, sigla, descricao);
     return res.status(201).json({ success: true, criada: true, unidade: { id_unidade: id, sigla, descricao } });
   } catch (error: any) {
-    console.error('Erro ao cadastrar unidade:', error);
-    return res.status(500).json({ success: false, error: 'Erro ao cadastrar a unidade.' });
+    return responderErro(res, error, 'Erro ao cadastrar a unidade.', { extra: { success: false } });
   }
 };

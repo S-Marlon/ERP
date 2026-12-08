@@ -10,6 +10,7 @@ import { carregarMargensNegociacao, carregarRegras } from '../regras/regrasVenda
 import { margem } from './negociacao';
 import { tenantDe } from '../../../infra/requisicao';
 import { r4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 
 /** POST /api/vendas/negociacao/preparar { itens: [{ idItem, quantidade, idUnidade?, componentes? }], idCliente? } */
@@ -66,7 +67,6 @@ export const prepararNegociacao = async (req: Request, res: Response) => {
     });
   } catch (e: any) {
     if (e instanceof ErroVenda) return res.status(e.status).json({ error: e.message });
-    console.error('Erro ao preparar a negociação:', e);
-    return res.status(500).json({ error: 'Erro ao preparar a negociação.' });
+    return responderErro(res, e, 'Erro ao preparar a negociação.');
   }
 };

@@ -7,6 +7,7 @@ import pool from '../../../infra/db';
 import { Agrupamento, atrasosPorFaixa, diasEntre, Lancamento, montarFluxo, rotuloMes, somarDias, ultimosMeses } from './painelFinanceiro';
 import { gerarTitulosRecorrentes } from '../pagar/recorrentes.controller';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
 const MESES_REALIZADO = 6;
@@ -171,7 +172,6 @@ export const painelFinanceiro = async (req: Request, res: Response) => {
       devedores: [...devedores.entries()].map(([idPessoa, d]) => ({ idPessoa, ...d })).sort((a, b) => b.aberto - a.aberto),
     });
   } catch (error: any) {
-    console.error('Erro no painel financeiro:', error);
-    return res.status(500).json({ error: 'Erro ao montar o painel financeiro.', details: error?.message });
+    return responderErro(res, error, 'Erro ao montar o painel financeiro.');
   }
 };

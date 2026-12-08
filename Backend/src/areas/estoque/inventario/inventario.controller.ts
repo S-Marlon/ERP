@@ -13,16 +13,10 @@ import {
 import { classesDeVenda } from '../curvaAbc/curvaAbc.controller';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroInventario) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });
-  if (error instanceof ErroConsignacao) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 // ------------------------------------------------------------------ leitura base
 

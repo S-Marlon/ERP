@@ -12,6 +12,7 @@ import {
   CHAVE_MARCA, marcaEfetiva, marcaReal, MarcaCadastro, papelMarca, pendenciaMarca, pendenciaSiglaMarca, resolverMarcaInformada, siglaDaMarca,
 } from './marcaFamilia';
 import { atributosEfetivosDaCategoria, carregarArvore, carregarAtributosDaCategoria, carregarVinculosCategorias } from '../categorias/herancaCategorias';
+import { responderErro } from '../../../infra/erros';
 
 // Atributos efetivos da família (categoria + próprios) para avaliar a saúde
 const carregarAtributosEfetivos = async (connection: DbConnection, tenantId: number, familiaId: number | string, categoriaId: number | null) => {
@@ -289,8 +290,7 @@ export const enviarImagemFamilia = async (req: Request, res: Response) => {
     return res.json({ success: true, imagem: url });
   } catch (error: any) {
     if (error instanceof ErroArquivo) return res.status(400).json({ error: error.message });
-    console.error('Erro ao enviar a foto da família:', error);
-    return res.status(500).json({ error: 'Erro ao enviar a foto da família.', details: error?.message });
+    return responderErro(res, error, 'Erro ao enviar a foto da família.');
   }
 };
 
@@ -308,8 +308,7 @@ export const definirImagemFamilia = async (req: Request, res: Response) => {
     apagarArquivos(await trocarPrincipalDaFamilia(pool as any, tenantId, idFamilia, url || null, familia.imagem !== url ? familia.imagem : null));
     return res.json({ success: true, imagem: url || null });
   } catch (error: any) {
-    console.error('Erro ao definir a foto da família:', error);
-    return res.status(500).json({ error: 'Erro ao definir a foto da família.', details: error?.message });
+    return responderErro(res, error, 'Erro ao definir a foto da família.');
   }
 };
 
@@ -474,8 +473,7 @@ export const updateFamilia = async (req: Request, res: Response) => {
 
   } catch (error) {
     await connection.rollback();
-    console.error('Erro na transação de atualização da família:', error);
-    return res.status(500).json({ error: 'Erro interno ao salvar a família.' });
+    return responderErro(res, error, 'Erro interno ao salvar a família.');
   } finally {
     connection.release();
   }
@@ -532,8 +530,7 @@ export const createFamilia = async (req: Request, res: Response) => {
       id: String(insertId)
     });
   } catch (error) {
-    console.error('Erro ao criar família:', error);
-    return res.status(500).json({ error: 'Erro interno ao processar a criação da família.' });
+    return responderErro(res, error, 'Erro interno ao processar a criação da família.');
   }
 };
 
@@ -579,8 +576,7 @@ export const deleteFamilia = async (req: Request, res: Response) => {
     return res.json({ success: true, message: 'Família e seus vínculos relacionais removidos com sucesso!' });
   } catch (error) {
     await connection.rollback();
-    console.error('Erro ao deletar família:', error);
-    return res.status(500).json({ error: 'Erro interno no servidor ao tentar excluir a família.' });
+    return responderErro(res, error, 'Erro interno no servidor ao tentar excluir a família.');
   } finally {
     connection.release();
   }
@@ -753,8 +749,7 @@ export const getFamilias = async (req: Request, res: Response) => {
 
     return res.json(resultadoFinal);
   } catch (error) {
-    console.error('Erro ao buscar familias relacionais:', error);
-    return res.status(500).json({ error: 'Erro interno ao buscar grupos' });
+    return responderErro(res, error, 'Erro interno ao buscar grupos');
   }
 };
 
@@ -857,8 +852,7 @@ export const getDiagnosticoFormalizacao = async (req: Request, res: Response) =>
       }
     });
   } catch (error) {
-    console.error('Erro ao diagnosticar formalização:', error);
-    return res.status(500).json({ error: 'Erro interno ao diagnosticar os itens da família.' });
+    return responderErro(res, error, 'Erro interno ao diagnosticar os itens da família.');
   } finally {
     connection.release();
   }
@@ -1059,8 +1053,7 @@ export const getProdutosPorFamilia = async (req: Request, res: Response) => {
 
     return res.json(resultadoFinal);
   } catch (error) {
-    console.error('Erro ao buscar produtos por família:', error);
-    return res.status(500).json({ error: 'Erro interno ao buscar produtos da família.' });
+    return responderErro(res, error, 'Erro interno ao buscar produtos da família.');
   }
 };
 /**
@@ -1125,8 +1118,7 @@ export const vincularItensFamilia = async (req: Request, res: Response) => {
     return res.json({ success: true, alterados, emOutraFamilia });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao vincular itens à família:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   } finally {
     connection.release();
   }

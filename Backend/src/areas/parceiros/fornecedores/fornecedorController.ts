@@ -5,6 +5,7 @@ import pool from '../../../infra/db';
 import { operadorDe } from '../../../infra/requisicao';
 import { dispensarCobrancaEcommerce } from '../../compras/controllers/cobrancaEcommerce';
 import { ehRegular, ErroClassificacao, lerClassificacao, sugerirTornarRegular } from './classificacao';
+import { responderErro } from '../../../infra/erros';
 
 /** Notas aprovadas (IMPORTADO) nos últimos 12 meses, por CNPJ (só números): base da sugestão "tornar regular". */
 const comprasEm12Meses = async (db: any, tenantId: number, cnpjs?: string[]): Promise<Map<string, number>> => {
@@ -61,8 +62,7 @@ export const verificarFornecedorPorCnpj = async (req: Request, res: Response) =>
 
     return res.json({ exists: false });
   } catch (error: any) {
-    console.error('Erro ao verificar fornecedor:', error);
-    return res.status(500).json({ success: false, error: 'Erro interno ao verificar fornecedor.' });
+    return responderErro(res, error, 'Erro interno ao verificar fornecedor.', { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -208,12 +208,7 @@ export const obterOuCriarFornecedorPorCnpj = async (req: Request, res: Response)
     });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao processar fornecedor da nota:', error);
-    return res.status(500).json({
-      success: false,
-      error: 'Erro interno ao processar fornecedor.',
-      details: error.message
-    });
+    return responderErro(res, error, 'Erro interno ao processar fornecedor.', { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -286,8 +281,7 @@ export const getFornecedores = async (req: Request, res: Response) => {
 
     return res.json(resultadoFormatado);
   } catch (error) {
-    console.error('Erro ao buscar lista de fornecedores:', error);
-    return res.status(500).json({ error: 'Erro interno ao buscar lista de fornecedores.' });
+    return responderErro(res, error, 'Erro interno ao buscar lista de fornecedores.');
   } finally {
     connection.release();
   }
@@ -396,8 +390,7 @@ export const detalheFornecedor = async (req: Request, res: Response) => {
       })),
     });
   } catch (error: any) {
-    console.error('Erro ao carregar fornecedor:', error);
-    return res.status(500).json({ error: 'Erro ao carregar o fornecedor.', details: error.message });
+    return responderErro(res, error, 'Erro ao carregar o fornecedor.');
   }
 };
 
@@ -489,8 +482,7 @@ export const atualizarFornecedor = async (req: Request, res: Response) => {
     return res.json({ success: true });
   } catch (error: any) {
     await connection.rollback().catch(() => undefined);
-    console.error('Erro ao atualizar fornecedor:', error);
-    return res.status(500).json({ error: 'Erro ao salvar o fornecedor.', details: error.message });
+    return responderErro(res, error, 'Erro ao salvar o fornecedor.');
   } finally {
     connection.release();
   }
@@ -517,7 +509,6 @@ export const classificarFornecedor = async (req: Request, res: Response) => {
     return res.json({ success: true, classificacao, canal, dispensouCobranca });
   } catch (error: any) {
     if (error instanceof ErroClassificacao) return res.status(error.status).json({ error: error.message });
-    console.error('Erro ao classificar fornecedor:', error);
-    return res.status(500).json({ error: 'Erro ao classificar o fornecedor.', details: error.message });
+    return responderErro(res, error, 'Erro ao classificar o fornecedor.');
   }
 };

@@ -12,18 +12,13 @@ import {
 } from './notaSaida';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const AMBIENTES = ['HOMOLOGACAO', 'PRODUCAO'];
 const EMISSORES = ['PROVEDOR', 'DIRETO'];
 const MODOS = ['FILA', 'AUTOMATICA'];
 // Consulta pública da NFC-e em SP (vai na mensagem ao cliente quando o emissor não devolve o link do DANFE)
 const CONSULTA_NFCE: Record<string, string> = { SP: 'https://www.nfce.fazenda.sp.gov.br/consulta' };
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroFiscal) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 // ---------- carga ----------
 

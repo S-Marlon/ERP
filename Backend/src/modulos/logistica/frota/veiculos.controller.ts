@@ -5,14 +5,11 @@ import { operadorDe } from '../../../infra/requisicao';
 import { ErroFrota, novoKm, placaParaMostrar, validarKm, validarVeiculo } from './veiculos';
 import { tenantDe } from '../../../infra/requisicao';
 import { nulo } from '../../../infra/numeros';
+import { responderErro as responderErroKit } from '../../../infra/erros';
 
 
-export const responderErro = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroFrota) return res.status(e.status).json({ error: e.message });
-  if (e?.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe um veículo com essa placa.' });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao, details: e?.message });
-};
+export const responderErro = (res: Response, e: unknown, padrao: string) =>
+  responderErroKit(res, e, padrao, { duplicado: 'Já existe um veículo com essa placa.' });
 
 const formatar = (r: any) => ({
   idVeiculo: Number(r.id_veiculo), placa: r.placa, placaFormatada: placaParaMostrar(r.placa), apelido: r.apelido || null,

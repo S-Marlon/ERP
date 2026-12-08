@@ -4,6 +4,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { avaliarPublicacaoItens } from './publicacaoProdutos';
 import { memoriaPorCarimbo } from '../../../infra/memoriaCatalogo';
+import { responderErro } from '../../../infra/erros';
 
 /**
  * 📍 [READ] GET /produtos/search
@@ -89,8 +90,7 @@ export const searchProdutos = async (req: Request, res: Response) => {
       tipoRecurso: row.tipo_recurso || 'PRODUTO'
     })));
   } catch (error: any) {
-    console.error('Erro ao buscar produtos no catálogo novo:', error);
-    return res.status(500).json({ error: 'Erro ao buscar produtos.', details: error.message });
+    return responderErro(res, error, 'Erro ao buscar produtos.');
   }
 };
 
@@ -236,8 +236,7 @@ export const getProdutos = async (req: Request, res: Response) => {
     return res.json(skus);
 
   } catch (error) {
-    console.error('Erro ao agrupar produtos do catálogo:', error);
-    return res.status(500).json({ error: 'Erro ao carregar o catálogo.' });
+    return responderErro(res, error, 'Erro ao carregar o catálogo.');
   }
 };
 
@@ -307,8 +306,7 @@ export const createProdutosLote = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao salvar lote de produtos no catálogo:', error);
-    return res.status(500).json({ error: 'Erro ao salvar lote de produtos no catálogo.', details: error.message });
+    return responderErro(res, error, 'Erro ao salvar lote de produtos no catálogo.');
   } finally {
     connection.release();
   }
@@ -413,8 +411,7 @@ export const updateProduto = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao atualizar produto:', error);
-    return res.status(500).json({ error: 'Erro ao atualizar produto.', details: error.message });
+    return responderErro(res, error, 'Erro ao atualizar produto.');
   } finally {
     connection.release();
   }

@@ -9,15 +9,12 @@ import { ErroLogistica, FaltaLogistica, faltasLogistica, RegraEmbalagem, regrasE
 import { carregarEmbalagens } from './embalagensBanco';
 import { tenantDe } from '../../../infra/requisicao';
 import { nulo } from '../../../infra/numeros';
+import { responderErro as erro } from '../../../infra/erros';
 
 const lista = (n: number) => Array(n).fill('?').join(',');
 const MAX_ITENS = 500;
 
-const erro = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroLogistica) return res.status(e.status).json({ error: e.message });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao, details: e?.message });
-};
+
 
 const medidasDe = (r: any) => {
   const [a, l, c] = [Number(r.altura_cm), Number(r.largura_cm), Number(r.comprimento_cm)];

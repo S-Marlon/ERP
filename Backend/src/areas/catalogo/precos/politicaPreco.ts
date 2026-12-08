@@ -36,7 +36,7 @@ export interface PlanoPolitica {
 }
 
 
-export class ErroPolitica extends Error {}
+export class ErroPolitica extends Error { status = 400; }
 
 /** Confere a política antes de olhar os itens (o que vale para todos). */
 export const validarPolitica = (p: Politica) => {

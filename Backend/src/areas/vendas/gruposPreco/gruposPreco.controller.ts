@@ -6,18 +6,15 @@ import { operadorDe } from '../../../infra/requisicao';
 import { carregarTaxaPreco } from '../taxas/taxas.controller';
 import { ALVOS, AlvoRegra, AlvosDoItem, categoriasAcima, RegraGrupo, regraDoItem } from './gruposPreco';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro as responderErroKit } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
 export class ErroGrupoPreco extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
-const responderErro = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroGrupoPreco) return res.status(e.status).json({ error: e.message });
-  if (e?.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe um grupo com esse nome (ou a regra está repetida).' });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao, details: e?.message });
-};
+const responderErro = (res: Response, e: unknown, padrao: string) =>
+  responderErroKit(res, e, padrao, { duplicado: 'Já existe um grupo com esse nome (ou a regra está repetida).' });
 
 export interface GrupoDoCliente { idGrupo: number; nome: string; markupMinimo: number; regras: RegraGrupo[] }
 

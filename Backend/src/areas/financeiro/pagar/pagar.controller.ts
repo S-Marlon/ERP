@@ -11,18 +11,13 @@ import { validarContaAvulsa } from './contasLoja';
 import { gerarTitulosRecorrentes } from './recorrentes.controller';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 
 const NOME_FORNECEDOR = `COALESCE(NULLIF(t.favorecido, ''), NULLIF(pj.nome_fantasia, ''), NULLIF(pj.razao_social, ''), NULLIF(pf.nome, ''), CONCAT('Fornecedor ', c.id_pessoa))`;
 const JOIN_FORNECEDOR = `LEFT JOIN pessoas_core c ON c.id_pessoa = t.id_fornecedor
        LEFT JOIN pessoas_pf pf ON pf.id_cliente = c.id_pessoa
        LEFT JOIN pessoas_pj pj ON pj.id_cliente = c.id_pessoa`;
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroPagar) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 const formatarTitulo = (t: any) => ({
   idTitulo: Number(t.id_titulo), idFornecedor: t.id_fornecedor ? Number(t.id_fornecedor) : null, fornecedor: t.fornecedor ?? null, favorecido: t.favorecido || null,

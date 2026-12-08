@@ -7,6 +7,7 @@ import { carregarCurva, PERIODOS } from './curvaAbc.controller';
 import { carregarMargensNegociacao } from '../../vendas/regras/regrasVenda.controller';
 import { analisarGrupo, demandaPorAtributo, giroPorMarca, ItemEquivalencia, montarGrupos, normalizarValor } from './equivalencias';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 const limpo = (s: unknown) => String(s ?? '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
@@ -104,8 +105,7 @@ export const relatorioEquivalencias = async (req: Request, res: Response) => {
     const dias = PERIODOS.includes(Number(req.query.dias)) ? Number(req.query.dias) : 90;
     return res.json(await montarEquivalencias(tenantDe(req), dias));
   } catch (error: any) {
-    console.error('Erro nas equivalências:', error);
-    return res.status(500).json({ error: 'Erro ao montar os equivalentes.', details: error?.message });
+    return responderErro(res, error, 'Erro ao montar os equivalentes.');
   }
 };
 
@@ -117,7 +117,7 @@ export const marcarAtributoEquivalencia = async (req: Request, res: Response) =>
     if (!r.affectedRows) return res.status(404).json({ error: 'Atributo não encontrado.' });
     return res.json({ success: true });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Erro ao salvar o atributo.', details: error?.message });
+    return responderErro(res, error, 'Erro ao salvar o atributo.');
   }
 };
 
@@ -134,6 +134,6 @@ export const gravarDecisaoCompra = async (req: Request, res: Response) => {
     if (!r.affectedRows) return res.status(404).json({ error: 'Item não encontrado.' });
     return res.json({ success: true });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Erro ao gravar a decisão.', details: error?.message });
+    return responderErro(res, error, 'Erro ao gravar a decisão.');
   }
 };

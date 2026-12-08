@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { lerIds, motivosBloqueio, UsoDoItem, USO_VAZIO } from './exclusaoItens';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
@@ -60,8 +61,7 @@ export const conferirExclusao = async (req: Request, res: Response) => {
   try {
     return res.json({ itens: await conferir(pool as any, tenantDe(req), ids) });
   } catch (error: any) {
-    console.error('Erro ao conferir exclusão de itens:', error);
-    return res.status(500).json({ error: 'Erro ao conferir os itens.', details: error.message });
+    return responderErro(res, error, 'Erro ao conferir os itens.');
   }
 };
 
@@ -95,11 +95,10 @@ export const apagarItens = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao apagar itens:', error);
     if (error?.code === 'ER_ROW_IS_REFERENCED_2') {
       return res.status(409).json({ error: 'Algum item ainda é usado em outro cadastro: nada foi apagado.', details: error.sqlMessage });
     }
-    return res.status(500).json({ error: 'Erro ao apagar os itens.', details: error.message });
+    return responderErro(res, error, 'Erro ao apagar os itens.');
   } finally {
     connection.release();
   }

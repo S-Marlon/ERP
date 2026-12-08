@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { carregarOpcoes, gravarValorAtributo } from '../atributos/valoresAtributo';
 import pool from '../../../infra/db';
+import { responderErro } from '../../../infra/erros';
 
 /**
  * 🟡 [UPDATE / LINK] Atualizar Família e Atributos Comerciais do Produto 
@@ -121,8 +122,7 @@ export const updateProdutoFamiliaEAtributos = async (req: Request, res: Response
 
   } catch (error) {
     await connection.rollback();
-    console.error('Erro ao atualizar por SKU:', error);
-    return res.status(500).json({ error: 'Erro interno ao persistir dados comerciais do produto.' });
+    return responderErro(res, error, 'Erro interno ao persistir dados comerciais do produto.');
   } finally {
     connection.release();
   }

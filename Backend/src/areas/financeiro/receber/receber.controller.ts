@@ -9,6 +9,7 @@ import {
 } from './receber';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
@@ -17,12 +18,6 @@ const NOME_CLIENTE = `COALESCE(NULLIF(pf.nome, ''), NULLIF(pj.nome_fantasia, '')
 const JOIN_CLIENTE = `LEFT JOIN pessoas_core c ON c.id_pessoa = t.id_cliente
        LEFT JOIN pessoas_pf pf ON pf.id_cliente = c.id_pessoa
        LEFT JOIN pessoas_pj pj ON pj.id_cliente = c.id_pessoa`;
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroReceber) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 // ---------------------------------------------------------------------------------------------
 // Usado pela venda do PDV

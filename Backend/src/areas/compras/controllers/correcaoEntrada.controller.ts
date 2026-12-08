@@ -11,6 +11,7 @@ import { gtinDoItem, lerConversaoCompra, lerMapeamento, siglaDaNota } from '../s
 import { validarGtin } from '../staging/gtin';
 import { ORIGEM_CORRECAO_ENTRADA, ORIGEM_CORRECAO_ESTORNO, planejarCorrecao, posicaoAtualDaLinha } from '../staging/correcaoEntrada';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 
@@ -312,8 +313,7 @@ export const corrigirLinhaNota = async (req: Request, res: Response) => {
   } catch (error: any) {
     await conn.rollback();
     if (error instanceof ErroNegocio) return res.status(error.status).json({ error: error.message, detalhes: error.extra });
-    console.error('Erro ao corrigir linha da nota:', error);
-    return res.status(500).json({ error: 'Erro ao corrigir a linha da nota.', details: error.message });
+    return responderErro(res, error, 'Erro ao corrigir a linha da nota.');
   } finally {
     conn.release();
   }
@@ -351,7 +351,6 @@ export const listarCorrecoesNota = async (req: Request, res: Response) => {
       })),
     });
   } catch (error: any) {
-    console.error('Erro ao listar correções da nota:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };

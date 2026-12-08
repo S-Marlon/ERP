@@ -4,6 +4,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { avaliarPublicacaoItens } from './publicacaoProdutos';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 const TIPOS_FORA_DA_VENDA = ['CONSUMO', 'INSUMO', 'ATIVO'];
@@ -64,7 +65,6 @@ export const resumoCatalogo = async (req: Request, res: Response) => {
       },
     });
   } catch (error: any) {
-    console.error('Erro ao montar o resumo do catálogo:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };

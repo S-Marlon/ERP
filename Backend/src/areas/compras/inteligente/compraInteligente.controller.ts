@@ -19,6 +19,7 @@ import { calcularFundos } from '../../financeiro/reservas/reservas.controller';
 import { estabelecimentoCnpj, raizCnpj } from '../../parceiros/cnpj';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
@@ -28,12 +29,6 @@ const STATUS = ['RASCUNHO', 'ENVIADO', 'COTADO', 'COMPRADO', 'CANCELADO'] as con
 export class ErroCompra extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroCompra) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 const parametros = (req: Request, prazoEntregaDias = 0) => ({
   dias: Math.min(365, Math.max(7, Number(req.query.dias ?? req.body?.dias) || 90)),

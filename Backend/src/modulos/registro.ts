@@ -11,6 +11,7 @@ import ecommerceMercadoLivreRoutes from './ecommerce/mercadolivre/mercadolivre.r
 import { iniciarSincronizacaoAutomatica } from './ecommerce/mercadolivre/sincronizacao';
 import logisticaFrotaRoutes from './logistica/frota/frota.routes';
 import { tenantDe } from '../infra/requisicao';
+import { responderErro } from '../infra/erros';
 
 export interface ModuloRegistrado {
   codigo: string;      // padrão AREA_ASSUNTO (sistema_modulos.codigo)
@@ -79,7 +80,7 @@ const exigirModulo = (codigo: string) => async (req: Request, res: Response, nex
     if ((await modulosAtivos(tenantDe(req))).has(codigo)) return next();
     return res.status(403).json({ error: 'Módulo desativado nesta loja (Configurações › Módulos).', detalhes: { codigo: 'MODULO_DESATIVADO', modulo: codigo } });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Erro ao verificar o módulo.', details: error?.message });
+    return responderErro(res, error, 'Erro ao verificar o módulo.');
   }
 };
 
@@ -91,7 +92,7 @@ router.get('/sistema/modulos', async (req: Request, res: Response) => {
     const ativos = await modulosAtivos(tenantDe(req));
     return res.json(MODULOS.map(m => ({ codigo: m.codigo, nome: m.nome, area: m.area, descricao: m.descricao, ativo: ativos.has(m.codigo) })));
   } catch (error: any) {
-    return res.status(500).json({ error: 'Erro ao listar os módulos.', details: error?.message });
+    return responderErro(res, error, 'Erro ao listar os módulos.');
   }
 });
 
@@ -106,7 +107,7 @@ router.put('/sistema/modulos/:codigo', async (req: Request, res: Response) => {
     );
     return res.json({ success: true, codigo, ativo: Boolean(req.body?.ativo) });
   } catch (error: any) {
-    return res.status(500).json({ error: 'Erro ao salvar o módulo.', details: error?.message });
+    return responderErro(res, error, 'Erro ao salvar o módulo.');
   }
 });
 

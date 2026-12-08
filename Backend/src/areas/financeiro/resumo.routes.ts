@@ -3,6 +3,7 @@
 import express, { Request, Response } from 'express';
 import pool from '../../infra/db';
 import { tenantDe } from '../../infra/requisicao';
+import { responderErro } from '../../infra/erros';
 
 const router = express.Router();
 const n = (v: unknown) => Number(v) || 0;
@@ -38,8 +39,7 @@ router.get('/summary', async (req: Request, res: Response) => {
       saldoPrevisto: Number((aReceber - aPagar).toFixed(2)),
     });
   } catch (error: any) {
-    console.error('Erro no resumo financeiro:', error);
-    return res.status(500).json({ error: 'Erro ao montar o resumo financeiro.', details: error?.message });
+    return responderErro(res, error, 'Erro ao montar o resumo financeiro.');
   }
 });
 

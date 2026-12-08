@@ -5,15 +5,10 @@ import pool from '../../../infra/db';
 import { calcularResumoCaixa, conferirFechamento, ErroCaixa, validarMovimentoManual } from './caixa';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroCaixa) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 /** Caixa aberto da empresa (ou null). `trava`: FOR UPDATE (fechamento/movimento) ou SHARE (venda/cancelamento). */
 export const carregarCaixaAberto = async (conn: Conn, tenant: number, trava: '' | 'FOR UPDATE' | 'LOCK IN SHARE MODE' = '') => {

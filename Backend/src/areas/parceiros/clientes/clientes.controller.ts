@@ -3,6 +3,7 @@ import pool from '../../../infra/db'; // Ajuste o caminho do seu pool do banco
 import type { PoolConnection } from 'mysql2/promise';
 import { cepDoCadastro, documentoDaPessoa, ErroCadastro, limparRg, telefoneDoCadastro, ufDoCadastro } from '../documentos';
 import { daLista, linhasPreenchidas, separarLinhas, STATUS_CLIENTE, TIPOS_EMAIL, TIPOS_ENDERECO, TIPOS_TELEFONE } from './clientes';
+import { responderErro } from '../../../infra/erros';
 
 /** CPF/CNPJ, telefone e CEP gravam só com números (as buscas comparam os dígitos; a tela formata) e são conferidos:
  *  dígitos verificadores do documento, DDD no telefone, 8 números no CEP, UF que existe. */
@@ -169,12 +170,7 @@ export const createCliente = async (req: Request, res: Response) => {
   } catch (error: any) {
     // Desfaz tudo se houver qualquer erro
     await connection.rollback();
-    console.error('Erro ao cadastrar cliente:', error);
-    return res.status(500).json({
-      success: false,
-      error: 'Erro interno ao processar o cadastro.',
-      details: error.message
-    });
+    return responderErro(res, error, 'Erro interno ao processar o cadastro.', { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -262,8 +258,7 @@ export const getClientes = async (req: Request, res: Response) => {
 
     return res.json(resultadoFormatado);
   } catch (error) {
-    console.error('Erro ao buscar lista de clientes:', error);
-    return res.status(500).json({ error: 'Erro interno ao buscar lista de clientes.' });
+    return responderErro(res, error, 'Erro interno ao buscar lista de clientes.');
   } finally {
     connection.release();
   }
@@ -305,8 +300,7 @@ export const historicoDoCliente = async (req: Request, res: Response) => {
       vendas,
     });
   } catch (e: any) {
-    console.error('Erro ao carregar o histórico do cliente', e);
-    return res.status(500).json({ error: 'Erro ao carregar o histórico do cliente.', details: e?.message });
+    return responderErro(res, e, 'Erro ao carregar o histórico do cliente.');
   }
 };
 
@@ -390,8 +384,7 @@ export const atualizarCliente = async (req: Request, res: Response) => {
   } catch (e: any) {
     await conn.rollback().catch(() => undefined);
     if (e instanceof ErroCadastro) return res.status(e.status).json({ success: false, error: e.message });
-    console.error('Erro ao alterar o cliente:', e);
-    return res.status(500).json({ success: false, error: 'Erro ao alterar o cadastro do cliente.', details: e?.message });
+    return responderErro(res, e, 'Erro ao alterar o cadastro do cliente.', { extra: { success: false } });
   } finally {
     conn.release();
   }
@@ -413,7 +406,6 @@ export const resumoParceiros = async (req: Request, res: Response) => {
     };
     return res.json({ clientes: await contar(['CLIENTE', 'CONSUMIDOR']), fornecedores: await contar(['FORNECEDOR'], true) });
   } catch (e: any) {
-    console.error('Erro no resumo de parceiros:', e);
-    return res.status(500).json({ error: 'Erro ao contar os parceiros.' });
+    return responderErro(res, e, 'Erro ao contar os parceiros.');
   }
 };

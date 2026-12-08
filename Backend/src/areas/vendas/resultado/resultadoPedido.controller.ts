@@ -9,6 +9,7 @@ import { carregarMargensNegociacao } from '../regras/regrasVenda.controller';
 import { condicaoDaLinha, custoDaCondicao, lerCondicao, pagamentosDaCondicao, textoDaCondicao, totalComDesconto } from '../negociacao/condicaoPagamento';
 import { resultadoDoPedido } from './resultadoPedido';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 
@@ -73,7 +74,6 @@ export const resultadoPedido = async (req: Request, res: Response) => {
         : pagos.map((x: any) => ({ forma: x.id_adiantamento ? 'SINAL' : x.forma, valor: Math.round((n(x.valor) - n(x.troco)) * 100) / 100, quando: (Number(x.parcelas) || 1) > 1 ? `${x.parcelas}x` : '', taxa: n(x.taxa_valor), previsto: false })),
     });
   } catch (e: any) {
-    console.error('Erro no resultado do pedido', e);
-    return res.status(500).json({ error: 'Erro ao calcular o resultado do pedido.', details: e?.message });
+    return responderErro(res, e, 'Erro ao calcular o resultado do pedido.');
   }
 };

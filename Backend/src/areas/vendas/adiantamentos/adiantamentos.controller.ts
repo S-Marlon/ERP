@@ -6,18 +6,13 @@ import { carregarCaixaAberto } from '../caixa/caixa.controller';
 import { operadorDe } from '../../../infra/requisicao';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const FORMAS = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
 
 class ErroAdiantamento extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroAdiantamento) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
-
 const formatar = (a: any) => ({
   idAdiantamento: Number(a.id_adiantamento), idCliente: a.id_cliente ? Number(a.id_cliente) : null, cliente: a.cliente_nome,
   valor: Number(a.valor), valorUsado: Number(a.valor_usado), saldo: Number((Number(a.valor) - Number(a.valor_usado)).toFixed(2)),

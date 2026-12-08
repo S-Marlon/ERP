@@ -6,6 +6,7 @@ import pool from '../../../infra/db';
 import { carregarCaixaAberto, montarResumo } from '../caixa/caixa.controller';
 import { intervaloPeriodo, margemLiquidaPct, preencherSerie, variacaoPct } from './painelVendas';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 
@@ -166,7 +167,6 @@ export const painelVendas = async (req: Request, res: Response) => {
       } : null,
     });
   } catch (error: any) {
-    console.error('Erro no painel de vendas:', error);
-    return res.status(500).json({ error: 'Erro ao carregar o painel de vendas.', details: error?.message });
+    return responderErro(res, error, 'Erro ao carregar o painel de vendas.');
   }
 };

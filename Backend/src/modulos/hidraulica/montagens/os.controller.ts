@@ -8,6 +8,7 @@ import { devolverAdiantamento, registrarAdiantamento } from '../../../areas/vend
 import { FichaEntrada, inserirFichas } from './fichas.controller';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 export const ORIGEM_ADIANTAMENTO_OS = 'HIDRAULICA_MONTAGENS_OS';
 const ETAPAS = ['ABERTA', 'AGUARDANDO_MATERIAL', 'EM_MONTAGEM', 'PRONTA'] as const;
@@ -18,11 +19,7 @@ const txt = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max) ||
 class ErroOs extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroOs || typeof error?.status === 'number') return res.status(error.status || 400).json({ error: error.message, detalhes: error.detalhes });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
+
 
 // unidadeBase: usa a unidade de estoque do item (ex.: metro da mangueira, mesmo que o PDV venda em rolo)
 interface ItemOsEntrada { idItem: number; idUnidade?: number | null; quantidade: number; precoUnitario?: number | null; unidadeBase?: boolean }

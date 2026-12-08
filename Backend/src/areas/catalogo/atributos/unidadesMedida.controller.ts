@@ -1,6 +1,7 @@
 // backend/src/modules/Catalogo/Atributos/unidadesMedida.controller.ts
 import { Request, Response } from 'express';
 import pool from '../../../infra/db'; // Conexão oficial via Pool de Clientes
+import { responderErro } from '../../../infra/erros';
 
 /**
  * 🔍 LISTAR UNIDADES DE MEDIDA
@@ -21,10 +22,6 @@ export const getUnidadesMedida = async (req: Request, res: Response): Promise<vo
 
     res.status(200).json(rows || []);
   } catch (error: any) {
-    console.error('❌ Erro ao listar unidades de medida:', error);
-    res.status(500).json({ 
-      error: 'Erro interno ao carregar as unidades de medida.', 
-      details: error.message 
-    });
+    responderErro(res, error, 'Erro interno ao carregar as unidades de medida.');
   }
 };

@@ -8,6 +8,7 @@ import { lancarAjusteComDono, nossoNoDeposito } from './consignacao/consignacaoB
 import { ErroConsignacao } from './consignacao/consignacao';
 import { tenantDe } from '../../infra/requisicao';
 import { f4 } from '../../infra/numeros';
+import { responderErro } from '../../infra/erros';
 
 const n = (v: unknown) => Number(v) || 0;
 
@@ -23,12 +24,6 @@ const ROTULO_ORIGEM: Record<string, string> = {
   CORRECAO_NFE_ESTORNO: 'Correção de NF (estorno)',
   UNIFICACAO_ENTRADA: 'Unificação (entrada)',
   UNIFICACAO_SAIDA: 'Unificação (saída)',
-};
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroAjuste || error instanceof ErroConsignacao) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
 };
 
 // Ids da categoria informada (nome ou id) e de todas as subcategorias

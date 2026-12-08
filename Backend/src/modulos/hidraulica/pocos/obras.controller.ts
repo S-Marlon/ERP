@@ -12,15 +12,11 @@ import {
 } from './obras';
 import { tenantDe } from '../../../infra/requisicao';
 import { nulo } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
+export { responderErro }; // as outras telas do módulo usam daqui
 
 const NOME_PESSOA = 'c.nome';
 const JOIN_PESSOA = (col: string) => `LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = ${col}`;
-
-export const responderErro = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroObra) return res.status(e.status).json({ error: e.message });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao, details: e?.message });
-};
 
 const lerJson = (s: unknown) => { try { return s ? JSON.parse(String(s)) : {}; } catch { return {}; } };
 

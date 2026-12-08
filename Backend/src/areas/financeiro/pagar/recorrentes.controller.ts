@@ -8,18 +8,13 @@ import { validarContaFixa } from './contasLoja';
 import { Periodicidade, titulosQueFaltam } from './recorrencia';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const HORIZONTE_MESES = 2;   // gera o mês atual e os 2 seguintes
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const rotuloCompetencia = (c: string) => `${MESES[Number(c.slice(5, 7)) - 1]}/${c.slice(2, 4)}`;
 
 const NOME_FORNECEDOR = `COALESCE(NULLIF(pj.nome_fantasia, ''), NULLIF(pj.razao_social, ''), NULLIF(pf.nome, ''))`;
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroPagar) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 /**
  * Lança no contas a pagar os meses que faltam de cada conta fixa ativa (do mês atual ao horizonte). Chamado ao abrir o

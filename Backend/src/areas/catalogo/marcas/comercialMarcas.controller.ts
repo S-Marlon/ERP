@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db'; // Ajuste o caminho do seu pool do banco conforme necessário
+import { responderErro } from '../../../infra/erros';
 
 // 🟢 [CREATE] Cadastrar Nova Marca Comercial
 export const createMarca = async (req: Request, res: Response) => {
@@ -66,7 +67,6 @@ export const createMarca = async (req: Request, res: Response) => {
 
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao cadastrar marca:', error);
 
     // Trata erro de duplicidade de nome (Unique Key)
     if (error.code === 'ER_DUP_ENTRY') {
@@ -76,11 +76,7 @@ export const createMarca = async (req: Request, res: Response) => {
       });
     }
 
-    return res.status(500).json({
-      success: false,
-      error: 'Erro interno ao processar o cadastro da marca.',
-      details: error.message
-    });
+    return responderErro(res, error, 'Erro interno ao processar o cadastro da marca.', { extra: { success: false } });
   } finally {
     connection.release();
   }
@@ -139,12 +135,7 @@ export const getMarcas = async (req: Request, res: Response) => {
     return res.json(rows);
 
   } catch (error: any) {
-    console.error('Erro ao buscar lista de marcas:', error);
-    return res.status(500).json({
-      success: false,
-      error: 'Erro interno ao buscar lista de marcas.',
-      details: error.message
-    });
+    return responderErro(res, error, 'Erro interno ao buscar lista de marcas.', { extra: { success: false } });
   } finally {
     connection.release();
   }

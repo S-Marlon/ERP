@@ -13,6 +13,7 @@ import { validarClienteRapido } from './clienteRapido';
 import { memoriaPorCarimbo } from '../../../infra/memoriaCatalogo';
 import { equivalentesDe, normalizarValor, ordenarParaBalcao } from '../../estoque/curvaAbc/equivalencias';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
@@ -315,8 +316,7 @@ export const listarItensPdv = async (req: Request, res: Response) => {
       pagination: { page, limit, total, totalPages, hasNextPage: page < totalPages, hasPrevPage: page > 1 },
     });
   } catch (error: any) {
-    console.error('Erro ao listar itens do PDV:', error);
-    return res.status(500).json({ error: 'Erro ao listar itens do PDV', details: error.message });
+    return responderErro(res, error, 'Erro ao listar itens do PDV');
   }
 };
 
@@ -356,8 +356,7 @@ export const detalheItemPdv = async (req: Request, res: Response) => {
       },
     });
   } catch (error: any) {
-    console.error('Erro ao carregar item do PDV:', error);
-    return res.status(500).json({ error: 'Erro ao carregar item do PDV', details: error.message });
+    return responderErro(res, error, 'Erro ao carregar item do PDV');
   }
 };
 
@@ -421,8 +420,7 @@ export const equivalentesItemPdv = async (req: Request, res: Response) => {
     }).filter((p: any) => p.publicavel);
     return res.json({ data: ordenarParaBalcao(produtos).map(({ estoque, preco, ...p }: any) => p), criterio: rotulos.join(' · '), motivo: null });
   } catch (error: any) {
-    console.error('Erro ao buscar equivalentes no PDV:', error);
-    return res.status(500).json({ error: 'Erro ao buscar equivalentes', details: error.message });
+    return responderErro(res, error, 'Erro ao buscar equivalentes');
   }
 };
 
@@ -456,8 +454,7 @@ export const itensParaEtiqueta = async (req: Request, res: Response) => {
     if (ids.length === 0) return res.json({ data: [] });
     return res.json({ data: await dadosParaEtiqueta(pool as any, tenant, ids) });
   } catch (error: any) {
-    console.error('Erro ao carregar dados de etiqueta:', error);
-    return res.status(500).json({ error: 'Erro ao carregar dados de etiqueta', details: error.message });
+    return responderErro(res, error, 'Erro ao carregar dados de etiqueta');
   }
 };
 
@@ -505,8 +502,7 @@ export const buscarClientesPdv = async (req: Request, res: Response) => {
       telefone: r.telefone || null,
     })));
   } catch (error: any) {
-    console.error('Erro ao buscar clientes do PDV:', error);
-    return res.status(500).json({ error: 'Erro ao buscar clientes', details: error.message });
+    return responderErro(res, error, 'Erro ao buscar clientes');
   }
 };
 
@@ -556,8 +552,7 @@ export const cadastrarClienteRapido = async (req: Request, res: Response) => {
   } catch (error: any) {
     await conn.rollback().catch(() => undefined);
     if (error instanceof ErroVenda) return res.status(error.status).json({ error: error.message });
-    console.error('Erro no cadastro rápido de cliente:', error);
-    return res.status(500).json({ error: 'Erro ao cadastrar o cliente.', details: error?.message });
+    return responderErro(res, error, 'Erro ao cadastrar o cliente.');
   } finally {
     conn.release();
   }
@@ -572,7 +567,7 @@ export const categoriasPdv = async (req: Request, res: Response) => {
     );
     return res.json(['Todas', ...(rows as any[]).map(r => r.nome)]);
   } catch (error: any) {
-    return res.status(500).json({ error: 'Erro ao buscar categorias', details: error.message });
+    return responderErro(res, error, 'Erro ao buscar categorias');
   }
 };
 
@@ -587,6 +582,6 @@ export const marcasPdv = async (req: Request, res: Response) => {
     );
     return res.json(['Todos', ...(rows as any[]).map(r => r.nome)]);
   } catch (error: any) {
-    return res.status(500).json({ error: 'Erro ao buscar marcas', details: error.message });
+    return responderErro(res, error, 'Erro ao buscar marcas');
   }
 };

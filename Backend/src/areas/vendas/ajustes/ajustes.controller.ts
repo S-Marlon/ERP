@@ -13,15 +13,10 @@ import { ErroReceber, validarCredito } from '../../financeiro/receber/receber';
 import { Destino, DESTINOS, distribuirDiferenca, ErroAjuste, LinhaAtual, LinhaNova, planejarAjuste, totaisDaVenda } from './ajustesVenda';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const ORIGEM_AJUSTE = 'AJUSTE_VENDA';
 const n = (v: unknown) => Number(v) || 0;
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroAjuste || error instanceof ErroVenda || error instanceof ErroReceber) return res.status(error.status).json({ error: error.message });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 /** Linhas da venda com o já devolvido e se é kit. */
 const carregarLinhas = async (conn: any, tenant: number, idVenda: number, trava = false) => {

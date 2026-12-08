@@ -6,13 +6,8 @@ import pool from '../../../infra/db';
 import { extrairCodigo, montarUrlAutorizacao, ROTULO_REPUTACAO } from './mercadolivre';
 import { carregarConta, conectarComCodigo, configML, ErroML, ml } from './mercadolivreApi';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroML) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 // state da autorização por loja (confere que o código colado veio desta tentativa)
 const estados = new Map<number, string>();

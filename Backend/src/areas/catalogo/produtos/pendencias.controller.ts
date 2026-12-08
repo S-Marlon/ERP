@@ -4,6 +4,7 @@ import pool from '../../../infra/db';
 import { avaliarPublicacaoItens } from './publicacaoProdutos';
 import { CodigoPendencia, PENDENCIAS, Pendencia, itemDeVenda, pendenciasDoItem } from './pendenciasPim';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 
 /**
@@ -128,7 +129,6 @@ export const listarPendenciasPim = async (req: Request, res: Response) => {
       tipos: PENDENCIAS,
     });
   } catch (error: any) {
-    console.error('Erro ao listar pendências do PIM:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import db from '../../../infra/db';
 import { completarCabecalhoLote } from './cabecalhoLote';
 import { dispensarCobrancaEcommerce } from './cobrancaEcommerce';
+import { responderErro } from '../../../infra/erros';
 
 // 1. Processar e salvar item do XML na Staging (usando importacoes_lotes e importacao_produtos_staging)
 export const processarItemXML = async (req: Request, res: Response) => {
@@ -81,11 +82,7 @@ message: 'Item processado e salvo na staging com sucesso!'
 });
 
 } catch (error: any) {
-console.error("❌ Erro ao processar item do XML na staging:", error);
-return res.status(500).json({
-success: false,
-error: error.message || 'Erro interno ao salvar item na staging.'
-});
+return responderErro(res, error, error.message || 'Erro interno ao salvar item na staging.', { extra: { success: false } });
 }
 };
 
@@ -117,8 +114,7 @@ total_itens: itens.length
 });
 
 } catch (error: any) {
-console.error('Erro ao buscar dados do lote na staging:', error);
-return res.status(500).json({ error: 'Erro ao carregar rascunho de staging.', details: error.message });
+return responderErro(res, error, 'Erro ao carregar rascunho de staging.');
 }
 };
 
@@ -148,8 +144,7 @@ WHERE id = ?`,
 return res.status(200).json({ success: true, message: 'Item de staging atualizado com sucesso.' });
 
 } catch (error: any) {
-console.error('Erro ao atualizar item da staging:', error);
-return res.status(500).json({ error: 'Erro ao atualizar item.', details: error.message });
+return responderErro(res, error, 'Erro ao atualizar item.');
 }
 };
 
@@ -399,8 +394,7 @@ export const sincronizarItensLoteXML = async (req: Request, res: Response) => {
 
     return res.status(200).json({ success: true, message: 'Lote sincronizado com sucesso!', lote_importacao_id, removidos });
   } catch (error: any) {
-    console.error("Erro na sincronização em lote:", error);
-    return res.status(500).json({ success: false, error: error.message });
+    return responderErro(res, error, error.message, { extra: { success: false } });
   }
 };
 
@@ -461,8 +455,7 @@ lotes: lotesFormatados
 
 } catch (error: unknown) {
 const err = error as Error;
-console.error("Erro ao buscar lotes:", err);
-return res.status(500).json({ success: false, error: err.message });
+return responderErro(res, error, err.message, { extra: { success: false } });
 }
 };
 
@@ -489,8 +482,7 @@ itens
 
 } catch (error: unknown) {
 const err = error as Error;
-console.error("Erro ao buscar itens do lote:", err);
-return res.status(500).json({ success: false, error: err.message });
+return responderErro(res, error, err.message, { extra: { success: false } });
 }
 };
 

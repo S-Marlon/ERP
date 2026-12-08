@@ -4,6 +4,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { ehMarcaVazia, marcaNoNome, marcasParaBusca } from './marcaNoNome';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 
 /** GET /api/catalogo/marcas/sugestoes — itens sem marca com a marca achada no nome. */
@@ -31,8 +32,7 @@ export const sugestoesDeMarca = async (req: Request, res: Response) => {
       }));
     return res.json({ sugestoes, semMarca: sem.length });
   } catch (error: any) {
-    console.error('Erro nas sugestões de marca:', error);
-    return res.status(500).json({ error: 'Erro ao procurar marcas nos nomes.', details: error?.message });
+    return responderErro(res, error, 'Erro ao procurar marcas nos nomes.');
   }
 };
 
@@ -69,8 +69,7 @@ export const aplicarSugestoesDeMarca = async (req: Request, res: Response) => {
     return res.json({ success: true, atribuidas, criadas });
   } catch (error: any) {
     await conn.rollback().catch(() => undefined);
-    console.error('Erro ao aplicar marcas:', error);
-    return res.status(500).json({ error: 'Erro ao aplicar as marcas.', details: error?.message });
+    return responderErro(res, error, 'Erro ao aplicar as marcas.');
   } finally {
     conn.release();
   }

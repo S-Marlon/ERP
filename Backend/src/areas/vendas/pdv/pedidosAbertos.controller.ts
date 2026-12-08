@@ -15,16 +15,11 @@ import { condicaoDaLinha, lerCondicao, textoDaCondicao } from '../negociacao/con
 import { descricoesDoBanco, lerDescricoesSecoes, lerPrazoEntrega } from './textosOrcamento';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro } from '../../../infra/erros';
 
 const TIPOS = ['ORCAMENTO', 'SUSPENSA'] as const;
 type TipoAberto = typeof TIPOS[number];
 
-
-const responderErro = (res: Response, error: any, padrao: string) => {
-  if (error instanceof ErroVenda) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });
-  console.error(padrao, error);
-  return res.status(500).json({ error: padrao, details: error?.message });
-};
 
 const situacao = (status: string, valido: number | null) =>
   status === 'CONVERTIDO' ? 'CONVERTIDO' : status === 'SUSPENSA' ? 'SUSPENSA' : Number(valido) ? 'VALIDO' : 'VENCIDO';

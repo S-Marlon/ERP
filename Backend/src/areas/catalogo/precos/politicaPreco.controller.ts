@@ -9,6 +9,7 @@ import { margemLiquida } from './precificacao';
 import { ErroPolitica, ItemPolitica, planejarPolitica, Politica, validarPolitica } from './politicaPreco';
 import { condicoesDoFiltro, FiltroItens } from '../filtroItens';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro as erro } from '../../../infra/erros';
 
 const ALVO_PADRAO = 30;
 const MAX_ITENS = 500;
@@ -20,11 +21,7 @@ interface ItemCarregado extends ItemPolitica {
   alvoPct: number; idFaixaVarejo: number | null;
 }
 
-const erro = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroPolitica) return res.status(400).json({ error: e.message });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao, details: e?.message });
-};
+
 
 /** Itens do filtro (ou dos ids) com o custo, o alvo e as faixas da unidade base. */
 const carregarItens = async (conn: any, tenant: number, filtro: Filtro, ids?: number[], trava = false): Promise<ItemCarregado[]> => {

@@ -6,6 +6,7 @@ import { obterOuCriarUnidade } from '../../catalogo/precos/configVendas.controll
 import { carregarResolvedor, normalizarSigla } from '../staging/unidadesEntrada';
 import { buscarFornecedorId } from './stagingLoteController';
 import { tenantDe } from '../../../infra/requisicao';
+import { responderErro } from '../../../infra/erros';
 
 
 const unidadesDoCadastro = async (tenant: number) => {
@@ -28,8 +29,7 @@ export const resolverUnidadesEntrada = async (req: Request, res: Response) => {
     const resolucoes = Object.fromEntries(siglas.map(s => [s, resolver(s)]));
     return res.json({ idFornecedor, unidades: await unidadesDoCadastro(tenant), resolucoes });
   } catch (error: any) {
-    console.error('Erro ao resolver unidades de entrada:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };
 
@@ -52,8 +52,7 @@ export const listarEquivalencias = async (req: Request, res: Response) => {
     );
     return res.json({ equivalencias: rows, unidades: await unidadesDoCadastro(tenant) });
   } catch (error: any) {
-    console.error('Erro ao listar equivalências de unidade:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };
 
@@ -95,8 +94,7 @@ export const salvarEquivalencia = async (req: Request, res: Response) => {
     return res.json({ success: true, idUnidade, idFornecedor });
   } catch (error: any) {
     await connection.rollback();
-    console.error('Erro ao salvar equivalência de unidade:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   } finally {
     connection.release();
   }
@@ -114,7 +112,6 @@ export const excluirEquivalencia = async (req: Request, res: Response) => {
     if (!r.affectedRows) return res.status(404).json({ error: 'Equivalência não encontrada.' });
     return res.json({ success: true });
   } catch (error: any) {
-    console.error('Erro ao excluir equivalência de unidade:', error);
-    return res.status(500).json({ error: error.message });
+    return responderErro(res, error, error.message);
   }
 };

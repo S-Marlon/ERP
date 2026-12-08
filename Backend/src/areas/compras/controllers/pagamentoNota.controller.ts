@@ -13,13 +13,10 @@ import {
 import { dispensarCobrancaEcommerce } from './cobrancaEcommerce';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
+import { responderErro as responderErroKit } from '../../../infra/erros';
 
 
-const responder = (res: Response, e: any, padrao: string) => {
-  if (e instanceof ErroPagamentoNota) return res.status(e.status).json({ success: false, error: e.message });
-  console.error(padrao, e);
-  return res.status(500).json({ success: false, error: padrao, details: e?.message });
-};
+const responder = (res: Response, e: unknown, padrao: string) => responderErroKit(res, e, padrao, { extra: { success: false } });
 
 const VALOR_NOTA = `COALESCE(NULLIF(valor_total_nf, 0), CAST(JSON_UNQUOTE(JSON_EXTRACT(dados_nota_fiscal, '$.totais.icmsTot.vNF')) AS DECIMAL(15,2)), 0)`;
 

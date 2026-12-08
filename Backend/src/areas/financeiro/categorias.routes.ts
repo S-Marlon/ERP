@@ -2,14 +2,11 @@
 import express, { Request, Response } from 'express';
 import pool from '../../infra/db';
 import { tenantDe } from '../../infra/requisicao';
+import { responderErro } from '../../infra/erros';
 
 const router = express.Router();
 const texto = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
-const erro = (res: Response, e: any, padrao: string) => {
-  if (e?.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe uma categoria com esse nome.' });
-  console.error(padrao, e);
-  return res.status(500).json({ error: padrao, details: e?.message });
-};
+const erro = (res: Response, e: unknown, padrao: string) => responderErro(res, e, padrao, { duplicado: 'Já existe uma categoria com esse nome.' });
 
 // GET /api/financeiro/categorias — todas, com quantas contas usam cada uma
 router.get('/', async (req: Request, res: Response) => {
