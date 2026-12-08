@@ -22,6 +22,7 @@ import { BarraAcoes, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
 import { LUVAS } from './desenhoConjunto';
 import type { MaterialPoco } from './obrasApi';
 import { CampoGps } from './CampoGps';
+import { CampoEquipe, CampoResponsavel } from './CampoEquipe';
 import { derivadosDaObra, ocorrenciasPorParte, partesDaObra } from './formularioObra';
 import { preencherVazios } from './mapaRegional';
 import { formatarCep, mascaraCep, mascaraCnpj, mascaraCpfCnpj, mascaraTelefone, UFS } from '../../../shared/formularios/documentos';
@@ -510,8 +511,8 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
             </>
           )}
           <Row gutter={12}>
-            <Col xs={24} md={12}><Form.Item label="Equipe / sonda" name="equipePerfuracao"><Input /></Form.Item></Col>
-            <Col xs={24} md={12}><Form.Item label="Responsável técnico" name="respNomePerf"><Input placeholder="Nome e registro (CREA/CFT)" /></Form.Item></Col>
+            <Col xs={24} md={12}><Form.Item label="Equipe / sonda" name="equipePerfuracao"><CampoEquipe tipos={['SONDA', 'COMPRESSOR', 'CAMINHAO', 'GERADOR']} idObra={obra?.idObra} /></Form.Item></Col>
+            <Col xs={24} md={12}><Form.Item label="Responsável técnico" name="respNomePerf"><CampoResponsavel placeholder="Nome e registro (CREA/CFT)" /></Form.Item></Col>
             <Col xs={24}><Form.Item label="Observações geológicas" name="obsGeraisPerfuracao"><TextArea autoSize={{ minRows: 2, maxRows: 5 }} /></Form.Item></Col>
           </Row>
         </Flex>
@@ -601,8 +602,8 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
               <Form.Item name="bombaVazaoAproximada" valuePropName="checked" noStyle><Checkbox style={{ marginTop: 4 }}>valor aproximado (~)</Checkbox></Form.Item>
             </Form.Item>
           </Col>
-          <Col xs={12} md={8}><Form.Item label="Equipe de instalação" name="equipeInstalacaoBomba"><Input /></Form.Item></Col>
-          <Col xs={12} md={8}><Form.Item label="Responsável" name="respNomeBomba"><Input /></Form.Item></Col>
+          <Col xs={24} md={8}><Form.Item label="Equipe de instalação" name="equipeInstalacaoBomba"><CampoEquipe tipos={['CAMINHAO', 'GERADOR', 'BOMBA_TESTE']} idObra={obra?.idObra} /></Form.Item></Col>
+          <Col xs={24} md={8}><Form.Item label="Responsável" name="respNomeBomba"><CampoResponsavel /></Form.Item></Col>
           {daObra && (
             <>
               <Col xs={12} md={6}><Form.Item label="Amperagem (leitura)" name="manutAmperagem"><CampoNumero min={0} style={{ width: '100%' }} suffix="A" /></Form.Item></Col>
