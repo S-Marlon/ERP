@@ -14,6 +14,7 @@ financeiro (receber/pagar), nota fiscal de saída e módulos plugáveis por loja
 | Build de produção | `Front/App/` | `npx vite build` |
 | Teste backend | `Backend/` | `npx ts-node caminho/arquivo.test.ts` (alguns exportam `runXxxTests()`) |
 | Teste front | `Front/App/` | `npx tsx caminho/arquivo.test.ts` |
+| Auditoria de código (código morto, duplicação, padrões) | `Front/App/` | `npx tsx scripts/auditoria/auditar.ts` (`--relatorio` grava `docs/auditoria/relatorio.md`; roteiro em `docs/auditoria/README.md`) |
 
 Não há framework de teste: cada `*.test.ts` usa `assert` próprio e imprime `nome: ok`. Regras de negócio ficam em
 arquivos puros (sem banco) ao lado do controller, sempre com teste.
