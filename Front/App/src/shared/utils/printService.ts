@@ -1,4 +1,5 @@
 // utils/printService.ts
+import { imprimirHtml } from '../core/impressao/saida';
 
 interface ItemVenda {
   codigo?: string;
@@ -20,16 +21,11 @@ interface ImpressaoDados {
 }
 
 export const imprimirExtratoElgin = (dados: ImpressaoDados) => {
-  const printWindow = window.open('', '_blank', 'width=350,height=600');
 
   const CNPJ = "61.225.297/0001-88";
   const CEL = "(11) 99995-5005";
   const END = "Rua Otávio Passos, 274 - Alvinópolis - Atibaia/SP";
 
-  if (!printWindow) {
-    alert("O bloqueador de pop-ups impediu a impressão!");
-    return;
-  }
 
  
 
@@ -201,18 +197,9 @@ export const imprimirExtratoElgin = (dados: ImpressaoDados) => {
 
     <div class="cut-area"></div>
 
-    <script>
-       window.onload = function() {
-         window.print();
-         setTimeout(() => window.close(), 500);
-       };
-    </script>
 </body>
 </html>
 `;
 
-  printWindow.document.open();
-  printWindow.document.write(conteudo);
-  printWindow.document.close();
-  printWindow.focus();
+  void imprimirHtml(conteudo);
 };

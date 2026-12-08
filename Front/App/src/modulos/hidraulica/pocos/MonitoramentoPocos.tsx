@@ -3,6 +3,7 @@
 // alertas, o cadastro dos aparelhos (com a chave para o firmware) e o guia de como montar o quadro e ligar a placa.
 // O servidor não depende da placa (ESP-01, ESP32, 4G, LoRa ou arquivo): vale o formato do envio.
 import React, { useCallback, useEffect, useState } from 'react';
+import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { Button, Card, Col, Descriptions, Drawer, Empty, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, Upload, message } from 'antd';
 import {
   ApiOutlined, BellOutlined, DownloadOutlined, ExperimentOutlined, EyeOutlined, FileTextOutlined, KeyOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined,
@@ -136,16 +137,12 @@ const Relatorio: React.FC<{ d: Dispositivo | null; onFechar: () => void }> = ({ 
     const t = r.totais;
     const linhas = r.dias.map(x => `<tr><td>${x.dia.slice(8, 10)}/${x.dia.slice(5, 7)}</td><td>${num(x.horasBomba)}</td><td>${x.partidas}</td><td>${num(x.volumeM3)}</td><td>${num(x.energiaKwh)}</td><td>${num(x.nivelEstaticoM)}</td><td>${num(x.nivelDinamicoM)}</td></tr>`).join('');
     const alertas = Object.entries(r.alertasPorTipo).map(([k, v]) => `${TIPOS_ALERTA_IOT[k as TipoAlertaIot]?.texto || k}: ${v}`).join(' · ') || 'nenhum';
-    const w = window.open('', '_blank');
-    if (!w) return;
-    w.document.write(`<html><head><title>Relatório ${d.poco} ${mes}</title><style>body{font-family:sans-serif;font-size:12px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:3px 6px;text-align:right}td:first-child,th:first-child{text-align:left}</style></head><body>
+    void imprimirHtml(`<html><head><title>Relatório ${d.poco} ${mes}</title><style>body{font-family:sans-serif;font-size:12px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:3px 6px;text-align:right}td:first-child,th:first-child{text-align:left}</style></head><body>
       <h2>Monitoramento do poço · ${d.poco}</h2><p>${d.cliente || ''} · mês ${mes.slice(5, 7)}/${mes.slice(0, 4)}</p>
       <p><b>Bomba:</b> ${num(t.horasBomba, 'h')} · ${t.partidas} partidas · <b>Volume:</b> ${num(t.volumeM3, 'm³')} · <b>Energia:</b> ${num(t.energiaKwh, 'kWh')} (${brl(t.custoEnergia)})
       · <b>m³/kWh:</b> ${num(t.m3PorKwh)} · <b>Nível estático médio:</b> ${num(t.nivelEstaticoMedioM, 'm')} · <b>Disponibilidade:</b> ${num(t.disponibilidade, '%')}</p>
       <p><b>Alertas:</b> ${alertas}</p>
-      <table><tr><th>Dia</th><th>Horas bomba</th><th>Partidas</th><th>Volume m³</th><th>Energia kWh</th><th>NE m</th><th>ND m</th></tr>${linhas}</table>
-      <script>window.print()</script></body></html>`);
-    w.document.close();
+      <table><tr><th>Dia</th><th>Horas bomba</th><th>Partidas</th><th>Volume m³</th><th>Energia kWh</th><th>NE m</th><th>ND m</th></tr>${linhas}</table></body></html>`);
   };
   const t = r?.totais;
   return (

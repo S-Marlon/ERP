@@ -1,5 +1,6 @@
 // Carrinho do PDV: itens com unidade, quantidade, preço por item (desconto ou acréscimo) e faixa de atacado; rodapé com total e ações.
 import React, { useState } from 'react';
+import { imprimirHtml } from '../../../../shared/core/impressao/saida';
 import { Button, ConfigProvider, Divider, Dropdown, Empty, Flex, Modal, Popconfirm, Select, Tag, Tooltip, Typography, message, theme } from 'antd';
 import { CopyOutlined, DeleteOutlined, ExportOutlined, MoreOutlined, PrinterOutlined, SplitCellsOutlined } from '@ant-design/icons';
 import { ajusteDaLinha, ajustesDoCarrinho, precoBaseLinha } from '../utils/ajustesCarrinho';
@@ -80,15 +81,13 @@ const CarrinhoConteudo: React.FC<CartAsideProps> = ({
     };
 
     const imprimir = () => {
-        const janela = window.open('', '_blank');
-        if (!janela) return;
         const linhas = cart.map(item => {
             const original = precoBase(item);
             return `<tr><td>${escapar(item.name)}${item.price < original - 0.004 ? `<div style="font-size:10px;color:#999">De: ${money.format(original)}</div>` : ''}</td>`
                 + `<td style="text-align:center">${item.quantity}</td><td style="text-align:right">${money.format(item.price)}</td>`
                 + `<td style="text-align:right">${money.format(item.price * item.quantity)}</td></tr>`;
         }).join('');
-        janela.document.write(`<html><head><title>Venda - ${escapar(cliente)}</title><style>
+        void imprimirHtml(`<html><head><title>Venda - ${escapar(cliente)}</title><style>
             body{font-family:Arial,sans-serif;padding:30px;color:#333}
             .cab{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #731717;margin-bottom:20px;padding-bottom:10px}
             table{width:100%;border-collapse:collapse;margin-top:10px} th,td{padding:8px;border-bottom:1px solid #ddd;font-size:13px}
@@ -101,9 +100,7 @@ const CarrinhoConteudo: React.FC<CartAsideProps> = ({
             <div class="res"><div><span>Subtotal:</span><span>${money.format(subtotalTabela)}</span></div>
             ${descontos > 0 ? `<div><span>Descontos:</span><span style="color:#16a34a">- ${money.format(descontos)}</span></div>` : ''}
             ${acrescimos > 0 ? `<div><span>Acréscimos:</span><span>+ ${money.format(acrescimos)}</span></div>` : ''}
-            <div class="tot"><span>Total:</span><span>${money.format(total)}</span></div></div>
-            <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}</script></body></html>`);
-        janela.document.close();
+            <div class="tot"><span>Total:</span><span>${money.format(total)}</span></div></div></body></html>`);
     };
 
     const copiarResumo = async () => {
