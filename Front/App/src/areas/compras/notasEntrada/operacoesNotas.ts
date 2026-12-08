@@ -1,9 +1,8 @@
 // Operações em várias notas de entrada de uma vez (seleção na lista): DANFEs juntos numa impressão, lista das notas
 // para imprimir, CSV das notas e dos itens, nomes dos XMLs. Regras puras, sem fetch.
 import type { DuplicataNota, ItemNota, NotaEntrada, SituacaoNota } from './notasEntradaApi';
+import { esc } from '../../../shared/utils/formatar';
 
-const esc = (v: unknown) => String(v ?? '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const moeda = (v: number) => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dia = (v?: string | null) => {
   const s = String(v || '').slice(0, 10);

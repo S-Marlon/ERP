@@ -2,13 +2,14 @@
 // o laudo de entrega e o adesivo do quadro, com o logo e os dados da empresa da configuração do processo. Funções puras:
 // recebem os dados da obra e devolvem a página HTML completa. Contrato e aditivo saem de modelos de texto com {campos}.
 import type { Aditivo, CobrancaObra, DocumentoObra, ItemOrcamentoForm } from './obrasApi';
+import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const SERVICOS_TXT: Record<string, string> = {
   PERFURACAO: 'Perfuração', INSTALACAO: 'Instalação da bomba', LIMPEZA: 'Limpeza', MANUTENCAO: 'Manutenção', TROCA_BOMBA: 'Troca de bomba',
   TESTE_VAZAO: 'Teste de vazão', OUTRO: 'Outro',
 };
 export const escapar = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-export const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+export { brl };
 const num = (v: number | null | undefined, un: string) => (v === null || v === undefined ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${un}`);
 const dataBr = (s: string | null | undefined) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '—');
 const fone = (s: string | null | undefined) => {

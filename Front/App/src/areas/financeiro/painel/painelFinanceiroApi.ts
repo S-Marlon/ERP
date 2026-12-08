@@ -1,5 +1,6 @@
 // API do painel do financeiro (/api/financeiro/painel): fluxo previsto, realizado por mês, vencimentos e atrasados.
 import { API_URL } from '../../../shared/api/config';
+import { brl } from '../../../shared/utils/formatar';
 
 export interface TituloPainel {
   tipo: 'RECEBER' | 'PAGAR'; idTitulo: number; nome: string; descricao: string | null; vencimento: string; valor: number;
@@ -38,7 +39,7 @@ export const painelFinanceiroApi = {
   },
 };
 
-export const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export { brl };
 /** Valor curto para o eixo do gráfico (R$ 1,2 mil). */
 export const brlCurto = (v: number) => {
   const a = Math.abs(v);

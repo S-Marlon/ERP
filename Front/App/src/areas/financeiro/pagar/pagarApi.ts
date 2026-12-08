@@ -2,6 +2,7 @@
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
 import { API_URL } from '../../../shared/api/config';
 import { pedir as requisitar } from '../../../shared/api/cliente';
+import { hojeIso } from '../../../shared/utils/formatar';
 
 const API = `${API_URL}/api/financeiro/pagar`;
 
@@ -85,8 +86,5 @@ export interface ContaFixa extends ContaFixaForm {
   proximo: { vencimento: string; valor: number; estimado: boolean } | null; pagoNoAno: number;
 }
 
-export const hojeIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+export { hojeIso };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');

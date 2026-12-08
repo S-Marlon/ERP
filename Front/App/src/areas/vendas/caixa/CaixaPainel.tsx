@@ -9,9 +9,10 @@ import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { adiantamentosApi } from '../pdv/services/adiantamentosApi';
 import { buscarClientesPdv, ClienteBusca } from '../pdv/services/api/products';
 import { CampoDinheiro } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-export const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export { brl };
 const hora = (d?: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
 const erroDe = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao);
 

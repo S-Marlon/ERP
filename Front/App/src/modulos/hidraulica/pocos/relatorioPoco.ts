@@ -2,6 +2,7 @@
 // os modelos de impressão estão em templatesPoco.ts.
 import dayjs, { Dayjs } from 'dayjs';
 import { itensDosGrupos } from './ocorrencias';
+import { brl } from '../../../shared/utils/formatar';
 
 export type Dados = Record<string, any>;
 
@@ -45,7 +46,7 @@ export const VALORES_INICIAIS: Dados = {
 export const vazio = (v: unknown) => v === undefined || v === null || String(v).trim() === '';
 export const n = (v: unknown) => (vazio(v) ? 0 : Number(String(v).replace(',', '.')) || 0);
 const r2 = (v: number) => Math.round(v * 100) / 100;
-export const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export { brl };
 export const num = (v: unknown) => (vazio(v) ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
 export const data = (v: unknown) => (vazio(v) ? '' : dayjs(v as any).isValid() ? dayjs(v as any).format('DD/MM/YYYY') : String(v));
 export const com = (v: unknown, sufixo: string) => (vazio(v) ? '' : `${num(v)}${sufixo}`);

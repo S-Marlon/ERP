@@ -1,5 +1,6 @@
 // Núcleo de etiquetas: o mesmo dado vira HTML (qualquer impressora / PDF) ou imagem para a térmica (etiquetaCanvas.ts).
 import { escolherCodigo, svgCodigoBarras } from './codigoBarras';
+import { esc as escaparHtml } from '../../utils/formatar';
 
 export interface EtiquetaDados {
   nome: string;
@@ -31,8 +32,6 @@ export const MODELOS_ETIQUETA: Record<ModeloEtiquetaId, ModeloEtiqueta> = {
 };
 
 // ---------------------------------------------------------------- formatação comum
-const escaparHtml = (t: string) => String(t || '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export const partesPreco = (preco: number) => {
   const [inteiro, centavos] = Number(preco || 0).toFixed(2).split('.');

@@ -5,9 +5,10 @@ import { Checkbox, Input, Select, Typography } from 'antd';
 import { getPdvProducts } from '../../../areas/vendas/pdv/services/api/products';
 import type { FichaMangueira } from './montagensApi';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
-export const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export { brl };
 
 export interface ItemEscolhido { id: number; nome: string; sku: string; preco: number; unidade: string }
 

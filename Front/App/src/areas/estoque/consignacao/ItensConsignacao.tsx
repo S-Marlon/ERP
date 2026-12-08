@@ -5,10 +5,11 @@ import { AutoComplete, Button, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import { CampoDinheiro, CampoQuantidade } from '../../../shared/formularios/CamposNumero';
 import { consignacaoApi, ItemConsignacao } from './consignacaoApi';
+import { brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
 export const qtdBr = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
-export const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export { brl };
 
 export interface LinhaItem extends ItemConsignacao { quantidade: number | null; custoUnitario: number | null }
 

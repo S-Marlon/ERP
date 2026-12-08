@@ -1,6 +1,6 @@
 // Patrimônio: regras puras da tela (rótulos, a sugestão de valor igual à do backend e a relação de bens para imprimir).
 import type { Ativo, Categoria, Criterio, Estado, Origem, Situacao } from './patrimonioApi';
-import { esc } from '../../shared/utils/formatar';
+import { esc, brlOuTraco as brl } from '../../shared/utils/formatar';
 
 export const CATEGORIAS: Record<Categoria, { rotulo: string; vidaUtilAnos: number }> = {
   FERRAMENTA_MAQUINA: { rotulo: 'Máquinas e ferramentas', vidaUtilAnos: 10 },
@@ -45,7 +45,7 @@ export const sugerirValor = (p: { valorNovo: number; quantidade: number; estado:
   return { fatorEstado, fatorIdade, anos: Math.round(anos * 10) / 10, valor: Math.round(p.valorNovo * Math.max(1, p.quantidade) * fatorEstado * fatorIdade * 100) / 100 };
 };
 
-export const brl = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+export { brl };
 export const dataBr = (s: string | null | undefined) => (s ? s.split('-').reverse().join('/') : '—');
 
 /** Filtros do título das colunas da lista (Estado, Proprietário); vazio = todos. "" = sem proprietário. */

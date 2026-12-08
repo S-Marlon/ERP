@@ -3,9 +3,8 @@
 import type { NfeDataFromXML } from '../xml/utils/nfeParser';
 import { situacaoDoProtocolo } from '../xml/utils/10-protocoloParser';
 import { codificarCode128C, svgCodigoBarras } from '../../../../shared/core/impressao/codigoBarras';
+import { esc } from '../../../../shared/utils/formatar';
 
-const esc = (v: unknown) => String(v ?? '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const num = (v: unknown) => Number(String(v ?? '').replace(',', '.')) || 0;
 const moeda = (v: unknown) => num(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

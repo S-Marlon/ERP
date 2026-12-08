@@ -2,6 +2,7 @@
 // economia de cada faixa. Os modelos "com imagem" usam a foto principal do item; sem foto, saem como o modelo simples.
 import { escolherCodigo, svgCodigoBarras } from './codigoBarras';
 import { partesPreco } from './etiquetas';
+import { esc as escaparHtml } from '../../utils/formatar';
 
 export interface FaixaAtacado { quantidadeMinima: number; quantidadeMaxima?: number | null; preco: number }
 
@@ -98,8 +99,6 @@ export const tamanhoPreco = (preco: number, base: number) => {
 };
 
 // ---------------------------------------------------------------- HTML
-const escaparHtml = (t: string) => String(t || '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const dataBr = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '');
 const urlSegura = (u?: string | null) => (u && /^(https?:\/\/|\/|data:image\/)/i.test(u) ? u : '');
 
