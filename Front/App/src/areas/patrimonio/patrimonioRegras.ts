@@ -90,46 +90,53 @@ export const htmlRelacao = (ativos: Ativo[], titulo: string, hoje: string) => {
     </body></html>`;
 };
 
-/** Folha em branco para anotar andando pela loja (A4 deitado), na mesma ordem dos campos do Levantamento rápido: no topo
- *  o proprietário e o local (que ficam de um bem para o outro), em cada linha o que é, quantidade, marca/modelo, estado,
- *  categoria, valor estimado e observação, e uma casinha para marcar o que já foi digitado. */
+/** Folha em branco para anotar andando pela loja (A4 em pé, para a prancheta), na mesma ordem dos campos do Levantamento
+ *  rápido: no topo o proprietário e o local (que ficam de um bem para o outro); cada bem ocupa duas linhas (o que é, obs.,
+ *  nº da etiqueta e qtd em cima; marca/modelo, estado, categoria e valor embaixo) e tem uma casinha para marcar o que já
+ *  foi lançado no sistema. */
 export const htmlFolhaLevantamento = (paginas = 4, linhasPorPagina = 15) => {
   const caixas = (l: string[]) => l.map(x => `<span class="cx">&#9744;</span>${x}`).join(' ');
-  const linhas = (pagina: number) => Array.from({ length: linhasPorPagina }, (_, i) => `<tr>
-    <td class="n">${(pagina - 1) * linhasPorPagina + i + 1}</td><td></td><td></td><td></td><td></td>
-    <td class="op">${caixas(['N', 'B', 'R', 'Ru'])}</td><td class="op">${caixas(['M', 'E', 'I', 'In', 'O'])}</td><td></td><td></td><td class="ok">&#9744;</td></tr>`).join('');
+  const linhas = (pagina: number) => Array.from({ length: linhasPorPagina }, (_, i) => `<tr class="l1">
+    <td class="n" rowspan="2">${(pagina - 1) * linhasPorPagina + i + 1}</td><td></td><td></td><td></td><td></td><td class="ok" rowspan="2">&#9744;</td></tr>
+    <tr class="l2"><td></td><td class="op">${caixas(['N', 'B', 'R', 'Ru'])}</td><td class="op">${caixas(['M', 'E', 'I', 'In', 'O'])}</td><td class="rs">R$</td></tr>`).join('');
   const folha = (pagina: number) => `<section class="folha">
     <div class="topo">
-      <div><h1>Levantamento de patrimônio</h1><div class="sub">Folha ${pagina} de ${paginas} · bens da empresa (não os produtos à venda) · depois digite em Financeiro › Patrimônio › Levantamento rápido</div></div>
+      <h1>Levantamento de patrimônio <small>· folha ${pagina} de ${paginas}</small></h1>
+      <div class="sub">Bens da empresa (não os produtos à venda) · depois lance em Financeiro › Patrimônio › Levantamento rápido</div>
       <div class="campos">
         <div><b>Proprietário:</b><span class="linha"></span></div><div><b>Local:</b><span class="linha"></span></div>
         <div><b>Data:</b><span class="linha curta">&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;/</span></div><div><b>Quem anotou:</b><span class="linha"></span></div>
       </div>
     </div>
     <table>
-      <colgroup><col style="width:3.5%"><col style="width:20.5%"><col style="width:4.5%"><col style="width:8.5%"><col style="width:13%"><col style="width:10%"><col style="width:12%"><col style="width:9%"><col style="width:14%"><col style="width:5%"></colgroup>
-      <thead><tr><th>#</th><th>O que é</th><th>Qtd</th><th>Nº etiqueta<br><span class="th2">(se já tiver)</span></th><th>Marca / modelo</th><th>Estado</th><th>Categoria</th><th>Valor estimado (R$)</th><th>Obs. (série, outro dono...)</th><th>Lanç.</th></tr></thead>
+      <colgroup><col style="width:5%"><col style="width:35%"><col style="width:23%"><col style="width:20%"><col style="width:12%"><col style="width:5%"></colgroup>
+      <thead>
+        <tr><th rowspan="2" class="c">#</th><th>O que é</th><th>Obs. (série, outro dono...)</th><th>Nº etiqueta <span class="th2">(se já tiver)</span></th><th>Qtd</th><th rowspan="2" class="c">Lanç.</th></tr>
+        <tr class="h2"><th>Marca / modelo</th><th>Estado</th><th>Categoria</th><th>Valor estimado</th></tr>
+      </thead>
       <tbody>${linhas(pagina)}</tbody>
     </table>
     <div class="leg">
       <span><b>Estado:</b> N novo · B bom · R regular · Ru ruim</span>
       <span><b>Categoria:</b> M máquinas e ferramentas · E móveis e expositores · I informática · In instalações · O outros</span>
       <span><b>Nº etiqueta:</b> bem que já tem etiqueta PAT- não é cadastrado de novo; anote o número para conferir</span>
-      <span><b>Lanç.:</b> marque quando a linha já foi lançada no sistema</span>
+      <span><b>Lanç.:</b> marque quando o bem já foi lançado no sistema</span>
       <span>Qtd maior que 1 = lote igual: o valor é do lote inteiro. Mudou de local ou de dono? Comece outra folha. Valor não sabe? Deixe em branco.</span>
     </div>
   </section>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Levantamento de patrimônio</title><style>
-    @page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0}
-    .folha{page-break-after:always;height:190mm;display:flex;flex-direction:column}.folha:last-child{page-break-after:auto}
-    .topo{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:6px}
-    h1{font-size:17px;margin:0}.sub{font-size:10.5px;color:#555;margin-top:2px}
-    .campos{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:12px;min-width:118mm}
+    @page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0}
+    .folha{page-break-after:always;height:278mm;display:flex;flex-direction:column}.folha:last-child{page-break-after:auto}
+    .topo{margin-bottom:5px}h1{font-size:16px;margin:0}h1 small{font-size:11px;font-weight:400;color:#555}.sub{font-size:10px;color:#555;margin:2px 0 6px}
+    .campos{display:grid;grid-template-columns:1fr 1fr;gap:7px 18px;font-size:12px}
     .campos div{display:flex;align-items:flex-end;gap:6px}.linha{flex:1;border-bottom:1px solid #333;height:15px;font-size:12px}.linha.curta{flex:0 0 32mm}
-    table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1}th,td{border:1px solid #555;padding:2px 4px;font-size:11px}
-    th{background:#e5e7eb;text-align:left;height:20px;line-height:1.1}.th2{font-weight:400;font-size:9px;color:#555}td{height:9.4mm}td.n{text-align:center;color:#777}
-    td.op{font-size:10.5px;white-space:nowrap}.cx{font-size:13px;margin-right:1px}td.ok{text-align:center;font-size:15px}
-    .leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:10px;color:#333;margin-top:5px}
+    table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #888;padding:1px 4px;font-size:10.5px}
+    th{background:#e5e7eb;text-align:left;line-height:1.1;height:5mm}th.c,td.n,td.ok{text-align:center}.th2{font-weight:400;font-size:9px;color:#555}
+    tr.h2 th{background:#f3f4f6;font-weight:400;font-style:italic}thead tr.h2 th,tbody tr.l2 td{border-bottom:2px solid #111}
+    tbody tr{page-break-inside:avoid}tr.l1 td{height:8mm}tr.l2 td{height:6.6mm}
+    td.n{color:#777;border-bottom:2px solid #111}td.ok{font-size:15px;border-bottom:2px solid #111}
+    td.op{font-size:10px;white-space:nowrap}.cx{font-size:12.5px;margin-right:1px}td.rs{color:#999;font-size:9.5px;vertical-align:middle}
+    .leg{display:flex;flex-wrap:wrap;gap:3px 16px;font-size:9.5px;color:#333;margin-top:5px}
     </style></head><body>${Array.from({ length: paginas }, (_, i) => folha(i + 1)).join('')}</body></html>`;
 };
 

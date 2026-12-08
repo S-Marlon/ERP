@@ -27,16 +27,20 @@ teste('relação por proprietário sem os baixados', () => {
   assert.ok(h.includes('Total geral: R$'));
 });
 
-teste('folha do levantamento: páginas, linhas numeradas e as opções', () => {
+teste('folha do levantamento: em pé, cada bem em duas linhas, páginas e opções', () => {
   const h = htmlFolhaLevantamento(3, 10);
   assert.strictEqual((h.match(/class="folha"/g) || []).length, 3);
-  assert.ok(h.includes('Folha 3 de 3'));
-  assert.ok(h.includes('<td class="n">30</td>') && !h.includes('<td class="n">31</td>'));
-  assert.ok(h.includes('Proprietário:') && h.includes('Ru') && h.includes('size:A4 landscape'));
-  assert.ok(h.includes('Nº etiqueta') && h.includes('Lanç.') && h.includes('já foi lançada no sistema') && !h.includes('Dig.'));
-  // 10 colunas no cabeçalho e em cada linha
-  assert.strictEqual((h.match(/<col style/g) || []).length / 3, 10);
-  assert.strictEqual(((h.split('<tbody>')[1].split('</tr>')[0]).match(/<td/g) || []).length, 10);
+  assert.ok(h.includes('folha 3 de 3'));
+  assert.ok(h.includes('<td class="n" rowspan="2">30</td>') && !h.includes('>31</td>'));
+  assert.ok(h.includes('Proprietário:') && h.includes('Ru') && h.includes('size:A4 portrait'));
+  assert.ok(h.includes('Nº etiqueta') && h.includes('Lanç.') && h.includes('já foi lançado no sistema') && !h.includes('Dig.'));
+  // 2 linhas por bem: 30 bens = 30 linhas de cima e 30 de baixo
+  assert.strictEqual((h.match(/class="l1"/g) || []).length, 30);
+  assert.strictEqual((h.match(/class="l2"/g) || []).length, 30);
+  // linha de cima: # + 4 campos + Lanç.; linha de baixo: 4 campos (o # e o Lanç. ocupam as duas)
+  const corpo = h.split('<tbody>')[1];
+  assert.strictEqual((corpo.split('</tr>')[0].match(/<td/g) || []).length, 6);
+  assert.strictEqual((corpo.split('</tr>')[1].match(/<td/g) || []).length, 4);
 });
 
 teste('total de todas as páginas e filtros das colunas', () => {

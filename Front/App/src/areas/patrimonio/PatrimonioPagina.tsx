@@ -388,7 +388,7 @@ const PatrimonioPagina: React.FC = () => {
           <Tooltip title="Etiquetas adesivas na térmica para os bens da lista (os filtros valem; baixados não entram)">
             <Button icon={<TagsOutlined />} disabled={!p.ativos.length} onClick={() => setEtiquetando(true)}>Etiquetas</Button>
           </Tooltip>
-          <Tooltip title="Folha em branco (A4 deitado) para anotar andando pela loja, na ordem do Levantamento rápido">
+          <Tooltip title="Folha em branco (A4 em pé, para a prancheta) para anotar andando pela loja, na ordem do Levantamento rápido">
             <Button icon={<FileTextOutlined />} onClick={() => imprimir(htmlFolhaLevantamento())}>Folha para o levantamento</Button>
           </Tooltip>
           <Tooltip title="Bens da lista (os filtros valem) agrupados por local, para conferir andando pela loja: achei, estado mudou, não achei">
