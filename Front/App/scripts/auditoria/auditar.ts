@@ -28,7 +28,9 @@ interface Projeto { nome: string; arquivos: Arquivos; achados: Achados; padroes:
 
 /** Padrões que já têm um jeito único no sistema (kit) e ainda aparecem feitos à mão. */
 const PADROES_FRONT: Array<{ titulo: string; porque: string; regex: RegExp; fora?: RegExp }> = [
-  { titulo: 'fetch fora do arquivo de API', porque: 'a tela chama o backend direto; o padrão é xApi.ts (tipos, mensagens de erro e endereço num lugar só)', regex: /\bfetch\(/g, fora: /(Api|api|\/api\/|config)\.tsx?$|\/api\// },
+  // Chamada ao backend sem o cliente único (endereço, erro e, no futuro, a sessão do login ficam só nele).
+  // Não contam: o próprio cliente, endereço externo (ViaCEP) e leitura de imagem local (dataUrl/blob).
+  { titulo: 'fetch fora do cliente HTTP (shared/api/cliente)', porque: 'cada cópia trata erro e endereço do seu jeito e o login vai precisar de um lugar só; o padrão é pedir/json do cliente, dentro do xApi.ts da área', regex: /\bfetch\((?!\s*(dataUrl|`https:\/\/viacep))/g, fora: /shared\/api\/cliente\.ts$/ },
   { titulo: 'formatação de dinheiro feita à mão', porque: 'cada tela tem seu "brl/money"; deveria haver um formatador só em shared/', regex: /toLocaleString\(['"]pt-BR['"],\s*\{\s*style:\s*['"]currency/g, fora: /^Front\/App\/src\/shared\// },
   // Só a janela em branco (montada pelo código); link de WhatsApp/mapa não conta
   { titulo: "impressão abrindo aba nova (window.open(''))", porque: 'esbarra no bloqueio de pop-up e deixa aba aberta; o padrão é imprimirHtml (shared/core/impressao/saida.ts). Documento para ver e salvar em PDF pode abrir aba', regex: /window\.open\(\s*(''|""|``)/g },
