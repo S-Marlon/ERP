@@ -1,0 +1,36 @@
+# Auditoria de código: histórico (antes × depois)
+
+Uma linha por etapa, com os números do resumo de `relatorio.md` (rodar `npx tsx scripts/auditoria/auditar.ts --relatorio`
+em `Front/App` ao fechar cada etapa e acrescentar a coluna). A primeira coluna é a linha de base (commit `45f187c`).
+
+| | Antes (base) | Etapa 1: limpeza | Etapa 2: kit do núcleo |
+|---|---|---|---|
+| **Front** · arquivos | 641 | 631 | 635 (+kit e testes) |
+| Arquivos órfãos | 10 (1.452 linhas) | **0** | 0 |
+| Exports mortos | 74 | **8** | 8 |
+| Funções iguais em arquivos diferentes | 51 grupos | 49 | **37** |
+| Mesmo nome em 3+ arquivos | 45 | 45 | **41** |
+| Blocos copiados (10+ linhas) | 17 (260 linhas) | **9 (106)** | 9 (106) |
+| Dinheiro formatado à mão | 139 em 107 arquivos | 139 | **46 em 23** |
+| `fetch` fora do arquivo de API | 89 em 35 | 80 em 33 | 80 em 33 |
+| Impressão com aba nova | 24 em 19 | 24 | 24 |
+| `localStorage` solto | 49 em 20 | 49 | 49 |
+| `console.log` | 6 | **0** | 0 |
+| `any` | 472 | 447 | 447 |
+| Erros do typecheck (`tsc`) | 72 | **47** | 47 |
+| **Backend** · arquivos | 400 | 400 | 403 (+kit e teste) |
+| Exports mortos | 15 | **1** | 1 |
+| Funções iguais em arquivos diferentes | 21 grupos | 21 | **16** |
+| Mesmo nome em 3+ arquivos | 47 | 47 | **41** |
+| Cópias de `tenantDe`/`operadorDe` | 94 | 94 | **1** |
+| Erro 500 genérico | 167 | 166 | 166 |
+| `any` | 2.716 | 2.714 | 2.714 |
+| Erros do typecheck (`tsc`) | 1 (antigo) | 1 | 1 |
+
+Notas:
+- **Etapa 1:** −1.452 linhas de arquivos órfãos e −861 linhas de exports mortos.
+- **Etapa 2:** 178 cópias no backend e 142 no front trocadas pelo kit.
+  - Corrigiu de quebra o "hoje" de duas telas, que usava UTC e virava o dia seguinte depois das 21h.
+  - O arredondamento `r2` passou a ser um só, com EPSILON: 1,005 → 1,01. Antes, parte das telas dava 1,00.
+- O que sobra em "funções iguais" e "mesmo nome" são variações de propósito (com parâmetro de casas, exportadas, ou
+  porcentagem que já vem em %) e helpers que entram nas próximas etapas (`pedir`, `responderErro`).

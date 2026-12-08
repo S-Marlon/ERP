@@ -96,6 +96,9 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
   Estado compartilhado com `useSyncExternalStore` (ex.: `caixaStore`, `modulosStore`).
 - antd 6: `destroyOnHidden`, `styles={{ body: ... }}`, `popupMatchSelectWidth`; ícones de `@ant-design/icons`.
 - Dinheiro: arredondar por linha antes de somar; `decimal(18,4)` no banco.
+- **Kit do núcleo (áreas e módulos usam; não redefinir na tela):** front `shared/utils/formatar.ts` (`brl`, `brlOuTraco`,
+  `brl0`, `brl4`, `brlTexto` para WhatsApp/PDF, `pct`, `hojeIso` — nunca `toISOString` para "hoje", `dataBr`, `esc`);
+  backend `infra/requisicao.ts` (`tenantDe`, `operadorDe`: no dia do login só eles mudam) e `infra/numeros.ts` (`r2`, `r4`, `f4`, `nulo`).
 - **Formulários (front):** usar o kit de `shared/formularios/` em vez de `Input`/`InputNumber`/máscara própria:
   `CampoCpfCnpj`, `CampoTelefone`, `CampoCep` (preenche pelo ViaCEP), `CampoUf` (guardam só os números; regras
   `regraCpf`, `regraCnpj()`, `regraTelefone`, `regraCep`; mostrar com `formatarDocumento`/`formatarTelefone`/`formatarCep`)
@@ -141,7 +144,7 @@ docs/                      planos e decisões; docs/legado guarda material antig
 Arquivo novo vai para a área dele; o que é usado por várias áreas vai para `shared/` (front). Nomes de pasta em
 minúsculo/camelCase. Imports são relativos; o endereço do backend vem só de `shared/api/config.ts`.
 
-Planos e decisões: `docs/` (`plano-vendas.md`, `entrada-nf.md`). Padrão das telas: `docs/conformidade/`. Relatórios de erro: `docs/incidentes/AAAA-MM-DD-assunto.md`.
+Planos e decisões: `docs/` (`plano-vendas.md`, `entrada-nf.md`, `plano-usuarios.md`). Auditoria de código: `docs/auditoria/`. Padrão das telas: `docs/conformidade/`. Relatórios de erro: `docs/incidentes/AAAA-MM-DD-assunto.md`.
 
 ## Pendências conhecidas (não "consertar" sem combinar)
 - Tenant fixo em 1 (sem login).

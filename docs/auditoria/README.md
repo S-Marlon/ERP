@@ -31,6 +31,8 @@ O script só lê; não corrige nada. Regras em `scripts/auditoria/auditoria.ts` 
 | Assunto | Padrão |
 |---|---|
 | Chamar o backend | `xApi.ts` da área (tipos, mensagens de erro); a tela não usa `fetch` |
+| Mostrar dinheiro, %, data, escapar HTML (front) | `shared/utils/formatar.ts`: `brl`, `brlOuTraco`, `brl0`, `brl4`, `brlTexto` (WhatsApp/PDF), `pct`, `pct0`, `hojeIso`, `dataBr`, `esc` |
+| Loja, operador e arredondamento (backend) | `infra/requisicao.ts` (`tenantDe`, `operadorDe`) e `infra/numeros.ts` (`r2`, `r4`, `f4`, `nulo`) |
 | Imprimir | `imprimirHtml` (`shared/core/impressao/saida.ts`): abre a impressão direto, sem aba nova |
 | Paginação/ordenação de tabela | `usePaginacao`, `ordenarTexto/Numero/Data` (`shared/core/tabelas/`) |
 | Campos de formulário | kit `shared/formularios/` |
