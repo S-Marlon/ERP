@@ -30,7 +30,8 @@ interface Projeto { nome: string; arquivos: Arquivos; achados: Achados; padroes:
 const PADROES_FRONT: Array<{ titulo: string; porque: string; regex: RegExp; fora?: RegExp }> = [
   { titulo: 'fetch fora do arquivo de API', porque: 'a tela chama o backend direto; o padrão é xApi.ts (tipos, mensagens de erro e endereço num lugar só)', regex: /\bfetch\(/g, fora: /(Api|api|\/api\/|config)\.tsx?$|\/api\// },
   { titulo: 'formatação de dinheiro feita à mão', porque: 'cada tela tem seu "brl/money"; deveria haver um formatador só em shared/', regex: /toLocaleString\(['"]pt-BR['"],\s*\{\s*style:\s*['"]currency/g, fora: /^Front\/App\/src\/shared\// },
-  { titulo: 'impressão abrindo aba nova (window.open)', porque: 'obriga Ctrl+P e esbarra no bloqueio de pop-up; o padrão é imprimirHtml (shared/core/impressao/saida.ts)', regex: /window\.open\(/g },
+  // Só a janela em branco (montada pelo código); link de WhatsApp/mapa não conta
+  { titulo: "impressão abrindo aba nova (window.open(''))", porque: 'esbarra no bloqueio de pop-up e deixa aba aberta; o padrão é imprimirHtml (shared/core/impressao/saida.ts). Documento para ver e salvar em PDF pode abrir aba', regex: /window\.open\(\s*(''|""|``)/g },
   { titulo: 'localStorage direto na tela', porque: 'preferência guardada sem tratar erro/valor velho; o padrão é ConfiguracoesContext ou um lerX/salvarX com validação', regex: /localStorage\.(getItem|setItem)\(/g, fora: /^Front\/App\/src\/shared\// },
   { titulo: 'console.log esquecido', porque: 'polui o console do navegador e pode mostrar dados', regex: /console\.log\(/g },
   { titulo: 'tipo any', porque: 'desliga a checagem do TypeScript; erro só aparece com o sistema rodando', regex: /:\s*any\b|as any\b|<any>/g },
