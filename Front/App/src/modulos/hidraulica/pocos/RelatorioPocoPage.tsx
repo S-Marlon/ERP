@@ -22,7 +22,7 @@ import { BarraAcoes, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
 import { LUVAS } from './desenhoConjunto';
 import type { MaterialPoco } from './obrasApi';
 import { CampoGps } from './CampoGps';
-import { derivadosDaObra, gruposDaObra, partesDaObra } from './formularioObra';
+import { derivadosDaObra, ocorrenciasPorParte, partesDaObra } from './formularioObra';
 import { preencherVazios } from './mapaRegional';
 import { formatarCep, mascaraCep, mascaraCnpj, mascaraCpfCnpj, mascaraTelefone, UFS } from '../../../shared/formularios/documentos';
 import { abrirFichaCliente } from './navPocos';
@@ -52,8 +52,7 @@ const INFO_SECOES: Record<string, { titulo: string; ajuda: string }> = {
 /** Na obra, as partes levam o nome do trabalho (o impresso continua com os nomes do relatório). */
 const INFO_OBRA: Record<string, { titulo: string; ajuda: string }> = {
   perfuracao: { titulo: 'Perfuração', ajuda: 'Etapas, revestimento (vira material da obra), perfil geológico e completação; o desenho do poço vai se montando ao lado.' },
-  diagnostico: { titulo: 'Ocorrências e observações', ajuda: 'O que aconteceu na obra (checklist) e as observações para o cliente.' },
-  dadosPoco: { titulo: 'Resultado: o poço', ajuda: 'Montado sozinho do que foi preenchido. Ao concluir a obra, vira a ficha do poço.' },
+  dadosPoco: { titulo: 'Resultado e observações', ajuda: 'O poço montado sozinho do que foi preenchido (vira a ficha do poço ao concluir), outras ocorrências e as recomendações.' },
 };
 
 export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: RelatorioDaObra; titulo?: string; onVoltar?: () => void } = {}) {
@@ -276,7 +275,17 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
     </Card>
   );
 
-  // Resultado da obra: nada se digita, vem das partes (vai para a ficha do poço ao concluir)
+  // checklist de ocorrências de cada parte da obra (junto do trabalho)
+  const ocorrencias = daObra ? ocorrenciasPorParte(servicos) : {};
+  const checklistDa = (parte: keyof typeof ocorrencias) => (ocorrencias[parte]?.length
+    ? grupos('Ocorrências (só as marcadas saem na impressão)', ocorrencias[parte]!)
+    : null);
+  const limpezaQuimica = (
+    <Form.Item label="Limpeza química (recomendada)" name="manutPeriodicidadeLimpeza">
+      <Select allowClear options={[{ value: '6_meses', label: 'A cada 6 meses' }, { value: '12_meses', label: 'Anual' }]} />
+    </Form.Item>
+  );
+  // Resultado da obra: o quadro não se digita, vem das partes (vai para a ficha do poço ao concluir)
   const n2 = (v: unknown) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   const resultadoDaObra = (
     <Flex vertical gap={10}>
@@ -293,7 +302,17 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
         { key: 'gp', label: 'GPS', children: valores.localizacao || '—' },
       ]} />
       {temEstrutura(valores) && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{resumoEstrutura(valores).map(l => <li key={l}>{l}</li>)}</ul>}
-      <Text type="secondary" style={{ fontSize: 13 }}>Nada aqui se digita: vem das partes acima (o GPS, de Onde é a obra). Ao concluir a obra, vai para a ficha do poço.</Text>
+      <Text type="secondary" style={{ fontSize: 13 }}>O quadro acima não se digita: vem das partes (o GPS, de Onde é a obra). Ao concluir a obra, vai para a ficha do poço.</Text>
+      {checklistDa('dadosPoco')}
+      <Form.Item label="Outras ocorrências na obra" name="obsOcorrencias" style={{ marginBottom: 0 }}>
+        <TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="O que não está nos checklists: o que aconteceu, a profundidade, o que foi feito..." />
+      </Form.Item>
+      <Row gutter={12}>
+        <Col xs={24} md={8}>{limpezaQuimica}</Col>
+        <Col xs={24} md={16}><Form.Item label="Observações e recomendações para o cliente" name="manutDiretrizesTexto">
+          <TextArea autoSize={{ minRows: 2, maxRows: 5 }} placeholder="Ex.: monitorar a queda de vazão e o nível dinâmico..." />
+        </Form.Item></Col>
+      </Row>
     </Flex>
   );
 
@@ -408,6 +427,7 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
           <Col xs={24}><Form.Item label="Como ficou" name="limpezaObs" style={{ marginBottom: 0 }}>
             <TextArea autoSize={{ minRows: 2, maxRows: 5 }} placeholder="O que saiu (areia, lama, pedra), a cor da água no fim..." />
           </Form.Item></Col>
+          {checklistDa('limpeza') && <Col xs={24} style={{ marginTop: 12 }}>{checklistDa('limpeza')}</Col>}
         </Row>
       ),
     }] : []),
@@ -480,6 +500,7 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
               <Col xs={12} md={6}><Form.Item label="Tampa" name="compTampa"><Input placeholder="Ex.: tampa 6&quot; com cadeado" /></Form.Item></Col>
             </Row>
           </Card>
+          {checklistDa('perfuracao')}
           {!daObra && (
             <>
               {grupos('Ocorrências na obra (checklist)', ['PERFURACAO', 'LOCAL'])}
@@ -498,27 +519,14 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
     },
     {
       key: 'diagnostico', label: cabecalho(<ExperimentOutlined style={{ color: '#08979c' }} />, 'Diagnóstico técnico', 'diagnostico', 'diagnostico'),
-      children: (
+      children: daObra ? null : (
         <Flex vertical gap={12}>
-          {daObra ? (
-            <>
-              {grupos('Ocorrências na obra (checklist; só as marcadas saem na impressão)', gruposDaObra(servicos))}
-              <Form.Item label="Outras ocorrências na obra" name="obsOcorrencias" style={{ marginBottom: 0 }}>
-                <TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="O que não está na lista: o que aconteceu, a profundidade, o que foi feito..." />
-              </Form.Item>
-            </>
-          ) : grupos('Anomalias encontradas (checklist; só as marcadas saem na impressão)', ['AGUA', 'POCO', 'BOMBA'])}
+          {grupos('Anomalias encontradas (checklist; só as marcadas saem na impressão)', ['AGUA', 'POCO', 'BOMBA'])}
           <Row gutter={12}>
-            {/* leituras elétricas: na obra, só quando mexe na bomba */}
-            <Col xs={12} md={6} style={daObra && !servicos.some(s => ['INSTALACAO', 'TROCA_BOMBA', 'MANUTENCAO', 'OUTRO'].includes(s)) ? { display: 'none' } : undefined}>
-              <Form.Item label="Amperagem (leitura)" name="manutAmperagem"><CampoNumero min={0} style={{ width: '100%' }} suffix="A" /></Form.Item></Col>
-            <Col xs={12} md={6} style={daObra && !servicos.some(s => ['INSTALACAO', 'TROCA_BOMBA', 'MANUTENCAO', 'OUTRO'].includes(s)) ? { display: 'none' } : undefined}><Form.Item label="Isolamento (megômetro)" name="manutMegometro"><CampoNumero min={0} style={{ width: '100%' }} suffix="MΩ" /></Form.Item></Col>
-            <Col xs={24} md={12}>
-              <Form.Item label="Limpeza química" name="manutPeriodicidadeLimpeza">
-                <Select allowClear options={[{ value: '6_meses', label: 'A cada 6 meses' }, { value: '12_meses', label: 'Anual' }]} />
-              </Form.Item>
-            </Col>
-            <Col xs={24}><Form.Item label={daObra ? 'Observações e recomendações para o cliente' : 'Diretrizes preventivas / observações'} name="manutDiretrizesTexto"><TextArea autoSize={{ minRows: 2, maxRows: 5 }} placeholder="Ex.: monitorar a queda de vazão e o nível dinâmico..." /></Form.Item></Col>
+            <Col xs={12} md={6}><Form.Item label="Amperagem (leitura)" name="manutAmperagem"><CampoNumero min={0} style={{ width: '100%' }} suffix="A" /></Form.Item></Col>
+            <Col xs={12} md={6}><Form.Item label="Isolamento (megômetro)" name="manutMegometro"><CampoNumero min={0} style={{ width: '100%' }} suffix="MΩ" /></Form.Item></Col>
+            <Col xs={24} md={12}>{limpezaQuimica}</Col>
+            <Col xs={24}><Form.Item label="Diretrizes preventivas / observações" name="manutDiretrizesTexto"><TextArea autoSize={{ minRows: 2, maxRows: 5 }} placeholder="Ex.: monitorar a queda de vazão e o nível dinâmico..." /></Form.Item></Col>
           </Row>
         </Flex>
       ),
@@ -595,7 +603,14 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
           </Col>
           <Col xs={12} md={8}><Form.Item label="Equipe de instalação" name="equipeInstalacaoBomba"><Input /></Form.Item></Col>
           <Col xs={12} md={8}><Form.Item label="Responsável" name="respNomeBomba"><Input /></Form.Item></Col>
+          {daObra && (
+            <>
+              <Col xs={12} md={6}><Form.Item label="Amperagem (leitura)" name="manutAmperagem"><CampoNumero min={0} style={{ width: '100%' }} suffix="A" /></Form.Item></Col>
+              <Col xs={12} md={6}><Form.Item label="Isolamento (megômetro)" name="manutMegometro"><CampoNumero min={0} style={{ width: '100%' }} suffix="MΩ" /></Form.Item></Col>
+            </>
+          )}
           <Col xs={24}><Form.Item label="Observações da instalação" name="bombaObsGerais"><TextArea autoSize={{ minRows: 2, maxRows: 5 }} /></Form.Item></Col>
+          {checklistDa('bombeamento') && <Col xs={24}>{checklistDa('bombeamento')}</Col>}
         </Row>
       ),
     },
@@ -621,6 +636,7 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
             </Flex>
           </Col>
           <Col xs={24} style={{ marginTop: 8 }}><Form.Item label="Comportamento do nível e da recuperação" name="testeVazaoDados"><TextArea autoSize={{ minRows: 3, maxRows: 8 }} /></Form.Item></Col>
+          {checklistDa('testeVazao') && <Col xs={24}>{checklistDa('testeVazao')}</Col>}
         </Row>
       ),
     },
@@ -792,7 +808,7 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
       {obra?.idObra && <LancarMateriais aberto={lancando} idObra={obra.idObra} dados={valores} catalogo={catalogo} onFechar={() => setLancando(false)} />}
       <Form form={form} layout="vertical" onValuesChange={p.aoMudar}>
         <Row gutter={[12, 12]} align="top">
-          <Col xs={24} md={8} xl={7}>
+          <Col xs={24} md={4} xl={4}>
             <Card size="small" title="Seções do relatório" style={{ position: 'sticky', top: 8 }}>
               <ListaEtapas grupos={[{ itens: itensLista }]} atual={secaoAtual} onEscolher={setSecaoAtual} />
               {!obra && (
@@ -802,7 +818,7 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
               )}
             </Card>
           </Col>
-          <Col xs={24} md={16} xl={17}>
+          <Col xs={24} md={20} xl={20}>
             <Card size="small">
               {secoes.map(sec => {
                 const id = sec.key === 'cliente' || sec.key === 'limpeza' ? undefined : (sec.key as SecaoId);

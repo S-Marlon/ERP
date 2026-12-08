@@ -7,10 +7,10 @@ type Dados = Record<string, any>;
 const num = (v: unknown) => { const x = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0; };
 
 /** Partes do formulário da obra, na ordem do trabalho (chaves das seções do relatório). */
-export type ParteFormObra = 'perfuracao' | 'limpeza' | 'testeVazao' | 'bombeamento' | 'diagnostico' | 'dadosPoco';
-const ORDEM: ParteFormObra[] = ['perfuracao', 'limpeza', 'testeVazao', 'bombeamento', 'diagnostico', 'dadosPoco'];
+export type ParteFormObra = 'perfuracao' | 'limpeza' | 'testeVazao' | 'bombeamento' | 'dadosPoco';
+const ORDEM: ParteFormObra[] = ['perfuracao', 'limpeza', 'testeVazao', 'bombeamento', 'dadosPoco'];
 
-/** Quais partes a obra mostra pelos serviços; "Outro" (ou nenhum serviço) mostra tudo. Ocorrências e Resultado sempre. */
+/** Quais partes a obra mostra pelos serviços; "Outro" (ou nenhum serviço) mostra tudo. O Resultado, sempre. */
 export const partesDaObra = (servicos: string[] | null | undefined): ParteFormObra[] => {
   const s = new Set(servicos || []);
   if (!s.size || s.has('OUTRO')) return [...ORDEM];
@@ -20,7 +20,6 @@ export const partesDaObra = (servicos: string[] | null | undefined): ParteFormOb
     limpeza: tem('PERFURACAO', 'LIMPEZA'),
     testeVazao: tem('PERFURACAO', 'LIMPEZA', 'TESTE_VAZAO'),
     bombeamento: tem('INSTALACAO', 'TROCA_BOMBA', 'MANUTENCAO'),
-    diagnostico: true,
     dadosPoco: true,
   };
   return ORDEM.filter(p => usar[p]);
@@ -36,6 +35,26 @@ export const gruposDaObra = (servicos: string[] | null | undefined) => {
     ...(todos || ['INSTALACAO', 'TROCA_BOMBA', 'MANUTENCAO'].some(x => s.has(x)) ? ['BOMBA'] : []),
     'LOCAL',
   ] as ('PERFURACAO' | 'AGUA' | 'POCO' | 'BOMBA' | 'LOCAL')[];
+};
+
+type Grupo = ReturnType<typeof gruposDaObra>[number];
+/** Onde cada grupo de ocorrência fica (a primeira parte que a obra tiver): o checklist junto do trabalho. */
+const LUGAR: Record<Grupo, ParteFormObra[]> = {
+  PERFURACAO: ['perfuracao'],
+  POCO: ['perfuracao', 'limpeza', 'bombeamento', 'dadosPoco'],
+  AGUA: ['limpeza', 'testeVazao', 'perfuracao', 'dadosPoco'],
+  BOMBA: ['bombeamento', 'dadosPoco'],
+  LOCAL: ['perfuracao', 'limpeza', 'testeVazao', 'bombeamento', 'dadosPoco'],
+};
+/** Os grupos de ocorrência de cada parte do formulário da obra. */
+export const ocorrenciasPorParte = (servicos: string[] | null | undefined): Partial<Record<ParteFormObra, Grupo[]>> => {
+  const partes = partesDaObra(servicos);
+  const out: Partial<Record<ParteFormObra, Grupo[]>> = {};
+  for (const g of gruposDaObra(servicos)) {
+    const parte = LUGAR[g].find(x => partes.includes(x));
+    if (parte) out[parte] = [...(out[parte] || []), g];
+  }
+  return out;
 };
 
 /**
