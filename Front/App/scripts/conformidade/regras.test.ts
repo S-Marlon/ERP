@@ -19,6 +19,12 @@ teste('padrões detectados por linha', () => {
   assert.strictEqual(regra('ENDERECO_DO_BACKEND').detectar("'http://localhost:3001'", 'src/shared/api/config.ts').length, 0);
 });
 
+teste('chamada ao backend fora do cliente único', () => {
+  const r = regra('CHAMADA_PELO_CLIENTE');
+  assert.strictEqual(r.detectar("const x = await fetch(`${API_URL}/api/itens`);", 'a.tsx').length, 1);
+  assert.strictEqual(r.detectar('const b = await (await fetch(dataUrl)).blob();\nawait pedir(url)', 'a.tsx').length, 0);
+});
+
 teste('tabela com paginação fixa', () => {
   const r = regra('TABELA_PAGINACAO_DO_SISTEMA');
   assert.strictEqual(r.detectar('<Table pagination={{ pageSize: 50, hideOnSinglePage: true }} />', 'a').length, 1);

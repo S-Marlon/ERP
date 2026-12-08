@@ -86,6 +86,14 @@ export const REGRAS: Regra[] = [
     detectar: (t, arquivo) => (/shared[\\/]api[\\/]config\.ts$/.test(arquivo) ? [] : porLinha(/localhost:3001|127\.0\.0\.1:3001/)(t)),
   },
   {
+    codigo: 'CHAMADA_PELO_CLIENTE',
+    titulo: 'Tela chama o backend pela API da área (cliente único)',
+    porque: 'O cliente único (shared/api/cliente) dá a mesma mensagem de erro em todo o sistema: sem conexão, "reinicie o backend (rs)" e o motivo que o backend mandou. fetch direto na tela inventa a sua (ou mostra "API error 500").',
+    comoCorrigir: "Função no xApi.ts da área com pedir<T>(url, init, 'Erro ao ...') (json('POST', corpo) para enviar); a tela chama a função e mostra e.message no catch.",
+    // fetch(dataUrl) lê uma imagem do próprio navegador e o ViaCEP é serviço de fora: não são chamadas ao backend
+    detectar: porLinha(/\bfetch\((?!\s*(dataUrl|blobUrl|`https:\/\/viacep))/),
+  },
+  {
     codigo: 'SEM_DADOS_DE_EXEMPLO',
     titulo: 'Sem dados de exemplo fixos',
     porque: 'Número ou lista inventada parece real para o operador (como os contadores antigos do painel de Parceiros).',
@@ -133,7 +141,7 @@ export const REGRAS_MANUAIS: Array<{ codigo: string; titulo: string }> = [
   { codigo: 'BOTAO_CARREGANDO', titulo: 'Botão que chama o backend mostra "carregando" e não aceita clique duplo' },
   { codigo: 'LISTA_VAZIA_EXPLICA', titulo: 'Lista vazia diz por que está vazia e qual o próximo passo' },
   { codigo: 'SOMENTE_LEITURA_EXPLICA', titulo: 'Registro fechado diz por que não dá para editar e onde mexer' },
-  { codigo: 'ERRO_CLARO', titulo: 'Erro do backend aparece em português para o operador (404 = "reinicie o backend (rs)")' },
+  { codigo: 'ERRO_CLARO', titulo: 'Erro do backend chega ao operador com o motivo (e.message), em português, no padrão de mensagens do sistema' },
   { codigo: 'DATA_E_DINHEIRO', titulo: 'Datas DD/MM/AAAA (formatadas no SQL) e dinheiro em R$ com 2 casas' },
   { codigo: 'DOCUMENTOS_DO_KIT', titulo: 'CPF/CNPJ, telefone, CEP e UF com os campos do kit' },
   { codigo: 'CERTIFICADO_A1', titulo: 'Função que fala com a SEFAZ usa <ExigeCertificado>' },

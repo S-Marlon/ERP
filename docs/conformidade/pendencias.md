@@ -2,7 +2,7 @@
 
 Gerado por `npx tsx scripts/conformidade/verificar.ts --relatorio` (Front/App). Roteiro e checklist: `docs/conformidade/` (README.md, regras.md). Exceções: `docs/conformidade/excecoes.json`.
 
-277 telas verificadas · 106 com pendência · 1 exceção(ões) registrada(s)
+275 telas verificadas · 104 com pendência · 1 exceção(ões) registrada(s)
 
 | Regra | Telas | Ocorrências |
 |---|---|---|
@@ -12,10 +12,11 @@ Gerado por `npx tsx scripts/conformidade/verificar.ts --relatorio` (Front/App). 
 | ICONE_COM_DICA — Botão só com ícone tem dica (Tooltip) | 28 | 33 |
 | NAVEGAR_SEM_RECARREGAR — Links internos sem recarregar a página | 1 | 1 |
 | CONFIRMACAO_DO_SISTEMA — Confirmações e avisos no padrão do sistema | 5 | 5 |
-| SEM_CONSOLE_LOG — Sem console.log esquecido | 1 | 1 |
+| SEM_CONSOLE_LOG — Sem console.log esquecido | 0 | 0 |
 | ENDERECO_DO_BACKEND — Endereço do backend só pelo config | 0 | 0 |
+| CHAMADA_PELO_CLIENTE — Tela chama o backend pela API da área (cliente único) | 0 | 0 |
 | SEM_DADOS_DE_EXEMPLO — Sem dados de exemplo fixos | 0 | 0 |
-| TABELA_PAGINACAO_DO_SISTEMA — Paginação das tabelas pela preferência do sistema | 67 | 83 |
+| TABELA_PAGINACAO_DO_SISTEMA — Paginação das tabelas pela preferência do sistema | 66 | 82 |
 
 ## Por tela
 
@@ -83,12 +84,10 @@ Gerado por `npx tsx scripts/conformidade/verificar.ts --relatorio` (Front/App). 
 - `src/areas/estoque/movimentacoes/Movimentacoes.tsx`: TABELA_PAGINACAO_DO_SISTEMA (1)
 - `src/areas/estoque/relatorios/Relatorios.tsx`: ANTD6 (3)
 - `src/areas/financeiro/FinanceiroContasReceber.tsx`: TABELA_PAGINACAO_DO_SISTEMA (1)
-- `src/areas/financeiro/ModalNovoPedido.tsx`: SEM_CONSOLE_LOG (1)
 - `src/areas/financeiro/pagar/ContasFixas.tsx`: ICONE_COM_DICA (1)
 - `src/areas/fiscal/notasSaida/NotasFiscais.tsx`: ICONE_COM_DICA (1)
 - `src/areas/parceiros/fornecedores/FornecedoresList.tsx`: TABELA_PAGINACAO_DO_SISTEMA (3)
 - `src/areas/parceiros/ParceirosDashboard.tsx`: ANTD6 (2)
-- `src/areas/patrimonio/PatrimonioPagina.tsx`: TABELA_PAGINACAO_DO_SISTEMA (1)
 - `src/areas/vendas/caixa/historico/CaixasHistorico.tsx`: TABELA_PAGINACAO_DO_SISTEMA (1)
 - `src/areas/vendas/gruposPreco/GruposPreco.tsx`: TABELA_PAGINACAO_DO_SISTEMA (1)
 - `src/areas/vendas/painel/CentralVendas.tsx`: ICONE_COM_DICA (1)

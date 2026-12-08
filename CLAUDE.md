@@ -14,7 +14,7 @@ financeiro (receber/pagar), nota fiscal de saída e módulos plugáveis por loja
 | Build de produção | `Front/App/` | `npx vite build` |
 | Teste backend | `Backend/` | `npx ts-node caminho/arquivo.test.ts` (alguns exportam `runXxxTests()`) |
 | Teste front | `Front/App/` | `npx tsx caminho/arquivo.test.ts` |
-| Auditoria de código (código morto, duplicação, padrões) | `Front/App/` | `npx tsx scripts/auditoria/auditar.ts` (`--relatorio` grava `docs/auditoria/relatorio.md`; roteiro em `docs/auditoria/README.md`) |
+| Auditoria de código (código morto, duplicação, padrões) | `Front/App/` | `npx tsx scripts/auditoria/auditar.ts` (`--relatorio` grava `docs/auditoria/relatorio.md`; rodada de limpeza: `docs/auditoria/roteiro-limpeza.md`) |
 
 Não há framework de teste: cada `*.test.ts` usa `assert` próprio e imprime `nome: ok`. Regras de negócio ficam em
 arquivos puros (sem banco) ao lado do controller, sempre com teste.
@@ -52,7 +52,7 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
   `.env`/`Backend/certificado/`. Ver `docs/plano-certificado-a1.md`.
 - **Conformidade das telas:** tudo em `docs/conformidade/` (o `README.md` é o roteiro). Ao alterar uma tela, rodar
   `npx tsx scripts/conformidade/verificar.ts <arquivo ou pasta>` (em `Front/App`), conferir as regras manuais de
-  `regras.md` e informar as pendências no fim; **não corrigir sem o usuário pedir** (ele aplica ou registra exceção em
+  `regras.md` (inclusive o padrão de mensagens de erro) e informar as pendências no fim; **não corrigir sem o usuário pedir** (ele aplica ou registra exceção em
   `docs/conformidade/excecoes.json`). O que for feito novo já nasce no padrão.
 - Pergunta do usuário ("é só uma dúvida") se responde sem mexer no código.
 - Commits no padrão `tipo(area): descrição` em português (`feat`, `fix`, `chore`), um assunto por commit.

@@ -14,8 +14,43 @@ Roteiro de uso em `README.md`. Exceções em `excecoes.json`. Os códigos são o
 | `CONFIRMACAO_DO_SISTEMA` | Confirmações e avisos do sistema | `Popconfirm`/`Modal.confirm`, `message`/`notification` (sem `alert`, `confirm`, SweetAlert) |
 | `SEM_CONSOLE_LOG` | Sem `console.log` esquecido | remover, ou `console.error` quando for erro |
 | `ENDERECO_DO_BACKEND` | Endereço do backend só pelo config | `API_URL` de `shared/api/config.ts` |
+| `CHAMADA_PELO_CLIENTE` | Tela chama o backend pela API da área, que usa o cliente único (sem `fetch` na tela) | função no `xApi.ts` da área com `pedir<T>(url, init, 'Erro ao ...')`; a tela mostra `e.message` no `catch` (ver "Mensagens de erro" abaixo) |
 | `SEM_DADOS_DE_EXEMPLO` | Sem dados de exemplo fixos | buscar do backend; senão "—" e Tag "Dados de exemplo" |
 | `TABELA_PAGINACAO_DO_SISTEMA` | Paginação da tabela pela preferência do sistema (em cima/embaixo, itens por página, total) | `const paginacao = usePaginacao()` → `<Table pagination={paginacao} size={useTamanhoTabela()}>` (`shared/core/tabelas`); `pagination={false}` só em lista curta ou que precisa ficar inteira |
+
+## Mensagens de erro (padrão do sistema)
+
+O operador precisa saber **o que aconteceu e o que fazer**, sem termo técnico. A mensagem nasce num lugar só e passa
+inteira até a tela:
+
+```
+backend: regra de negócio → ErroXxx(status, mensagem)   catch → responderErro(res, e, 'Erro ao ...')   (infra/erros.ts)
+front:   xApi.ts → pedir<T>(url, init, 'Erro ao ...')   (shared/api/cliente.ts)   tela: catch (e) → message.error(e.message)
+```
+
+| Situação | O que o operador lê | Quem monta |
+|---|---|---|
+| Backend desligado ou sem rede | "Sem conexão com o servidor: confira se o backend está ligado." | `pedir` |
+| Rota nova que o backend ainda não conhece | "Rota não encontrada: reinicie o backend (rs)." | `pedir` |
+| Regra de negócio recusou | a mensagem da regra ("Caixa fechado: abra o caixa para vender.") | `ErroXxx` no backend |
+| Cadastro repetido | a mensagem da tela (`duplicado`) ou "Já existe um cadastro com esses dados (valor repetido)." (409) | `responderErro` |
+| Registro em uso por outro | "Não dá para apagar: o registro está em uso em outro lugar do sistema." (409) | `responderErro` |
+| Item ligado que sumiu | "Um item ligado a este registro não existe mais. Recarregue a tela e tente de novo." (400) | `responderErro` |
+| Duas pessoas mexendo ao mesmo tempo | "O registro estava sendo alterado em outra tela ao mesmo tempo. Tente de novo." (409) | `responderErro` |
+| Script do banco não rodado | "Erro ao … O banco está sem uma tabela ou coluna nova: confira se o último script do banco foi rodado." | `responderErro` |
+| Banco fora do ar | "Sem conexão com o banco de dados (servidor fora do ar ou internet caiu). Tente de novo em instantes." (503) | `responderErro` |
+| Erro inesperado | "Erro ao …" (texto padrão da chamada); o detalhe técnico vai só para o console do backend | `responderErro` |
+
+Regras:
+- **Backend:** no `catch`, sempre `responderErro(res, e, 'Erro ao <ação>.')`; nunca `res.status(500).json(...)` à mão. Regra
+  de negócio lança `ErroXxx` com status (400/404/409/422) e frase para o operador.
+- **Front (API):** toda chamada pelo `pedir` com o texto padrão `'Erro ao <ação>.'`. Erro que traz mais que a mensagem
+  (lista de motivos, análise, cliente existente) usa a fábrica de erro do `pedir` (4º parâmetro), sem ler a resposta à mão.
+- **Front (tela):** `catch (e) { message.error(e.message) }` — o texto fixo no `catch` esconde o motivo que o backend mandou.
+  Texto fixo só para o que não vem do backend (copiar para a área de transferência, abrir arquivo local).
+- **Falha não é "vazio":** quando a consulta falha, a tela diz que falhou; não mostra lista vazia nem "não cadastrado"
+  (isso leva a cadastrar de novo). Exceção: aviso opcional que não atrapalha o trabalho (pode ficar em silêncio).
+- Frase curta, em português do balcão, com o próximo passo quando houver ("abra o caixa", "reinicie o backend (rs)").
 
 ## Regras conferidas olhando a tela
 
@@ -70,7 +105,7 @@ tabela compacta). Código em `Front/App/src/shared/core/tabelas/`.
 | Código | Regra |
 |---|---|
 | `LISTA_VAZIA_EXPLICA` | Lista vazia diz por que está vazia e qual o próximo passo |
-| `ERRO_CLARO` | Erro do backend aparece em português; rota 404 diz "reinicie o backend (rs)" |
+| `ERRO_CLARO` | Erro do backend chega ao operador com o motivo, em português, no padrão de mensagens (abaixo) |
 | `TERMOS_DO_BALCAO` | Textos na língua do operador; termo técnico (staging, NSU, CFOP) vem com explicação |
 | `NUMERO_COM_ORIGEM` | Total ou indicador diz de onde vem (tooltip com a conta ou o período) |
 | `DATA_E_DINHEIRO` | Datas DD/MM/AAAA (formatadas no SQL) e dinheiro em R$ com 2 casas |
