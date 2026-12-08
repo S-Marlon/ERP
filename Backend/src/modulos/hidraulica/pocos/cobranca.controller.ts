@@ -3,15 +3,15 @@
 // Separado da loja: o recebimento fica só no módulo (não entra no caixa nem no financeiro da loja).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra, pocoDoRelatorio } from './obras';
 import { responderErro } from './obras.controller';
 import {
   adicionalPodeIr, aplicarRecebimento, descricaoComCheque, descricaoParcela, diasAtraso, estornarRecebimento as estornarValor, parcelaUnicaSemPrazo, planejarParcelas,
   resumoCobranca, SituacaoAdicional, SITUACOES_ADICIONAL, situacaoParcela, sugestaoExcedente, validarAdicional, validarAprovacao,
 } from './cobranca';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const f4 = (v: number) => Math.round(v * 10000) / 10000;
 const lerJson = (s: unknown) => { try { return s ? JSON.parse(String(s)) : {}; } catch { return {}; } };
 

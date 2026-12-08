@@ -4,15 +4,15 @@
 // Tabelas modulo_hidraulica_pocos_orcamento_itens e _aditivos (os adicionais guardam o aditivo em que entraram).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra, lerGps, relatorioInicial, validarCliente, validarObra } from './obras';
 import { nomeLivreDoPoco, responderErro } from './obras.controller';
 import { acertarSinal } from './cobrancaBanco';
 import { CAMPOS } from './clientes.controller';
 import { ItemOrcamento, novoAditivo, resumoDosItens, validarItens } from './orcamento';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 const formatarItem = (i: any) => ({
   idItem: Number(i.id_item), grupo: i.grupo, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade,

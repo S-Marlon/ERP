@@ -2,6 +2,7 @@
 // Desconto sobre o varejo (e não markup sobre o custo) mantém a 2ª linha na mesma proporção da 1ª em qualquer
 // quantidade: com markup fixo, a 2ª linha (varejo ancorado na 1ª, ~6x o custo) despencaria no atacado e voltaria a
 // parecer suspeita, enquanto a 1ª (varejo ~2,3x) quase não teria desconto. Regra pura, sem banco.
+import { r2, r4 } from '../../../infra/numeros';
 
 export interface NivelDesconto { quantidade: number; desconto: number } // desconto: 0,05 = 5%
 /**
@@ -63,8 +64,6 @@ export interface PlanoAtacado {
   avisos: string[];
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /**
  * Faixas de atacado para um varejo e custo. Desconto que levaria abaixo do markup mínimo para no mínimo; degrau que

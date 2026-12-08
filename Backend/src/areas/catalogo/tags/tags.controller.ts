@@ -3,8 +3,8 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { ErroTag, juntarTags, slugTag, validarTag } from './tags';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const lista = (n: number) => Array(n).fill('?').join(',');
 const MAX_FAMILIAS = 500;
 

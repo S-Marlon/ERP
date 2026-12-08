@@ -4,7 +4,8 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { ItemAnuncio, precoNoMl } from './anuncios';
-import { AnuncioCarregado, carregarAnuncios, responderErro, tenantDe } from './anuncios.controller';
+import { AnuncioCarregado, carregarAnuncios, responderErro } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { contextoVenda } from './precificacao.controller';
 import { freteDoEnvio, preferenciasEnvio } from './freteMl';
 import { valorNaTabelaDeFrete } from './custosMl';
@@ -15,8 +16,8 @@ import {
   Caixa, faixasAbaixo, lerMedidaMl, ordenarSugestoes, pesoVolumetrico, Sugestao, sugestaoCadastro, sugestaoCaixa, sugestaoFreteGratis,
   sugestaoFrete19, sugestaoKit, sugestaoPeso, sugestaoPreco, unidadesParaPassar79,
 } from './sugestoes';
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 type Embalagem = { pesoG: number | null; caixa: Caixa | null };
 
 /** Peso e medidas da embalagem como estão nos anúncios do ML (atributos SELLER_PACKAGE_*). */

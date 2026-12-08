@@ -1,9 +1,8 @@
 // Margem abaixo do alvo: o preço segue a concorrência, mas o custo precisa cair. Calcula o lucro líquido
 // (depois da taxa da maquininha embutida no preço) sobre o custo, compara com o alvo e diz o custo-alvo
 // (quanto pagar ao fornecedor para chegar no alvo sem mexer no preço). Regras puras, testadas em margemAlvo.test.ts.
+import { r2, r4 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
-const r4 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 10000) / 10000;
 
 export interface ResultadoMargem {
   liquido: number;              // preço - taxa da maquininha

@@ -9,9 +9,9 @@ import { carregarPoco, formatarPoco, responderErro } from './obras.controller';
 import { idadeEmAnos, resumoConjunto } from './conjuntos';
 import { conjuntoDaLinha } from './conjuntosBanco';
 import { interpretarBusca, ordenarPorRelevancia, relatorioPreenchido, tipoDoContrato } from './busca';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const n = (v: unknown) => Number(v) || 0;
 const lerJson = (s: unknown) => { try { return s ? JSON.parse(String(s)) : null; } catch { return null; } };
 

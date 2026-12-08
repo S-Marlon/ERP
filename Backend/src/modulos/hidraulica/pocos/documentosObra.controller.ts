@@ -2,14 +2,14 @@
 // comprovantes, ART e outros. Arquivos em /uploads/pocos/obras/<obra>/documentos. Regras em documentosObra.ts e nfse.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { apagarArquivoDaUrl, ErroArquivo, salvarArquivo } from '../../../infra/arquivos';
 import { ErroObra } from './obras';
 import { responderErro } from './obras.controller';
 import { textoDoXml, validarDocumento, validarEdicaoDocumento } from './documentosObra';
 import { conferirNfse, DadosNfse, ErroNfse, lerNfse } from './nfse';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const erro = (res: Response, e: unknown, padrao: string) =>
   (e instanceof ErroArquivo || e instanceof ErroNfse ? res.status(400).json({ error: e.message }) : responderErro(res, e, padrao));
 

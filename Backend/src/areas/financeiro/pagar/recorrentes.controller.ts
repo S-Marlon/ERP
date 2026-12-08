@@ -2,13 +2,13 @@
 // dos próximos no contas a pagar. A chave única (id_recorrente, competencia) impede gerar o mesmo mês duas vezes.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroPagar } from './pagar';
 import { validarContaFixa } from './contasLoja';
 import { Periodicidade, titulosQueFaltam } from './recorrencia';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const HORIZONTE_MESES = 2;   // gera o mês atual e os 2 seguintes
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const rotuloCompetencia = (c: string) => `${MESES[Number(c.slice(5, 7)) - 1]}/${c.slice(2, 4)}`;

@@ -10,9 +10,8 @@ import {
   situacaoPorItens, ValorAtributo,
   descricaoPeloModelo, traduzirErroMl,
 } from './anuncios';
-import {
-  AnuncioCarregado, carregarAnuncios, carregarCategoria, detalhe, lista, responderErro, tenantDe,
-} from './anuncios.controller';
+import { AnuncioCarregado, carregarAnuncios, carregarCategoria, detalhe, lista, responderErro } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { contaPorFamilia, enviarFotoMl, ErroML, ml } from './mercadolivreApi';
 import { sincronizarAnuncios, situacaoAutomatica } from './sincronizacao';
 import { enviarFaixas, enviarFaixasDoAnuncio, faixasEfetivas } from './faixas.controller';

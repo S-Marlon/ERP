@@ -2,13 +2,13 @@
 // equipe e km rodados (quantidade × custo congelado no lançamento) e lançamentos só em R$ (diesel da sonda, desgaste
 // de broca/martelo, despesas, transporte das máquinas, visita técnica, terceiros). Regras puras, com teste.
 import { ErroObra } from './obras';
+import { r2 } from '../../../infra/numeros';
 
 export const TIPOS_CUSTO = ['EQUIPE', 'KM', 'COMBUSTIVEL', 'DESGASTE', 'DESPESA', 'TRANSPORTE', 'VISITA', 'TERCEIRO', 'OUTRO'] as const;
 export type TipoCusto = typeof TIPOS_CUSTO[number];
 /** Tipos lançados por quantidade (horas ou km) × custo unitário. */
 export const POR_QUANTIDADE: TipoCusto[] = ['EQUIPE', 'KM'];
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 const num = (v: unknown, nome: string, max = 1e9) => {
   if (v === undefined || v === null || v === '') return null;
   const n = Number(String(v).replace(',', '.'));

@@ -2,7 +2,7 @@
 // de cada poço. Tabelas modulo_hidraulica_pocos_obras, _pocos e _clientes (cadastro do módulo, separado do geral).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { inserirConjunto, registrarConjuntoDaObra } from './conjuntosBanco';
 import { validarConjunto } from './conjuntos';
 import { bloqueioDoSinal } from './cobranca';
@@ -10,9 +10,9 @@ import { acertarSinal, parcelaDoSinal } from './cobrancaBanco';
 import {
   ErroObra, validarProfundidade, validarDatasObra, garantiaAte, lerServicos, podeIrPara, pocoDoRelatorio, proximasSituacoes, relatorioInicial, SituacaoObra, SITUACOES_OBRA, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, validarObra, validarPoco,
 } from './obras';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const NOME_PESSOA = 'c.nome';
 const JOIN_PESSOA = (col: string) => `LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = ${col}`;
 

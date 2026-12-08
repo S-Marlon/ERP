@@ -2,12 +2,12 @@
 // que o PDV mostra para o cliente do grupo e o resumo do desconto dado. A conta fica em gruposPreco.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { carregarTaxaPreco } from '../taxas/taxas.controller';
 import { ALVOS, AlvoRegra, AlvosDoItem, categoriasAcima, RegraGrupo, regraDoItem } from './gruposPreco';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 export class ErroGrupoPreco extends Error {
   constructor(message: string, public status = 400) { super(message); }

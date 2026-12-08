@@ -7,7 +7,8 @@ import { carregarComposicoes, carregarDadosComponentes } from '../../../areas/ca
 import { custoDoKit } from '../../../areas/catalogo/kits/kits';
 import { ItemAnuncio, normalizar, precoNoMl, resolverValor, saldoNaUnidade } from './anuncios';
 import { formasDoItem, lerPrecos, lerQuantidades, precoPorUnidade, quantidadeDaLinha, siglaDoKit } from './formasVenda';
-import { AnuncioCarregado, carregarAnuncios, responderErro, taxaMl, tenantDe } from './anuncios.controller';
+import { AnuncioCarregado, carregarAnuncios, responderErro, taxaMl } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { avisosDaEscada, errosDasFaixas, lerFaixas, normalizarFaixas } from './faixasQuantidade';
 import { faixasEfetivas } from './faixas.controller';
 import { precosDaCurva } from './curvaPreco';
@@ -20,8 +21,8 @@ import { acharLimiteTaxaFixa, alertasDePreco, avisosDeDegrau, Degrau19, LIMITE_F
 import { freteDoEnvio, freteGratisNoMl, freteRealNoMl, pesoCobrado, preferenciasEnvio } from './freteMl';
 import { daPrejuizo, textoPrejuizo } from './travaPrejuizo';
 import { custoEmbalagemNoLucro } from './configEmbalagem';
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 
 /** Custo da unidade base do item (custo médio do estoque; sem ele, o gerencial). Kit: soma dos componentes. */
 const custoBase = async (tenant: number, idItem: number) => {

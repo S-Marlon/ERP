@@ -6,8 +6,8 @@
 import { Request, Response } from 'express';
 import db from '../../../infra/db';
 import { validarGtin } from '../staging/gtin';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request) => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 const buscarFornecedorId = async (tenant: number, cnpj: unknown): Promise<number | null> => {
   const digitos = String(cnpj || '').replace(/\D/g, '');

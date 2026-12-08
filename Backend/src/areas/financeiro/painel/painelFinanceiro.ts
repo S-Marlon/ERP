@@ -1,7 +1,7 @@
 // Painel do financeiro (sem banco): fluxo previsto por dia ou semana com o saldo acumulado, atrasados por faixa e os
 // meses do realizado. Datas sempre como texto 'AAAA-MM-DD' (contas em UTC, sem deslocar fuso).
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 const paraData = (s: string) => new Date(`${s.slice(0, 10)}T00:00:00Z`);
 const paraTexto = (d: Date) => d.toISOString().slice(0, 10);
 export const somarDias = (s: string, dias: number) => { const d = paraData(s); d.setUTCDate(d.getUTCDate() + dias); return paraTexto(d); };

@@ -1,9 +1,9 @@
 // Categorias das contas (financeiro_categorias): plano de contas simples, por grupo. Montado em /api/financeiro/categorias.
 import express, { Request, Response } from 'express';
 import pool from '../../infra/db';
+import { tenantDe } from '../../infra/requisicao';
 
 const router = express.Router();
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const texto = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const erro = (res: Response, e: any, padrao: string) => {
   if (e?.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Já existe uma categoria com esse nome.' });

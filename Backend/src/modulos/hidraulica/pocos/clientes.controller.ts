@@ -2,11 +2,11 @@
 // cadastro geral do ERP por enquanto (id_pessoa fica guardado para quando juntar).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra, validarCliente } from './obras';
 import { responderErro } from './obras.controller';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 const formatar = (r: any) => ({
   idCliente: Number(r.id_cliente), nome: r.nome, tipoPessoa: r.tipo_pessoa || 'PF', telefone: r.telefone || null, telefone2: r.telefone2 || null,

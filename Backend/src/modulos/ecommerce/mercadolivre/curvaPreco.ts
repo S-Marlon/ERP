@@ -1,7 +1,7 @@
 // "Onde o preço está": o lucro em função do preço, para ver o que acontece subindo ou baixando e onde ficam os degraus
 // do ML (taxa fixa do item barato, frete a partir de R$ 79) e o alvo. Regra pura: quais preços calcular.
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 /**
  * Preços da curva: `pontos` preços igualmente espaçados numa faixa em volta do atual (do custo, ou de 60% do preço, até

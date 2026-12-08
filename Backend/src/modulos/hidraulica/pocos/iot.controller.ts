@@ -5,16 +5,16 @@
 // seguinte). Tabelas modulo_hidraulica_pocos_dispositivos, _leituras, _alertas e _comandos.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra } from './obras';
 import { responderErro } from './obras.controller';
 import {
   chaveConfere, chaveDoDispositivo, contextoDasAnteriores, CORRENTE_PARADA_A, FATOR_SEM_SINAL, Leitura, LOTE_MAXIMO, lerArquivo, lerLote, Limites, reconciliar,
   relatorioDoMes, resumoPorDia, statusDoDispositivo, TipoAlerta, VALIDADE_COMANDO_MIN, validarComando, validarDispositivo,
 } from './iot';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const sn = (v: unknown) => (v === null || v === undefined ? null : !!Number(v));
 const mestra = () => process.env.IOT_CHAVE_MESTRA || '';
 

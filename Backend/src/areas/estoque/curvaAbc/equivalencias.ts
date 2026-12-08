@@ -2,6 +2,7 @@
 // equivalência (ex.: bomba 0,75 HP) servem para a mesma coisa para o cliente; dentro do grupo, quem vende e quem trava o
 // estoque, com a confiança (poucas vendas = sinal fraco) e a sugestão (preferir nas compras / não recomprar e escoar com
 // preço abaixo do que vende). Também a demanda pelo valor do atributo (o que manter) e o giro por marca. Puro, com teste.
+import { r2 } from '../../../infra/numeros';
 
 export interface ItemEquivalencia {
   idItem: number; sku: string; nome: string; categoriaId: number | null; categoria: string | null; marca: string | null; familia: string | null;
@@ -45,7 +46,6 @@ export const confiancaDas = (vendas: number): Confianca => (vendas >= 15 ? 'ALTA
 
 /** Preço que deixa a margem mínima (custo ÷ (1 − mínima)). */
 const precoMinimo = (custo: number, margemMinima: number) => (margemMinima < 1 ? custo / (1 - margemMinima) : custo);
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Analisa um grupo: participação de cada item nas vendas (quantidade) e no estoque, quem vende e quem trava.

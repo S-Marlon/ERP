@@ -6,9 +6,8 @@ import pool from '../../../infra/db';
 import { carregarCurva, PERIODOS } from './curvaAbc.controller';
 import { carregarMargensNegociacao } from '../../vendas/regras/regrasVenda.controller';
 import { analisarGrupo, demandaPorAtributo, giroPorMarca, ItemEquivalencia, montarGrupos, normalizarValor } from './equivalencias';
+import { operadorDe, tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const operadorDe = (req: Request) => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
 const n = (v: unknown) => Number(v) || 0;
 const limpo = (s: unknown) => String(s ?? '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
 

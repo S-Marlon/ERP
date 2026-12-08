@@ -3,18 +3,19 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularCustoMedio } from '../../compras/staging/penteFino';
-import { carregarCaixaAberto, operadorDe } from '../caixa/caixa.controller';
+import { carregarCaixaAberto } from '../caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { registrarCreditoLoja } from '../adiantamentos/adiantamentos.controller';
 import { saidasDoKitNaVenda } from '../../catalogo/kits/kitsBanco';
 import { voltaDaDevolucao } from '../../catalogo/kits/kits';
 import { custoProprioNaSaida, estornarParteDaLinha } from '../consignacao/consignacaoVendaBanco';
 import { abaterParcelas, calcularDevolucao, ErroDevolucao, LinhaVendida, Reembolso, REEMBOLSOS, REEMBOLSOS_CAIXA } from './devolucoes';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 export const ORIGEM_DEVOLUCAO = 'DEVOLUCAO_VENDA';
 export const ORIGEM_CREDITO_DEVOLUCAO = 'DEVOLUCAO';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 const responderErro = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroDevolucao || typeof error?.status === 'number') return res.status(error.status || 400).json({ error: error.message });

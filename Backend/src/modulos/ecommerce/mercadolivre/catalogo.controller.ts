@@ -2,7 +2,8 @@
 // e, para quem já está lá, a disputa pelo botão de compra (ganhando, preço para ganhar, oportunidades).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { carregarAnuncios, responderErro, tenantDe } from './anuncios.controller';
+import { carregarAnuncios, responderErro } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { AnuncioDados, AtributoML, ItemAnuncio, resolverValor } from './anuncios';
 import { conferirCandidato, ELEGIBILIDADE, lerDisputa, ordenarCandidatos } from './catalogo';
 import { ErroML, ml } from './mercadolivreApi';

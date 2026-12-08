@@ -3,8 +3,8 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { avaliarPublicacaoItens } from './publicacaoProdutos';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 const n = (v: unknown) => Number(v) || 0;
 const TIPOS_FORA_DA_VENDA = ['CONSUMO', 'INSUMO', 'ATIVO'];
 

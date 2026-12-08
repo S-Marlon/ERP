@@ -1,6 +1,7 @@
 // Orçamento de negociação: margem de cada item e do orçamento inteiro (lucro ÷ preço, com o markup ao lado), preço para
 // uma margem, "equilibrar para o alvo" (os itens não travados vão para a margem que fecha o orçamento no alvo), faixas por
 // quantidade e o que fica abaixo da margem mínima (pede a senha). Regras puras (sem banco), com teste.
+import { r2, r4 } from '../../../infra/numeros';
 
 export interface LinhaNegociacao {
   /** Quantidade na unidade da linha e o preço unitário praticado (na unidade da linha). */
@@ -10,8 +11,6 @@ export interface LinhaNegociacao {
   travado?: boolean;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /** Margem sobre o preço (0,3 = 30%). Sem preço ou sem custo = null. */
 export const margem = (preco: number, custo: number) => (preco > 0 && custo > 0 ? r4((preco - custo) / preco) : null);

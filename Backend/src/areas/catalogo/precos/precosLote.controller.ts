@@ -6,8 +6,8 @@ import { carregarTaxaPreco } from '../../vendas/taxas/taxas.controller';
 import { temTaxaEmbutida } from './taxaEmbutida';
 import { ErroLote, FaixaAtual, PedidoPreco, planejarItem } from './precificacaoLote';
 import { obterOuCriarUnidade } from './configVendas.controller';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 const lerPedidos = (corpo: unknown): PedidoPreco[] => {
   const lista = Array.isArray((corpo as { itens?: unknown })?.itens) ? (corpo as { itens: unknown[] }).itens : [];

@@ -1,6 +1,7 @@
 // Central de sugestões do ML: o que dá para mudar em cada anúncio para custar menos ou lucrar mais (frete grátis abaixo
 // de R$ 79, caixa que paga por volume, peso perto de uma faixa mais barata, kit que passa de R$ 79, preço abaixo do alvo,
 // peso e medidas do cadastro). Regras puras; os valores de frete vêm da mesma conta conferida com o painel do ML.
+import { r2 } from '../../../infra/numeros';
 
 export type TipoSugestao = 'FRETE_GRATIS' | 'CAIXA' | 'PESO' | 'KIT' | 'PRECO' | 'CADASTRO' | 'FRETE_19';
 
@@ -15,7 +16,6 @@ export interface Sugestao {
   acao: { aba: 'preco' | 'itens'; secao?: 'formas' | 'cenarios' | 'conta' };
 }
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 const moeda = (v: number) => `R$ ${r2(v).toFixed(2).replace('.', ',')}`;
 const LIMITE = 79;
 /** Abaixo disto não vale a pena sugerir (diferença de centavos). */

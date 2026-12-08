@@ -12,18 +12,19 @@ import { nomeComTrocas, saidaDosComponentes } from '../../../areas/catalogo/kits
 import { gravarEscolhasKit } from '../../../areas/catalogo/kits/kitsVenda';
 import { carregarConsignacaoDaVenda, custoDaLinhaComParceiro, gravarParteVenda, planejarSaidas } from '../../../areas/vendas/consignacao/consignacaoVendaBanco';
 import { moverParteParceiro } from '../../../areas/estoque/consignacao/consignacaoBanco';
-import { lista, responderErro, tenantDe } from './anuncios.controller';
+import { lista, responderErro } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import {
   acaoDoStatus, exigeNota, LigacaoAnuncio, ligarItensDoPedido, liquidoDoPedido, lerPedidoMl, PedidoMl, percentualComissao, tipoDocumento,
   vencimentoDoRecebivel, PedidoComCusto, ResultadoAnuncio, resultadoPorAnuncio,
 } from './pedidos';
 import { ErroML, ml } from './mercadolivreApi';
+import { f4 } from '../../../infra/numeros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
 const ORIGEM_ESTOQUE = 'VENDA_PDV';   // a mesma da venda do balcão: cancelamento, devolução e giro de compras enxergam
 const OPERADOR = 'MERCADO LIVRE';
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 /** ISO do ML ("2026-10-13T15:01:00.000-04:00") para DATETIME no horário do servidor. */
 const dataHora = (iso: string | null) => {

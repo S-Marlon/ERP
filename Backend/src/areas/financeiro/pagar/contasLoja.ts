@@ -2,8 +2,8 @@
 // fixa. Regras puras; quem recebe é um fornecedor cadastrado ou só um nome (favorecido).
 import { dataValidaPagamento as dataValida, ErroPagar, FORMAS_PAGAMENTO } from './pagar';
 import { Periodicidade, PERIODICIDADES, vencimentosMensais } from './recorrencia';
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 const texto = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max) || null;
 const MAX_PARCELAS = 60;
 

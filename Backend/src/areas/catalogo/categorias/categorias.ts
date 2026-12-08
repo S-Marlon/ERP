@@ -1,12 +1,12 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { carregarArvore, carregarAtributosDaCategoria, criaCiclo, gerarSlug, slugUnico } from './herancaCategorias';
+import { tenantDe } from '../../../infra/requisicao';
 
 type DbConnection = Awaited<ReturnType<typeof pool.getConnection>>;
 
 const ESCOPOS = ['dna', 'grade', 'ficha'];
 
-const tenantDe = (req: Request) => Number(req.query.tenant_id || req.body?.tenant_id || req.headers['x-tenant-id'] || 1);
 
 const erroDuplicado = (error: any) => error?.code === 'ER_DUP_ENTRY';
 

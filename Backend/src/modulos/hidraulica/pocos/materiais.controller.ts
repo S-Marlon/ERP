@@ -3,14 +3,14 @@
 // Tabelas modulo_hidraulica_pocos_materiais e _obras_materiais (não usa o catálogo nem o estoque da loja).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra } from './obras';
 import { responderErro } from './obras.controller';
 import { validarAdicional } from './cobranca';
 import { adicionalDoMaterial, resumoMateriais, totalLinha, validarLinha, validarMaterial } from './materiais';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 const formatarMaterial = (m: any) => ({
   idMaterial: Number(m.id_material), nome: m.nome, categoria: m.categoria, unidade: m.unidade, custo: Number(m.custo),

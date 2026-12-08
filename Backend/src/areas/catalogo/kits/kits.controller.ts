@@ -12,11 +12,11 @@ import {
 } from './kits';
 import { carregarComposicoes, carregarDadosComponentes, DadosComponenteBanco, idsDosKits, ORIGEM_VENDA_PDV } from './kitsBanco';
 import { opcoesDoKit } from './kitsVenda';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const diasDe = (req: Request) => Math.min(730, Math.max(1, Number(req.query.dias) || 90));
 
 const responderErro = (res: Response, error: any, padrao: string) => {

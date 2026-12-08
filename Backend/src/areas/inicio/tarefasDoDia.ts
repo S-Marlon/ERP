@@ -1,6 +1,7 @@
 // Central do dia (página inicial): o que fazer hoje, calculado dos dados de cada área. Cada fonte vira tarefas com uma
 // chave estável (para adiar), um nível (atrasado, hoje, esta semana, sugestão) e o atalho para a tela que resolve.
 // Regras puras, sem banco, com teste. As consultas ficam em inicio.controller.ts.
+import { r2 } from '../../infra/numeros';
 
 export type Nivel = 'URGENTE' | 'HOJE' | 'SEMANA' | 'SUGESTAO';
 export type AreaTarefa = 'COMPRAS' | 'ESTOQUE' | 'PRECOS' | 'VENDAS' | 'FINANCEIRO' | 'CAIXA' | 'MANUAL';
@@ -24,7 +25,6 @@ export interface Tarefa {
 }
 
 const ORDEM_NIVEL: Record<Nivel, number> = { URGENTE: 0, HOJE: 1, SEMANA: 2, SUGESTAO: 3 };
-const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const brl = (v: number) => `R$ ${r2(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const dataBr = (iso: string) => iso.slice(0, 10).split('-').reverse().slice(0, 2).join('/');

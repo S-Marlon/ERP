@@ -2,15 +2,16 @@
 // Tabelas: financeiro_contas_receber, financeiro_contas_receber_baixas, financeiro_clientes_credito.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { carregarCaixaAberto, operadorDe } from '../../vendas/caixa/caixa.controller';
+import { carregarCaixaAberto } from '../../vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import {
   aplicarBaixa, CreditoCliente, diasDeAtraso, ErroReceber, estornarBaixa, gerarParcelas, ParcelaPlanejada, parcelaSemPrazo, situacaoTitulo, validarCredito,
 } from './receber';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 const NOME_CLIENTE = `COALESCE(NULLIF(pf.nome, ''), NULLIF(pj.nome_fantasia, ''), pj.razao_social, CONCAT('Cliente ', c.id_pessoa))`;
 const JOIN_CLIENTE = `LEFT JOIN pessoas_core c ON c.id_pessoa = t.id_cliente

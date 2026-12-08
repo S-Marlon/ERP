@@ -2,6 +2,7 @@
 // quantidade mínima e markup próprio (ex.: rolamento pequeno a 4,5x no varejo e 2x a partir da embalagem de 10). Regras
 // puras: o preço é custo × markup × taxa embutida, como no resto do sistema. Só a unidade base do item.
 import { calcularPrecoUnidade } from './precificacao';
+import { r2, r4 } from '../../../infra/numeros';
 
 export type RegraVarejo =
   | { modo: 'MANTER' }
@@ -34,8 +35,6 @@ export interface PlanoPolitica {
   mexeNoAtacado: boolean;
 }
 
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export class ErroPolitica extends Error {}
 

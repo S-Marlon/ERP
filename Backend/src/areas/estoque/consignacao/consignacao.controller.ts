@@ -11,13 +11,11 @@ import {
   lerAcerto, lerParceiro, linhasDaTroca, ORIGEM_COMPRA, ORIGEM_ENTREGA, ORIGEM_RECEBIMENTO, ORIGEM_RETORNO, ORIGEM_TROCA, partesDoItem,
   posicaoPorCategoria, repassesDasVendas,
 } from './consignacao';
+import { operadorDe, tenantDe } from '../../../infra/requisicao';
+import { f4, r2 } from '../../../infra/numeros';
 
 const DEPOSITO = 'VENDA' as const;
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const operadorDe = (req: Request) => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const n = (v: unknown) => Number(v) || 0;
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 const responderErro = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroConsignacao) return res.status(error.status).json({ error: error.message });

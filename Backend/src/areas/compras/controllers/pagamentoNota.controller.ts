@@ -4,16 +4,16 @@
 // Colunas: importacoes_lotes.pagamento_origem / pagamento_nome. Regras puras em staging/destinatarioNota.ts.
 import { Request, Response } from 'express';
 import db from '../../../infra/db';
-import { operadorDe } from '../../vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { dataValidaPagamento, FORMAS_PAGAMENTO } from '../../financeiro/pagar/pagar';
 import {
   descricaoReembolso, destinatarioDoXml, destinatarioEhDaLoja, ErroPagamentoNota, lerPagamento, motivoDispensaPagamento,
   PREFIXO_DISPENSA_PAGAMENTO,
 } from '../staging/destinatarioNota';
 import { dispensarCobrancaEcommerce } from './cobrancaEcommerce';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 const responder = (res: Response, e: any, padrao: string) => {
   if (e instanceof ErroPagamentoNota) return res.status(e.status).json({ success: false, error: e.message });

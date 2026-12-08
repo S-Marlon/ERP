@@ -1,4 +1,5 @@
 // Regras puras dos anúncios do Mercado Livre: atributos da categoria, valores vindos do ERP, variações e pendências.
+import { r2 } from '../../../infra/numeros';
 
 /** Atributo de uma categoria do ML já filtrado para o que o vendedor preenche. */
 export interface AtributoML {
@@ -157,7 +158,6 @@ export const resolverValor = (atributo: AtributoML | undefined, origem: ValorAtr
   return { valor, valorId, unidade };
 };
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Preço no ML: o preço próprio do item no anúncio, ou o do ERP com o ajuste do anúncio. */
 export const precoNoMl = (item: Pick<ItemAnuncio, 'preco' | 'precoMl'>, ajustePreco: number) =>

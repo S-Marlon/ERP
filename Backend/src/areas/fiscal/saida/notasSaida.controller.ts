@@ -2,7 +2,7 @@
 // dispensar, reabrir), cancelamento e envio ao cliente. Quem emite é o EmissorFiscal configurado.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { cnpjValido } from '../../parceiros/cnpj';
 import { cepDoCadastro, ErroCadastro, telefoneDoCadastro, ufDoCadastro } from '../../parceiros/documentos';
 import { criarEmissor, PROVEDORES_DISPONIVEIS, segredosConfigurados } from './emissores';
@@ -10,9 +10,9 @@ import {
   CONFIG_PADRAO, ConfigFiscal, Destinatario, Emitente, ErroFiscal, ItemVendaFiscal, Modelo, modeloSugerido, montarNota,
   aplicarDescontoNosItens, pagamentosDoOrcamento, pendenciasDaNota, somenteDigitos,
 } from './notaSaida';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const AMBIENTES = ['HOMOLOGACAO', 'PRODUCAO'];
 const EMISSORES = ['PROVEDOR', 'DIRETO'];
 const MODOS = ['FILA', 'AUTOMATICA'];

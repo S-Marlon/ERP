@@ -6,9 +6,9 @@ import { calcularAjuste, ErroAjuste, ORIGENS_AJUSTE, OrigemAjuste, situacaoSaldo
 import { Deposito, depositoOuPadrao, ehDeposito, lancarMovimentoEstoque, ROTULO_DEPOSITO } from './depositos';
 import { lancarAjusteComDono, nossoNoDeposito } from './consignacao/consignacaoBanco';
 import { ErroConsignacao } from './consignacao/consignacao';
+import { tenantDe } from '../../infra/requisicao';
+import { f4 } from '../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const n = (v: unknown) => Number(v) || 0;
 
 const ROTULO_ORIGEM: Record<string, string> = {

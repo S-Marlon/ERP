@@ -8,8 +8,8 @@ import { taxaPara } from '../taxas/taxas';
 import { carregarMargensNegociacao } from '../regras/regrasVenda.controller';
 import { condicaoDaLinha, custoDaCondicao, lerCondicao, pagamentosDaCondicao, textoDaCondicao, totalComDesconto } from '../negociacao/condicaoPagamento';
 import { resultadoDoPedido } from './resultadoPedido';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request) => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 const n = (v: unknown) => Number(v) || 0;
 
 export const resultadoPedido = async (req: Request, res: Response) => {

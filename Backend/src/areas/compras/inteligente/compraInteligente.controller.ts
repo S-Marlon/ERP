@@ -3,7 +3,7 @@
 // Tabelas: compras_fornecedores_condicoes, compras_pedidos, compras_pedidos_itens (+ comercial_fornecedores_produtos).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { carregarTaxaPreco } from '../../vendas/taxas/taxas.controller';
 import { colunaTaxaEmbutida, temTaxaEmbutida } from '../../catalogo/precos/taxaEmbutida';
 import { alvoEfetivo, analisarMargem, melhorOferta, OfertaCusto } from './margemAlvo';
@@ -17,11 +17,11 @@ import { montarEquivalencias } from '../../estoque/curvaAbc/equivalencias.contro
 import { reservasPorItem } from '../../vendas/pedidos/pedidosFaturados.controller';
 import { calcularFundos } from '../../financeiro/reservas/reservas.controller';
 import { estabelecimentoCnpj, raizCnpj } from '../../parceiros/cnpj';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const n = (v: unknown) => Number(v) || 0;
 const STATUS = ['RASCUNHO', 'ENVIADO', 'COTADO', 'COMPRADO', 'CANCELADO'] as const;
 

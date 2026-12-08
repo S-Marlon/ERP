@@ -1,7 +1,7 @@
 // Preço no Mercado Livre: lucro depois da tarifa do ML (e do frete que o vendedor paga), comparação com o mercado
 // pelo preço por unidade (pacote ÷ quantidade) e se cada faixa por quantidade ainda dá lucro. Regras puras.
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 
 /** Quantas unidades vêm no produto: o atributo do ML e, quando ele falta ou diz 1, o que o nome indica ("Kit 50", "c/12", "10 Un"). */
 export const unidadesDoProduto = (atributo: string | number | null | undefined, nome: string) => {

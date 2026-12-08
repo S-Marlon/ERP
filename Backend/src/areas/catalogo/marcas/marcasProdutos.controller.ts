@@ -3,9 +3,9 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { carregarCurva } from '../../estoque/curvaAbc/curvaAbc.controller';
 import { classeExibida } from '../../estoque/curvaAbc/curvaAbc';
+import { tenantDe } from '../../../infra/requisicao';
+import { r2 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** GET /api/catalogo/marcas/:id/produtos?dias=90 — produtos da marca (no item ou, sem marca no item, na família). */
 export const produtosDaMarca = async (req: Request, res: Response) => {

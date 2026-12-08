@@ -2,6 +2,7 @@
 // rolamentos, óleos...). Cada venda das categorias do fundo soma o custo vendido (× percentual); cada compra pela NF tira;
 // ajustes manuais (transferência para a conta reserva, uso em outra coisa) somam ou tiram. Entradas e saídas não são
 // gravadas: saem das vendas e das notas. Regras puras, sem banco, com teste.
+import { r2 } from '../../../infra/numeros';
 
 export class ErroReserva extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -20,7 +21,6 @@ export interface MovimentoFundo {
 
 export interface MovimentoComSaldo extends MovimentoFundo { saldo: number; compraAcimaDoSaldo: boolean }
 
-const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 export const validarFundo = (b: any) => {
   const nome = String(b?.nome || '').trim().slice(0, 80);

@@ -1,5 +1,6 @@
 // Nota fiscal de saída (NFC-e 65 / NF-e 55) montada a partir da venda, independente de quem emite
 // (provedor contratado ou direto na SEFAZ). Regras puras: sem banco, testáveis.
+import { r2 } from '../../../infra/numeros';
 
 export type Modelo = '65' | '55';
 export type Ambiente = 'HOMOLOGACAO' | 'PRODUCAO';
@@ -51,7 +52,6 @@ export interface NotaSaida {
   informacoesComplementares: string;
 }
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 export const somenteDigitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 
 // Formas de pagamento da venda -> tPag da SEFAZ (99 exige descrição)

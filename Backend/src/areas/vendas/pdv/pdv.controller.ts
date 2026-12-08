@@ -12,10 +12,10 @@ import { ErroVenda } from './vendaPdv';
 import { validarClienteRapido } from './clienteRapido';
 import { memoriaPorCarimbo } from '../../../infra/memoriaCatalogo';
 import { equivalentesDe, normalizarValor, ordenarParaBalcao } from '../../estoque/curvaAbc/equivalencias';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 
 const numero = (v: unknown): number | undefined => {
   if (v === undefined || v === null || v === '') return undefined;

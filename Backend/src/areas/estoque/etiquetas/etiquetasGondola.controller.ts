@@ -3,9 +3,8 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { dadosParaEtiqueta } from '../../vendas/pdv/pdv.controller';
 import { CategoriaRegra, EtiquetaImpressa, lerImpressas, motivoDesatualizada, regraDaCategoria } from './etiquetasGondola';
+import { operadorDe, tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const operadorDe = (req: Request) => String(req.body?.operador || req.headers['x-operador'] || 'ADM').trim().slice(0, 60) || 'ADM';
 
 /**
  * POST /api/estoque/etiquetas/impressas  { itens: [{ idItem, unidade, preco }], operador? }

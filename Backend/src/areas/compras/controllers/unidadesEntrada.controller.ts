@@ -5,8 +5,8 @@ import db from '../../../infra/db';
 import { obterOuCriarUnidade } from '../../catalogo/precos/configVendas.controller';
 import { carregarResolvedor, normalizarSigla } from '../staging/unidadesEntrada';
 import { buscarFornecedorId } from './stagingLoteController';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.body?.tenant_id || 1);
 
 const unidadesDoCadastro = async (tenant: number) => {
   const [rows]: any = await db.execute(

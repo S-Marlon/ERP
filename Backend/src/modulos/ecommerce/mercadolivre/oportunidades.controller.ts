@@ -3,7 +3,8 @@
 // tarifa e frete da aba Preço e lucro.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { AnuncioCarregado, carregarItens, responderErro, sugerirCategorias, tenantDe } from './anuncios.controller';
+import { AnuncioCarregado, carregarItens, responderErro, sugerirCategorias } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { contextoVenda } from './precificacao.controller';
 import { compararCandidatos, faltasDoCandidato, situacaoDoCandidato } from './oportunidades';
 

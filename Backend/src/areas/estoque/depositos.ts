@@ -1,6 +1,7 @@
 // Estoque por depósito: VENDA (o PDV só enxerga este), ALMOXARIFADO (uso e consumo interno), PATRIMONIO (ativos).
 // Lançamento único de movimento: trava o saldo do item no depósito, grava o movimento e atualiza saldo e custo médio.
 import { calcularCustoMedio, calcularCustoMedioEstorno } from '../compras/staging/penteFino';
+import { f4 } from '../../infra/numeros';
 
 export const DEPOSITOS = ['VENDA', 'ALMOXARIFADO', 'PATRIMONIO'] as const;
 export type Deposito = typeof DEPOSITOS[number];
@@ -36,7 +37,6 @@ export const depositoPorTipoRecurso = (tipo: unknown): Deposito => {
 };
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 export interface LancamentoEstoque {
   tenant: number;

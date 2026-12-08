@@ -3,13 +3,13 @@
 // PUT/DELETE /obras-custos/:idCusto). Regras em custosObra.ts e custosReais.ts; o cálculo, no front (custoObra.ts).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra } from './obras';
 import { responderErro } from './obras.controller';
 import { FORMACOES, PARAMETROS_PADRAO, validarFormacoes, validarParametros } from './custosObra';
 import { validarCustoReal } from './custosReais';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const n = (v: unknown) => Number(v) || 0;
 
 const carregarCustos = async (tenant: number) => {

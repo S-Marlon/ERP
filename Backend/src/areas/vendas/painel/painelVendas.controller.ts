@@ -5,8 +5,8 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { carregarCaixaAberto, montarResumo } from '../caixa/caixa.controller';
 import { intervaloPeriodo, margemLiquidaPct, preencherSerie, variacaoPct } from './painelVendas';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 const n = (v: unknown) => Number(v) || 0;
 
 // Devoluções do período: valor devolvido e custo que voltou ao estoque (o que não voltou é perda)

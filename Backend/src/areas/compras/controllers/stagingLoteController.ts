@@ -23,13 +23,13 @@ import {
   StagingItemRow,
   STATUS_LOTE_FINALIZADO,
 } from '../staging/penteFino';
+import { tenantDe } from '../../../infra/requisicao';
 
 // Conexão do pool (mysql2/promise): usada tanto fora quanto dentro de transação
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
 const ORIGEM_NFE = 'ENTRADA_NFE';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.body?.tenant_id || 1);
 
 // vNF vem do JSON salvo na sincronização do XML
 const SELECT_LOTE = `

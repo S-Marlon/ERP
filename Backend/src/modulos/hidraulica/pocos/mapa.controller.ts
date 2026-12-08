@@ -8,9 +8,9 @@ import pool from '../../../infra/db';
 import { ErroObra, lerGps } from './obras';
 import { responderErro } from './obras.controller';
 import { analisarRaio, caixaDoRaio, Celula, lerGeojson, lerRaio, PontoAnalise, Referencia } from './mapa';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 /** Pasta do maperf: as subpastas com os .geojson são as mesmas do projeto maperf. */
 const pastaMaperf = () => path.resolve(process.env.MAPERF_DIR || path.join(__dirname, '../../../../dados/maperf'));

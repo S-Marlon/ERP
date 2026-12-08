@@ -22,10 +22,10 @@ import { prejuizoDaLinha, prejuizosDasLinhas } from './precificacao.controller';
 import { pausadoPelaTrava, recusaPorPrejuizo } from './travaPrejuizo';
 import { ehModeracao } from './moderacao';
 import { embalagensDosItens, pacoteDoItem } from '../../../areas/catalogo/logistica/embalagensBanco';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-export const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 export const responderErro = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroML) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });

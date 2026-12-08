@@ -1,8 +1,8 @@
 // Resultado do mês (DRE gerencial, por competência): vendas − devoluções − custo das mercadorias − taxas (cartão e
 // Mercado Livre) = margem de contribuição; − despesas da loja por grupo de categoria = resultado. Regras puras.
 // Compra de mercadoria não é despesa aqui: o custo dela entra quando a mercadoria é vendida.
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 
 export interface DadosDoMes {
   vendas: number;          // vendas concluídas (líquido de desconto)

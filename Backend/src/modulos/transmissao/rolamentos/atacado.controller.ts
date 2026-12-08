@@ -7,8 +7,8 @@ import { temTaxaEmbutida } from '../../../areas/catalogo/precos/taxaEmbutida';
 import { atacadoIgual, normalizarAtacado, PlanoAtacado, planejarAtacado } from './atacadoRolamentos';
 import { codigoDaFamilia } from './precoLinhas';
 import { carregarConfig } from './rolamentos.controller';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 interface ItemAtacado {
   idItem: number; idUnidade: number | null; idFaixaVarejo: number | null;

@@ -2,9 +2,9 @@
 // financeiro_contas_receber (+ _baixas) e financeiro_contas_pagar. Montado em /api/financeiro.
 import express, { Request, Response } from 'express';
 import pool from '../../infra/db';
+import { tenantDe } from '../../infra/requisicao';
 
 const router = express.Router();
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 const n = (v: unknown) => Number(v) || 0;
 
 // GET /api/financeiro/summary

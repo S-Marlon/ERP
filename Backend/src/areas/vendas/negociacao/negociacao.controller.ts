@@ -8,9 +8,9 @@ import { custoDasLinhas } from '../pdv/pedidosAbertos.controller';
 import { ErroVenda } from '../pdv/vendaPdv';
 import { carregarMargensNegociacao, carregarRegras } from '../regras/regrasVenda.controller';
 import { margem } from './negociacao';
+import { tenantDe } from '../../../infra/requisicao';
+import { r4 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /** POST /api/vendas/negociacao/preparar { itens: [{ idItem, quantidade, idUnidade?, componentes? }], idCliente? } */
 export const prepararNegociacao = async (req: Request, res: Response) => {

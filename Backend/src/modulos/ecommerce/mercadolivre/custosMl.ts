@@ -2,8 +2,8 @@
 // (por envio, muda com a faixa de preço da compra) e o custo do ERP. Dá o "você recebe", o lucro, os cenários
 // (Clássico × Premium, com e sem frete grátis), o lucro por quantidade e os avisos de degrau. Regras puras.
 import type { Tarifa } from './precificacao';
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 const moeda = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
 
 /** A partir deste valor de compra o frete grátis é obrigatório no ML Brasil (e o frete fica mais caro para o vendedor). */

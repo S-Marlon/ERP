@@ -6,8 +6,8 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { Agrupamento, atrasosPorFaixa, diasEntre, Lancamento, montarFluxo, rotuloMes, somarDias, ultimosMeses } from './painelFinanceiro';
 import { gerarTitulosRecorrentes } from '../pagar/recorrentes.controller';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 const n = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
 const MESES_REALIZADO = 6;
 const DIAS_VENCIMENTOS = 14;

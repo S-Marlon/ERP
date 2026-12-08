@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { CNPJ_COMPRA_AVULSA, cnpjValido, estabelecimentoCnpj, raizCnpj } from '../cnpj';
 import { cepDoCadastro, ErroCadastro, limparTelefone, telefoneDoCadastro, ufDoCadastro } from '../documentos';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { dispensarCobrancaEcommerce } from '../../compras/controllers/cobrancaEcommerce';
 import { ehRegular, ErroClassificacao, lerClassificacao, sugerirTornarRegular } from './classificacao';
 

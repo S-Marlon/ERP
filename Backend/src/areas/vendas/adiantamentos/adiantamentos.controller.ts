@@ -2,10 +2,11 @@
 // (forma ADIANTAMENTO). Saldo não usado pode ser devolvido pelo caixa. Origem livre (ex.: OS de um módulo).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { carregarCaixaAberto, operadorDe } from '../caixa/caixa.controller';
+import { carregarCaixaAberto } from '../caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const FORMAS = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
 
 class ErroAdiantamento extends Error {

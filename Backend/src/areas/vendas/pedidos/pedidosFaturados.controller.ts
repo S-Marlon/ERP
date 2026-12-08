@@ -3,7 +3,7 @@
 // uma vez (baixa do estoque). Não passa pelo caixa: o dinheiro entra na baixa de cada parcela. Regras em pedidosFaturados.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { lancarMovimentoEstoque } from '../../estoque/depositos';
 import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
 import { carregarConsignacaoDaVenda, dividirSaida, gravarParteVenda } from '../consignacao/consignacaoVendaBanco';
@@ -15,9 +15,9 @@ import {
   ErroPedido, etapaDoPedido, faltasNaEntrega, lerLinhaDigitavel, parcelasSugeridas, saidasDaEntrega, statusDoPedido,
   validarNotaExterna, validarParcelas, FORMAS_PARCELA,
 } from './pedidosFaturados';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const n = (v: unknown) => Number(v) || 0;
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dataOuNull = (s: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : null);

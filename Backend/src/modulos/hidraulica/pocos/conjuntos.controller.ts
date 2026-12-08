@@ -2,15 +2,15 @@
 // quadro, local). As regras ficam em conjuntos.ts; as gravações que a obra também usa, em conjuntosBanco.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { apagarArquivoDaUrl, salvarArquivo } from '../../../infra/arquivos';
 import { ErroObra } from './obras';
 import { carregarPoco, responderErro } from './obras.controller';
 import { idadeEmAnos, resumoConjunto, TIPOS_FOTO_POCO, validarConjunto } from './conjuntos';
 import { COLUNAS_CONJUNTO, conjuntoDaLinha, inserirConjunto, retirarInstalado } from './conjuntosBanco';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const hojeLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 const SELECT_CONJUNTO = `SELECT k.*, DATE_FORMAT(k.instalado_em, '%Y-%m-%d') AS instalado_txt, DATE_FORMAT(k.retirado_em, '%Y-%m-%d') AS retirado_txt,

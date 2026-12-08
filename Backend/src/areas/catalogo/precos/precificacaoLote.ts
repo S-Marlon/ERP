@@ -3,6 +3,7 @@
 // - Markup ou preço: valem para o varejo da unidade base (preço digitado → markup = preço ÷ (custo × fator da taxa)).
 // - Item sem varejo na unidade base ganha essa faixa.
 import { calcularPrecoUnidade } from './precificacao';
+import { r2, r4 } from '../../../infra/numeros';
 
 export interface FaixaAtual {
   idFaixa: number; tipo: 'VAREJO' | 'ATACADO'; ordem: number; fator: number;
@@ -26,8 +27,6 @@ export interface PlanoItem {
   referencia: { preco: number; custoUnidade: number } | null;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
 const positivo = (v: unknown) => (v !== null && v !== undefined && Number(v) > 0 ? Number(v) : null);
 
 export class ErroLote extends Error {}

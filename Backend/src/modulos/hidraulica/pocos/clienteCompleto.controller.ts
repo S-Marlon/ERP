@@ -6,9 +6,9 @@ import pool from '../../../infra/db';
 import { ErroObra, garantiaAte, lerServicos } from './obras';
 import { responderErro } from './obras.controller';
 import { calcularCentral } from './central.controller';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const n = (v: unknown) => Number(v) || 0;
 
 // GET /clientes/:id/completo

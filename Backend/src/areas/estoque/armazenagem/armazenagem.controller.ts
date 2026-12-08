@@ -9,9 +9,8 @@ import {
   montarEstante, montarPrateleira, ordemDasFormas, Plano, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
+import { operadorDe, tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const operadorDe = (req: Request) => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
 const DEPOSITO = 'VENDA';
 
 const responderErro = (res: Response, e: any, padrao: string) => {

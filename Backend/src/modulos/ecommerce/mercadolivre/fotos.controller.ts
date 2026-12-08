@@ -2,7 +2,8 @@
 // ML para o cadastro do ERP (links https, que voltam ao ML como estão) e buscar fotos de outro anúncio ou do catálogo.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { carregarAnuncios, responderErro, tenantDe } from './anuncios.controller';
+import { carregarAnuncios, responderErro } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { ErroML, ml } from './mercadolivreApi';
 import { referenciaDeFoto, urlPublicaDeImagem } from './fotos';
 

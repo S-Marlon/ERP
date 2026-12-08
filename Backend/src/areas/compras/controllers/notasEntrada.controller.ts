@@ -5,8 +5,8 @@ import db from '../../../infra/db';
 import { alertasDaLinha, AlertaEntrada } from '../staging/auditoriaEntrada';
 import { validarGtin } from '../staging/gtin';
 import { duplicatasDoXml, passaFiltroDuplicatas } from '../staging/duplicatasNfe';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request) => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 const n = (v: unknown) => Number(v) || 0;
 
 const JSON_NF = (caminho: string) => `JSON_UNQUOTE(JSON_EXTRACT(l.dados_nota_fiscal, '${caminho}'))`;

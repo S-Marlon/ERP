@@ -5,10 +5,10 @@ import pool from '../../../infra/db';
 import { conferirSenha } from '../regras/regrasVenda';
 import { carregarRegras } from '../regras/regrasVenda.controller';
 import { ajusteDaForma, ConfigTaxas, ErroTaxa, fatorTaxa, taxaReferencia, TaxaPagamento, validarTaxas } from './taxas';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 export const carregarConfigTaxas = async (conn: Conn, tenant: number): Promise<ConfigTaxas> => {
   const [rows]: any = await conn.execute(

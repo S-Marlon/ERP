@@ -1,11 +1,11 @@
 // Veículos da frota (modulo_logistica_frota_veiculos): lista, cadastro, edição e ajuste de km.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroFrota, novoKm, placaParaMostrar, validarKm, validarVeiculo } from './veiculos';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export const responderErro = (res: Response, e: any, padrao: string) => {
   if (e instanceof ErroFrota) return res.status(e.status).json({ error: e.message });

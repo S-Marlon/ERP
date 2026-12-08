@@ -1,6 +1,7 @@
 // Curva ABC dos itens: três curvas (venda, lucro e estoque parado), a frequência de venda (XYZ), as classes que não cabem
 // no ABC (N = novo, ainda sem histórico; P = parado: tem estoque e não vendeu no período), a curva dentro da categoria e
 // a recomendação de cada item. Regras puras, sem banco, com teste. Usada pela tela Estoque › Curva ABC e pelo inventário.
+import { r2 } from '../../../infra/numeros';
 
 export type Classe = 'A' | 'B' | 'C';
 export type Frequencia = 'X' | 'Y' | 'Z';
@@ -51,7 +52,6 @@ export interface ItemClassificado extends ItemCurva {
   recomendacao: string | null;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Classifica tudo de uma vez: as três curvas no conjunto, a de venda dentro da categoria, XYZ, situação e recomendação.

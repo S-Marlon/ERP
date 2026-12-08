@@ -10,8 +10,8 @@ import { buscarFornecedorId } from './stagingLoteController';
 import { gtinDoItem, lerConversaoCompra, lerMapeamento, siglaDaNota } from '../staging/penteFino';
 import { validarGtin } from '../staging/gtin';
 import { ORIGEM_CORRECAO_ENTRADA, ORIGEM_CORRECAO_ESTORNO, planejarCorrecao, posicaoAtualDaLinha } from '../staging/correcaoEntrada';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request) => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const n = (v: unknown) => Number(v) || 0;
 
 class ErroNegocio extends Error {

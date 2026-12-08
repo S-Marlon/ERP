@@ -3,12 +3,11 @@ import pool from '../../../infra/db';
 import { analisarDefasagem, calcularPrecoUnidade, margemLiquida } from './precificacao';
 import { carregarTaxaPreco } from '../../vendas/taxas/taxas.controller';
 import { colunaTaxaEmbutida, FaixaGravada, taxaParaGravar, temTaxaEmbutida } from './taxaEmbutida';
+import { tenantDe } from '../../../infra/requisicao';
 
 // Conexão do pool (mysql2/promise), dentro ou fora de transação
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number =>
-  Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 const siglaNormalizada = (sigla: unknown): string => String(sigla || '').trim().toUpperCase();
 

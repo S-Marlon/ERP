@@ -5,8 +5,8 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { extrairCodigo, montarUrlAutorizacao, ROTULO_REPUTACAO } from './mercadolivre';
 import { carregarConta, conectarComCodigo, configML, ErroML, ml } from './mercadolivreApi';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 const responderErro = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroML) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });

@@ -3,15 +3,15 @@
 // Tabela financeiro_contas_pagar; situação da nota em importacoes_lotes.financeiro_*.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { buscarFornecedorId } from '../../compras/controllers/stagingLoteController';
 import { cobrancaDoXml, dataValidaPagamento, ErroPagar, FORMAS_PAGAMENTO, validarParcelas } from './pagar';
 import { situacaoCobrancaDoLote, titulosAtivosDoLote } from './cobrancaLote';
 import { validarContaAvulsa } from './contasLoja';
 import { gerarTitulosRecorrentes } from './recorrentes.controller';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 const NOME_FORNECEDOR = `COALESCE(NULLIF(t.favorecido, ''), NULLIF(pj.nome_fantasia, ''), NULLIF(pj.razao_social, ''), NULLIF(pf.nome, ''), CONCAT('Fornecedor ', c.id_pessoa))`;
 const JOIN_FORNECEDOR = `LEFT JOIN pessoas_core c ON c.id_pessoa = t.id_fornecedor

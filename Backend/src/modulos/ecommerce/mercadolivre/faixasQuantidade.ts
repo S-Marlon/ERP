@@ -1,12 +1,12 @@
 // Preço por quantidade do ML (% B2B): faixas "a partir de N unidades, X% de desconto" que valem para compradores
 // empresa. Regras do ML: até 5 faixas, mínimo de 2 a 100 unidades, desconto entre 0 e 100 e sempre maior
 // conforme a quantidade aumenta. Regras puras: sem banco.
+import { r2 } from '../../../infra/numeros';
 
 export interface FaixaQuantidade { minimo: number; desconto: number }   // desconto em % sobre o preço do anúncio
 
 export const MAX_FAIXAS = 5;
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Lê o JSON gravado no anúncio (inválido = sem faixas). */
 export const lerFaixas = (json: string | null | undefined): FaixaQuantidade[] => {

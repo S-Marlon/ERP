@@ -6,8 +6,8 @@ import pool from '../../../infra/db';
 import { rotuloMes, ultimosMeses } from '../painel/painelFinanceiro';
 import { gerarTitulosRecorrentes } from '../pagar/recorrentes.controller';
 import { DadosDoMes, ehCompraDeMercadoria, montarResultado } from './resultadoMes';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 const n = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
 
 // GET /api/financeiro/resultado?meses=6

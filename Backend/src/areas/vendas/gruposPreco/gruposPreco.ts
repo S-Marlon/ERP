@@ -2,6 +2,7 @@
 // com desconto sobre o preço de tabela (também no atacado, se a regra deixar), nunca abaixo do piso de margem.
 // O preço do grupo vira o preço de tabela da linha: não conta como desconto (não pede a senha do limite).
 // Regras puras, sem banco; o front tem a mesma conta em areas/vendas/pdv/utils/grupoPrecoPdv.ts.
+import { r2 } from '../../../infra/numeros';
 
 export const ALVOS = ['TODOS', 'CATEGORIA', 'FAMILIA', 'TAG', 'ITEM'] as const;
 export type AlvoRegra = typeof ALVOS[number];
@@ -41,7 +42,6 @@ export const categoriasAcima = (idCategoria: number | null, pai: Map<number, num
   return lista;
 };
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Preço da linha para o grupo: tabela x (1 - desconto), arredondado no centavo, nunca abaixo do piso

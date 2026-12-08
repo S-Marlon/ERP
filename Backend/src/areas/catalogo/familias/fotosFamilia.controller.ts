@@ -9,9 +9,9 @@ import { ErroArquivo, salvarArquivo } from '../../../infra/arquivos';
 import { apagarArquivos, semUso } from '../arquivosEmUso';
 import { ehImagemGeradaNoEditor, lerIds, ordemComNovaNaPosicao, lerPosicao } from '../produtos/ordemAnexos';
 import { CampoEtiqueta, camposQueVariam, modeloPadraoDosCampos } from '../imagens/camposEtiqueta';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
-const tenantDe = (req: Request) => Number(req.query.tenant_id || req.body?.tenant_id || 1);
 export const USOS_FOTO_FAMILIA = ['PRINCIPAL', 'COMUM', 'EDITOR'];
 const nomeDaUrl = (url: string) => decodeURIComponent(url.split('?')[0].split('/').pop() || 'foto').slice(0, 255);
 

@@ -5,11 +5,11 @@ import { faixaParaQuantidade } from '../../vendas/pdv/precoPdv';
 import { avaliarPublicacaoItens } from '../produtos/publicacaoProdutos';
 import { EscolhaKit, ErroKit, ItemDaEscolha, KitResolvido, resolverEscolhasKit, assinaturaKit } from './kits';
 import { carregarComposicoes, carregarDadosComponentes } from './kitsBanco';
+import { f4 } from '../../../infra/numeros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
 const marcadores = (ids: unknown[]) => ids.map(() => '?').join(',');
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 /** Preço de venda por 1 unidade base (faixa de varejo da unidade base; sem faixa, o preço do cadastro). */
 const precosBase = async (conn: Conn, tenant: number, rows: any[]) => {

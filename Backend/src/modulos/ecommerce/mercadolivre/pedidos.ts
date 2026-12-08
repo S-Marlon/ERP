@@ -1,4 +1,5 @@
 // Regras puras dos pedidos do Mercado Livre: o que o pedido vira no ERP (venda, pendência ou cancelamento).
+import { r2 } from '../../../infra/numeros';
 
 /** Linha do pedido como o ML manda (order_items). */
 export interface ItemPedidoMl { mlbId: string; titulo: string; sku: string | null; quantidade: number; precoUnitario: number; comissao: number }
@@ -24,7 +25,6 @@ const ultimaData = (datas: any[]) => {
 };
 
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Converte o JSON de /orders/:id para o formato do ERP. */
 export const lerPedidoMl = (o: any): PedidoMl => {

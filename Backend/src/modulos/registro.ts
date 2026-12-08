@@ -10,6 +10,7 @@ import hidraulicaPocosRoutes from './hidraulica/pocos/pocos.routes';
 import ecommerceMercadoLivreRoutes from './ecommerce/mercadolivre/mercadolivre.routes';
 import { iniciarSincronizacaoAutomatica } from './ecommerce/mercadolivre/sincronizacao';
 import logisticaFrotaRoutes from './logistica/frota/frota.routes';
+import { tenantDe } from '../infra/requisicao';
 
 export interface ModuloRegistrado {
   codigo: string;      // padrão AREA_ASSUNTO (sistema_modulos.codigo)
@@ -66,7 +67,6 @@ export const MODULOS: ModuloRegistrado[] = [
   },
 ];
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 export const modulosAtivos = async (tenant: number): Promise<Set<string>> => {
   const [rows]: any = await pool.execute(`SELECT codigo FROM sistema_modulos WHERE tenant_id = ? AND ativo = 1`, [tenant]);

@@ -6,8 +6,8 @@ import type { RegraAtacado } from './atacadoRolamentos';
 import { sincronizarTagsLinhaSemErro } from './tagsLinha';
 import { analisarPrecosLinhas, codigoDaFamilia, ItemPrecoLinha, normalizarRegra, RegraPrecoLinhas, vedacaoDoSku } from './precoLinhas';
 import { DICIONARIO, filtrarPorMedidas, lerDescricao, lerLinhaNota, padroesComMedidas, MarcaModulo, medidasDoCodigo, montarNome, montarSku, nomeFamiliaDoCodigo, TipoRolamento, TIPOS } from './rolamentos';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const erro = (res: Response, error: any, padrao: string, status = 500) => {
   if (status === 500) console.error(padrao, error);
   return res.status(status).json({ error: status === 500 ? padrao : String(error), details: error?.message });

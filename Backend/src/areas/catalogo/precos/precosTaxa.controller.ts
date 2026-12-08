@@ -6,10 +6,10 @@ import pool from '../../../infra/db';
 import { calcularPrecoUnidade, margemLiquida, precoSegueMarkup } from './precificacao';
 import { carregarTaxaPreco } from '../../vendas/taxas/taxas.controller';
 import { colunaTaxaEmbutida, temTaxaEmbutida } from './taxaEmbutida';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.body?.tenant_id || 1);
 
 const carregarFaixas = async (conn: Conn, tenant: number, ids: number[] | null, trava = false) => {
   const tem = await temTaxaEmbutida(conn);

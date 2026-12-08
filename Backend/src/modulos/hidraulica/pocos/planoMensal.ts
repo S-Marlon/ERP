@@ -5,6 +5,7 @@
 // a margem mínima e o cliente paga menos do que pagaria avulso.
 // Regras puras (sem banco), com teste.
 import { ErroObra, lerGps } from './obras';
+import { r2 } from '../../../infra/numeros';
 
 export interface CustosPlano {
   /** Custo da hora de UMA pessoa (com encargos); a preventiva e o chamado multiplicam pelas pessoas que vão. */
@@ -76,7 +77,6 @@ export const materialAnual = (c: Pick<CustosPlano, 'materialMetro' | 'materialVi
   return r2(ate * c.materialMetro / (c.materialVidaAnos || 10) + c.materialAnoPoco);
 };
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 const numero = (v: unknown, nome: string, min: number, max: number) => {
   const n = Number(String(v ?? '').replace(',', '.'));

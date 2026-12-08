@@ -3,9 +3,8 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { avaliarPublicacaoItens } from './publicacaoProdutos';
 import { CodigoPendencia, PENDENCIAS, Pendencia, itemDeVenda, pendenciasDoItem } from './pendenciasPim';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number =>
-  Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 /**
  * GET /catalogo/pendencias?tipo=VENDA|TODOS&familia_id=&codigo=&nivel=&busca=&lote=&page=&limit=

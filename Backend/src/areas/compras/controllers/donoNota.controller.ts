@@ -5,8 +5,8 @@ import db from '../../../infra/db';
 import { carregarArvore } from '../../catalogo/categorias/herancaCategorias';
 import { titulosAtivosDoLote } from '../../financeiro/pagar/cobrancaLote';
 import { dadosDoXmlParaDono, donoDaCategoria, sugerirDonoDaNota } from '../../estoque/consignacao/consignacao';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.body?.tenant_id || 1);
 export const PREFIXO_DISPENSA_PARCEIRO = 'Compra do parceiro';
 
 class ErroDono extends Error { constructor(m: string, public status = 400) { super(m); } }

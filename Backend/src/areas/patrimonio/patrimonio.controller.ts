@@ -4,9 +4,8 @@ import { Request, Response } from 'express';
 import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../infra/db';
 import { categoriaPorNcm, ErroPatrimonio, observacaoDaNota, proximoNumero, totais, validarAtivo, validarAvaliacao, AtivoEntrada, Categoria, Situacao } from './patrimonio';
+import { operadorDe, tenantDe } from '../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const operadorDe = (req: Request) => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 

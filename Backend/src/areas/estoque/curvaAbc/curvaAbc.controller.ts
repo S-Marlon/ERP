@@ -7,8 +7,8 @@ import { categoriaDoTopo } from '../inventario/inventarioRotativo';
 import { Classe, ClasseExibida, classeExibida, classificarItens, ItemCurva } from './curvaAbc';
 import { categoriasEmFoco, chamarizes, evolucao, ItemFoco, listaPropaganda, listasDeCompra } from './ondeFocar';
 import { carregarMargensNegociacao } from '../../vendas/regras/regrasVenda.controller';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
 const n = (v: unknown) => Number(v) || 0;
 const limpo = (s: unknown) => (s ? String(s).replace(/^[^\p{L}\p{N}]+/u, '').trim() : null);
 export const PERIODOS = [30, 90, 180, 365];

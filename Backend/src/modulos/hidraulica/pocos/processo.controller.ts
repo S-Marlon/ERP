@@ -4,7 +4,7 @@
 // _fotos e _config (as fotos ficam em Backend/uploads/pocos). O WhatsApp é aberto por link (wa.me), sem envio automático.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { apagarArquivoDaUrl, ErroArquivo, salvarArquivo } from '../../../infra/arquivos';
 import { ErroObra, garantiaAte, lerServicos, pocoDoRelatorio, relatorioInicial, validarCliente } from './obras';
 import { responderErro } from './obras.controller';
@@ -12,9 +12,9 @@ import {
   CONFIG_PADRAO, ConfigProcesso, checklistDaObra, ETAPAS_FOTO, ETAPAS_REGISTRO, estadoDoPrazo, EtapaFoto, EventoProcesso, indicadores, linkWhatsapp,
   MSG_AVALIACAO_PADRAO, MSG_REVISAO_PADRAO, preencherMensagem, resumoDoChecklist, SituacaoLead, situacaoDoLead, somarMinutosUteis, validarConfig, validarLead,
 } from './processo';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const agoraLocal = () => {
   const d = new Date(); const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;

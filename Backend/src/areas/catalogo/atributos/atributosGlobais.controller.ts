@@ -3,13 +3,13 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { codigoOpcao, diferencaOpcoes, normalizarTexto, separarOpcaoCodigo, templateUsaAtributo, trocarTokenTemplate } from './atributosRegras';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { query: (sql: string, params?: any[]) => Promise<any>; execute?: (sql: string, params?: any[]) => Promise<any> };
 
 const TIPOS = ['texto', 'numero', 'decimal', 'boolean', 'lista', 'data'];
 const ESCOPOS = ['dna', 'grade', 'ficha'];
 
-const tenantDe = (req: Request): number => Number(req.headers['x-tenant-id'] || req.query.tenant_id || req.body?.tenant_id || 1);
 
 const gerarCodigo = (nome: string): string => String(nome || '')
   .normalize('NFD').replace(/[̀-ͯ]/g, '')

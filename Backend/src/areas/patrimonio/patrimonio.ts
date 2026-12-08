@@ -1,6 +1,7 @@
 // Patrimônio (Financeiro › Patrimônio): os bens da empresa, um por linha (ou lote igual), com dono, estado, local e as
 // avaliações de valor. Feito para a junção das empresas: cada bem guarda de quem veio (proprietario) e quanto valia na
 // data, para separar no futuro. Regras puras: validação, número do bem e a sugestão de valor.
+import { r2, r4 } from '../../infra/numeros';
 
 export class ErroPatrimonio extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -31,8 +32,6 @@ export const CRITERIOS = ['NOVO_DEPRECIADO', 'MERCADO_USADO', 'NF', 'INFORMADO']
 
 /** Valor residual mínimo: bem velho que ainda funciona não vale zero. */
 export const RESIDUAL_MINIMO = 0.2;
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /** Anos completos e fração entre a aquisição e a data da avaliação (AAAA-MM-DD). */
 export const anosEntre = (de: string, ate: string): number => {

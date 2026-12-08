@@ -3,14 +3,11 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularResumoCaixa, conferirFechamento, ErroCaixa, validarMovimentoManual } from './caixa';
+import { operadorDe, tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
-
-// Sem login: nome livre (Configurações › Meu Perfil), padrão ADM
-export const operadorDe = (req: Request): string => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
 
 const responderErro = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroCaixa) return res.status(error.status).json({ error: error.message });

@@ -5,11 +5,10 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { areaDaCategoria } from '../../estoque/inventario/inventarioRotativo';
 import { ErroReserva, extratoComSaldo, MovimentoFundo, resumoDoFundo, validarAjuste, validarFundo } from './reservasReposicao';
+import { operadorDe, tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const operadorDe = (req: Request) => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
 const n = (v: unknown) => Number(v) || 0;
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const limpo = (s: unknown) => String(s ?? '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
 const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const brl = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

@@ -1,5 +1,6 @@
 // Contas a pagar: regras puras (sem banco). Duplicatas do grupo <cobr> do XML da nota de entrada e
 // validação das parcelas lançadas a partir delas.
+import { r2 } from '../../../infra/numeros';
 
 export class ErroPagar extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -11,7 +12,6 @@ export interface CobrancaXml {
   duplicatas: Duplicata[];
 }
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 
 // Conteúdo de uma tag simples (aceita prefixo de namespace, ex.: <nfe:dup>)
 const tag = (bloco: string, nome: string): string | null => {

@@ -3,7 +3,8 @@
 // que falta para o envio. "Enviar pacote" manda só os atributos de peso e medidas ao anúncio publicado.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { carregarAnuncios, responderErro, tenantDe } from './anuncios.controller';
+import { carregarAnuncios, responderErro } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { foraDoMl, ItemAnuncio, precoNoMl } from './anuncios';
 import { contextoVenda } from './precificacao.controller';
 import { esquecerItemNoMl } from './freteMl';
@@ -12,8 +13,8 @@ import { esquecerDivergencias } from './publicacao.controller';
 import { ErroML, ml } from './mercadolivreApi';
 import { faltasDoEnvio, situacaoDoPacote } from './envio';
 import { custoEmbalagemNoLucro, salvarCustoEmbalagemNoLucro } from './configEmbalagem';
+import { r2 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 const numeroMl = (n: number) => String(Math.round(n * 100) / 100);
 
 /** Os 4 atributos de pacote do ML a partir do pacote de envio do ERP. */

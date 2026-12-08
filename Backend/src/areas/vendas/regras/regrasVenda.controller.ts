@@ -3,10 +3,10 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { conferirSenha, gerarHashSenha, POLITICAS_ABAIXO_CUSTO, PoliticaAbaixoCusto, REGRAS_PADRAO, RegrasVenda, validarNovaSenha } from './regrasVenda';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 export const carregarRegras = async (conn: Conn, tenant: number): Promise<RegrasVenda> => {
   const [[r]]: any = await conn.execute(

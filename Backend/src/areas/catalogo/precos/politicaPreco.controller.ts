@@ -8,8 +8,8 @@ import { temTaxaEmbutida } from './taxaEmbutida';
 import { margemLiquida } from './precificacao';
 import { ErroPolitica, ItemPolitica, planejarPolitica, Politica, validarPolitica } from './politicaPreco';
 import { condicoesDoFiltro, FiltroItens } from '../filtroItens';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const ALVO_PADRAO = 30;
 const MAX_ITENS = 500;
 const lista = (n: number) => Array(n).fill('?').join(',');

@@ -6,9 +6,9 @@ import { composicaoPreco, conferenciaTaxa, margemPct, SITUACOES_PRECO, SituacaoP
 import { carregarTaxaPreco } from '../../vendas/taxas/taxas.controller';
 import { colunaTaxaEmbutida, temTaxaEmbutida } from './taxaEmbutida';
 import { analisarDefasagem } from './precificacao';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const TIPOS_FORA_DA_VENDA = ['CONSUMO', 'INSUMO', 'ATIVO'];
 
 /**

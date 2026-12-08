@@ -7,10 +7,10 @@ import { codigoOpcao, normalizarTexto } from './atributosRegras';
 import {
   FamiliaNoTemplate, impactoDoLote, impactoEdicaoOpcao, planoConversaoLista, travasDoAtributo, usoNoTemplate, validarOpcao,
 } from './atributosEdicao';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { query: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number => Number(req.headers['x-tenant-id'] || req.query.tenant_id || req.body?.tenant_id || 1);
 
 class ErroAtributo extends Error {
   constructor(message: string, public status = 400, public detalhes?: unknown) { super(message); }

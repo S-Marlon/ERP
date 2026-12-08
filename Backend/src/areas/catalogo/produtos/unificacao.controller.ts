@@ -7,8 +7,8 @@ import pool from '../../../infra/db';
 import { lancarMovimentoEstoque, Deposito, ehDeposito } from '../../estoque/depositos';
 import { agruparDuplicados } from './duplicados';
 import { avaliarPublicacaoItens } from './publicacaoProdutos';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const n = (v: unknown) => Number(v) || 0;
 
 export const ORIGEM_UNIFICACAO_SAIDA = 'UNIFICACAO_SAIDA';

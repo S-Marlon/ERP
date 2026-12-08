@@ -3,7 +3,8 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { ItemAnuncio, precoNoMl } from './anuncios';
-import { AnuncioCarregado, carregarAnuncios, responderErro, tenantDe } from './anuncios.controller';
+import { AnuncioCarregado, carregarAnuncios, responderErro } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { corpoFaixas, FaixaQuantidade, faixasDaLinha, faixasDoMl, lerFaixas } from './faixasQuantidade';
 import { ErroML, ml } from './mercadolivreApi';
 

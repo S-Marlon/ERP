@@ -16,11 +16,11 @@ import {
 import { idadeEmAnos } from './conjuntos';
 import { carregarPlanoMensal } from './planoMensal.controller';
 import { planoSugerido as planoSugerido_, precoDoPlano } from './planoMensal';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const n = (v: unknown) => Number(v) || 0;
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const agoraLocal = () => {
   const d = new Date(); const p = (x: number) => String(x).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;

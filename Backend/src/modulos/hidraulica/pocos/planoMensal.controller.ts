@@ -2,14 +2,14 @@
 // cliente/poço. As regras ficam em planoMensal.ts; a Central usa carregarPlanoMensal para a prévia da carteira.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra, lerServicos } from './obras';
 import { responderErro } from './obras.controller';
 import { CUSTOS_PADRAO, CustosPlano, NivelPlano, planoSugerido, PocoDoPlano, precoDoPlano, riscoDoPlano, validarCustos, validarNivel } from './planoMensal';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const n = (v: unknown) => Number(v) || 0;
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
 const COLUNAS: Record<keyof CustosPlano, string> = {

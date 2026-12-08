@@ -3,12 +3,12 @@
 // sem bloquear. Tabelas modulo_hidraulica_pocos_equipe, _equipamentos, _agenda, _agenda_equipe e _agenda_equipamentos.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra } from './obras';
 import { responderErro } from './obras.controller';
 import { avisosDoCompromisso, CompromissoResumo, SITUACOES_AGENDA, validarCompromisso, validarEquipamento, validarMembro } from './agenda';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const dia = /^\d{4}-\d{2}-\d{2}$/;
 
 // ------------------------------------------------------------------ equipe e equipamentos

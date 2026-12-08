@@ -2,7 +2,8 @@
 // últimos 30 dias contra os 30 anteriores, e a cobertura do estoque no ML.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { carregarAnuncios, responderErro, tenantDe } from './anuncios.controller';
+import { carregarAnuncios, responderErro } from './anuncios.controller';
+import { tenantDe } from '../../../infra/requisicao';
 import { foraDoMl } from './anuncios';
 import { ml } from './mercadolivreApi';
 import { acaoDoStatus } from './pedidos';

@@ -7,11 +7,10 @@ import { apagarArquivoDaUrl, ErroArquivo, salvarArquivo } from '../../../infra/a
 import { ehImagemDeMedidas, lerIds, lerPosicao, ordemComNovaNaPosicao, ordemFinalDasImagens } from './ordemAnexos';
 import { normalizarGtin, validarGtin } from '../../compras/staging/gtin';
 import { arquivoEmUso } from '../arquivosEmUso';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-const tenantDe = (req: Request): number =>
-  Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 /**
  * GET /catalogo/produtos/:id_item/detalhe

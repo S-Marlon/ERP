@@ -6,8 +6,8 @@ import pool from '../../../infra/db';
 import { ErroObra, pocoDoRelatorio } from './obras';
 import { responderErro } from './obras.controller';
 import { alertasDaObra, lucroDaObra, serieMensal } from './painel';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const dia = /^\d{4}-\d{2}-\d{2}$/;
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const lerJson = (s: unknown) => { try { return s ? JSON.parse(String(s)) : {}; } catch { return {}; } };

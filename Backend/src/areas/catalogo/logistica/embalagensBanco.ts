@@ -1,9 +1,9 @@
 // Embalagens no banco: as embalagens (itens de consumo com custo, peso e medidas) e as regras que valem para cada item
 // (as dele ou as da família). Usado pela logística em lote e por quem precisa do pacote de um envio (ex.: o ML).
 import { Embalagem, Medidas, pacoteDoEnvio, RegraEmbalagem, regraParaQuantidade, regrasEfetivas } from './logistica';
+import { nulo } from '../../../infra/numeros';
 
 const lista = (n: number) => Array(n).fill('?').join(',');
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export interface EmbalagemCatalogo extends Embalagem { sku: string; estoque: number }
 

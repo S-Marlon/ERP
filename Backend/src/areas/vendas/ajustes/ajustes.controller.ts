@@ -4,17 +4,17 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularCustoMedio } from '../../compras/staging/penteFino';
-import { operadorDe } from '../caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { calcularItensDoPedido } from '../pdv/vendas.controller';
 import { ErroVenda } from '../pdv/vendaPdv';
 import { saidasDoKitNaVenda } from '../../catalogo/kits/kitsBanco';
 import { carregarCredito, saldoDevedor } from '../../financeiro/receber/receber.controller';
 import { ErroReceber, validarCredito } from '../../financeiro/receber/receber';
 import { Destino, DESTINOS, distribuirDiferenca, ErroAjuste, LinhaAtual, LinhaNova, planejarAjuste, totaisDaVenda } from './ajustesVenda';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 const ORIGEM_AJUSTE = 'AJUSTE_VENDA';
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const n = (v: unknown) => Number(v) || 0;
 
 const responderErro = (res: Response, error: any, padrao: string) => {

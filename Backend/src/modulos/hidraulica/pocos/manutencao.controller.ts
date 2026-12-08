@@ -3,13 +3,13 @@
 // Tabelas modulo_hidraulica_pocos_historico e _planos_manutencao (as obras vêm de modulo_hidraulica_pocos_obras).
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra, garantiaAte, lerServicos } from './obras';
 import { responderErro } from './obras.controller';
 import { garantiaVencendo, linhaDoTempo, situacaoDoPlano, ultimaPorServico, validarPlano, validarRegistro } from './manutencao';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 const SELECT_OBRAS = `SELECT o.id_obra, o.id_poco, o.id_cliente, o.titulo, o.situacao, o.servicos, o.garantia_meses, DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada,

@@ -7,11 +7,11 @@ import { obterOuCriarUnidade } from '../precos/configVendas.controller';
 import { skuSequencial } from '../../compras/staging/penteFino';
 import { ErroLogistica, FaltaLogistica, faltasLogistica, RegraEmbalagem, regrasEfetivas, validarLogistica, validarRegras } from './logistica';
 import { carregarEmbalagens } from './embalagensBanco';
+import { tenantDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 const lista = (n: number) => Array(n).fill('?').join(',');
 const MAX_ITENS = 500;
-const nulo = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 const erro = (res: Response, e: any, padrao: string) => {
   if (e instanceof ErroLogistica) return res.status(e.status).json({ error: e.message });

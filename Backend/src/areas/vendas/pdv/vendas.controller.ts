@@ -7,7 +7,8 @@ import { carregarPrecos, SELECT_ITENS } from './pdv.controller';
 import { precosDoGrupo } from '../gruposPreco/gruposPreco.controller';
 import { pisoDoGrupo, precoComGrupo } from '../gruposPreco/gruposPreco';
 import { calcularLinha, conferirEstoque, ErroVenda, fecharVenda, LinhaPedido, validarPagamentos } from './vendaPdv';
-import { carregarCaixaAberto, operadorDe } from '../caixa/caixa.controller';
+import { carregarCaixaAberto } from '../caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { emitirAutomaticoSeConfigurado } from '../../fiscal/saida/notasSaida.controller';
 import { estornoDaVenda } from '../caixa/caixa';
 import { cancelarTitulosDaVenda, gravarTitulosDaVenda, planejarPrazo, PrazoDaVenda } from '../../financeiro/receber/receber.controller';
@@ -25,12 +26,12 @@ import { escolhasDasLinhas, gravarEscolhasKit, resolverKitsDoPedido } from '../.
 import { carregarConsignacaoDaVenda, custoDaLinhaComParceiro, custoProprioNaSaida, estornarParteDaLinha, gravarParteVenda, planejarSaidas } from '../consignacao/consignacaoVendaBanco';
 import { precoMinimoParceiro } from '../consignacao/consignacaoVenda';
 import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 const ORIGEM_VENDA = 'VENDA_PDV';
 const ORIGEM_CANCELAMENTO = 'CANCELAMENTO_VENDA';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 const responderErro = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroVenda || error instanceof ErroReceber) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });

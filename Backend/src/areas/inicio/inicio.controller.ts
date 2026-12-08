@@ -8,9 +8,8 @@ import {
   dataDoAdiamento, ErroTarefa, Lembrete, ordenarTarefas, semAdiadas, Tarefa, tarefasLembretes, validarLembrete, tarefasCaixa, tarefasCurva, tarefasEstoqueNegativo, tarefasInventario, tarefasNotas, tarefasOrcamentos,
   tarefasPagar, tarefasPedidos, tarefasPedidosCompra, tarefasPrecos, tarefasReceber, Titulos,
 } from './tarefasDoDia';
+import { operadorDe, tenantDe } from '../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
-const operadorDe = (req: Request) => String(req.body?.operador || req.query.operador || '').trim().slice(0, 60) || 'ADM';
 const hojeDoBanco = async () => { const [[d]]: any = await pool.query(`SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS hoje`); return String(d.hoje); };
 const responder = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroTarefa) return res.status(error.status).json({ error: error.message });

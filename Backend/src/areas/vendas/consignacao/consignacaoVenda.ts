@@ -1,9 +1,8 @@
 // Venda com mercadoria do parceiro (consignação): de quem sai o estoque, o rateio de frete e taxa pelas linhas, a parte
 // do parceiro (base que entrou de fato, nossa comissão e o repasse a ele), o preço mínimo dele e o estorno na devolução.
 // Regras puras, com teste. Ver docs/plano-consignacao.md (etapa 4).
+import { r2, r4 } from '../../../infra/numeros';
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 export interface PartesDoItem {
   /** Físico total na prateleira (depósito de venda). */

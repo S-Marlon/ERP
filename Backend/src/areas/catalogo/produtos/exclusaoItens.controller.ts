@@ -2,9 +2,9 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { lerIds, motivosBloqueio, UsoDoItem, USO_VAZIO } from './exclusaoItens';
+import { tenantDe } from '../../../infra/requisicao';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 /** Contagens de uso por item; tabela que não existir (módulo não instalado) conta como zero. */
 const carregarUso = async (conn: Conn, ids: number[]): Promise<Map<number, UsoDoItem>> => {

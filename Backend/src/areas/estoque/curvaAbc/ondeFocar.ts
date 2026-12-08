@@ -3,6 +3,7 @@
 // chamarizes (mais vendidos), o que repor e o que não recomprar, e quem subiu/caiu desde a foto do mês anterior.
 // Regras puras, sem banco, com teste.
 import type { ClasseExibida, ItemClassificado } from './curvaAbc';
+import { r2, r4 } from '../../../infra/numeros';
 
 export interface ItemFoco extends ItemClassificado {
   sku: string; nome: string; unidade: string | null; categoriaTopoNome: string | null; precoVenda: number;
@@ -12,8 +13,6 @@ export interface ItemFoco extends ItemClassificado {
 
 export type Quadrante = 'PROTEGER' | 'REVER_PRECO' | 'DIVULGAR' | 'LIQUIDAR' | 'ACOMPANHAR';
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /** Margem de tabela do item: (preço − custo) ÷ preço. */
 export const margemTabela = (i: { precoVenda: number; custoUnitario: number }) => (i.precoVenda > 0 ? (i.precoVenda - i.custoUnitario) / i.precoVenda : null);

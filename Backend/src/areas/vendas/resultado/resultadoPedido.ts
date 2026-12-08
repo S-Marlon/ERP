@@ -3,6 +3,7 @@
 // lançadas na venda, ou estimadas pela condição no orçamento), devoluções e frete à parte — e se o lucro está bom: a
 // margem contra a margem alvo e a mínima da loja (as mesmas da negociação), com os motivos que puxam o lucro para baixo.
 // Só leitura: não muda nenhum valor do pedido. Puro, com teste.
+import { r2 } from '../../../infra/numeros';
 
 export interface ItemResultado {
   nome: string; sku: string; quantidade: number; unidade: string;
@@ -21,7 +22,6 @@ export interface EntradaResultado {
 }
 export type NivelResultado = 'PREJUIZO' | 'ABAIXO_MINIMA' | 'ABAIXO_ALVO' | 'BOA' | 'OTIMA';
 
-const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 const pct = (v: number) => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 const brl = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

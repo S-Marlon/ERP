@@ -4,7 +4,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularItensDoPedido } from './vendas.controller';
 import { ErroVenda, fecharVenda } from './vendaPdv';
-import { operadorDe } from '../caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { nomeComTrocas } from '../../catalogo/kits/kits';
 import { carregarDadosComponentes } from '../../catalogo/kits/kitsBanco';
 import { escolhasDasLinhas, gravarEscolhasKit } from '../../catalogo/kits/kitsVenda';
@@ -13,12 +13,12 @@ import { conferirSenha } from '../regras/regrasVenda';
 import { abaixoDaMinima, normalizarFaixas } from '../negociacao/negociacao';
 import { condicaoDaLinha, lerCondicao, textoDaCondicao } from '../negociacao/condicaoPagamento';
 import { descricoesDoBanco, lerDescricoesSecoes, lerPrazoEntrega } from './textosOrcamento';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 const TIPOS = ['ORCAMENTO', 'SUSPENSA'] as const;
 type TipoAberto = typeof TIPOS[number];
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 
 const responderErro = (res: Response, error: any, padrao: string) => {
   if (error instanceof ErroVenda) return res.status(error.status).json({ error: error.message, detalhes: error.detalhes });

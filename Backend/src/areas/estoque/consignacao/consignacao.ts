@@ -2,6 +2,7 @@
 // O saldo físico total continua em estoque_saldos_itens; a parte de cada parceiro fica em estoque_consignacao_saldos
 // e o que é nosso = total − parceiros. Regras puras (sem banco), com teste. Ver docs/plano-consignacao.md.
 import { cnpjValido, limparCnpj } from '../../parceiros/cnpj';
+import { r2, r4 } from '../../../infra/numeros';
 
 export class ErroConsignacao extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -33,8 +34,6 @@ export const conferirTipoTroca = (tipo: unknown, direcao: unknown): TipoTroca =>
   return t;
 };
 
-const r4 = (v: number) => Math.round(v * 10000) / 10000;
-const r2 = (v: number) => Math.round(v * 100) / 100;
 const pctOuNulo = (v: unknown, max: number, rotulo: string): number | null => {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);

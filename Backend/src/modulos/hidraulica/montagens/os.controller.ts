@@ -3,16 +3,16 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularItensDoPedido } from '../../../areas/vendas/pdv/vendas.controller';
-import { operadorDe } from '../../../areas/vendas/caixa/caixa.controller';
+import { operadorDe } from '../../../infra/requisicao';
 import { devolverAdiantamento, registrarAdiantamento } from '../../../areas/vendas/adiantamentos/adiantamentos.controller';
 import { FichaEntrada, inserirFichas } from './fichas.controller';
+import { tenantDe } from '../../../infra/requisicao';
+import { f4 } from '../../../infra/numeros';
 
 export const ORIGEM_ADIANTAMENTO_OS = 'HIDRAULICA_MONTAGENS_OS';
 const ETAPAS = ['ABERTA', 'AGUARDANDO_MATERIAL', 'EM_MONTAGEM', 'PRONTA'] as const;
 const FINALIZADAS = ['ENTREGUE', 'CANCELADA'];
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const txt = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max) || null;
 
 class ErroOs extends Error {

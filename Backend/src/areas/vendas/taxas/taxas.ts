@@ -2,6 +2,7 @@
 // receber L líquido com taxa t é preciso cobrar L / (1 - t) — dividir, não somar.
 // O preço de tabela embute a taxa de referência (ex.: crédito 1x); outras formas permitem desconto ou exigem acréscimo:
 //   valor equivalente na forma f = preço de tabela x (1 - t_ref) / (1 - t_f)
+import { r2 } from '../../../infra/numeros';
 
 export interface TaxaPagamento {
   forma: string;
@@ -21,7 +22,6 @@ export interface ConfigTaxas {
 }
 
 const c = (v: number) => Math.round((Number(v) || 0) * 100);
-const r2 = (v: number) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
 
 export class ErroTaxa extends Error {
   constructor(message: string, public status = 400) {

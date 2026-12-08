@@ -3,8 +3,8 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { ehMarcaVazia, marcaNoNome, marcasParaBusca } from './marcaNoNome';
+import { tenantDe } from '../../../infra/requisicao';
 
-const tenantDe = (req: Request): number => Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
 
 /** GET /api/catalogo/marcas/sugestoes — itens sem marca com a marca achada no nome. */
 export const sugestoesDeMarca = async (req: Request, res: Response) => {

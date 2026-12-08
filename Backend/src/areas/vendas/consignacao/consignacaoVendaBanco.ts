@@ -5,9 +5,9 @@ import { carregarArvore } from '../../catalogo/categorias/herancaCategorias';
 import { donoDaCategoria } from '../../estoque/consignacao/consignacao';
 import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
 import { consumirSaida, estornoDaParte, ParteParceiro, PartesDoItem, parteDoParceiro, ratear, valorDosComponentes } from './consignacaoVenda';
+import { f4 } from '../../../infra/numeros';
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
-const f4 = (v: number) => Number(v || 0).toFixed(4);
 const n = (v: unknown) => Number(v) || 0;
 
 export interface ParceiroNaVenda { nome: string; comissaoPct: number; margemMinima: number | null }
