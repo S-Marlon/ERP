@@ -8,7 +8,7 @@ import { validarConjunto } from './conjuntos';
 import { bloqueioDoSinal } from './cobranca';
 import { acertarSinal, parcelaDoSinal } from './cobrancaBanco';
 import {
-  ErroObra, validarProfundidade, validarDatasObra, garantiaAte, lerServicos, podeIrPara, pocoDoRelatorio, proximasSituacoes, relatorioInicial, SituacaoObra, SITUACOES_OBRA, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, validarObra, validarPoco,
+  ErroObra, validarProfundidade, validarDatasObra, garantiaAte, lerServicos, podeIrPara, pocoDoRelatorio, proximasSituacoes, relatorioInicial, SituacaoObra, SITUACOES_OBRA, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, localDaObra, relatorioComLocal, validarFechamento, validarObra, validarPoco,
 } from './obras';
 import { tenantDe } from '../../../infra/requisicao';
 import { nulo } from '../../../infra/numeros';
@@ -203,12 +203,13 @@ const dadosDoCliente = async (conn: any, tenant: number, idCliente: number | nul
   return c;
 };
 
-/** POST /obras { idCliente, idPoco? | novoPoco?, servicos, titulo, dataPrevisao, garantiaMeses, metrosPrevistos, valorContratado, valorMetroExcedente } */
+/** POST /obras { idCliente | semCliente+contratante, idPoco? | novoPoco? | local? (onde é a obra, poço criado ao concluir), servicos, titulo, dataPrevisao, garantiaMeses, metrosPrevistos, valorContratado, valorMetroExcedente } */
 export const criarObra = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
   const conn: any = await pool.getConnection();
   try {
     const o = validarObra(req.body);
+    const local = localDaObra(req.body?.local);
     await conn.beginTransaction();
     const cliente = await dadosDoCliente(conn, tenant, o.idCliente, o.contratante);
     let idPoco = o.idPoco;
@@ -220,7 +221,8 @@ export const criarObra = async (req: Request, res: Response) => {
       poco = { endereco: p.endereco, bairro: p.bairro, cidade: p.cidade, uf: p.uf, cep: p.cep, latitude: nulo(p.latitude), longitude: nulo(p.longitude),
         profundidadeM: nulo(p.profundidade_m), vazaoLh: nulo(p.vazao_lh) };
     }
-    const relatorio = relatorioInicial(cliente, poco, o);
+    // poço criado ao concluir: o endereço e o GPS de onde é a obra já ficam no relatório
+    const relatorio = relatorioInicial(cliente, poco || local || null, o);
     const [ins]: any = await conn.execute(
       `INSERT INTO modulo_hidraulica_pocos_obras (tenant_id, id_cliente, contratante, id_poco, titulo, servicos, situacao, data_previsao, garantia_meses, metros_previstos,
          valor_contratado, valor_parcelado, valor_metro_excedente, valor_sinal, sinal_quando, dados_relatorio, observacao, escopo, prazo_execucao_dias, forma_pagamento,
@@ -246,9 +248,17 @@ export const salvarObra = async (req: Request, res: Response) => {
   const conn: any = await pool.getConnection();
   try {
     const id = Number(req.params.id);
-    await carregarObra(tenant, id);
+    const atual = await carregarObra(tenant, id);
     const o = validarObra(req.body);
+    const local = localDaObra(req.body?.local);
     await conn.beginTransaction();
+    // o poço que já existe mas não tinha cadastro: cadastra agora (como na obra nova)
+    if (!o.idPoco && req.body?.novoPoco) o.idPoco = await gravarPoco(conn, tenant, { idProprietario: o.idCliente, ...req.body.novoPoco }, null, operadorDe(req));
+    // sem poço ainda: o local vai para o relatório (a conclusão cria o poço com ele)
+    if (!o.idPoco && local) {
+      await conn.execute(`UPDATE modulo_hidraulica_pocos_obras SET dados_relatorio = ? WHERE id_obra = ? AND tenant_id = ?`,
+        [JSON.stringify(relatorioComLocal(lerJson(atual.dados_relatorio), local)), id, tenant]);
+    }
     await conn.execute(
       `UPDATE modulo_hidraulica_pocos_obras SET id_cliente = ?, contratante = ?, id_poco = ?, titulo = ?, servicos = ?, data_previsao = ?, garantia_meses = ?, metros_previstos = ?,
          valor_contratado = ?, valor_parcelado = ?, valor_metro_excedente = ?, valor_sinal = ?, sinal_quando = ?, observacao = ?, escopo = ?, prazo_execucao_dias = ?,

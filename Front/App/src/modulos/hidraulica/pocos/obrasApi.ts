@@ -125,8 +125,9 @@ export const documentosObraApi = {
 export const obrasApi = {
   obras: (f: { situacao?: string; busca?: string } = {}) => pedir<Obra[]>(`${API}/obras?${q(f)}`, undefined, 'Erro ao listar as obras.'),
   obra: (id: number) => pedir<Obra>(`${API}/obras/${id}?tenant_id=1`, undefined, 'Erro ao abrir a obra.'),
-  criarObra: (o: ObraForm & { novoPoco?: Partial<PocoForm> }) => pedir<Obra>(`${API}/obras?tenant_id=1`, corpo('POST', o), 'Erro ao criar a obra.'),
-  salvarObra: (id: number, o: ObraForm) => pedir<Obra>(`${API}/obras/${id}?tenant_id=1`, corpo('PUT', o), 'Erro ao salvar a obra.'),
+  /** novoPoco = cadastra o poço agora; local = onde é a obra quando o poço só é criado ao concluir (fica no relatório) */
+  criarObra: (o: ObraForm & { novoPoco?: Partial<PocoForm>; local?: Partial<PocoForm> }) => pedir<Obra>(`${API}/obras?tenant_id=1`, corpo('POST', o), 'Erro ao criar a obra.'),
+  salvarObra: (id: number, o: ObraForm & { novoPoco?: Partial<PocoForm>; local?: Partial<PocoForm> }) => pedir<Obra>(`${API}/obras/${id}?tenant_id=1`, corpo('PUT', o), 'Erro ao salvar a obra.'),
   /** Datas reais da obra (obra já feita lançada depois, ou data errada). */
   salvarDatas: (id: number, datas: { dataInicio: string | null; dataTermino: string | null }) =>
     pedir<Obra>(`${API}/obras/${id}/datas?tenant_id=1`, corpo('PUT', datas), 'Erro ao salvar as datas da obra.'),

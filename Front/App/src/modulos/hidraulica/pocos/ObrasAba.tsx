@@ -239,6 +239,8 @@ const ObraModal: React.FC<{
   const [modoPoco, setModoPoco] = useState<'EXISTENTE' | 'NOVO' | 'DEPOIS'>('DEPOIS');
   const [pocos, setPocos] = useState<Poco[]>([]);
   const [novoPoco, setNovoPoco] = useState<Partial<PocoForm>>({ perfuradoPor: 'NOS' });
+  // onde é a obra enquanto o poço não existe (vai perfurar): fica no relatório e a conclusão cria o poço com ele
+  const [local, setLocal] = useState<Partial<PocoForm>>({});
   const [salvando, setSalvando] = useState(false);
   const [estimativa, setEstimativa] = useState<string | null>(null);
   const [atual, setAtual] = useState(0);
@@ -251,8 +253,13 @@ const ObraModal: React.FC<{
       setCliente(inicial ? { id: inicial.idCliente, nome: inicial.cliente } : null);
       setModoPoco(inicial?.idPoco ? 'EXISTENTE' : 'DEPOIS');
       setNovoPoco({ perfuradoPor: 'NOS' });
+      setLocal({});
       return;
     }
+    const rel = (obra.relatorio || {}) as Record<string, any>;
+    const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+    setLocal({ endereco: txt(rel.endereco), bairro: txt(rel.bairro), cidade: txt(rel.cidade), uf: txt(rel.uf), cep: txt(rel.cep), gps: txt(rel.localizacao) });
+    setNovoPoco({ perfuradoPor: 'NOS', endereco: txt(rel.endereco), bairro: txt(rel.bairro), cidade: txt(rel.cidade), uf: txt(rel.uf), cep: txt(rel.cep), gps: txt(rel.localizacao) });
     setF({ ...obra, semCliente: !obra.idCliente, contratante: obra.idCliente ? null : obra.cliente });
     setCliente(obra.idCliente ? { id: obra.idCliente, nome: obra.cliente || '' } : null);
     setModoPoco(obra.idPoco ? 'EXISTENTE' : 'DEPOIS');
@@ -263,6 +270,7 @@ const ObraModal: React.FC<{
   const etapas = etapasDoFormObra({
     f, cliente: f.semCliente ? (f.contratante || 'Sem cliente') : cliente?.nome ?? null, servicos: SERVICOS, modoPoco,
     nomePoco: pocos.find(x => x.idPoco === f.idPoco)?.identificacao ?? null, novoPocoNome: novoPoco.identificacao || null,
+    localDepois: [local.endereco, local.bairro, local.cidade].filter(Boolean).join(', ') || (local.gps ? 'GPS' : null),
   });
   const etapa = etapas[atual];
   const salvar = async () => {
@@ -277,13 +285,15 @@ const ObraModal: React.FC<{
     try {
       const dados = { ...f, idCliente: f.semCliente ? null : cliente?.id ?? null, contratante: f.semCliente ? f.contratante || null : null,
         idPoco: modoPoco === 'EXISTENTE' ? f.idPoco : null };
+      const extra = modoPoco === 'NOVO' ? { novoPoco } : modoPoco === 'DEPOIS' ? { local } : {};
       const r = obra === 'nova'
-        ? await obrasApi.criarObra(modoPoco === 'NOVO' ? { ...dados, novoPoco: novoPoco } : dados)
-        : await obrasApi.salvarObra((obra as Obra).idObra, dados);
-      // metros perfurados mudados aqui vão para o relatório técnico (a profundidade medida)
+        ? await obrasApi.criarObra({ ...dados, ...extra })
+        : await obrasApi.salvarObra((obra as Obra).idObra, { ...dados, ...extra });
+      // metros perfurados mudados aqui vão para o relatório técnico (a profundidade medida); parte do relatório que
+      // o servidor acabou de gravar (o local), para não voltar o que estava antes
       const existente = obra !== 'nova' ? (obra as Obra) : null;
       if (existente && perfurado !== (Number(existente.relatorio?.profundidade) || null)) {
-        await obrasApi.salvarRelatorio(existente.idObra, { ...(existente.relatorio || {}), profundidade: perfurado });
+        await obrasApi.salvarRelatorio(existente.idObra, { ...(r.relatorio || existente.relatorio || {}), profundidade: perfurado });
       }
       message.success(obra === 'nova' ? `Obra ${r.idObra} criada.` : 'Obra salva.');
       onSalva(r);
@@ -293,6 +303,7 @@ const ObraModal: React.FC<{
   /** GPS do poço escolhido (ou do poço novo) para estimar a profundidade pelos poços da região. */
   const gpsDaObra = () => {
     if (modoPoco === 'NOVO') return lerGpsTexto(novoPoco.gps);
+    if (modoPoco === 'DEPOIS') return lerGpsTexto(local.gps);
     const p = modoPoco === 'EXISTENTE' ? pocos.find(x => x.idPoco === f.idPoco) : null;
     return p && p.latitude !== null && p.longitude !== null ? { latitude: p.latitude, longitude: p.longitude } : null;
   };
@@ -351,15 +362,15 @@ const ObraModal: React.FC<{
     ),
     POCO: (
       <Space direction="vertical" size={18} style={{ width: '100%' }}>
-        <CampoForm rotulo="Como ligar o poço">
+        <CampoForm rotulo="O poço da obra" ajuda="Vai perfurar? Marque o primeiro e preencha onde é. Serviço num poço que já existe: escolha no cadastro ou cadastre agora.">
           <Segmented block value={modoPoco} onChange={v => setModoPoco(v as typeof modoPoco)} options={[
+            { value: 'DEPOIS', label: 'Poço novo (vai perfurar)' },
             { value: 'EXISTENTE', label: `Já cadastrado${pocos.length ? ` (${pocos.length})` : ''}` },
-            ...(obra === 'nova' ? [{ value: 'NOVO', label: 'Cadastrar agora' }] : []),
-            { value: 'DEPOIS', label: 'Criar ao concluir' },
+            { value: 'NOVO', label: 'Existe, sem cadastro' },
           ]} />
         </CampoForm>
         {modoPoco === 'EXISTENTE' && (
-          <CampoForm rotulo="Poço" ajuda={cliente ? 'Os poços deste cliente.' : 'Escolha o cliente primeiro para ver os poços dele.'}>
+          <CampoForm rotulo="Poço" ajuda={cliente ? 'Os poços deste cliente.' : f.semCliente ? 'Todos os poços do cadastro: busque pelo nome ou pela cidade.' : 'Escolha o cliente primeiro para ver os poços dele.'}>
             <Select style={{ width: '100%' }} showSearch optionFilterProp="label" placeholder="Escolha o poço"
               value={f.idPoco ?? undefined} onChange={idPoco => mudar({ idPoco })}
               options={pocos.map(p => ({ value: p.idPoco, label: `${p.identificacao}${p.cidade ? ` · ${p.cidade}` : ''}${p.profundidadeM ? ` · ${p.profundidadeM} m` : ''}` }))} />
@@ -367,14 +378,23 @@ const ObraModal: React.FC<{
         )}
         {modoPoco === 'NOVO' && (
           <>
-            <CampoForm rotulo="Identificação do poço" ajuda='Vazio = "Poço de <cliente>" (o 2º poço do mesmo cliente vira #2).'>
+            <CampoForm rotulo="Identificação do poço" ajuda='Vazio = "Poço de <cliente>" (sem cliente, "Poço (cidade) #1").'>
               <Input value={novoPoco.identificacao || ''} onChange={e => setNovoPoco(p => ({ ...p, identificacao: e.target.value }))} placeholder="Ex.: Poço do sítio" />
             </CampoForm>
-            <CamposLocal p={novoPoco} mudar={x => setNovoPoco(p => ({ ...p, ...x }))} />
+            <CampoForm rotulo="Onde fica o poço" ajuda="O CEP preenche o endereço; o GPS põe o poço no mapa (Obter = a localização deste aparelho).">
+              <CamposLocal p={novoPoco} mudar={x => setNovoPoco(p => ({ ...p, ...x }))} />
+            </CampoForm>
           </>
         )}
         {modoPoco === 'DEPOIS' && (
-          <Alert type="info" showIcon message="O poço é criado ao concluir a obra" description="Na perfuração, ao concluir, o sistema cria o poço com a profundidade, a vazão e o GPS que o relatório técnico mediu." />
+          <>
+            <CampoForm rotulo="Onde é a obra" ajuda="O CEP preenche o endereço; o GPS (Obter = a localização deste aparelho) ajuda a estimar a profundidade pelos poços da região.">
+              <CamposLocal p={local} mudar={x => setLocal(l => ({ ...l, ...x }))} />
+            </CampoForm>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              O poço é cadastrado sozinho ao concluir a obra, neste local e com a profundidade, a vazão e o GPS que o relatório técnico medir.
+            </Text>
+          </>
         )}
       </Space>
     ),

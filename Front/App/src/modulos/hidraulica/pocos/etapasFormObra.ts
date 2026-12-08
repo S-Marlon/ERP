@@ -12,6 +12,8 @@ const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curren
 
 export const etapasDoFormObra = (p: {
   f: ObraForm; cliente: string | null; servicos: Record<Servico, string>; modoPoco: ModoPocoForm; nomePoco: string | null; novoPocoNome: string | null;
+  /** Poço a perfurar: onde é a obra (endereço, bairro, cidade), se já foi preenchido. */
+  localDepois?: string | null;
 }): EtapaDoForm[] => {
   const { f } = p;
   const servicos = f.servicos.map(s => p.servicos[s]).join(' + ');
@@ -24,8 +26,8 @@ export const etapasDoFormObra = (p: {
     {
       etapa: 'POCO', titulo: 'Poço', nivel: 'recomendado',
       ajuda: 'Em qual poço é a obra. Na perfuração de um poço novo, ele pode ser criado sozinho ao concluir, com o que o relatório mediu.',
-      completa: p.modoPoco === 'DEPOIS' || (p.modoPoco === 'EXISTENTE' && !!f.idPoco) || p.modoPoco === 'NOVO',
-      resumo: p.modoPoco === 'DEPOIS' ? 'criado ao concluir' : p.modoPoco === 'NOVO' ? `novo: ${p.novoPocoNome || 'poço do cliente'}` : p.nomePoco,
+      completa: (p.modoPoco === 'DEPOIS' && !!p.localDepois) || (p.modoPoco === 'EXISTENTE' && !!f.idPoco) || p.modoPoco === 'NOVO',
+      resumo: p.modoPoco === 'DEPOIS' ? (p.localDepois ? `a perfurar · ${p.localDepois}` : 'a perfurar (sem local)') : p.modoPoco === 'NOVO' ? `novo: ${p.novoPocoNome || 'poço do cliente'}` : p.nomePoco,
     },
     {
       etapa: 'VALORES', titulo: 'Metragem e valor', nivel: 'recomendado',

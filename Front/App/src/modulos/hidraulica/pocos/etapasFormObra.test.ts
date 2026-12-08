@@ -13,7 +13,7 @@ const base = { f: vazia, cliente: null as string | null, servicos: SERVICOS, mod
 
 teste('formulário da obra em etapas: completa, resumo e o que falta', () => {
   const nova = etapasDoFormObra(base);
-  assert.deepStrictEqual(nova.map(e => `${e.etapa}:${e.completa}`), ['CLIENTE:false', 'POCO:true', 'VALORES:false', 'PAGAMENTO:true', 'PDF:false', 'OUTROS:false']);
+  assert.deepStrictEqual(nova.map(e => `${e.etapa}:${e.completa}`), ['CLIENTE:false', 'POCO:false', 'VALORES:false', 'PAGAMENTO:true', 'PDF:false', 'OUTROS:false']);
   assert.strictEqual(faltaObrigatorio(nova)?.etapa, 'CLIENTE', 'sem cliente não salva');
   // obra da Elevcom
   const elevcom = etapasDoFormObra({
@@ -28,6 +28,10 @@ teste('formulário da obra em etapas: completa, resumo e o que falta', () => {
   assert.strictEqual(faltaObrigatorio(elevcom), null);
   // poço "já cadastrado" sem escolher: não está completa
   assert.strictEqual(etapasDoFormObra({ ...base, modoPoco: 'EXISTENTE' }).find(e => e.etapa === 'POCO')!.completa, false);
+  // poço a perfurar: completa quando diz onde é a obra (e o resumo mostra o local)
+  const perfurar = etapasDoFormObra({ ...base, localDepois: 'Estrada do Sítio, Itu' }).find(e => e.etapa === 'POCO')!;
+  assert.deepStrictEqual([perfurar.completa, perfurar.resumo], [true, 'a perfurar · Estrada do Sítio, Itu']);
+  assert.strictEqual(etapasDoFormObra(base).find(e => e.etapa === 'POCO')!.resumo, 'a perfurar (sem local)');
   // sem serviço também impede
   assert.strictEqual(faltaObrigatorio(etapasDoFormObra({ ...base, cliente: 'X', f: { ...vazia, servicos: [] } }))?.etapa, 'CLIENTE');
 });

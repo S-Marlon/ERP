@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { validarProfundidade, validarDatasObra, garantiaAte, lerGps, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, lerServicos, podeIrPara, pocoDoRelatorio, relatorioInicial, validarCliente, validarObra, validarPoco } from './obras';
+import { localDaObra, relatorioComLocal, validarProfundidade, validarDatasObra, garantiaAte, lerGps, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, validarFechamento, lerServicos, podeIrPara, pocoDoRelatorio, relatorioInicial, validarCliente, validarObra, validarPoco } from './obras';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 
@@ -120,4 +120,14 @@ teste('obras de poços: profundidade corrigida pela conferência', () => {
   assert.strictEqual(validarProfundidade(60), 60);
   assert.throws(() => validarProfundidade(0), /1 a 2000/);
   assert.throws(() => validarProfundidade('abc'), /1 a 2000/);
+});
+
+teste('obras de poços: onde é a obra (poço criado ao concluir)', () => {
+  const l = localDaObra({ endereco: ' Estrada  do Sítio, km 4 ', cidade: 'Itu', uf: 'sp', cep: '13.300-000', gps: '-23.26, -47.29' })!;
+  assert.deepStrictEqual(l, { endereco: 'Estrada do Sítio, km 4', bairro: null, cidade: 'Itu', uf: 'SP', cep: '13300000', latitude: -23.26, longitude: -47.29 });
+  assert.strictEqual(localDaObra(undefined), undefined, 'não veio = não mexe');
+  assert.throws(() => localDaObra({ gps: 'perto da ponte' }), /latitude, longitude/);
+  // vai para o relatório sem apagar o que ele já tem; o que ficou vazio sai
+  const rel = relatorioComLocal({ cliente: 'Ana', profundidade: 80, bairro: 'Velho' }, l);
+  assert.deepStrictEqual([rel.cliente, rel.profundidade, rel.cidade, rel.bairro, rel.localizacao], ['Ana', 80, 'Itu', undefined, '-23.26, -47.29']);
 });

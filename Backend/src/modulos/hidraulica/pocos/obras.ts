@@ -205,6 +205,26 @@ export const relatorioInicial = (c: { nome: string; documento?: string | null; t
 });
 
 /**
+ * Onde é a obra enquanto o poço não existe (perfuração: o poço é criado ao concluir). Fica no relatório da obra, que é de
+ * onde a conclusão cria o poço; o GPS vai como "lat, long". undefined = não veio (não mexe); campo vazio = apaga.
+ */
+export const localDaObra = (l: any) => {
+  if (!l || typeof l !== 'object') return undefined;
+  const gps = lerGps(l.gps);
+  if (String(l.gps ?? '').trim() && !gps) throw new ErroObra('Localização (GPS): use "latitude, longitude" (ex.: -23.550520, -46.633308).');
+  return {
+    endereco: texto(l.endereco, 255), bairro: texto(l.bairro, 100), cidade: texto(l.cidade, 100), uf: texto(l.uf, 2)?.toUpperCase() ?? null,
+    cep: String(l.cep ?? '').replace(/\D/g, '').slice(0, 8) || null, latitude: gps?.latitude ?? null, longitude: gps?.longitude ?? null,
+  };
+};
+
+/** Põe o local no relatório da obra (sem apagar o resto do que o relatório já tem). */
+export const relatorioComLocal = (rel: Rel, l: NonNullable<ReturnType<typeof localDaObra>>): Rel => ({
+  ...rel, endereco: l.endereco || undefined, bairro: l.bairro || undefined, cidade: l.cidade || undefined, uf: l.uf || undefined, cep: l.cep || undefined,
+  localizacao: l.latitude !== null && l.longitude !== null ? `${l.latitude}, ${l.longitude}` : undefined,
+});
+
+/**
  * O que o relatório mediu e vai para a ficha do poço (na perfuração concluída): profundidade (a informada ou o fundo
  * da perfuração), vazão, níveis, solo, data e GPS. Só os campos preenchidos.
  */
