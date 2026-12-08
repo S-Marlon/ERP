@@ -11,6 +11,7 @@ import {
   ErroObra, validarProfundidade, validarDatasObra, garantiaAte, lerServicos, podeIrPara, pocoDoRelatorio, proximasSituacoes, relatorioInicial, SituacaoObra, SITUACOES_OBRA, nomePadraoPoco, nomePadraoPocoSemDono, precisaFechamento, localDaObra, relatorioComLocal, validarFechamento, validarObra, validarPoco,
 } from './obras';
 import { tenantDe } from '../../../infra/requisicao';
+import { sincronizarRevestimentos } from './revestimentoBanco';
 import { nulo } from '../../../infra/numeros';
 import { responderErro } from '../../../infra/erros';
 export { responderErro }; // as outras telas do módulo usam daqui
@@ -293,18 +294,27 @@ export const salvarDatasObra = async (req: Request, res: Response) => {
   }
 };
 
-// PUT /obras/:id/relatorio { dados } — o relatório técnico (gravado sozinho enquanto o operador preenche)
+// PUT /obras/:id/relatorio { dados } — o relatório técnico (gravado sozinho enquanto o operador preenche). O revestimento
+// com material do cadastro vira (e acompanha) a linha dele em Materiais da obra, na mesma transação.
 export const salvarRelatorio = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
+  const conn: any = await pool.getConnection();
   try {
     const dados = req.body?.dados;
     if (!dados || typeof dados !== 'object') throw new ErroObra('Relatório vazio.');
-    const json = JSON.stringify(dados);
-    if (json.length > 2_000_000) throw new ErroObra('Relatório grande demais.');
-    const [r]: any = await pool.execute(`UPDATE modulo_hidraulica_pocos_obras SET dados_relatorio = ? WHERE id_obra = ? AND tenant_id = ?`, [json, Number(req.params.id), tenant]);
-    if (!r.affectedRows) throw new ErroObra('Obra não encontrada.', 404);
+    if (JSON.stringify(dados).length > 2_000_000) throw new ErroObra('Relatório grande demais.');
+    const id = Number(req.params.id);
+    await conn.beginTransaction();
+    const [[o]]: any = await conn.execute(`SELECT situacao, dados_relatorio FROM modulo_hidraulica_pocos_obras WHERE id_obra = ? AND tenant_id = ? FOR UPDATE`, [id, tenant]);
+    if (!o) throw new ErroObra('Obra não encontrada.', 404);
+    const final = await sincronizarRevestimentos(conn, tenant, id, dados, lerJson(o.dados_relatorio), o.situacao, operadorDe(req));
+    await conn.execute(`UPDATE modulo_hidraulica_pocos_obras SET dados_relatorio = ? WHERE id_obra = ? AND tenant_id = ?`, [JSON.stringify(final), id, tenant]);
+    await conn.commit();
     return res.json({ salvoEm: new Date().toISOString() });
-  } catch (e) { return responderErro(res, e, 'Erro ao salvar o relatório.'); }
+  } catch (e) {
+    await conn.rollback();
+    return responderErro(res, e, 'Erro ao salvar o relatório.');
+  } finally { conn.release(); }
 };
 
 /**

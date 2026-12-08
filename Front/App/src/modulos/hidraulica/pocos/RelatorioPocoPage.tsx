@@ -1,6 +1,7 @@
 // Módulo Poços (HIDRAULICA_POCOS, sem banco): formulário por seções, rascunho automático no navegador, modelos de
 // impressão (completo, cobrança, teste de vazão, garantia, em branco) com pré-visualização e arquivo XML para guardar/reabrir.
 import React, { useState } from 'react';
+import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { AutoComplete, Button, Card, Checkbox, Col, DatePicker, Descriptions, Drawer, Dropdown, Flex, Form, Input, Row, Segmented, Select, Space, Statistic, Switch, Tag, Tooltip, Typography, Upload, theme } from 'antd';
 import {
@@ -9,13 +10,13 @@ import {
 } from '@ant-design/icons';
 import { RelatorioDaObra, useRelatorioPoco } from './useRelatorioPoco';
 import {
-  brl, calcularFinanceiro, dataGarantia, FORMAS_PAGAMENTO, progresso, resumoTeste, SecaoId, TEXTO_GARANTIA_PADRAO,
+  brl, calcularFinanceiro, dataGarantia, FORMAS_PAGAMENTO, novaChave, progresso, resumoTeste, SecaoId, TEXTO_GARANTIA_PADRAO,
 } from './relatorioPoco';
 import { MODELOS, ModeloId } from './templatesPoco';
 import { GRUPOS_OCORRENCIA, GrupoOcorrencia, itensDosGrupos } from './ocorrencias';
 import { CAMADAS_GEOLOGICAS, resumoEstrutura, revestimentosDe, svgPerfil, temEstrutura, TIPOS_REVESTIMENTO } from './estruturaPoco';
 import { CampoMaterial, useCatalogoMateriais } from './CampoMaterial';
-import { barrasDoTrecho, caboSugerido, corDoMaterial, diametroEmNumero, textoBarras } from './materiaisPoco';
+import { barrasDoTrecho, caboSugerido, corDoMaterial, diametroEmNumero, qtdDoRevestimento, textoBarras } from './materiaisPoco';
 import { LancarMateriais } from './LancarMateriais';
 import { BarraAcoes, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
 import { LUVAS } from './desenhoConjunto';
@@ -30,7 +31,7 @@ import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 const { Title, Text } = Typography;
 const { TextArea } = Input;
 
-const UNIDADES = [{ value: '"', label: 'pol (")' }, { value: 'mm', label: 'mm' }];
+const UNIDADES = [{ value: '"', label: 'pol' }, { value: 'mm', label: 'mm' }];
 const SOLOS = ['Arenoso', 'Argiloso', 'Silte (caxeta)', 'Rocha alterada', 'Rocha sã (cristalino)', 'Sedimentar (misto)'];
 const ROTULO_CURTO: Record<ModeloId, string> = { completo: 'Completo', cobranca: 'Cobrança', vazao: 'Teste de vazão', garantia: 'Garantia', branco: 'Em branco' };
 
@@ -106,13 +107,9 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
       <Form.List name={nome}>
         {(campos, { add, remove }) => (
           <Flex vertical gap={6}>
-            {campos.map(({ key, name }, i) => (
-              <Flex key={key} vertical gap={2}>
-              <Row gutter={6} align="bottom" wrap={false}>
-                {!perf && <Col flex="150px"><Form.Item label={i === 0 ? 'Tipo' : ''} name={[name, 'revTipo']} initialValue="EXTERNO" style={{ marginBottom: 0 }}>
-                  <Select popupMatchSelectWidth={false} options={TIPOS_REVESTIMENTO.map(t => ({ value: t.valor, label: t.rotulo }))} />
-                </Form.Item></Col>}
-                <Col flex="90px"><Form.Item label={i === 0 ? 'De' : ''} name={[name, de]} style={{ marginBottom: 0 }}><CampoNumero disabled={perf} min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
+            {campos.map(({ key, name }, i) => (perf ? (
+              <Row key={key} gutter={6} align="bottom" wrap={false}>
+                <Col flex="90px"><Form.Item label={i === 0 ? 'De' : ''} name={[name, de]} style={{ marginBottom: 0 }}><CampoNumero disabled min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
                 <Col flex="100px"><Form.Item label={i === 0 ? 'Até' : ''} name={[name, ate]} style={{ marginBottom: 0 }}><CampoNumero min={0} style={{ width: '100%' }} suffix="m" placeholder="35" /></Form.Item></Col>
                 <Col flex="auto">
                   <Form.Item label={i === 0 ? 'Diâmetro' : ''} style={{ marginBottom: 0 }}>
@@ -122,36 +119,67 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
                     </Space.Compact>
                   </Form.Item>
                 </Col>
-                {!perf && (
-                  <Col flex="230px"><Form.Item label={i === 0 ? 'Material (cadastro)' : ''} name={[name, 'revMaterial']} style={{ marginBottom: 0 }}>
-                    <CampoMaterial categorias={['TUBO', 'FILTRO']} placeholder="Tubo geomecânico 6&quot;..." cor={valores.revestimentos?.[name]?.revCor}
-                      onEscolher={m => aplicarMaterial(name, m)} style={{ width: '100%' }} />
-                  </Form.Item></Col>
-                )}
-                <Col flex="32px">
-                  <Button type="text" danger icon={<DeleteOutlined />} disabled={campos.length === 1} onClick={() => { remove(name); p.aoMudar({ [nome]: true }); }} />
-                </Col>
+                <Col flex="32px"><Button type="text" danger icon={<DeleteOutlined />} disabled={campos.length === 1} onClick={() => { remove(name); p.aoMudar({ [nome]: true }); }} /></Col>
               </Row>
-              {!perf && (() => {
-                const l = valores.revestimentos?.[name] || {};
-                const barras = textoBarras(barrasDoTrecho(l.revDe, l.revAte, l.revComprimentoBarra), l.revComprimentoBarra);
-                return (
-                  <Row gutter={6} wrap={false} align="middle" style={{ paddingLeft: 156 }}>
-                    <Col flex="110px"><Form.Item name={[name, 'revUniao']} style={{ marginBottom: 0 }}><Input size="small" placeholder="União (rosca)" /></Form.Item></Col>
-                    <Col flex="auto"><Form.Item name={[name, 'revObs']} style={{ marginBottom: 0 }}><Input size="small" placeholder="Motivo / obs. (ex.: caimento aos 60 m)" /></Form.Item></Col>
-                    <Col flex="190px">{barras ? <Tag color="blue" style={{ margin: 0 }}>{barras}</Tag> : <Text type="secondary" style={{ fontSize: 11 }}>{l.revIdMaterial ? 'sem comprimento de barra no cadastro' : ''}</Text>}</Col>
+            ) : (() => {
+              // revestimento: trecho e diâmetro; o material do cadastro e quanto foi usado (entra em Materiais da obra)
+              const l = valores.revestimentos?.[name] || {};
+              const m = catalogo.find(x => x.idMaterial === Number(l.revIdMaterial));
+              const qtd = m ? qtdDoRevestimento(l, m) : 0;
+              const sugestao = m && !(Number(l.revQtd) > 0) ? qtd : null;
+              const barras = textoBarras(barrasDoTrecho(l.revDe, l.revAte, l.revComprimentoBarra), l.revComprimentoBarra);
+              return (
+                <div key={key} style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 8, background: '#fafafa' }}>
+                  <Form.Item name={[name, 'revChave']} hidden><Input /></Form.Item>
+                  <Row gutter={[6, 6]} align="bottom">
+                    <Col flex="150px"><Form.Item label="Tipo" name={[name, 'revTipo']} initialValue="EXTERNO" style={{ marginBottom: 0 }}>
+                      <Select popupMatchSelectWidth={false} options={TIPOS_REVESTIMENTO.map(x => ({ value: x.valor, label: x.rotulo }))} />
+                    </Form.Item></Col>
+                    <Col flex="90px"><Form.Item label="De" name={[name, de]} style={{ marginBottom: 0 }}><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
+                    <Col flex="100px"><Form.Item label="Até" name={[name, ate]} style={{ marginBottom: 0 }}><CampoNumero min={0} style={{ width: '100%' }} suffix="m" placeholder="35" /></Form.Item></Col>
+                    <Col flex="auto" style={{ minWidth: 150 }}>
+                      <Form.Item label="Diâmetro" style={{ marginBottom: 0 }}>
+                        <Space.Compact style={{ width: '100%' }}>
+                          <Form.Item name={[name, diam]} noStyle><CampoNumero min={0} style={{ width: '100%' }} placeholder="6" /></Form.Item>
+                          {unidade([name, un])}
+                        </Space.Compact>
+                      </Form.Item>
+                    </Col>
+                    <Col flex="32px"><Button type="text" danger icon={<DeleteOutlined />} onClick={() => { remove(name); p.aoMudar({ [nome]: true }); }} /></Col>
+                    <Col flex="auto" style={{ minWidth: 220 }}><Form.Item label="Material (cadastro)" name={[name, 'revMaterial']} style={{ marginBottom: 0 }}>
+                      <CampoMaterial categorias={['TUBO', 'FILTRO']} placeholder="Tubo geomecânico 6&quot;..." cor={l.revCor}
+                        onEscolher={mat => aplicarMaterial(name, mat)} style={{ width: '100%' }} />
+                    </Form.Item></Col>
+                    <Col flex="190px">
+                      <Form.Item label="Usado" tooltip="Quantos tubos (barras) ou metros foram usados. Vazio = pelo trecho e o comprimento da barra do cadastro." style={{ marginBottom: 0 }}>
+                        <Space.Compact style={{ width: '100%' }}>
+                          <Form.Item name={[name, 'revQtd']} noStyle><CampoNumero min={0} style={{ width: '100%' }} placeholder={sugestao ? String(sugestao) : '9'} /></Form.Item>
+                          <Form.Item name={[name, 'revQtdUnidade']} noStyle initialValue="BARRAS">
+                            <Select style={{ width: 92 }} options={[{ value: 'BARRAS', label: 'barras' }, { value: 'M', label: 'metros' }]} />
+                          </Form.Item>
+                        </Space.Compact>
+                      </Form.Item>
+                    </Col>
+                    <Col flex="120px"><Form.Item label="União" name={[name, 'revUniao']} style={{ marginBottom: 0 }}><Input placeholder="rosca, cola" /></Form.Item></Col>
+                    <Col flex="auto" style={{ minWidth: 200 }}><Form.Item label="Motivo / obs." name={[name, 'revObs']} style={{ marginBottom: 0 }}><Input placeholder="Ex.: caimento aos 60 m" /></Form.Item></Col>
                   </Row>
-                );
-              })()}
-              </Flex>
-            ))}
+                  {obra?.idObra && <div style={{ marginTop: 6, fontSize: 12 }}>
+                    {!m
+                      ? <Text type="secondary">Escolha o material do cadastro para entrar em Materiais da obra.</Text>
+                      : qtd > 0
+                        ? <Text type="success">Entra em Materiais da obra: {String(qtd).replace('.', ',')} {m.unidade === 'm' ? 'm' : qtd === 1 ? 'barra' : 'barras'} de {m.nome}{!(Number(l.revQtd) > 0) && barras ? ` (pelo trecho: ${barras})` : ''}</Text>
+                        : <Text type="warning">Informe quantos tubos foram usados: o cadastro não tem o comprimento da barra deste material.</Text>}
+                  </div>}
+                </div>
+              );
+            })()))}
             <Space wrap>
-              <Button type="dashed" icon={<PlusOutlined />} onClick={() => { const l = form.getFieldValue(nome) || []; add({ [de]: Number(l[l.length - 1]?.[ate]) || 0, [un]: '"', ...(perf ? {} : { revTipo: 'EXTERNO' }) }); }}>
+              <Button type="dashed" icon={<PlusOutlined />} onClick={() => { const l = form.getFieldValue(nome) || []; add({ [de]: Number(l[l.length - 1]?.[ate]) || 0, [un]: '"', ...(perf ? {} : { revTipo: 'EXTERNO', revChave: novaChave(), revQtdUnidade: 'BARRAS' }) }); }}>
                 {perf ? 'Adicionar etapa de perfuração' : 'Adicionar revestimento'}
               </Button>
               {!perf && (
                 <Tooltip title="Tubo mais fino colocado por dentro (ex.: o poço desmoronou e foi revestido de novo até o fundo)">
-                  <Button type="dashed" icon={<PlusOutlined />} onClick={() => { add({ revDe: 0, revDiamUnidade: '"', revTipo: 'INTERNO' }); p.aoMudar({}); }}>Revestimento interno (complemento)</Button>
+                  <Button type="dashed" icon={<PlusOutlined />} onClick={() => { add({ revDe: 0, revDiamUnidade: '"', revTipo: 'INTERNO', revChave: novaChave(), revQtdUnidade: 'BARRAS' }); p.aoMudar({}); }}>Revestimento interno (complemento)</Button>
                 </Tooltip>
               )}
             </Space>
@@ -330,21 +358,44 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
       key: 'perfuracao', label: cabecalho(<BuildOutlined style={{ color: '#8c5e3c' }} />, 'Perfuração e revestimento', 'perfuracao', 'perfuracao'),
       children: (
         <Flex vertical gap={12}>
-          <Row gutter={12}>
-            <Col xs={12} md={5}><Form.Item label="Início" name="dtInicio"><DatePicker format={FORMATOS_DATA} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col xs={12} md={5}><Form.Item label="Conclusão" name="dtTermino"><DatePicker format={FORMATOS_DATA} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col xs={12} md={6}><Form.Item label="Formação / solo" name="tipoSolo"><Select allowClear options={SOLOS.map(s => ({ value: s, label: s }))} /></Form.Item></Col>
-            <Col xs={12} md={8}>
-              <Form.Item label="Garantia" name="garantiaMeses" extra={garantiaAte ? <Text type="success">válida até {garantiaAte}</Text> : 'informe a conclusão e os meses'}>
-                <Select allowClear options={[3, 6, 9, 12, 18, 24, 36].map(m => ({ value: m, label: `${m} meses` }))} />
-              </Form.Item>
+          {daObra ? (
+            // na obra, as datas e a garantia são as da obra (revestimento refeito na mesma obra não tem data própria)
+            <Row gutter={12} align="bottom">
+              <Col xs={24} md={16}>
+                <Form.Item label="Datas e garantia (da obra)">
+                  <Form.Item name="dtInicio" hidden><DatePicker /></Form.Item>
+                  <Form.Item name="dtTermino" hidden><DatePicker /></Form.Item>
+                  <Form.Item name="garantiaMeses" hidden><Input /></Form.Item>
+                  <Text>
+                    Início {valores.dtInicio ? dayjs(valores.dtInicio).format('DD/MM/YYYY') : '—'} · conclusão {valores.dtTermino ? dayjs(valores.dtTermino).format('DD/MM/YYYY') : '—'}
+                    {' '}· garantia {valores.garantiaMeses ? `${valores.garantiaMeses} meses${garantiaAte ? ` (até ${garantiaAte})` : ''}` : '—'}
+                  </Text>
+                  <Text type="secondary" style={{ fontSize: 13 }}> · mudam em Dados da obra</Text>
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}><Form.Item label="Formação / solo" name="tipoSolo"><Select allowClear options={SOLOS.map(s => ({ value: s, label: s }))} /></Form.Item></Col>
+            </Row>
+          ) : (
+            <Row gutter={12}>
+              <Col xs={12} md={5}><Form.Item label="Início" name="dtInicio"><DatePicker format={FORMATOS_DATA} style={{ width: '100%' }} /></Form.Item></Col>
+              <Col xs={12} md={5}><Form.Item label="Conclusão" name="dtTermino"><DatePicker format={FORMATOS_DATA} style={{ width: '100%' }} /></Form.Item></Col>
+              <Col xs={12} md={6}><Form.Item label="Formação / solo" name="tipoSolo"><Select allowClear options={SOLOS.map(s => ({ value: s, label: s }))} /></Form.Item></Col>
+              <Col xs={12} md={8}>
+                <Form.Item label="Garantia" name="garantiaMeses" extra={garantiaAte ? <Text type="success">válida até {garantiaAte}</Text> : 'informe a conclusão e os meses'}>
+                  <Select allowClear options={[3, 6, 9, 12, 18, 24, 36].map(m => ({ value: m, label: `${m} meses` }))} />
+                </Form.Item>
+              </Col>
+            </Row>
+          )}
+          <Row gutter={12} align="top">
+            <Col xs={24} xl={14}>
+              <Flex vertical gap={12}>
+                <Card size="small" title="Etapas de perfuração">{camadas('perfuracoes')}</Card>
+                <Card size="small" title="Revestimento" extra={obra?.idObra ? <Text type="secondary" style={{ fontSize: 12 }}>entra em Materiais da obra</Text> : undefined}>{camadas('revestimentos')}</Card>
+                <Card size="small" title="Perfil geológico (o que a perfuração atravessou)">{perfilGeologico}</Card>
+              </Flex>
             </Col>
-          </Row>
-          <Row gutter={12}>
-            <Col xs={24} xl={10}><Card size="small" title="Etapas de perfuração">{camadas('perfuracoes')}</Card></Col>
-            <Col xs={24} xl={14}><Card size="small" title="Revestimento">{camadas('revestimentos')}</Card></Col>
-            <Col xs={24} xl={14}><Card size="small" title="Perfil geológico (o que a perfuração atravessou)">{perfilGeologico}</Card></Col>
-            <Col xs={24} xl={10}>
+            <Col xs={24} xl={10} style={{ position: 'sticky', top: 8 }}>
               <Card size="small" title="Estrutura do poço">
                 {temEstrutura(valores) ? (
                   <Flex vertical gap={6}>

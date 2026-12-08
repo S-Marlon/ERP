@@ -58,10 +58,30 @@ export const textoBarras = (barras: number | null, comprimento: unknown) =>
 export interface ConsumoMaterial { idMaterial: number; nome: string; unidade: string; quantidade: number; origem: string }
 
 /**
+ * Quantidade do revestimento na unidade do material: a informada (em barras ou em metros) ou, sem ela, a do trecho
+ * (material por metro = metros; por barra = barras inteiras pelo comprimento da barra do cadastro; sem comprimento = 0).
+ * A mesma regra está no backend (revestimentoMateriais.ts), que lança o revestimento em Materiais da obra.
+ */
+export const qtdDoRevestimento = (l: Dados, m: Pick<MaterialTecnico, 'unidade' | 'comprimentoM'>): number => {
+  const comp = num(m.comprimentoM);
+  const porMetro = m.unidade === 'm';
+  const informada = num(l?.revQtd);
+  if (informada > 0) {
+    const emMetros = l?.revQtdUnidade === 'M';
+    if (porMetro) return Math.round((emMetros || !comp ? informada : informada * comp) * 100) / 100;
+    return emMetros && comp ? Math.ceil(informada / comp - 1e-6) : Math.round(informada * 100) / 100;
+  }
+  const metros = num(l?.revAte) - num(l?.revDe);
+  if (!(metros > 0)) return 0;
+  if (porMetro) return Math.round(metros * 100) / 100;
+  return comp ? Math.ceil(metros / comp - 1e-6) : 0;
+};
+
+/**
  * O que o relatório consumiu, por material do cadastro: revestimentos e filtros (barras pelo trecho, ou metros quando o
  * material é por metro), tubo edutor (barras), cabo e corda (metros), pré-filtro e cimento (a quantidade informada).
  */
-export const consumoDoRelatorio = (d: Dados, catalogo: MaterialTecnico[]): ConsumoMaterial[] => {
+export const consumoDoRelatorio = (d: Dados, catalogo: MaterialTecnico[], opcoes: { revestimento?: boolean } = {}): ConsumoMaterial[] => {
   const porId = new Map(catalogo.map(m => [m.idMaterial, m]));
   const soma = new Map<number, ConsumoMaterial>();
   const add = (id: unknown, quantidade: number, origem: string) => {
@@ -72,15 +92,13 @@ export const consumoDoRelatorio = (d: Dados, catalogo: MaterialTecnico[]): Consu
     if (atual) { atual.quantidade = Math.round((atual.quantidade + q) * 100) / 100; if (!atual.origem.includes(origem)) atual.origem += `, ${origem}`; }
     else soma.set(m.idMaterial, { idMaterial: m.idMaterial, nome: m.nome, unidade: m.unidade, quantidade: q, origem });
   };
-  // por barra (un) quando tem comprimento; senão em metros
-  const trecho = (id: unknown, de: unknown, ate: unknown, origem: string) => {
-    const m = porId.get(Number(id));
-    if (!m) return;
-    const metros = num(ate) - num(de);
-    if (m.unidade === 'm') add(id, metros, origem);
-    else add(id, barrasDoTrecho(de, ate, m.comprimentoM) ?? 0, origem);
-  };
-  for (const r of d.revestimentos || []) trecho(r?.revIdMaterial, r?.revDe, r?.revAte, r?.revTipo === 'FILTRO' ? 'filtro' : 'revestimento');
+  // revestimento: a quantidade informada ou a do trecho (na obra, entra sozinho em Materiais; opcoes.revestimento = false)
+  if (opcoes.revestimento !== false) {
+    for (const r of d.revestimentos || []) {
+      const m = porId.get(Number(r?.revIdMaterial));
+      if (m) add(m.idMaterial, qtdDoRevestimento(r, m), r?.revTipo === 'FILTRO' ? 'filtro' : 'revestimento');
+    }
+  }
   const tubo = porId.get(Number(d.bombaIdTubo));
   if (tubo) add(tubo.idMaterial, tubo.unidade === 'm' ? num(d.bombaQtdTubos) * num(d.bombaTamTubo) : num(d.bombaQtdTubos), 'tubo edutor');
   add(d.bombaIdCabo, num(d.bombaCaboMetros), 'cabo da bomba');

@@ -893,6 +893,8 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
               // o cliente vem do cadastro (o relatório acompanha); o que o cadastro não tem fica como está no relatório
               fixos: Object.fromEntries(Object.entries({
                 cliente: obra.cliente, documento: obra.documento ? mascaraCpfCnpj(obra.documento) : null, celular: obra.telefone ? mascaraTelefone(obra.telefone) : null,
+                // datas e garantia da obra (o revestimento refeito na mesma obra não tem data própria)
+                dtInicio: obra.dataInicio, dtTermino: obra.dataTermino, garantiaMeses: obra.garantiaMeses,
               }).filter(([, v]) => v)),
             }} />
         )

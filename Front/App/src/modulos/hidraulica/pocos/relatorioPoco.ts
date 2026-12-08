@@ -21,6 +21,13 @@ export const TEXTO_GARANTIA_PADRAO = 'A garantia cobre a execução da perfuraç
   + 'Não cobre: redução natural da vazão do aquífero, falta de energia ou oscilação da rede, uso fora das condições informadas, '
   + 'intervenção de terceiros e desgaste de bomba e acessórios (que seguem a garantia do fabricante).';
 
+/** Chave de cada linha de revestimento (liga a linha ao material lançado na obra). */
+export const novaChave = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+/** Linhas de revestimento antigas, sem chave, ganham uma (para o revestimento entrar em Materiais da obra). */
+export const garantirChaves = (d: Dados): Dados => (Array.isArray(d?.revestimentos) && d.revestimentos.some((l: Dados) => !l?.revChave)
+  ? { ...d, revestimentos: d.revestimentos.map((l: Dados) => (l?.revChave ? l : { ...l, revChave: novaChave() })) }
+  : d);
+
 export const CAMPOS_DATA = ['dtLimpeza', 'dtInicio', 'dtTermino', 'bombaDtInstalacao'];
 // Datas dentro das listas
 export const LISTAS_DATA: Record<string, string[]> = { finPagamentos: ['data'] };

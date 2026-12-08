@@ -14,7 +14,8 @@ export const LancarMateriais: React.FC<{
   const [naObra, setNaObra] = useState<LinhaMaterialObra[] | null>(null);
   const [escolhidos, setEscolhidos] = useState<number[]>([]);
   const [lancando, setLancando] = useState(false);
-  const consumo = useMemo(() => (aberto ? consumoDoRelatorio(dados, catalogo) : []), [aberto, dados, catalogo]);
+  // o revestimento já entra sozinho em Materiais da obra (ao gravar o relatório)
+  const consumo = useMemo(() => (aberto ? consumoDoRelatorio(dados, catalogo, { revestimento: false }) : []), [aberto, dados, catalogo]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -23,7 +24,7 @@ export const LancarMateriais: React.FC<{
       setNaObra(r.linhas);
       // já lançado na obra começa desmarcado (para não duplicar)
       const ja = new Set(r.linhas.map(l => l.idMaterial));
-      setEscolhidos(consumoDoRelatorio(dados, catalogo).filter(c => !ja.has(c.idMaterial)).map(c => c.idMaterial));
+      setEscolhidos(consumoDoRelatorio(dados, catalogo, { revestimento: false }).filter(c => !ja.has(c.idMaterial)).map(c => c.idMaterial));
     }).catch(e => message.error(e instanceof Error ? e.message : 'Erro ao carregar os materiais da obra.'));
   }, [aberto, idObra]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -44,7 +45,7 @@ export const LancarMateriais: React.FC<{
     <Modal open={aberto} title="Lançar materiais do relatório na obra" width={720} okText={`Lançar ${escolhidos.length} item(ns)`} cancelText="Cancelar"
       okButtonProps={{ disabled: !escolhidos.length }} confirmLoading={lancando} onOk={lancar} onCancel={onFechar} destroyOnHidden>
       {consumo.length === 0 ? (
-        <Empty description="Nada para lançar: escolha os materiais do cadastro no revestimento, no tubo edutor, no cabo, na corda e na completação." />
+        <Empty description="Nada para lançar: escolha os materiais do cadastro no tubo edutor, no cabo, na corda e na completação (o revestimento já entra sozinho)." />
       ) : (
         <>
           <Alert type="info" showIcon style={{ marginBottom: 10 }}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Form, Modal, message } from 'antd';
 import dayjs from 'dayjs';
 import { baixarArquivo, imprimirHtml } from '../../../shared/core/impressao/saida';
-import { Dados, deRascunho, deXml, Empresa, encadear, paraRascunho, paraXml, SecaoId, SECOES_PADRAO, VALORES_INICIAIS } from './relatorioPoco';
+import { Dados, deRascunho, deXml, Empresa, encadear, garantirChaves, paraRascunho, paraXml, SecaoId, SECOES_PADRAO, VALORES_INICIAIS } from './relatorioPoco';
 import { gerarModelo, MODELOS, ModeloId } from './templatesPoco';
 
 const CHAVE_RASCUNHO = 'erp.poco.rascunho';
@@ -26,7 +26,7 @@ export interface RelatorioDaObra {
   /** Cliente da obra (ficha do cliente de poço) */
   idCliente?: number | null;
   /**
-   * O que vem da obra e não se digita no relatório (nome, CPF/CNPJ e telefone do cadastro do cliente):
+   * O que vem da obra e não se digita no relatório (nome, CPF/CNPJ e telefone do cadastro do cliente; datas e garantia):
    * sobrepõe o gravado ao abrir, para o relatório sempre acompanhar o cadastro.
    */
   fixos?: Dados;
@@ -46,7 +46,14 @@ export function useRelatorioPoco(obra?: RelatorioDaObra) {
 
   // Abre o relatório da obra ou o último rascunho (se houver)
   useEffect(() => {
-    if (obra) { form.setFieldsValue({ ...VALORES_INICIAIS, ...deRascunho(obra.dados || {}), ...(obra.fixos || {}) }); return; }
+    if (obra) {
+      // o que vem da obra: só as chaves que ela mandou (datas viram dayjs)
+      const fixos = obra.fixos || {};
+      const fixosData = deRascunho(fixos);
+      const daObra = Object.fromEntries(Object.keys(fixos).map(k => [k, fixosData[k]]));
+      form.setFieldsValue(garantirChaves({ ...VALORES_INICIAIS, ...deRascunho(obra.dados || {}), ...daObra }));
+      return;
+    }
     try {
       const bruto = localStorage.getItem(CHAVE_RASCUNHO);
       if (bruto) {

@@ -238,6 +238,8 @@ export interface LinhaMaterialObra {
   idLinha: number; idObra: number; idMaterial: number | null; descricao: string; unidade: string; categoria: CategoriaMaterial | null;
   qtdPrevista: number; qtdUsada: number | null; custoUnitario: number; totalPrevisto: number; totalReal: number | null; precoVenda: number | null;
   idAdicional: number | null; adicionalSituacao: SituacaoAdicional | null; adicionalValor: number | null; observacao: string | null;
+  /** Vem do revestimento do relatório técnico (muda lá) */
+  doRelatorio?: boolean;
 }
 export interface ResumoMateriais { linhas: number; conferidas: number; custoPrevisto: number; custoReal: number; completo: boolean; diferenca: number | null }
 export interface LinhaMaterialForm {

@@ -134,7 +134,8 @@ export const MateriaisDaObra: React.FC<{ idObra: number; cancelada: boolean }> =
         <Table<LinhaMaterialObra> size="small" rowKey="idLinha" dataSource={linhas} pagination={false}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum material: lance pelo cadastro ou copie de uma obra parecida" /> }}
           columns={[
-            { title: 'Material', render: (_, l) => <><Text>{l.descricao}</Text>{!l.idMaterial && <Tag style={{ marginLeft: 6 }}>avulso</Tag>}</> },
+            { title: 'Material', render: (_, l) => <><Text>{l.descricao}</Text>{!l.idMaterial && <Tag style={{ marginLeft: 6 }}>avulso</Tag>}
+              {l.doRelatorio && <Tooltip title={`${l.observacao || 'Revestimento do relatório técnico'}. A quantidade acompanha o relatório: mude lá.`}><Tag color="blue" style={{ marginLeft: 6 }}>relatório técnico</Tag></Tooltip>}</> },
             { title: 'Previsto', width: 110, render: (_, l) => <CelulaNumero valor={l.qtdPrevista} disabled={cancelada} onSalvar={v => salvar(l, { qtdPrevista: v ?? 0 })} /> },
             { title: 'Usado', width: 110, render: (_, l) => <CelulaNumero valor={l.qtdUsada} disabled={cancelada} vazio="conferir" onSalvar={v => salvar(l, { qtdUsada: v })} /> },
             { title: 'Un.', width: 50, dataIndex: 'unidade' },

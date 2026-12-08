@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { diametroEmNumero, barrasDoTrecho, caboSugerido, consumoDoRelatorio, corDoMaterial, corPadrao, sugerirDadosTecnicos, textoBarras } from './materiaisPoco';
+import { diametroEmNumero, barrasDoTrecho, caboSugerido, consumoDoRelatorio, qtdDoRevestimento, corDoMaterial, corPadrao, sugerirDadosTecnicos, textoBarras } from './materiaisPoco';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 
@@ -48,4 +48,17 @@ teste('materiais: consumo do relatório para lançar na obra', () => {
   assert.deepStrictEqual(c.map(x => [x.idMaterial, x.quantidade, x.origem]), [
     [1, 8, 'revestimento'], [4, 2, 'filtro'], [3, 12.5, 'revestimento'], [10, 12, 'tubo edutor'], [7, 82, 'cabo da bomba'], [11, 10, 'pré-filtro'],
   ]);
+});
+
+teste('revestimento: quantidade informada (barras ou metros) ou pelo trecho', () => {
+  const barra = { unidade: 'un', comprimentoM: 6 };
+  assert.strictEqual(qtdDoRevestimento({ revDe: 0, revAte: 45, revQtd: 9, revQtdUnidade: 'BARRAS' }, barra), 9, 'obra 7: 9 tubos de 4"');
+  assert.strictEqual(qtdDoRevestimento({ revDe: 0, revAte: 45 }, barra), 8);
+  assert.strictEqual(qtdDoRevestimento({ revQtd: 50, revQtdUnidade: 'M' }, barra), 9);
+  assert.strictEqual(qtdDoRevestimento({ revQtd: 7, revQtdUnidade: 'BARRAS' }, { unidade: 'm', comprimentoM: 6 }), 42);
+  assert.strictEqual(qtdDoRevestimento({ revDe: 0, revAte: 30 }, { unidade: 'un', comprimentoM: null }), 0);
+  const cat = [{ idMaterial: 5, nome: 'Tubo 4"', categoria: 'TUBO', unidade: 'un', comprimentoM: 6 }];
+  const d = { revestimentos: [{ revDe: 0, revAte: 45, revIdMaterial: 5, revQtd: 9 }] };
+  assert.strictEqual(consumoDoRelatorio(d, cat)[0].quantidade, 9);
+  assert.deepStrictEqual(consumoDoRelatorio(d, cat, { revestimento: false }), [], 'na obra o revestimento entra sozinho');
 });

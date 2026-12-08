@@ -10,6 +10,7 @@ import { validarAdicional } from './cobranca';
 import { adicionalDoMaterial, resumoMateriais, totalLinha, validarLinha, validarMaterial } from './materiais';
 import { tenantDe } from '../../../infra/requisicao';
 import { nulo } from '../../../infra/numeros';
+import { linhasDoRelatorio } from './revestimentoBanco';
 
 
 const formatarMaterial = (m: any) => ({
@@ -92,7 +93,12 @@ export const materiaisDaObra = async (req: Request, res: Response) => {
     const id = Number(req.params.id);
     await carregarObra(pool, tenant, id);
     const [rows]: any = await pool.execute(`${SELECT_LINHA} WHERE l.id_obra = ? ORDER BY l.id_linha`, [id]);
-    const linhas = rows.map(formatarLinha);
+    // as que vêm do revestimento do relatório técnico (mudam lá)
+    const [[o]]: any = await pool.execute(`SELECT dados_relatorio FROM modulo_hidraulica_pocos_obras WHERE id_obra = ? AND tenant_id = ?`, [id, tenant]);
+    let rel: any = null;
+    try { rel = o?.dados_relatorio ? JSON.parse(o.dados_relatorio) : null; } catch { rel = null; }
+    const doRelatorio = linhasDoRelatorio(rel);
+    const linhas = rows.map((r: any) => ({ ...formatarLinha(r), doRelatorio: doRelatorio.has(Number(r.id_linha)) }));
     return res.json({ linhas, resumo: resumoMateriais(linhas) });
   } catch (e) { return responderErro(res, e, 'Erro ao carregar os materiais da obra.'); }
 };
