@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { operadorAtual } from '../../caixa/caixaApi';
 import { API_URL } from '../../../../shared/api/config';
+import { pedir } from '../../../../shared/api/cliente';
 
 const API = `${API_URL}/api/vendas/adiantamentos`;
 
@@ -11,13 +12,6 @@ export interface Adiantamento {
   operador: string; observacao: string | null; criadoEm: string;
 }
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, erro: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
 
 export const adiantamentosApi = {
   listar: (filtros: { idCliente?: number | null; status?: string; origem?: string; idOrigem?: number }) =>

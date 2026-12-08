@@ -1,5 +1,6 @@
 // API das tags do catálogo (/api/catalogo/tags): cadastro, famílias com as tags, itens da família e aplicação em lote.
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/catalogo/tags`;
 
@@ -11,13 +12,6 @@ export interface TagCurta { idTag: number; nome: string; cor: CorTag; herdada?: 
 export interface FamiliaComTags { idFamilia: number; nome: string; categoria: string | null; itens: number; tags: TagCurta[] }
 export interface ItemComTags { idItem: number; sku: string; nome: string; tags: TagCurta[] }
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, padrao: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || padrao);
-  return d as T;
-};
 const corpo = (method: string, dados?: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: dados === undefined ? undefined : JSON.stringify(dados) });
 
 export const tagsApi = {

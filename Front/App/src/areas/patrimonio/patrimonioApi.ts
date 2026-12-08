@@ -1,6 +1,7 @@
 // Patrimônio: API e tipos. Backend em Backend/src/areas/patrimonio (regras em patrimonio.ts).
 import { API_URL } from '../../shared/api/config';
 import { operadorAtual } from '../vendas/caixa/caixaApi';
+import { pedir as pedirApi } from '../../shared/api/cliente';
 
 const API = `${API_URL}/api/patrimonio`;
 
@@ -34,13 +35,7 @@ export interface PainelPatrimonio { ativos: Ativo[]; totais: Totais; itensSemFic
 export type AtivoForm = Partial<Omit<Ativo, 'idAtivo' | 'numero' | 'valorAtual' | 'avaliadoEm' | 'criterioAtual' | 'avaliacoes' | 'itemSku' | 'operador'>>;
 export type AvaliacaoForm = Partial<Omit<Avaliacao, 'idAvaliacao' | 'operador'>>;
 
-const pedir = async <T,>(url: string, init?: RequestInit, erro = 'Erro no patrimônio.'): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
+const pedir = <T,>(url: string, init?: RequestInit, erro = 'Erro no patrimônio.') => pedirApi<T>(url, init, erro);
 const corpo = (metodo: string, dados: unknown): RequestInit => ({
   method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(dados as object), operador: operadorAtual() }),
 });

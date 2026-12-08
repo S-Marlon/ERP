@@ -1,0 +1,42 @@
+// Kit do núcleo para chamar o backend (áreas e módulos plugáveis usam daqui; o núcleo nunca importa módulo).
+// Um lugar só para: endereço, JSON, mensagem de erro para o operador e o aviso "reinicie o backend".
+// Quando houver login, é aqui que a sessão entra em todas as chamadas (sem mexer nas telas).
+import { API_URL } from './config';
+
+/** Erro de uma chamada ao backend: mensagem para o operador, status HTTP (0 = sem conexão) e detalhes do backend. */
+export class ErroApi extends Error {
+  constructor(message: string, public status = 0, public detalhes: any = null) {
+    super(message);
+    this.name = 'ErroApi';
+  }
+}
+
+/** Fábrica de erro própria da área (ex.: ErroInventario com detalhes), para a tela continuar usando instanceof. */
+export type CriarErro = (mensagem: string, status: number, detalhes: any) => Error;
+
+const urlCompleta = (url: string) => (/^https?:\/\//.test(url) ? url : `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`);
+
+/**
+ * Chama o backend e devolve o JSON. Sem conexão, rota inexistente (backend desatualizado) e erro da regra de negócio viram
+ * um erro com mensagem que o operador entende; "erro" é a mensagem quando o backend não manda nenhuma.
+ */
+export const pedir = async <T,>(url: string, init?: RequestInit, erro = 'Erro ao falar com o servidor.', criarErro?: CriarErro): Promise<T> => {
+  const falhar = (mensagem: string, status: number, detalhes: any = null) => (criarErro ? criarErro(mensagem, status, detalhes) : new ErroApi(mensagem, status, detalhes));
+  let r: Response;
+  try {
+    r = await fetch(urlCompleta(url), init);
+  } catch {
+    throw falhar('Sem conexão com o servidor: confira se o backend está ligado.', 0);
+  }
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 404 && !d?.error) throw falhar('Rota não encontrada: reinicie o backend (rs).', 404);
+  if (!r.ok) throw falhar(d?.error || erro, r.status, d?.detalhes ?? null);
+  return d as T;
+};
+
+/** Monta o init de um envio em JSON (POST/PUT/PATCH/DELETE). */
+export const json = (metodo: 'POST' | 'PUT' | 'PATCH' | 'DELETE', corpo?: unknown): RequestInit => ({
+  method: metodo,
+  headers: { 'Content-Type': 'application/json' },
+  body: corpo === undefined ? undefined : JSON.stringify(corpo),
+});

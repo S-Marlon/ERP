@@ -1,5 +1,6 @@
 // API do módulo Hidráulica · Montagens (/api/modulos/hidraulica/montagens)
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 const API = `${API_URL}/api/modulos/hidraulica/montagens`;
 
 export interface FichaMangueira {
@@ -11,13 +12,6 @@ export interface FichaSalva extends FichaMangueira {
   idMangueira: number; idOs: number | null; idVenda: number | null; idCliente: number | null; cliente: string | null; criadoEm: string;
 }
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, erro: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
 
 export const montagensApi = {
   salvarFichasDaVenda: (idVenda: number, fichas: FichaMangueira[]) => pedir<{ ids: number[] }>(`${API}/fichas`, {

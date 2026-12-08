@@ -1,5 +1,6 @@
 // API do "Varejo e atacado em lote" (/api/catalogo/precos/politica): opções do filtro, prévia e aplicar.
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/catalogo/precos/politica`;
 
@@ -33,13 +34,6 @@ export interface OpcoesPolitica {
   tags: { id: number; nome: string; cor: string }[];
 }
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, padrao: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || padrao);
-  return d as T;
-};
 const post = (corpo: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
 
 export const politicaPrecoApi = {

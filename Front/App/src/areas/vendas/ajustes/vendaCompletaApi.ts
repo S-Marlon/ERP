@@ -1,6 +1,7 @@
 // Venda completa (itens, pagamentos, parcelas, devoluções, ajustes e nota) e ajuste de venda a prazo:
 // quantidade e preço das linhas, linha tirada (fica com 0) e item incluído. A diferença vai para as parcelas abertas.
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/vendas/pdv/vendas`;
 
@@ -30,13 +31,6 @@ export interface VendaCompleta {
 export interface LinhaEditada { idVendaItem: number; quantidade: number; precoUnitario: number }
 export interface ItemNovo { idItem: number; nome: string; sku: string; idUnidade: number | null; unidade: string | null; quantidade: number; precoUnitario: number }
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, padrao: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || padrao);
-  return d as T;
-};
 
 export const vendaApi = {
   completa: (idVenda: number) => pedir<VendaCompleta>(`${API}/${idVenda}/completa?tenant_id=1`, undefined, 'Erro ao abrir a venda.'),

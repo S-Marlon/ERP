@@ -1,5 +1,6 @@
 // Módulo Rolamentos (TRANSMISSAO_ROLAMENTOS): API e regras de SKU/nome (iguais às do backend).
 import { API_URL } from '../../../shared/api/config';
+import { pedir as requisitar } from '../../../shared/api/cliente';
 const API = `${API_URL}/api/modulos/transmissao/rolamentos`;
 
 export type TipoRolamento = 'RIGIDO_ESFERAS' | 'INSERCAO_UC' | 'AGULHAS' | 'ROLOS_CONICOS' | 'AUTOCOMPENSADOR' | 'ROLOS_CILINDRICOS' | 'AXIAL';
@@ -81,13 +82,6 @@ export interface LinhaAnalisada {
 }
 export interface ItemExistente { idItem: number; sku: string; nome: string; tipoRecurso: string; unidadeBase: string | null }
 
-const requisitar = async <T>(url: string, init: RequestInit | undefined, erro: string): Promise<T> => {
-  const response = await fetch(url, init);
-  const dados = await response.json().catch(() => ({}));
-  if (response.status === 404 && !dados.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!response.ok) throw new Error(dados.error || erro);
-  return dados as T;
-};
 const json = (metodo: string, corpo: unknown): RequestInit => ({ method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
 
 export const rolamentosApi = {

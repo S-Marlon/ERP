@@ -1,6 +1,7 @@
 // Central do dia (página inicial): tarefas calculadas pelo servidor a partir de cada área. Backend em areas/inicio.
 import { API_URL } from '../../shared/api/config';
 import { operadorAtual } from '../vendas/caixa/caixaApi';
+import { json, pedir as pedirApi } from '../../shared/api/cliente';
 
 export type Nivel = 'URGENTE' | 'HOJE' | 'SEMANA' | 'SUGESTAO';
 export type AreaTarefa = 'COMPRAS' | 'ESTOQUE' | 'PRECOS' | 'VENDAS' | 'FINANCEIRO' | 'CAIXA' | 'MANUAL';
@@ -43,15 +44,8 @@ export const buscarTarefas = async (): Promise<RespostaTarefas> => {
   return d as RespostaTarefas;
 };
 
-const pedir = async <T,>(url: string, metodo = 'GET', corpo?: unknown): Promise<T> => {
-  const r = await fetch(url, corpo === undefined && metodo === 'GET' ? undefined : {
-    method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(corpo as object || {}), operador: operadorAtual() }),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-  if (!r.ok) throw new Error(d.error || 'Erro na central do dia.');
-  return d as T;
-};
+const pedir = <T,>(url: string, metodo: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', corpo?: unknown) =>
+  pedirApi<T>(url, metodo === 'GET' ? undefined : json(metodo, { ...(corpo as object || {}), operador: operadorAtual() }), 'Erro na central do dia.');
 const API = `${API_URL}/api/inicio`;
 type DadosLembrete = { titulo: string; descricao?: string | null; vencimento?: string | null; prioridade?: Prioridade; responsavel?: string | null };
 

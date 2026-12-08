@@ -5,6 +5,7 @@ import type { GrupoOcorrencia } from './ocorrencias';
 import { API_URL } from '../../../shared/api/config';
 import type { Dados } from './relatorioPoco';
 import type { TipoCustoReal } from './custoObra';
+import { pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/modulos/hidraulica/pocos`;
 
@@ -88,13 +89,6 @@ export interface AnaliseRegiao {
   profundidadeMin: number | null; profundidadeMax: number | null; vazaoMediaM3h: number | null; metrosSugeridos: number | null; potencial: number | null;
 }
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, padrao: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || padrao);
-  return d as T;
-};
 const corpo = (method: string, dados: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
 const q = (f: Record<string, string | number | null | undefined>) => {
   const s = new URLSearchParams({ tenant_id: '1' });

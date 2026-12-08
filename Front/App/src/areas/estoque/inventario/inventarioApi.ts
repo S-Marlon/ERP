@@ -3,6 +3,7 @@ import { API_URL } from '../../../shared/api/config';
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import { esc } from '../../../shared/utils/formatar';
+import { pedir as pedirApi } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/estoque/inventario`;
 
@@ -32,13 +33,8 @@ export interface ListaHistorico {
 export class ErroInventario extends Error {
   constructor(message: string, public detalhes?: any) { super(message); }
 }
-const pedir = async <T,>(url: string, init?: RequestInit, erro = 'Erro no inventário.'): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-  if (!r.ok) throw new ErroInventario(d.error || erro, d.detalhes);
-  return d as T;
-};
+const pedir = <T,>(url: string, init?: RequestInit, erro = 'Erro no inventário.') =>
+  pedirApi<T>(url, init, erro, (m, _s, d) => new ErroInventario(m, d ?? undefined));
 const enviar = (metodo: string, corpo: unknown = {}) => ({
   method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(corpo as object), operador: operadorAtual() }),
 });

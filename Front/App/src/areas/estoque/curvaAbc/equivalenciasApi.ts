@@ -1,6 +1,7 @@
 // Marcas e equivalentes: API e tipos. Backend em areas/estoque/curvaAbc/equivalencias.controller.ts.
 import { API_URL } from '../../../shared/api/config';
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
+import { pedir as pedirApi } from '../../../shared/api/cliente';
 
 export type Papel = 'VENDE' | 'TRAVA' | 'OK';
 export type DecisaoCompra = 'PREFERIDO' | 'NAO_RECOMPRAR' | null;
@@ -26,13 +27,7 @@ export interface RelatorioEquivalencias {
   itensSemMarca: number;
 }
 
-const pedir = async <T,>(url: string, init?: RequestInit, erro = 'Erro nos equivalentes.'): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
+const pedir = <T,>(url: string, init?: RequestInit, erro = 'Erro nos equivalentes.') => pedirApi<T>(url, init, erro);
 const enviar = (corpo: unknown) => ({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(corpo as object), operador: operadorAtual() }) });
 
 export interface SugestaoMarca { idItem: number; sku: string; nome: string; categoria: string | null; marca: string; marcaNova: boolean }

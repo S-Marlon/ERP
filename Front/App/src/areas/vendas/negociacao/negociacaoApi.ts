@@ -2,6 +2,7 @@
 // orçamentos, com `negociacao`). O erro de autorização volta com os detalhes (motivos e se há senha).
 import { API_URL } from '../../../shared/api/config';
 import { operadorAtual } from '../caixa/caixaApi';
+import { json, pedir as pedirApi } from '../../../shared/api/cliente';
 import type { FaixaQuantidade } from './negociacao';
 import type { CondicaoPagamento } from './condicaoPagamento';
 import type { PedidoAbertoDetalhe } from '../pdv/services/pedidosAbertosApi';
@@ -33,13 +34,8 @@ export class ErroNegociacao extends Error {
   constructor(message: string, public detalhes: any = null) { super(message); }
 }
 
-const pedir = async <T,>(url: string, corpo: unknown, erro: string): Promise<T> => {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new ErroNegociacao('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new ErroNegociacao(d.error || erro, d.detalhes || null);
-  return d as T;
-};
+const pedir = <T,>(url: string, corpo: unknown, erro: string) =>
+  pedirApi<T>(url, json('POST', corpo), erro, (m, _s, d) => new ErroNegociacao(m, d || null));
 
 export const negociacaoApi = {
   preparar: (itens: ItemNegociacao[], idCliente?: number | null) =>

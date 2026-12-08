@@ -1,5 +1,6 @@
 // API do Gestor de frotas (/api/modulos/logistica/frota).
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/modulos/logistica/frota`;
 
@@ -21,13 +22,6 @@ export const SITUACOES: Record<SituacaoVeiculo, { texto: string; cor: string }> 
   PARADO: { texto: 'Parado', cor: 'default' }, VENDIDO: { texto: 'Vendido', cor: 'default' },
 };
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, padrao: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || padrao);
-  return d as T;
-};
 const corpo = (method: string, dados: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
 
 export const frotaApi = {

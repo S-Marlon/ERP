@@ -7,6 +7,7 @@ import {
   UnidadeAPIResponse, 
   GrupoVisualAPIResponse 
 } from './GlobalAttributeManager.types';
+import { pedir as pedirApi } from '../../../shared/api/cliente';
 
 // Centraliza a base apontando para o novo módulo criado no backend
 const API_BASE_URL = `${API_URL}/api/catalogo`;
@@ -243,13 +244,8 @@ export class ErroApiAtributo extends Error {
   constructor(message: string, public status: number, public detalhes?: any) { super(message); }
 }
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, padrao: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new ErroApiAtributo('Rota não encontrada: reinicie o backend.', 404);
-  if (!r.ok) throw new ErroApiAtributo(d.error || padrao, r.status, d.detalhes);
-  return d as T;
-};
+const pedir = <T,>(url: string, init: RequestInit | undefined, padrao: string) =>
+  pedirApi<T>(url, init, padrao, (m, s, d) => new ErroApiAtributo(m, s, d ?? undefined));
 const corpo = (method: string, body?: unknown): RequestInit => ({ method, headers: DEFAULT_HEADERS, body: body === undefined ? undefined : JSON.stringify(body) });
 const urlAttr = (id: string | number, resto = '', tenantId = 1) => `${API_BASE_URL}/atributos-globais/${id}${resto}?tenant_id=${tenantId}`;
 

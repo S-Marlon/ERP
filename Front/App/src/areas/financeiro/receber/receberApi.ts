@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/financeiro/receber`;
 
@@ -45,13 +46,6 @@ export interface SituacaoCliente {
 
 export interface ResumoReceber { emAberto: number; vencido: number; qtdVencidos: number; venceHoje: number; proximos7: number; recebidoMes: number; semPrazo: number; qtdSemPrazo: number }
 
-const pedir = async <T,>(url: string, init: RequestInit | undefined, erro: string): Promise<T> => {
-  const response = await fetch(url, init);
-  const dados = await response.json().catch(() => ({}));
-  if (response.status === 404 && !dados.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!response.ok) throw new Error(dados.error || erro);
-  return dados as T;
-};
 const enviar = (metodo: 'POST' | 'PUT', corpo: unknown): RequestInit => ({
   method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(corpo as object), operador: operadorAtual() }),
 });

@@ -1,5 +1,6 @@
 // Preço profissional (grupos de preço): API do cadastro dos grupos, regras e clientes.
 import { API_URL } from '../../../shared/api/config';
+import { pedir as requisitar } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/vendas/grupos-preco`;
 
@@ -19,13 +20,6 @@ export interface OpcoesGrupos {
   tags: Array<{ id: number; nome: string; cor: string }>;
 }
 
-const requisitar = async <T>(url: string, init: RequestInit | undefined, erro: string): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
 const json = (metodo: string, corpo: unknown): RequestInit => ({ method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
 
 export const gruposPrecoApi = {

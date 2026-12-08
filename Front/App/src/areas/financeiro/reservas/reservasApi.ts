@@ -1,6 +1,7 @@
 // Fundos de reposição: API e tipos. Backend em areas/financeiro/reservas.
 import { API_URL } from '../../../shared/api/config';
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
+import { pedir as pedirApi } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/financeiro/reservas`;
 
@@ -21,13 +22,7 @@ export interface ListaFundos {
 }
 export interface DadosFundo { nome: string; categorias: number[]; percentualCusto: number; saldoInicial: number; dataInicio: string; ativo: boolean }
 
-const pedir = async <T,>(url: string, init?: RequestInit, erro = 'Erro nos fundos de reposição.'): Promise<T> => {
-  const r = await fetch(url, init);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
+const pedir = <T,>(url: string, init?: RequestInit, erro = 'Erro nos fundos de reposição.') => pedirApi<T>(url, init, erro);
 const enviar = (metodo: string, corpo: unknown = {}) => ({
   method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(corpo as object), operador: operadorAtual() }),
 });
