@@ -2,7 +2,7 @@
 // PDV no modelo novo (itens_core): backend em /api/vendas/pdv
 import { Product } from '../../types/product.types';
 import { API_URL } from '../../../../../shared/api/config';
-import { ErroApi, pedir } from '../../../../../shared/api/cliente';
+import { ErroApi, json, pedir } from '../../../../../shared/api/cliente';
 
 const API_BASE_URL = `${API_URL}`;
 const PDV_URL = `${API_BASE_URL}/api/vendas/pdv`;
@@ -104,15 +104,11 @@ export interface ClienteBusca {
 /** Cliente do balcão só com nome e telefone. 409 = telefone de outro cliente (vem em `cliente`, para usar o mesmo). */
 export const cadastrarClienteRapido = async (nome: string, telefone: string): Promise<{ ok: true; cliente: ClienteBusca } | { ok: false; erro: string; cliente?: ClienteBusca }> => {
   try {
-    const response = await fetch(`${PDV_URL}/clientes`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, telefone }),
-    });
-    const d = await response.json().catch(() => ({}));
-    if (response.status === 404 && !d.error) return { ok: false, erro: 'Rota não encontrada: reinicie o backend.' };
-    if (!response.ok) return { ok: false, erro: d.error || 'Erro ao cadastrar o cliente.', cliente: d.cliente ? { razaoSocial: null, ...d.cliente } : undefined };
+    const d = await pedir<any>(`${PDV_URL}/clientes`, json('POST', { nome, telefone }), 'Erro ao cadastrar o cliente.',
+      (m, s, det, corpo) => Object.assign(new ErroApi(m, s, det), { cliente: corpo?.cliente }));
     return { ok: true, cliente: { razaoSocial: null, ...d } };
-  } catch {
-    return { ok: false, erro: 'Sem conexão com o servidor.' };
+  } catch (e: any) {
+    return { ok: false, erro: e.message, cliente: e.cliente ? { razaoSocial: null, ...e.cliente } : undefined };
   }
 };
 

@@ -11,8 +11,11 @@ export class ErroApi extends Error {
   }
 }
 
-/** Fábrica de erro própria da área (ex.: ErroInventario com detalhes), para a tela continuar usando instanceof. */
-export type CriarErro = (mensagem: string, status: number, detalhes: any) => Error;
+/**
+ * Fábrica de erro própria da área (ex.: ErroInventario com detalhes), para a tela continuar usando instanceof.
+ * "corpo" é a resposta inteira do backend, para quando o erro traz outro campo além de detalhes (ex.: a análise do lote).
+ */
+export type CriarErro = (mensagem: string, status: number, detalhes: any, corpo: any) => Error;
 
 const urlCompleta = (url: string) => (/^https?:\/\//.test(url) ? url : `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`);
 
@@ -21,7 +24,8 @@ const urlCompleta = (url: string) => (/^https?:\/\//.test(url) ? url : `${API_UR
  * um erro com mensagem que o operador entende; "erro" é a mensagem quando o backend não manda nenhuma.
  */
 export const pedir = async <T,>(url: string, init?: RequestInit, erro = 'Erro ao falar com o servidor.', criarErro?: CriarErro): Promise<T> => {
-  const falhar = (mensagem: string, status: number, detalhes: any = null) => (criarErro ? criarErro(mensagem, status, detalhes) : new ErroApi(mensagem, status, detalhes));
+  const falhar = (mensagem: string, status: number, detalhes: any = null, corpo: any = {}) =>
+    (criarErro ? criarErro(mensagem, status, detalhes, corpo) : new ErroApi(mensagem, status, detalhes));
   let r: Response;
   try {
     r = await fetch(urlCompleta(url), init);
@@ -29,8 +33,8 @@ export const pedir = async <T,>(url: string, init?: RequestInit, erro = 'Erro ao
     throw falhar('Sem conexão com o servidor: confira se o backend está ligado.', 0);
   }
   const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d?.error) throw falhar('Rota não encontrada: reinicie o backend (rs).', 404);
-  if (!r.ok) throw falhar(d?.error || erro, r.status, d?.detalhes ?? null);
+  if (r.status === 404 && !d?.error) throw falhar('Rota não encontrada: reinicie o backend (rs).', 404, null, d);
+  if (!r.ok) throw falhar(d?.error || erro, r.status, d?.detalhes ?? null, d);
   return d as T;
 };
 

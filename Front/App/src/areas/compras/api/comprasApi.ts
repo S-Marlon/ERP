@@ -1,6 +1,6 @@
 import { API_URL } from '../../../shared/api/config';
 import type { AtributoFicha } from '../../catalogo/skus/CatalogSku.service';
-import { json, pedir } from '../../../shared/api/cliente';
+import { ErroApi, json, pedir } from '../../../shared/api/cliente';
 const API_BASE_URL = `${API_URL}/api`; // Mudado para a raiz da API para facilitar o roteamento
 
 // --- INTERFACES DE SOLICITAÇÃO E RESPOSTA ---
@@ -117,20 +117,36 @@ export const analisarLoteStaging = async (loteId: number, tenantId: number = 1):
     return data.analise;
 };
 
+/** Recusa do pente-fino do servidor (422) traz a análise atual em "analise", para a tela mostrar o que mudou. */
+export class ErroAprovacaoLote extends ErroApi {
+    constructor(mensagem: string, status: number, public analise?: AnaliseLote) { super(mensagem, status); }
+}
+
 export const aprovarLoteStaging = async (loteId: number, tenantId: number = 1): Promise<{ message: string; analise?: AnaliseLote }> => {
-    const response = await fetch(`${API_BASE_URL}/compras/lotes/${loteId}/aprovar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id: tenantId }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.success) {
-        const erro: any = new Error(data.error || 'Erro ao aprovar o lote.');
-        erro.analise = data.analise;
-        throw erro;
-    }
+    const data = await pedir<any>(`${API_BASE_URL}/compras/lotes/${loteId}/aprovar`, json('POST', { tenant_id: tenantId }), 'Erro ao aprovar o lote.',
+        (m, s, _d, corpo) => new ErroAprovacaoLote(m, s, corpo?.analise));
+    if (!data.success) throw new ErroAprovacaoLote(data.error || 'Erro ao aprovar o lote.', 200, data.analise);
     return data;
 };
+
+/** Lotes do staging (tela de aprovação), itens, cabeçalho e descarte */
+export const listarLotesStaging = async (tenantId: number = 1): Promise<any[]> => {
+    const data = await pedir<any>(`${API_BASE_URL}/compras/lotes?tenant_id=${tenantId}`, undefined, 'Erro ao carregar lotes.');
+    return data.lotes || [];
+};
+
+export const itensDoLoteStaging = async (loteId: number, tenantId: number = 1): Promise<any[]> => {
+    const data = await pedir<any>(`${API_BASE_URL}/compras/lotes/${loteId}/itens?tenant_id=${tenantId}`, undefined, 'Erro ao carregar itens detalhados do lote.');
+    return data.itens || [];
+};
+
+export const cabecalhoDoLoteStaging = async (loteId: number, tenantId: number = 1): Promise<any> => {
+    const data = await pedir<any>(`${API_BASE_URL}/compras/lotes/${loteId}?tenant_id=${tenantId}`, undefined, 'Erro ao carregar dados do cabeçalho do lote.');
+    return data.lote || {};
+};
+
+export const descartarLoteStaging = (loteId: number, tenantId: number = 1) =>
+    pedir<any>(`${API_BASE_URL}/compras/lotes/${loteId}?tenant_id=${tenantId}`, json('DELETE'), 'Erro ao descartar o lote.');
 
 export const sugerirVinculos = async (
     cnpj: string,

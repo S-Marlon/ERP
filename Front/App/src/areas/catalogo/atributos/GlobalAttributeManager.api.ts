@@ -13,16 +13,18 @@ import { pedir as pedirApi } from '../../../shared/api/cliente';
 const API_BASE_URL = `${API_URL}/api/catalogo`;
 const DEFAULT_HEADERS = { 'Content-Type': 'application/json' };
 
-/**
- * 🛡️ CENTRALIZADOR DE ERROS E RESPOSTAS HTTP
- */
-const handleResponse = async <T>(response: Response, defaultError: string): Promise<T> => {
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || errorData.message || defaultError);
-  }
-  return response.json();
-};
+/** Erro com detalhes do servidor (ex.: CONFIRMAR com o impacto da mudança). */
+export class ErroApiAtributo extends Error {
+  constructor(message: string, public status: number, public detalhes?: any) { super(message); }
+}
+
+const pedir = <T,>(url: string, init: RequestInit | undefined, padrao: string) =>
+  pedirApi<T>(url, init, padrao, (m, s, d) => new ErroApiAtributo(m, s, d ?? undefined));
+const corpo = (method: string, body?: unknown, tenantId?: number): RequestInit => ({
+  method,
+  headers: tenantId === undefined ? DEFAULT_HEADERS : { ...DEFAULT_HEADERS, 'x-tenant-id': String(tenantId) },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
 
 // =========================================================================
 // 📁 CRUD: GRUPOS VISUAIS (AGRUPADORES DA TELA ESQUERDA)
@@ -33,12 +35,7 @@ const handleResponse = async <T>(response: Response, defaultError: string): Prom
  */
 export const getGruposAtributos = async (tenantId: number): Promise<GrupoVisualAPIResponse[]> => {
   // 🟢 Corrigido de '/grupos' para '/atributos-grupos'
-  const response = await fetch(`${API_BASE_URL}/atributos-grupos?tenant_id=${tenantId}`, {
-    method: 'GET',
-    headers: DEFAULT_HEADERS,
-  });
-  
-  const dadosDoBanco = await handleResponse<any[]>(response, 'Erro ao carregar os grupos de atributos.');
+  const dadosDoBanco = await pedir<any[]>(`${API_BASE_URL}/atributos-grupos?tenant_id=${tenantId}`, undefined, 'Erro ao carregar os grupos de atributos.');
   
   return dadosDoBanco.map((grupo: any) => ({
     id: String(grupo.id),
@@ -52,16 +49,7 @@ export const getGruposAtributos = async (tenantId: number): Promise<GrupoVisualA
  */
 export const createGrupoAtributo = async (data: { nome: string; descricao?: string }, tenantId: number = 1): Promise<any> => {
   // 🟢 Corrigido de '/grupos' para '/atributos-grupos'
-  const response = await fetch(`${API_BASE_URL}/atributos-grupos`, {
-    method: 'POST',
-    headers: {
-      ...DEFAULT_HEADERS,
-      'x-tenant-id': String(tenantId),
-    },
-    body: JSON.stringify(data),
-  });
-
-  return handleResponse<any>(response, 'Erro ao criar o grupo semântico.');
+  return pedir<any>(`${API_BASE_URL}/atributos-grupos`, corpo('POST', data, tenantId), 'Erro ao criar o grupo semântico.');
 };
 
 /**
@@ -69,16 +57,7 @@ export const createGrupoAtributo = async (data: { nome: string; descricao?: stri
  */
 export const updateGrupoAtributo = async (idGrupo: string, data: { nome: string; descricao?: string }, tenantId: number = 1): Promise<any> => {
   // 🟢 Corrigido de '/grupos/:id' para '/atributos-grupos/:id'
-  const response = await fetch(`${API_BASE_URL}/atributos-grupos/${idGrupo}`, {
-    method: 'PUT',
-    headers: {
-      ...DEFAULT_HEADERS,
-      'x-tenant-id': String(tenantId),
-    },
-    body: JSON.stringify(data),
-  });
-
-  return handleResponse<any>(response, 'Erro ao atualizar o grupo semântico.');
+  return pedir<any>(`${API_BASE_URL}/atributos-grupos/${idGrupo}`, corpo('PUT', data, tenantId), 'Erro ao atualizar o grupo semântico.');
 };
 
 /**
@@ -86,15 +65,7 @@ export const updateGrupoAtributo = async (idGrupo: string, data: { nome: string;
  */
 export const deleteGrupoAtributo = async (idGrupo: string, tenantId: number = 1): Promise<any> => {
   // 🟢 Corrigido de '/grupos/:id' para '/atributos-grupos/:id'
-  const response = await fetch(`${API_BASE_URL}/atributos-grupos/${idGrupo}`, {
-    method: 'DELETE',
-    headers: {
-      ...DEFAULT_HEADERS,
-      'x-tenant-id': String(tenantId),
-    },
-  });
-
-  return handleResponse<any>(response, 'Erro ao remover o grupo semântico.');
+  return pedir<any>(`${API_BASE_URL}/atributos-grupos/${idGrupo}`, corpo('DELETE', undefined, tenantId), 'Erro ao remover o grupo semântico.');
 };
 // =========================================================================
 // 📏 AUXILIARES: UNIDADES DE MEDIDA
@@ -104,12 +75,7 @@ export const deleteGrupoAtributo = async (idGrupo: string, tenantId: number = 1)
  * 📏 Listar Dicionário de Unidades Globais (ex: mm, pol, bar)
  */
 export const getUnidadesMedida = async (tenantId: number = 1): Promise<UnidadeAPIResponse[]> => {
-  const response = await fetch(`${API_BASE_URL}/unidades?tenant_id=${tenantId}`, {
-    method: 'GET',
-    headers: DEFAULT_HEADERS,
-  });
-
-  const dados = await handleResponse<any[]>(response, 'Erro ao carregar as unidades de medida.');
+  const dados = await pedir<any[]>(`${API_BASE_URL}/unidades?tenant_id=${tenantId}`, undefined, 'Erro ao carregar as unidades de medida.');
 
   return dados.map((uni: any) => ({
     id: String(uni.id),
@@ -127,15 +93,7 @@ export const getUnidadesMedida = async (tenantId: number = 1): Promise<UnidadeAP
  * 🔍 Listar todos os atributos cadastrados no pool global
  */
 export const getAtributosGlobais = async (tenantId: number): Promise<IAtributoGlobal[]> => {
-  const response = await fetch(`${API_BASE_URL}/atributos-globais`, {
-    method: 'GET',
-    headers: {
-      ...DEFAULT_HEADERS,
-      'x-tenant-id': String(tenantId),
-    },
-  });
-  
-  const dadosDoBanco = await handleResponse<any[]>(response, 'Erro ao carregar os atributos globais.');
+  const dadosDoBanco = await pedir<any[]>(`${API_BASE_URL}/atributos-globais`, corpo('GET', undefined, tenantId), 'Erro ao carregar os atributos globais.');
   
   return dadosDoBanco.map((attr: any) => ({
     id: attr.id,
@@ -161,59 +119,28 @@ export const getAtributosGlobais = async (tenantId: number): Promise<IAtributoGl
  * ➕ Criar novo Atributo Global
  */
 export const createAtributoGlobal = async (data: CreateAttributePayload, tenantId: number = 1): Promise<GenericAttributeAPIResponse> => {
-  const response = await fetch(`${API_BASE_URL}/atributos-globais`, {
-    method: 'POST',
-    headers: {
-      ...DEFAULT_HEADERS,
-      'x-tenant-id': String(tenantId),
-    },
-    body: JSON.stringify(data),
-  });
-
-  return handleResponse<GenericAttributeAPIResponse>(response, 'Erro ao criar o atributo global.');
+  return pedir<GenericAttributeAPIResponse>(`${API_BASE_URL}/atributos-globais`, corpo('POST', data, tenantId), 'Erro ao criar o atributo global.');
 };
 
 /**
  * ✏️ Atualizar Atributo Global
  */
 export const updateAtributoGlobal = async (idAtributo: string, data: UpdateAttributePayload, tenantId: number = 1): Promise<GenericAttributeAPIResponse> => {
-  const response = await fetch(`${API_BASE_URL}/atributos-globais/${idAtributo}`, {
-    method: 'PUT',
-    headers: {
-      ...DEFAULT_HEADERS,
-      'x-tenant-id': String(tenantId),
-    },
-    body: JSON.stringify(data),
-  });
-
-  return handleResponse<GenericAttributeAPIResponse>(response, 'Erro ao atualizar o atributo global.');
+  return pedir<GenericAttributeAPIResponse>(`${API_BASE_URL}/atributos-globais/${idAtributo}`, corpo('PUT', data, tenantId), 'Erro ao atualizar o atributo global.');
 };
 
 /**
  * 🔀 Mesclar atributo duplicado (origem) em outro (destino): valores, vínculos e templates vão para o destino
  */
 export const mesclarAtributoGlobal = async (idOrigem: string, idDestino: string, tenantId: number = 1): Promise<GenericAttributeAPIResponse> => {
-  const response = await fetch(`${API_BASE_URL}/atributos-globais/${idOrigem}/mesclar`, {
-    method: 'POST',
-    headers: { ...DEFAULT_HEADERS, 'x-tenant-id': String(tenantId) },
-    body: JSON.stringify({ destinoId: idDestino }),
-  });
-  return handleResponse<GenericAttributeAPIResponse>(response, 'Erro ao mesclar os atributos.');
+  return pedir<GenericAttributeAPIResponse>(`${API_BASE_URL}/atributos-globais/${idOrigem}/mesclar`, corpo('POST', { destinoId: idDestino }, tenantId), 'Erro ao mesclar os atributos.');
 };
 
 /**
  * 🗑️ Excluir Atributo Global (Soft Delete / Hard Delete dependendo da Constraint)
  */
 export const deleteAtributoGlobal = async (idAtributo: string, tenantId: number = 1): Promise<GenericAttributeAPIResponse> => {
-  const response = await fetch(`${API_BASE_URL}/atributos-globais/${idAtributo}`, {
-    method: 'DELETE',
-    headers: {
-      ...DEFAULT_HEADERS,
-      'x-tenant-id': String(tenantId),
-    },
-  });
-
-  return handleResponse<GenericAttributeAPIResponse>(response, 'Erro ao remover o atributo global selecionado.');
+  return pedir<GenericAttributeAPIResponse>(`${API_BASE_URL}/atributos-globais/${idAtributo}`, corpo('DELETE', undefined, tenantId), 'Erro ao remover o atributo global selecionado.');
 };
 // =========================================================================
 // ✏️ EDIÇÃO DETALHADA: uso, travas, opções no lugar, texto → lista, correções
@@ -239,14 +166,6 @@ export interface DetalheAtributo {
   inconsistencias: { valoresSemOpcao: number; textosSemOpcao: string[]; valoresDeItensApagados: number };
 }
 
-/** Erro com detalhes do servidor (ex.: CONFIRMAR com o impacto da mudança). */
-export class ErroApiAtributo extends Error {
-  constructor(message: string, public status: number, public detalhes?: any) { super(message); }
-}
-
-const pedir = <T,>(url: string, init: RequestInit | undefined, padrao: string) =>
-  pedirApi<T>(url, init, padrao, (m, s, d) => new ErroApiAtributo(m, s, d ?? undefined));
-const corpo = (method: string, body?: unknown): RequestInit => ({ method, headers: DEFAULT_HEADERS, body: body === undefined ? undefined : JSON.stringify(body) });
 const urlAttr = (id: string | number, resto = '', tenantId = 1) => `${API_BASE_URL}/atributos-globais/${id}${resto}?tenant_id=${tenantId}`;
 
 export const atributoEdicaoApi = {

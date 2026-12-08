@@ -36,13 +36,8 @@ export const AREAS: Record<AreaTarefa, string> = {
   CAIXA: 'Caixa', VENDAS: 'Vendas', COMPRAS: 'Compras', ESTOQUE: 'Estoque', FINANCEIRO: 'Financeiro', PRECOS: 'Preços', MANUAL: 'Minhas',
 };
 
-export const buscarTarefas = async (): Promise<RespostaTarefas> => {
-  const r = await fetch(`${API_URL}/api/inicio/tarefas`);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-  if (!r.ok) throw new Error(d.error || 'Não foi possível carregar as tarefas do dia.');
-  return d as RespostaTarefas;
-};
+export const buscarTarefas = () =>
+  pedirApi<RespostaTarefas>(`${API_URL}/api/inicio/tarefas`, undefined, 'Não foi possível carregar as tarefas do dia.');
 
 const pedir = <T,>(url: string, metodo: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', corpo?: unknown) =>
   pedirApi<T>(url, metodo === 'GET' ? undefined : json(metodo, { ...(corpo as object || {}), operador: operadorAtual() }), 'Erro na central do dia.');

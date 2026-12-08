@@ -1,4 +1,3 @@
-import { API_URL } from '../../../shared/api/config';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -41,11 +40,13 @@ import {
   UndoOutlined
 } from '@ant-design/icons';
 import { getTipoRecursoConfig } from '../../compras/entradaNf/tipoRecurso';
+import {
+  analisarLoteStaging, aprovarLoteStaging, cabecalhoDoLoteStaging, descartarLoteStaging, ErroAprovacaoLote, itensDoLoteStaging, listarLotesStaging,
+} from '../../compras/api/comprasApi';
 
 const { Text, Title } = Typography;
 const { Search } = Input;
 
-const API_BASE = `${API_URL}/api/compras`;
 
 type StatusLote = 'RASCUNHO' | 'PRONTO_PARA_APROVACAO' | 'IMPORTADO' | 'DESCARTADO' | 'ERRO';
 
@@ -158,14 +159,12 @@ export const StockEntryStagingView: React.FC<StockEntryStagingViewProps> = ({ on
   const carregarItensDoLote = async (loteId: number) => {
     setLoadingItens(true);
     try {
-      const response = await fetch(`${API_BASE}/lotes/${loteId}/itens?tenant_id=${tenantId}`);
-      const data = await response.json();
-      const itens = data.success ? data.itens || [] : [];
+      const itens = await itensDoLoteStaging(loteId, tenantId);
       setItensLoteModal(itens);
       return itens;
     } catch (error) {
       console.error('Erro ao carregar itens:', error);
-      message.error('Erro ao carregar itens detalhados do lote.');
+      message.error((error as Error).message || 'Erro ao carregar itens detalhados do lote.');
       return [];
     } finally {
       setLoadingItens(false);
@@ -175,10 +174,7 @@ export const StockEntryStagingView: React.FC<StockEntryStagingViewProps> = ({ on
   const carregarAnalise = async (loteId: number) => {
     setLoadingAnalise(true);
     try {
-      const response = await fetch(`${API_BASE}/lotes/${loteId}/analise?tenant_id=${tenantId}`);
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Erro ao analisar o lote.');
-      setAnalise(data.analise);
+      setAnalise(await analisarLoteStaging(loteId, tenantId));
     } catch (error: any) {
       console.error('Erro no pente-fino:', error);
       setAnalise(null);
@@ -201,16 +197,10 @@ export const StockEntryStagingView: React.FC<StockEntryStagingViewProps> = ({ on
     setModalCabecalhoVisible(true);
     setLoadingCabecalho(true);
     try {
-      const response = await fetch(`${API_BASE}/lotes/${loteId}?tenant_id=${tenantId}`);
-      const data = await response.json();
-      if (data.success) {
-        setDadosCabecalhoLote(data.lote || {});
-      } else {
-        message.error(data.error || 'Erro ao carregar dados do cabeçalho do lote.');
-      }
-    } catch (error) {
+      setDadosCabecalhoLote(await cabecalhoDoLoteStaging(loteId, tenantId));
+    } catch (error: any) {
       console.error('Erro ao buscar cabeçalho:', error);
-      message.error('Erro de conexão ao buscar detalhes do lote.');
+      message.error(error.message || 'Erro ao carregar dados do cabeçalho do lote.');
     } finally {
       setLoadingCabecalho(false);
     }
@@ -219,27 +209,15 @@ export const StockEntryStagingView: React.FC<StockEntryStagingViewProps> = ({ on
   const fetchStagingLotes = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE}/lotes?tenant_id=${tenantId}`);
-
-      const contentType = response.headers.get('content-type');
-      if (!contentType || !contentType.includes('application/json')) {
-        throw new Error('O servidor retornou uma resposta inválida (HTML em vez de JSON). Verifique a rota no backend.');
-      }
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        setLotes((data.lotes || []).map((lote: any) => ({
-          ...lote,
-          chaveAcesso: lote.chaveAcesso || '',
-          emitenteNome: lote.emitenteNome || 'Fornecedor não identificado',
-          cnpjEmitente: lote.cnpjEmitente || '',
-          status: lote.status || 'RASCUNHO',
-          dataCriacao: lote.dataCriacao ? new Date(lote.dataCriacao).toLocaleString() : '-',
-        })));
-      } else {
-        throw new Error(data.error || 'Erro ao carregar lotes.');
-      }
+      const lotes = await listarLotesStaging(tenantId);
+      setLotes(lotes.map((lote: any) => ({
+        ...lote,
+        chaveAcesso: lote.chaveAcesso || '',
+        emitenteNome: lote.emitenteNome || 'Fornecedor não identificado',
+        cnpjEmitente: lote.cnpjEmitente || '',
+        status: lote.status || 'RASCUNHO',
+        dataCriacao: lote.dataCriacao ? new Date(lote.dataCriacao).toLocaleString() : '-',
+      })));
     } catch (error: any) {
       console.error('Erro na requisição de lotes:', error);
       message.error(error.message || 'Erro ao conectar com o servidor.');
@@ -273,24 +251,14 @@ export const StockEntryStagingView: React.FC<StockEntryStagingViewProps> = ({ on
   const handleAprovarLote = async (id: number) => {
     setAprovando(true);
     try {
-      const response = await fetch(`${API_BASE}/lotes/${id}/aprovar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id: tenantId })
-      });
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        message.success(data.message || `Lote #${id} aprovado e integrado ao estoque.`);
-        setModalVisible(false);
-        fetchStagingLotes();
-        avisarPendenciasDoLote(id);
-        return;
-      }
-      // 422: o pente-fino do servidor encontrou pendências (estado mudou desde a análise)
-      if (data.analise) setAnalise(data.analise);
-      throw new Error(data.error || 'Erro ao aprovar o lote.');
+      const data = await aprovarLoteStaging(id, tenantId);
+      message.success(data.message || `Lote #${id} aprovado e integrado ao estoque.`);
+      setModalVisible(false);
+      fetchStagingLotes();
+      avisarPendenciasDoLote(id);
     } catch (error: any) {
+      // 422: o pente-fino do servidor encontrou pendências (estado mudou desde a análise)
+      if (error instanceof ErroAprovacaoLote && error.analise) setAnalise(error.analise);
       console.error('Erro ao aprovar lote:', error);
       message.error(error.message || 'Erro ao comunicar com o servidor para aprovação.');
     } finally {
@@ -300,15 +268,9 @@ export const StockEntryStagingView: React.FC<StockEntryStagingViewProps> = ({ on
 
   const handleDescartarLote = async (id: number) => {
     try {
-      const response = await fetch(`${API_BASE}/lotes/${id}?tenant_id=${tenantId}`, { method: 'DELETE' });
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        message.info(`Lote #${id} descartado.`);
-        fetchStagingLotes();
-      } else {
-        throw new Error(data.error || 'Erro ao descartar o lote.');
-      }
+      await descartarLoteStaging(id, tenantId);
+      message.info(`Lote #${id} descartado.`);
+      fetchStagingLotes();
     } catch (error: any) {
       console.error('Erro ao descartar lote:', error);
       message.error(error.message || 'Erro ao comunicar com o servidor para descarte.');

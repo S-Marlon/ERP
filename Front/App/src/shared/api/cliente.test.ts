@@ -36,6 +36,12 @@ teste('erro próprio da área (instanceof continua valendo)', async () => {
   await assert.rejects(pedir('/api/x', undefined, 'e', (m, _s, d) => new ErroInventario(m, d)), (e: any) => e instanceof ErroInventario && e.detalhes.codigo === 'X');
 });
 
+teste('a fábrica recebe a resposta inteira (campo além de detalhes)', async () => {
+  responder(422, { error: 'Lote não passou no pente-fino.', analise: { aprovavel: false } });
+  await assert.rejects(pedir('/api/x', undefined, 'e', (m, s, _d, corpo) => Object.assign(new ErroApi(m, s), { analise: corpo.analise })),
+    (e: any) => e.status === 422 && e.analise.aprovavel === false);
+});
+
 teste('envio em JSON', async () => {
   const i = json('POST', { a: 1 });
   assert.strictEqual(i.method, 'POST');

@@ -1,6 +1,6 @@
 import { API_URL } from '../../../shared/api/config';
 import { ClassificacaoFornecedor, InfoClassificacao } from './classificacaoFornecedor';
-import { json, pedir } from '../../../shared/api/cliente';
+import { ErroApi, json, pedir } from '../../../shared/api/cliente';
 const API_BASE_URL = `${API_URL}/api/parceiros/fornecedores`; // Base para fornecedores
 
 // --- INTERFACES DE SOLICITAÇÃO E RESPOSTA ---
@@ -46,15 +46,8 @@ export const getFornecedores = async (tenantId: number = 1): Promise<FornecedorL
  * 1. CHECA SE O FORNECEDOR EXISTE (Apenas consulta)
  */
 export const checkSupplier = async (cnpj: string, tenantId: number) => {
-    const response = await fetch(`${API_BASE_URL}/verificar?tenant_id=${tenantId}&cnpj=${cnpj}`);
-
-    const contentType = response.headers.get("content-type");
-    
-    if (!contentType || !contentType.includes("application/json")) {
-        throw new Error(`Erro na API (${response.status}): Rota de verificação de fornecedores não encontrada.`);
-    }
-
-    return await response.json();
+    // erro do servidor é erro (antes virava "não cadastrado" e a tela oferecia cadastrar de novo)
+    return pedir<any>(`${API_BASE_URL}/verificar?tenant_id=${tenantId}&cnpj=${cnpj}`, undefined, 'Erro ao verificar o fornecedor.');
 };
 
 /**
@@ -71,33 +64,21 @@ export const createSupplier = async (
     },
     tenantId: number = 1
 ): Promise<{ success: boolean; message: string; id_pessoa: number; criado: boolean; dispensouCobranca?: boolean }> => {
-    const response = await fetch(API_BASE_URL, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            tenant_id: tenantId,
-            cnpj: supplierData.cnpj.replace(/\D/g, ''),
-            razao_social: supplierData.name,
-            nome_fantasia: supplierData.fantasyName,
-            inscricao_estadual: supplierData.stateRegistration || null,
-            telefone: supplierData.phone || null,
-            email: supplierData.email || null,
-            enderecos: supplierData.endereco?.logradouro || supplierData.endereco?.cidade ? [supplierData.endereco] : [],
-            classificacao: supplierData.classificacao || 'REGULAR',
-            canal: supplierData.canal || null,
-            id_lote: supplierData.idLote || null,
-        }),
-    });
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        if (response.status === 404) throw new Error('Rota de cadastro de fornecedor não encontrada: reinicie o backend (npm start).');
-        throw new Error(errorData.details ? `${errorData.error} (${errorData.details})` : (errorData.error || 'Erro interno no servidor de cadastro.'));
-    }
-
-    return response.json();
+    return pedir(API_BASE_URL, json('POST', {
+        tenant_id: tenantId,
+        cnpj: supplierData.cnpj.replace(/\D/g, ''),
+        razao_social: supplierData.name,
+        nome_fantasia: supplierData.fantasyName,
+        inscricao_estadual: supplierData.stateRegistration || null,
+        telefone: supplierData.phone || null,
+        email: supplierData.email || null,
+        enderecos: supplierData.endereco?.logradouro || supplierData.endereco?.cidade ? [supplierData.endereco] : [],
+        classificacao: supplierData.classificacao || 'REGULAR',
+        canal: supplierData.canal || null,
+        id_lote: supplierData.idLote || null,
+    }), 'Erro interno no servidor de cadastro.',
+        // erro inesperado do banco vem com o motivo técnico em "details": vai junto para quem for conferir
+        (m, s, d, corpo) => new ErroApi(corpo?.details ? `${m} (${corpo.details})` : m, s, d));
 };
 
 // Detalhe do fornecedor (cadastro + notas de entrada, contas a pagar e produtos vinculados) e edição
