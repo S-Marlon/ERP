@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { avisoMetroExcedente, localDaObra, metragemDaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
+import { avisoMetroExcedente, localDaObra, localEPoco, metragemDaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 const estados = (s: Parameters<typeof partesDaObra>[0], p: Parameters<typeof partesDaObra>[1] = []) =>
@@ -48,4 +48,21 @@ teste('metro excedente e metragem perfurada', () => {
   assert.strictEqual(metragemDaObra(60, 120, true).naoCobrado, false, 'já lançado como adicional');
   assert.strictEqual(metragemDaObra(60, 58, false).excedente, 0, 'perfurou menos');
   assert.strictEqual(metragemDaObra(60, null, false).naoCobrado, false, 'relatório sem profundidade');
+});
+
+teste('local e dados do poço na página da obra', () => {
+  const r = localEPoco({
+    endereco: 'Estrada Municipal, km 4', bairro: 'Terra Preta', cidade: 'Mairiporã', uf: 'SP', cep: '07600000', localizacao: '-23.3, -46.58',
+    profundidade: 120, diametroInterno: 6, vazaoAprox: 5000, vazaoAproxAproximada: true, bombaNivelEstatico: 32.5, tipoSolo: 'Cristalino', bombaMarca: 'Ebara', bombaProfundidade: 90,
+  }, { cidade: 'Outra', latitude: 1, longitude: 2 });
+  assert.strictEqual(r.endereco, 'Estrada Municipal, km 4 · Terra Preta');
+  assert.strictEqual(r.cidadeUf, 'Mairiporã/SP', 'o relatório manda');
+  assert.deepStrictEqual(r.gps, { latitude: -23.3, longitude: -46.58 });
+  assert.deepStrictEqual(r.dados.map(x => `${x.rotulo}: ${x.valor}`), [
+    'Profundidade: 120 m', 'Diâmetro interno: 6"', 'Vazão: ~5.000 L/h', 'Nível estático: 32,5 m', 'Formação / solo: Cristalino', 'Bomba: Ebara a 90 m',
+  ]);
+  // relatório vazio: o que a obra tem (poço cadastrado)
+  const v = localEPoco(null, { bairro: 'Centro', cidade: 'Atibaia', uf: 'SP', latitude: -23.1, longitude: -46.5 });
+  assert.deepStrictEqual([v.endereco, v.cidadeUf, v.gps?.latitude, v.dados.length], ['Centro', 'Atibaia/SP', -23.1, 0]);
+  assert.strictEqual(localEPoco({ localizacao: 'perto da igreja' }, {}).gpsInvalido, 'perto da igreja');
 });

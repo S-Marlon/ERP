@@ -5,6 +5,7 @@ import type { AcaoPendencia, Gravidade, SituacaoObra } from './obrasApi';
 import type { ParteObra } from './navPocos';
 import { parteDaSituacao } from './proximoPasso';
 import { brl } from '../../../shared/utils/formatar';
+import { lerGpsTexto } from './mapaRegional';
 
 export type FaseObra = 'VENDA' | 'EXECUCAO' | 'FECHAMENTO';
 export const FASES_OBRA: { fase: FaseObra; titulo: string }[] = [
@@ -97,4 +98,56 @@ export const avisoMetroExcedente = (valorContratado: number | null, metrosPrevis
 export const metragemDaObra = (previstos: number | null, perfurados: number | null, temAdicionalExcedente: boolean) => {
   const excedente = previstos && perfurados && perfurados > previstos ? Math.round((perfurados - previstos) * 100) / 100 : 0;
   return { previstos, perfurados, excedente, naoCobrado: excedente > 0 && !temAdicionalExcedente };
+};
+
+const vazioRel = (v: unknown) => v === null || v === undefined || String(v).trim() === '';
+const numBr = (v: unknown) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+export interface LocalEPoco {
+  /** "Estrada Municipal, km 4 · Terra Preta" (rua e bairro) */
+  endereco: string | null;
+  /** "Mairiporã/SP" */
+  cidadeUf: string | null;
+  cep: string | null;
+  gps: { latitude: number; longitude: number } | null;
+  /** O que foi digitado no GPS e não deu para ler (avisar para corrigir) */
+  gpsInvalido: string | null;
+  /** Dados principais do poço que já foram preenchidos no relatório técnico */
+  dados: { rotulo: string; valor: string }[];
+}
+
+/**
+ * Onde é a obra e os dados principais do poço para a página da obra: o relatório técnico manda (é o que vai nos
+ * documentos); o que faltar nele vem da obra (bairro, cidade e GPS do poço cadastrado).
+ */
+export const localEPoco = (
+  rel: Record<string, any> | null | undefined,
+  obra: { bairro?: string | null; cidade?: string | null; uf?: string | null; latitude?: number | null; longitude?: number | null },
+): LocalEPoco => {
+  const d = rel || {};
+  const t = (v: unknown) => (vazioRel(v) ? null : String(v).trim());
+  const bairro = t(d.bairro) ?? obra.bairro ?? null;
+  const cidade = t(d.cidade) ?? obra.cidade ?? null;
+  const uf = t(d.uf) ?? obra.uf ?? null;
+  const gpsTexto = t(d.localizacao);
+  const lido = lerGpsTexto(gpsTexto);
+  const gps = lido ?? (obra.latitude != null && obra.longitude != null ? { latitude: obra.latitude, longitude: obra.longitude } : null);
+  const dados: LocalEPoco['dados'] = [];
+  const com = (rotulo: string, v: unknown, sufixo = '', prefixo = '') => { if (!vazioRel(v)) dados.push({ rotulo, valor: `${prefixo}${numBr(v)}${sufixo}` }); };
+  com('Profundidade', d.profundidade, ' m');
+  com('Diâmetro interno', d.diametroInterno, ` ${d.diamInternoUnidade || '"'}`.replace(' "', '"'));
+  com('Vazão', d.vazaoAprox, ' L/h', d.vazaoAproxAproximada ? '~' : '');
+  com('Nível estático', d.bombaNivelEstatico, ' m');
+  com('Nível dinâmico', d.bombaNivelDinamico, ' m');
+  if (t(d.tipoSolo)) dados.push({ rotulo: 'Formação / solo', valor: t(d.tipoSolo)! });
+  const bomba = [t(d.bombaMarca), vazioRel(d.bombaProfundidade) ? null : `a ${numBr(d.bombaProfundidade)} m`].filter(Boolean).join(' ');
+  if (bomba) dados.push({ rotulo: 'Bomba', valor: bomba });
+  return {
+    endereco: [t(d.endereco), bairro].filter(Boolean).join(' · ') || null,
+    cidadeUf: cidade ? `${cidade}${uf ? `/${uf}` : ''}` : uf,
+    cep: t(d.cep),
+    gps,
+    gpsInvalido: gpsTexto && !lido ? gpsTexto : null,
+    dados,
+  };
 };

@@ -5,17 +5,19 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Col, Dropdown, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
   ArrowRightOutlined, CalculatorOutlined, CalendarOutlined, CheckCircleOutlined, CheckOutlined, EditOutlined, EnvironmentOutlined, PlusOutlined, ReloadOutlined,
-  ColumnHeightOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
+  ColumnHeightOutlined, GlobalOutlined, MoreOutlined, ThunderboltOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { EtapaForm, etapasDoFormObra, faltaObrigatorio } from './etapasFormObra';
 import { contaMetragem } from './contaSaldoObra';
 import { AreaPocos, BarraFiltros, CampoForm, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
-import { avisoMetroExcedente, FASES_OBRA, localDaObra, metragemDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
+import { avisoMetroExcedente, FASES_OBRA, localDaObra, localEPoco, metragemDaObra, ParteNaObra, partesDaObra, pendenciasFora, separarPassagens } from './navegacaoObra';
 import {
   centralApi, cobrancaApi, CobrancaObra as CobrancaResumo, ConjuntoForm, ContratoCentral, contarObras, dataBr, FechamentoContrato, foneBr, Obra, ObraForm, obrasApi, Poco, PocoForm, Servico, SERVICOS, SituacaoObra, SITUACOES_OBRA,
 } from './obrasApi';
 import RelatorioPocoPage from './RelatorioPocoPage';
 import { CampoCep, CampoUf } from '../../../shared/formularios/Campos';
+import { formatarCep } from '../../../shared/formularios/documentos';
+import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { ClientePocoModal } from './ClientesPoco';
 import { FechamentoModal } from './FechamentoContrato';
 import { Bloco, CamposConjunto } from './ConjuntoPoco';
@@ -78,6 +80,80 @@ const CamposLocal: React.FC<{ p: Partial<PocoForm>; mudar: (x: Partial<PocoForm>
           suffix={<Button type="link" size="small" icon={<EnvironmentOutlined />} onClick={obterGps}>Obter</Button>} />
       </Col>
     </Row>
+  );
+};
+
+/**
+ * Página da obra › "Local e poço": onde é a obra (endereço, cidade, GPS com rota) e as medidas principais do poço,
+ * à vista na primeira página. O local se edita aqui mesmo (grava no relatório técnico, que é o que vai nos documentos).
+ */
+const LocalEPocoCartao: React.FC<{ obra: Obra; onSalvo: () => void; onRelatorio: () => void }> = ({ obra, onSalvo, onRelatorio }) => {
+  const [editando, setEditando] = useState<Partial<PocoForm> | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const rel = (obra.relatorio || {}) as Record<string, any>;
+  const l = localEPoco(rel, obra);
+  const txt = (v: unknown) => (v === null || v === undefined || String(v).trim() === '' ? null : String(v));
+  const abrir = () => setEditando({
+    endereco: txt(rel.endereco), bairro: txt(rel.bairro) ?? obra.bairro ?? null, cidade: txt(rel.cidade) ?? obra.cidade, uf: txt(rel.uf) ?? obra.uf ?? null,
+    cep: txt(rel.cep), gps: txt(rel.localizacao) ?? (l.gps ? `${l.gps.latitude}, ${l.gps.longitude}` : null),
+  });
+  const salvar = async () => {
+    if (!editando) return;
+    if (editando.gps && !lerGpsTexto(editando.gps)) { message.error('GPS inválido: informe "latitude, longitude" (ex.: -23.550520, -46.633308).'); return; }
+    setSalvando(true);
+    try {
+      await obrasApi.salvarRelatorio(obra.idObra, {
+        ...rel, endereco: editando.endereco ?? null, bairro: editando.bairro ?? null, cidade: editando.cidade ?? null, uf: editando.uf ?? null,
+        cep: editando.cep ?? null, localizacao: editando.gps ?? null,
+      });
+      message.success('Local da obra salvo.');
+      setEditando(null);
+      onSalvo();
+    } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao salvar o local da obra.'); } finally { setSalvando(false); }
+  };
+  const nada = (t: string) => <Text type="secondary" style={{ fontWeight: 400 }}>{t}</Text>;
+  return (
+    <div className="p-cartao" style={{ marginBottom: 14 }}>
+      <div className="p-cab"><h2>Local e poço</h2>
+        <Space size={16}>
+          {obra.idPoco && <button type="button" className="p-link" onClick={() => abrirFichaPoco(obra.idPoco!)}>ficha do poço</button>}
+          <button type="button" className="p-link" onClick={abrir}><EditOutlined /> editar local</button>
+        </Space>
+      </div>
+      <div className="p-blocos-grupo">
+        <div className="p-rotulo">Onde é a obra</div>
+        <div className="p-blocos">
+          <div className="p-bloco" style={{ gridColumn: 'span 2' }}><div className="p-chave">Endereço</div>
+            <div className="p-valor">{l.endereco || nada('não informado')}</div></div>
+          <div className="p-bloco"><div className="p-chave">Cidade</div>
+            <div className="p-valor">{l.cidadeUf || nada('não informada')}{l.cep && <Text type="secondary" style={{ fontSize: 13 }}> · CEP {formatarCep(l.cep)}</Text>}</div></div>
+          <div className={`p-bloco${l.gpsInvalido ? ' alerta' : ''}`}><div className="p-chave">GPS</div>
+            <div className="p-valor">
+              {l.gps ? (
+                <Space size={10} wrap>
+                  <span className="p-num" style={{ fontSize: 13 }}>{l.gps.latitude.toFixed(5)}, {l.gps.longitude.toFixed(5)}</span>
+                  <a href={`https://www.google.com/maps?q=${l.gps.latitude},${l.gps.longitude}`} target="_blank" rel="noreferrer"><GlobalOutlined /> rota</a>
+                  <a onClick={() => verNoMapa(l.gps!.latitude, l.gps!.longitude, obra.idPoco ?? undefined)}><EnvironmentOutlined /> mapa</a>
+                </Space>
+              ) : l.gpsInvalido
+                ? <Tooltip title={`Não deu para ler "${l.gpsInvalido}" como coordenada.`}><a onClick={abrir}>corrigir</a></Tooltip>
+                : <a onClick={abrir}>informar</a>}
+            </div></div>
+        </div>
+      </div>
+      <div className="p-blocos-grupo">
+        <div className="p-rotulo">O poço</div>
+        {l.dados.length ? (
+          <div className="p-blocos">
+            {l.dados.map(d => <div key={d.rotulo} className="p-bloco"><div className="p-chave">{d.rotulo}</div><div className="p-valor p-num">{d.valor}</div></div>)}
+          </div>
+        ) : <div style={{ marginTop: 6 }}>{nada('Sem medidas ainda (profundidade, vazão, níveis): ')}<a onClick={onRelatorio}>preencher no relatório técnico</a></div>}
+      </div>
+      <Modal open={!!editando} title="Onde é a obra" okText="Salvar" cancelText="Cancelar" confirmLoading={salvando} onOk={salvar} onCancel={() => setEditando(null)} width={720} destroyOnHidden>
+        {editando && <CamposLocal p={editando} mudar={x => setEditando(p => ({ ...p, ...x }))} />}
+        {obra.idPoco && <Alert type="info" showIcon style={{ marginTop: 12 }} message="Isto muda o local desta obra (relatório e documentos). O endereço do poço cadastrado se corrige na ficha do poço." />}
+      </Modal>
+    </div>
   );
 };
 
@@ -781,6 +857,10 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
         </div>
       </NaFaixa>
 
+      {/* onde é a obra e as medidas do poço, à vista (antes ficavam só no relatório técnico) */}
+      <LocalEPocoCartao obra={obra} onRelatorio={() => setParte('RELATORIO')}
+        onSalvo={() => obrasApi.obra(obra.idObra).then(o => { setObra(o); setVersao(v => v + 1); }).catch(e => message.error(e.message))} />
+
       {/* valores e datas em destaque (blocos com o número grande) e, ao lado, o que falta, compacto */}
       <Row gutter={[14, 14]} style={{ marginBottom: 14 }}>
         <Col xs={{ span: 24, order: 2 }} xl={{ span: 10, order: 2 }} xxl={{ span: 9, order: 2 }}>
@@ -873,6 +953,8 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
 };
 
 const ListaObras: React.FC<{ onAbrir: (id: number) => void; novaPara?: { idCliente: number; cliente: string; idPoco?: number | null } | null; pedido?: number }> = ({ onAbrir, novaPara, pedido }) => {
+  const paginacao = usePaginacao();
+  const tamanhoTabela = useTamanhoTabela();
   const [obras, setObras] = useState<Obra[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [situacao, setSituacao] = useState<SituacaoObra | 'TODAS'>('TODAS');
@@ -913,7 +995,7 @@ const ListaObras: React.FC<{ onAbrir: (id: number) => void; novaPara?: { idClien
         </>} />
       <Card size="small" title={`${visiveis.length} obra(s)${situacao === 'TODAS' ? '' : ` · ${SITUACOES_OBRA[situacao].texto.toLowerCase()}`}`}>
         <Table<Obra>
-          size="small" rowKey="idObra" loading={carregando} dataSource={visiveis} pagination={{ pageSize: 50, hideOnSinglePage: true }}
+          size={tamanhoTabela} rowKey="idObra" loading={carregando} dataSource={visiveis} pagination={paginacao}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma obra ainda" /> }}
           onRow={o => ({ onClick: () => onAbrir(o.idObra), style: { cursor: 'pointer' } })}
           columns={[
