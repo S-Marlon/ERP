@@ -3,29 +3,29 @@
 Uma linha por etapa, com os números do resumo de `relatorio.md` (rodar `npx tsx scripts/auditoria/auditar.ts --relatorio`
 em `Front/App` ao fechar cada etapa e acrescentar a coluna). A primeira coluna é a linha de base (commit `45f187c`).
 
-| | Antes (base) | Etapa 1: limpeza | Etapa 2: kit do núcleo | Etapa 3: cliente HTTP | Etapa 5 (lote 1) | Etapa 5 (lote 2) | Etapa 5 (lote 3) | Etapa 5 (lote 4) |
-|---|---|---|---|---|---|---|---|---|
-| **Front** · arquivos | 641 | 631 | 635 (+kit e testes) | 635 (+kit e teste) | 635 | 635 | 641 (+6 de API) | 641 |
-| Arquivos órfãos | 10 (1.452 linhas) | **0** | 0 | 0 | 0 | 0 | 0 | 0 |
-| Exports mortos | 74 | **8** | 8 | 8 | 8 | 8 | 8 | 8 |
-| Funções iguais em arquivos diferentes | 51 grupos | 49 | **37** | **33** | **28** | 28 | **26** | **23** |
-| Mesmo nome em 3+ arquivos | 45 | 45 | **41** | 41 | **39** | 39 | **38** | 38 |
-| Blocos copiados (10+ linhas) | 17 (260 linhas) | **9 (106)** | 9 (106) | 9 (106) | 9 (106) | 9 (106) | 9 (106) | 9 (106) |
-| Dinheiro formatado à mão | 139 em 107 arquivos | 139 | **46 em 23** | 46 em 23 | **39 em 16** | 39 em 16 | 39 em 16 | 39 em 16 |
-| `fetch` fora do arquivo de API (lote 3: fora do cliente único) | 89 em 35 | 80 em 33 | 80 em 33 | 80 em 33 | 80 em 33 | 80 em 33 | **228 em 30** ¹ | **142 em 22** |
-| Impressão com aba nova | 24 em 19 | 24 | 24 | 24 | **6** (só documentos) | 6 | 6 | 6 |
-| `localStorage` solto | 49 em 20 | 49 | 49 | 49 | 49 | 49 | 49 | 49 |
-| `console.log` | 6 | **0** | 0 | 0 | 0 | 0 | 0 | 0 |
-| `any` | 472 | 447 | 447 | 450 | 450 | 450 | 455 | 484 ² |
-| Erros do typecheck (`tsc`) | 72 | **47** | 47 | 47 | 47 | 47 | 47 | 47 |
-| **Backend** · arquivos | 400 | 400 | 403 (+kit e teste) | 403 | 403 | 405 (+kit e teste) | 405 | 405 |
-| Exports mortos | 15 | **1** | 1 | 1 | 1 | 1 | 1 | 1 |
-| Funções iguais em arquivos diferentes | 21 grupos | 21 | **16** | 16 | 16 | 17 | 17 | 17 |
-| Mesmo nome em 3+ arquivos | 47 | 47 | **41** | 41 | 41 | **40** | 40 | 40 |
-| Cópias de `tenantDe`/`operadorDe` | 94 | 94 | **1** | 1 | 1 | 1 | 1 | 1 |
-| Erro 500 genérico | 167 | 166 | 166 | 166 | 166 | **0** | 0 | 0 |
-| `any` | 2.716 | 2.714 | 2.714 | 2.714 | 2.714 | **2.682** | 2.682 | 2.682 |
-| Erros do typecheck (`tsc`) | 1 (antigo) | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| | Antes (base) | Etapa 1: limpeza | Etapa 2: kit do núcleo | Etapa 3: cliente HTTP | Etapa 5 (lote 1) | Etapa 5 (lote 2) | Etapa 5 (lote 3) | Etapa 5 (lote 4) | Etapa 5 (lote 5) |
+|---|---|---|---|---|---|---|---|---|---|
+| **Front** · arquivos | 641 | 631 | 635 (+kit e testes) | 635 (+kit e teste) | 635 | 635 | 641 (+6 de API) | 641 | 641 |
+| Arquivos órfãos | 10 (1.452 linhas) | **0** | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Exports mortos | 74 | **8** | 8 | 8 | 8 | 8 | 8 | 8 | 8 |
+| Funções iguais em arquivos diferentes | 51 grupos | 49 | **37** | **33** | **28** | 28 | **26** | **23** | **22** |
+| Mesmo nome em 3+ arquivos | 45 | 45 | **41** | 41 | **39** | 39 | **38** | 38 | 38 |
+| Blocos copiados (10+ linhas) | 17 (260 linhas) | **9 (106)** | 9 (106) | 9 (106) | 9 (106) | 9 (106) | 9 (106) | 9 (106) | 9 (106) |
+| Dinheiro formatado à mão | 139 em 107 arquivos | 139 | **46 em 23** | 46 em 23 | **39 em 16** | 39 em 16 | 39 em 16 | 39 em 16 | 39 em 16 |
+| `fetch` fora do arquivo de API (lote 3: fora do cliente único) | 89 em 35 | 80 em 33 | 80 em 33 | 80 em 33 | 80 em 33 | 80 em 33 | **228 em 30** ¹ | **142 em 22** | **100 em 8** |
+| Impressão com aba nova | 24 em 19 | 24 | 24 | 24 | **6** (só documentos) | 6 | 6 | 6 | 6 |
+| `localStorage` solto | 49 em 20 | 49 | 49 | 49 | 49 | 49 | 49 | 49 | 49 |
+| `console.log` | 6 | **0** | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `any` | 472 | 447 | 447 | 450 | 450 | 450 | 455 | 484 ² | 496 |
+| Erros do typecheck (`tsc`) | 72 | **47** | 47 | 47 | 47 | 47 | 47 | 47 | 47 |
+| **Backend** · arquivos | 400 | 400 | 403 (+kit e teste) | 403 | 403 | 405 (+kit e teste) | 405 | 405 | 405 |
+| Exports mortos | 15 | **1** | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Funções iguais em arquivos diferentes | 21 grupos | 21 | **16** | 16 | 16 | 17 | 17 | 17 | 17 |
+| Mesmo nome em 3+ arquivos | 47 | 47 | **41** | 41 | 41 | **40** | 40 | 40 | 40 |
+| Cópias de `tenantDe`/`operadorDe` | 94 | 94 | **1** | 1 | 1 | 1 | 1 | 1 | 1 |
+| Erro 500 genérico | 167 | 166 | 166 | 166 | 166 | **0** | 0 | 0 | 0 |
+| `any` | 2.716 | 2.714 | 2.714 | 2.714 | 2.714 | **2.682** | 2.682 | 2.682 | 2.682 |
+| Erros do typecheck (`tsc`) | 1 (antigo) | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 
 Notas:
 - **Etapa 1:** −1.452 linhas de arquivos órfãos e −861 linhas de exports mortos.
@@ -55,6 +55,11 @@ Notas:
   ² O `any` subiu porque os leitores antigos devolviam `any` sem escrever; agora está escrito na chamada (`pedir<any>`),
   o que deixa à vista onde falta tipo. Ficaram de fora: Mercado Livre (66), compra inteligente (mensagem própria de
   tabela faltando), atributos e início (têm `pedir` próprio) e a tela de staging.
+- **Etapa 5 (lote 5):** 42 chamadas dos arquivos de API menores (estoque, etiquetas, curva ABC, notas de entrada,
+  fornecedores, compras, configurador de vendas, pendências do PIM, painel e resultado financeiro, PDV) passaram para o
+  `pedir`; saíram os leitores `lerErro` (2) e o `tratar` virou uma camada fina sobre o `pedir`. Ficaram de fora, por
+  terem tratamento próprio: aprovar o lote (vai com a tela de staging), verificar e cadastrar fornecedor e o cliente
+  rápido do PDV (usa o cliente devolvido no 409). Sobram 100 em 8 arquivos, 66 deles no Mercado Livre.
 - O que sobra em "funções iguais" e "mesmo nome" são variações de propósito (com parâmetro de casas, exportadas, ou
   porcentagem que já vem em %) e helpers que entram nas próximas etapas (`pedir`, `responderErro`).
 
