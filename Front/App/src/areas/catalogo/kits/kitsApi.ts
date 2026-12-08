@@ -1,5 +1,6 @@
 // Kits de venda: cadastro, custo, estoque possível e relatório (backend: /api/catalogo/kits).
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/catalogo/kits`;
 
@@ -76,38 +77,31 @@ export interface ItemParaKit {
   ehKit: boolean;
 }
 
-const ler = async (r: Response, padrao: string) => {
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || padrao);
-  return d;
-};
-
 export const listarKits = async (dias = 90): Promise<Kit[]> =>
-  ler(await fetch(`${API}?tenant_id=1&dias=${dias}`), 'Erro ao listar os kits.');
+  pedir<any>(`${API}?tenant_id=1&dias=${dias}`, undefined, 'Erro ao listar os kits.');
 
 export const relatorioKits = async (dias = 90): Promise<RelatorioKits> =>
-  ler(await fetch(`${API}/relatorio?tenant_id=1&dias=${dias}`), 'Erro ao montar o relatório de kits.');
+  pedir<any>(`${API}/relatorio?tenant_id=1&dias=${dias}`, undefined, 'Erro ao montar o relatório de kits.');
 
 export const criarKit = async (dados: SalvarKit): Promise<Kit> =>
-  ler(await fetch(`${API}?tenant_id=1`, {
+  pedir<any>(`${API}?tenant_id=1`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados),
-  }), 'Erro ao criar o kit.');
+  }, 'Erro ao criar o kit.');
 
 export const atualizarKit = async (idItem: number, dados: SalvarKit): Promise<Kit> =>
-  ler(await fetch(`${API}/${idItem}?tenant_id=1`, {
+  pedir<any>(`${API}/${idItem}?tenant_id=1`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados),
-  }), 'Erro ao salvar o kit.');
+  }, 'Erro ao salvar o kit.');
 
 export const desfazerKit = async (idItem: number) =>
-  ler(await fetch(`${API}/${idItem}?tenant_id=1`, { method: 'DELETE' }), 'Erro ao desfazer o kit.');
+  pedir<any>(`${API}/${idItem}?tenant_id=1`, { method: 'DELETE' }, 'Erro ao desfazer o kit.');
 
 export const atualizarCustosKits = async (): Promise<{ kits: number; alterados: number }> =>
-  ler(await fetch(`${API}/atualizar-custos?tenant_id=1`, { method: 'POST' }), 'Erro ao atualizar os custos.');
+  pedir<any>(`${API}/atualizar-custos?tenant_id=1`, { method: 'POST' }, 'Erro ao atualizar os custos.');
 
 export const buscarItensParaKit = async (texto: string): Promise<ItemParaKit[]> => {
   const q = new URLSearchParams({ query: texto, limit: '30', incluirNaoPublicaveis: 'true', status: 'Ativo' });
-  const d = await ler(await fetch(`${API_URL}/api/vendas/pdv/itens?${q}`), 'Erro ao buscar os itens.');
+  const d = await pedir<any>(`${API_URL}/api/vendas/pdv/itens?${q}`, undefined, 'Erro ao buscar os itens.');
   return (d.data || []).map((p: any) => {
     const fator = Number(p.fatorConversao) || 1;
     return {

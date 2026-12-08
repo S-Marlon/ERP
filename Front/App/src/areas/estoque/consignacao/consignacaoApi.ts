@@ -2,6 +2,7 @@
 // areas/estoque/consignacao. Ver docs/plano-consignacao.md.
 import { API_URL } from '../../../shared/api/config';
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
+import { json, pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/estoque/consignacao`;
 
@@ -75,43 +76,35 @@ export interface PosicaoDono {
   parceiro: Parceiro; itens: Array<ItemConsignacao & { valorNosso: number }>; categorias: CategoriaPosicao[]; valorNosso: number; valorParceiro: number;
 }
 
-const ler = async <T,>(r: Response, erro: string): Promise<T> => {
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
-const enviar = (url: string, method: string, corpo: unknown) =>
-  fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(corpo as object), operador: operadorAtual() }) });
+const enviar = (metodo: 'POST' | 'PUT', corpo: unknown) => json(metodo, { ...(corpo as object), operador: operadorAtual() });
 
 export const consignacaoApi = {
-  parceiros: async () => ler<Parceiro[]>(await fetch(`${API}/parceiros`), 'Erro ao listar os parceiros.'),
+  parceiros: async () => pedir<Parceiro[]>(`${API}/parceiros`, undefined, 'Erro ao listar os parceiros.'),
   salvarParceiro: async (id: number | null, d: DadosParceiro) =>
-    ler<{ id?: number }>(await enviar(id ? `${API}/parceiros/${id}` : `${API}/parceiros`, id ? 'PUT' : 'POST', d), 'Erro ao salvar o parceiro.'),
-  linhas: async () => ler<LinhaCategoria[]>(await fetch(`${API}/linhas`), 'Erro ao listar as categorias.'),
+    pedir<{ id?: number }>(id ? `${API}/parceiros/${id}` : `${API}/parceiros`, enviar(id ? 'PUT' : 'POST', d), 'Erro ao salvar o parceiro.'),
+  linhas: async () => pedir<LinhaCategoria[]>(`${API}/linhas`, undefined, 'Erro ao listar as categorias.'),
   definirDono: async (idCategoria: number, idParceiro: number | null, margemPct: number | null) =>
-    ler(await enviar(`${API}/linhas/${idCategoria}`, 'PUT', { idParceiro, margemPct }), 'Erro ao definir o dono.'),
+    pedir<any>(`${API}/linhas/${idCategoria}`, enviar('PUT', { idParceiro, margemPct }), 'Erro ao definir o dono.'),
   buscarItens: async (busca: string, idParceiro: number) =>
-    ler<ItemConsignacao[]>(await fetch(`${API}/itens?busca=${encodeURIComponent(busca)}&idParceiro=${idParceiro}`), 'Erro ao buscar itens.'),
+    pedir<ItemConsignacao[]>(`${API}/itens?busca=${encodeURIComponent(busca)}&idParceiro=${idParceiro}`, undefined, 'Erro ao buscar itens.'),
   estoque: async (idParceiro: number, busca = '') =>
-    ler<{ itens: ItemConsignacao[]; resumo: { itens: number; quantidade: number; valor: number; inconsistentes: number } }>(
-      await fetch(`${API}/parceiros/${idParceiro}/estoque?busca=${encodeURIComponent(busca)}`), 'Erro ao carregar o estoque do parceiro.'),
+    pedir<{ itens: ItemConsignacao[]; resumo: { itens: number; quantidade: number; valor: number; inconsistentes: number } }>(`${API}/parceiros/${idParceiro}/estoque?busca=${encodeURIComponent(busca)}`, undefined, 'Erro ao carregar o estoque do parceiro.'),
   receber: async (idParceiro: number, itens: Array<{ idItem: number; quantidade: number; custoUnitario: number }>, observacao: string) =>
-    ler<{ itens: number; valor: number }>(await enviar(`${API}/parceiros/${idParceiro}/recebimentos`, 'POST', { itens, observacao }), 'Erro ao receber a mercadoria.'),
+    pedir<{ itens: number; valor: number }>(`${API}/parceiros/${idParceiro}/recebimentos`, enviar('POST', { itens, observacao }), 'Erro ao receber a mercadoria.'),
   devolver: async (idParceiro: number, itens: Array<{ idItem: number; quantidade: number }>, observacao: string) =>
-    ler<{ itens: number; valor: number }>(await enviar(`${API}/parceiros/${idParceiro}/retornos`, 'POST', { itens, observacao }), 'Erro ao devolver ao parceiro.'),
+    pedir<{ itens: number; valor: number }>(`${API}/parceiros/${idParceiro}/retornos`, enviar('POST', { itens, observacao }), 'Erro ao devolver ao parceiro.'),
   trocaSugerida: async (idParceiro: number, direcao: DirecaoTroca, idCategoria: number) =>
-    ler<ItemConsignacao[]>(await fetch(`${API}/parceiros/${idParceiro}/troca-sugerida?direcao=${direcao}&idCategoria=${idCategoria}`), 'Erro ao montar a troca.'),
+    pedir<ItemConsignacao[]>(`${API}/parceiros/${idParceiro}/troca-sugerida?direcao=${direcao}&idCategoria=${idCategoria}`, undefined, 'Erro ao montar a troca.'),
   registrarTroca: async (idParceiro: number, direcao: DirecaoTroca, tipo: TipoTroca, itens: Array<{ idItem: number; quantidade: number; custoUnitario?: number }>, observacao: string) =>
-    ler<{ id: number; itens: number; valor: number }>(await enviar(`${API}/parceiros/${idParceiro}/trocas`, 'POST', { direcao, tipo, itens, observacao }), 'Erro ao registrar o movimento.'),
-  trocas: async (idParceiro: number) => ler<Troca[]>(await fetch(`${API}/parceiros/${idParceiro}/trocas`), 'Erro ao listar as trocas.'),
-  conta: async (idParceiro: number) => ler<ContaParceiro>(await fetch(`${API}/parceiros/${idParceiro}/conta`), 'Erro ao carregar a conta do parceiro.'),
+    pedir<{ id: number; itens: number; valor: number }>(`${API}/parceiros/${idParceiro}/trocas`, enviar('POST', { direcao, tipo, itens, observacao }), 'Erro ao registrar o movimento.'),
+  trocas: async (idParceiro: number) => pedir<Troca[]>(`${API}/parceiros/${idParceiro}/trocas`, undefined, 'Erro ao listar as trocas.'),
+  conta: async (idParceiro: number) => pedir<ContaParceiro>(`${API}/parceiros/${idParceiro}/conta`, undefined, 'Erro ao carregar a conta do parceiro.'),
   registrarAcerto: async (idParceiro: number, d: { data: string; direcao: DirecaoAcerto; valor: number; forma: string; observacao: string }) =>
-    ler<{ id: number }>(await enviar(`${API}/parceiros/${idParceiro}/acertos`, 'POST', d), 'Erro ao registrar o pagamento.'),
-  estornarAcerto: async (idAcerto: number) => ler(await enviar(`${API}/acertos/${idAcerto}/estornar`, 'PUT', {}), 'Erro ao estornar o pagamento.'),
+    pedir<{ id: number }>(`${API}/parceiros/${idParceiro}/acertos`, enviar('POST', d), 'Erro ao registrar o pagamento.'),
+  estornarAcerto: async (idAcerto: number) => pedir<any>(`${API}/acertos/${idAcerto}/estornar`, enviar('PUT', {}), 'Erro ao estornar o pagamento.'),
   prestacao: async (idParceiro: number, mes: string) =>
-    ler<PrestacaoContas>(await fetch(`${API}/parceiros/${idParceiro}/prestacao?mes=${mes}`), 'Erro ao montar a prestação de contas.'),
-  posicao: async (idParceiro: number) => ler<PosicaoDono>(await fetch(`${API}/posicao?idParceiro=${idParceiro}`), 'Erro ao montar a posição por dono.'),
+    pedir<PrestacaoContas>(`${API}/parceiros/${idParceiro}/prestacao?mes=${mes}`, undefined, 'Erro ao montar a prestação de contas.'),
+  posicao: async (idParceiro: number) => pedir<PosicaoDono>(`${API}/posicao?idParceiro=${idParceiro}`, undefined, 'Erro ao montar a posição por dono.'),
 };
 
 export const ROTULO_FREQUENCIA: Record<FrequenciaAcerto, string> = { SEMANAL: 'Semanal', QUINZENAL: 'Quinzenal', MENSAL: 'Mensal' };

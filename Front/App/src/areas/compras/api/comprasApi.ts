@@ -1,5 +1,6 @@
 import { API_URL } from '../../../shared/api/config';
 import type { AtributoFicha } from '../../catalogo/skus/CatalogSku.service';
+import { pedir } from '../../../shared/api/cliente';
 const API_BASE_URL = `${API_URL}/api`; // Mudado para a raiz da API para facilitar o roteamento
 
 // --- INTERFACES DE SOLICITAÇÃO E RESPOSTA ---
@@ -174,13 +175,11 @@ export const sugerirVinculos = async (
     tenantId: number = 1
 ): Promise<{ fornecedorCadastrado: boolean; sugestoes: Record<string, any> }> => {
     if (itens.length === 0) return { fornecedorCadastrado: false, sugestoes: {} };
-    const response = await fetch(`${API_BASE_URL}/compras/sugestoes-vinculo?tenant_id=${tenantId}`, {
+    return await pedir<any>(`${API_BASE_URL}/compras/sugestoes-vinculo?tenant_id=${tenantId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cnpj, itens }),
-    });
-    if (!response.ok) throw new Error('Erro ao buscar sugestões de vínculo.');
-    return response.json();
+    }, 'Erro ao buscar sugestões de vínculo.');
 };
 
 /**
@@ -213,38 +212,19 @@ export interface EquivalenciaUnidade {
     siglaInterna: string; descricaoInterna: string;
 }
 
-const lerJsonUnidades = async <T,>(response: Response, erro: string): Promise<T> => {
-    const dados = await response.json().catch(() => ({}));
-    if (response.status === 404 && !dados.error) throw new Error('Rota não encontrada: reinicie o backend.');
-    if (!response.ok) throw new Error(dados.error || erro);
-    return dados as T;
-};
-
 export const resolverUnidadesEntrada = async (cnpj: string, siglas: string[], tenantId = 1) =>
-    lerJsonUnidades<{ idFornecedor: number | null; unidades: UnidadeCadastro[]; resolucoes: Record<string, ResolucaoUnidade> }>(
-        await fetch(`${API_BASE_URL}/compras/unidades-entrada?tenant_id=${tenantId}&cnpj=${encodeURIComponent(cnpj)}&siglas=${encodeURIComponent(siglas.join(','))}`),
-        'Erro ao consultar as unidades da nota.'
-    );
+    pedir<{ idFornecedor: number | null; unidades: UnidadeCadastro[]; resolucoes: Record<string, ResolucaoUnidade> }>(`${API_BASE_URL}/compras/unidades-entrada?tenant_id=${tenantId}&cnpj=${encodeURIComponent(cnpj)}&siglas=${encodeURIComponent(siglas.join(','))}`, undefined, 'Erro ao consultar as unidades da nota.');
 
 export const listarEquivalenciasUnidade = async (tenantId = 1) =>
-    lerJsonUnidades<{ equivalencias: EquivalenciaUnidade[]; unidades: UnidadeCadastro[] }>(
-        await fetch(`${API_BASE_URL}/compras/unidades-equivalencias?tenant_id=${tenantId}`),
-        'Erro ao carregar o dicionário de unidades.'
-    );
+    pedir<{ equivalencias: EquivalenciaUnidade[]; unidades: UnidadeCadastro[] }>(`${API_BASE_URL}/compras/unidades-equivalencias?tenant_id=${tenantId}`, undefined, 'Erro ao carregar o dicionário de unidades.');
 
 export const salvarEquivalenciaUnidade = async (dados: {
     siglaEntrada: string; siglaInterna: string; descricaoInterna?: string;
     escopo: 'fornecedor' | 'geral'; cnpj?: string; idFornecedor?: number | null;
 }, tenantId = 1) =>
-    lerJsonUnidades<{ success: boolean }>(
-        await fetch(`${API_BASE_URL}/compras/unidades-equivalencias?tenant_id=${tenantId}`, {
+    pedir<{ success: boolean }>(`${API_BASE_URL}/compras/unidades-equivalencias?tenant_id=${tenantId}`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados),
-        }),
-        'Erro ao salvar a equivalência de unidade.'
-    );
+        }, 'Erro ao salvar a equivalência de unidade.');
 
 export const excluirEquivalenciaUnidade = async (id: number, tenantId = 1) =>
-    lerJsonUnidades<{ success: boolean }>(
-        await fetch(`${API_BASE_URL}/compras/unidades-equivalencias/${id}?tenant_id=${tenantId}`, { method: 'DELETE' }),
-        'Erro ao excluir a equivalência de unidade.'
-    );
+    pedir<{ success: boolean }>(`${API_BASE_URL}/compras/unidades-equivalencias/${id}?tenant_id=${tenantId}`, { method: 'DELETE' }, 'Erro ao excluir a equivalência de unidade.');

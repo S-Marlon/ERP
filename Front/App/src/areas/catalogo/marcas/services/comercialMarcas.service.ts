@@ -1,16 +1,9 @@
 import { API_URL } from '../../../../shared/api/config';
+import { pedir } from '../../../../shared/api/cliente';
 const API_BASE_URL = `${API_URL}/api/catalogo`;
 
 const DEFAULT_HEADERS = {
   'Content-Type': 'application/json',
-};
-
-const handleResponse = async <T>(response: Response, fallback: string): Promise<T> => {
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.error || err.message || fallback);
-  }
-  return response.json();
 };
 
 // ----------------------
@@ -97,8 +90,7 @@ export const getMarcas = async (tenantId = 1, search = '', status = ''): Promise
     url += `&status=${encodeURIComponent(status)}`;
   }
 
-  const res = await fetch(url);
-  const data = await handleResponse<any[]>(res, 'Erro ao buscar marcas comerciais');
+  const data = await pedir<any[]>(url, undefined, 'Erro ao buscar marcas comerciais');
   return data.map(mapBackendToMarca);
 };
 
@@ -109,20 +101,17 @@ export const createMarca = async (
   data: CreateMarcaPayload, 
   tenantId = 1
 ): Promise<{ success: boolean; id_marca: string; message: string }> => {
-  const res = await fetch(`${API_BASE_URL}/cadastros/marcas`, {
+  return pedir<any>(`${API_BASE_URL}/cadastros/marcas`, {
     method: 'POST',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify({
       tenant_id: tenantId,
       ...mapPayloadToBackendMarca(data),
     }),
-  });
-
-  return handleResponse(res, 'Erro ao cadastrar marca comercial');
+  }, 'Erro ao cadastrar marca comercial');
 };
 
 /** ✏️ [UPDATE] Editar a marca (nome, código, site, descrição, status). */
 export const atualizarMarca = async (id: string, dados: { nome: string; codigo?: string | null; site?: string | null; descricao?: string | null; status: 'Ativo' | 'Inativo'; cor?: string | null; corSecundaria?: string | null }) => {
-  const response = await fetch(`${API_BASE_URL}/marcas/${id}`, { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify(dados) });
-  return handleResponse<{ success: boolean }>(response, 'Erro ao salvar a marca.');
+  return pedir<{ success: boolean }>(`${API_BASE_URL}/marcas/${id}`, { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify(dados) }, 'Erro ao salvar a marca.');
 };

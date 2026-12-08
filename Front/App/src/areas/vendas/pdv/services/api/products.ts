@@ -2,6 +2,7 @@
 // PDV no modelo novo (itens_core): backend em /api/vendas/pdv
 import { Product } from '../../types/product.types';
 import { API_URL } from '../../../../../shared/api/config';
+import { pedir } from '../../../../../shared/api/cliente';
 
 const API_BASE_URL = `${API_URL}`;
 const PDV_URL = `${API_BASE_URL}/api/vendas/pdv`;
@@ -86,9 +87,7 @@ export const getPdvProductDetail = async (productId: number | string): Promise<P
 
 export const getPdvBrands = async (): Promise<string[]> => {
   try {
-    const response = await fetch(`${PDV_URL}/marcas`);
-    if (!response.ok) throw new Error('Failed to fetch brands');
-    return await response.json();
+    return await pedir<any>(`${PDV_URL}/marcas`, undefined, 'Failed to fetch brands');
   } catch (error) {
     console.error('Error fetching brands:', error);
     return ['Todos'];

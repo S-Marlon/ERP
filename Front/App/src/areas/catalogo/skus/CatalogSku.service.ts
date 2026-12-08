@@ -10,6 +10,7 @@ import {
   UpdateProdutoPayload, 
   GenericProductAPIResponse 
 } from './CatalogSku.types';
+import { json, pedir } from '../../../shared/api/cliente';
 
 const API_BASE_URL = `${API_URL}/api/catalogo`;
 const DEFAULT_HEADERS = { 'Content-Type': 'application/json' };
@@ -22,25 +23,15 @@ const toNumber = (value: unknown, fallback = 0): number => {
 /**
  * Tratador genérico de respostas HTTP da API
  */
-const handleResponse = async <T>(response: Response, defaultError: string): Promise<T> => {
-  if (!response.ok) {
-    const errorData = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    throw new Error(String(errorData.error ?? errorData.message ?? defaultError));
-  }
-  return response.json() as Promise<T>;
-};
-
 /**
  * 🔄 GET /produtos
  * Busca a lista completa de produtos mapeando a junção de `itens_core` e `comercial_produtos_dados`
  */
 export const getProdutos = async (tenantId: number = 1): Promise<ItemParentType[]> => {
-  const response = await fetch(`${API_BASE_URL}/produtos?tenant_id=${tenantId}`, {
+  const dados = (await pedir<Record<string, unknown>[]>(`${API_BASE_URL}/produtos?tenant_id=${tenantId}`, {
     method: 'GET',
     headers: DEFAULT_HEADERS,
-  });
-
-  const dados = (await handleResponse<Record<string, unknown>[]>(response, 'Erro ao carregar o catálogo de produtos.'));
+  }, 'Erro ao carregar o catálogo de produtos.'));
 
   return dados.map((item: Record<string, unknown>): ItemParentType => {
     const idItem = toNumber(item.id_item ?? item.id, 0);
@@ -111,19 +102,7 @@ export const updateProduto = async (
   };
 
 
-  const response = await fetch(url, {
-    method: 'PUT',
-    headers: DEFAULT_HEADERS,
-    body: JSON.stringify(bodyData),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    console.error("❌ [API ERROR 400 DETALHADO]:", errorData);
-    throw new Error(String(errorData.error ?? errorData.message ?? 'Erro ao atualizar produto.'));
-  }
-
-  return response.json();
+  return pedir<GenericProductAPIResponse>(url, json('PUT', bodyData), 'Erro ao atualizar produto.');
 };
 
 /**
@@ -220,19 +199,13 @@ export interface FichaTecnica {
 }
 
 export const getFichaTecnica = async (idItem: number, tenantId: number = 1): Promise<FichaTecnica> =>
-  handleResponse<FichaTecnica>(
-    await fetch(`${API_BASE_URL}/produtos/${idItem}/ficha-tecnica?tenant_id=${tenantId}`, { headers: DEFAULT_HEADERS }),
-    'Erro ao carregar a ficha técnica.'
-  );
+  pedir<FichaTecnica>(`${API_BASE_URL}/produtos/${idItem}/ficha-tecnica?tenant_id=${tenantId}`, { headers: DEFAULT_HEADERS }, 'Erro ao carregar a ficha técnica.');
 
 // valores: { [atributoId]: valor } — null/vazio remove o valor do item
 export const salvarFichaTecnica = async (idItem: number, valores: Record<number, unknown>, tenantId: number = 1): Promise<FichaTecnica> =>
-  handleResponse<FichaTecnica>(
-    await fetch(`${API_BASE_URL}/produtos/${idItem}/ficha-tecnica?tenant_id=${tenantId}`, {
+  pedir<FichaTecnica>(`${API_BASE_URL}/produtos/${idItem}/ficha-tecnica?tenant_id=${tenantId}`, {
       method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ valores }),
-    }),
-    'Erro ao salvar a ficha técnica.'
-  );
+    }, 'Erro ao salvar a ficha técnica.');
 
 export type TipoAnexo ='IMAGEM_PRINCIPAL' | 'FOTO_GALERIA' | 'MANUAL_TECNICO' | 'CERTIFICADO' | 'FISPQ';
 
@@ -246,12 +219,9 @@ export interface AnexoItem {
 
 // Anexos guardam só o link do arquivo hospedado (o serviço de upload virá depois, gravando a mesma URL)
 export const adicionarAnexo = async (idItem: number, url: string, tipo: TipoAnexo, nome?: string, tenantId: number = 1) =>
-  handleResponse<GenericProductAPIResponse>(
-    await fetch(`${API_BASE_URL}/produtos/${idItem}/anexos?tenant_id=${tenantId}`, {
+  pedir<GenericProductAPIResponse>(`${API_BASE_URL}/produtos/${idItem}/anexos?tenant_id=${tenantId}`, {
       method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ url, tipo, nome }),
-    }),
-    'Erro ao adicionar o anexo.'
-  );
+    }, 'Erro ao adicionar o anexo.');
 
 /** Envia o arquivo (foto ou PDF) para o servidor do ERP; ele vira um anexo com o endereço de lá. */
 /** `posicao`: lugar entre as fotos (2 = sempre a 2ª); `substituir`: troca a imagem do item com o mesmo nome de arquivo. */
@@ -264,51 +234,32 @@ export const enviarArquivoAnexo = async (
     leitor.onerror = () => reject(new Error('Não foi possível ler o arquivo.'));
     leitor.readAsDataURL(arquivo);
   });
-  return handleResponse<GenericProductAPIResponse>(
-    await fetch(`${API_BASE_URL}/produtos/${idItem}/anexos/arquivo?tenant_id=${tenantId}`, {
+  return pedir<GenericProductAPIResponse>(`${API_BASE_URL}/produtos/${idItem}/anexos/arquivo?tenant_id=${tenantId}`, {
       method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ nome: arquivo.name, tipo, conteudo, ...opcoes }),
-    }),
-    'Erro ao enviar o arquivo.'
-  );
+    }, 'Erro ao enviar o arquivo.');
 };
 
 export const removerAnexo = async (idItem: number, idAnexo: number, tenantId: number = 1) =>
-  handleResponse<GenericProductAPIResponse>(
-    await fetch(`${API_BASE_URL}/produtos/${idItem}/anexos/${idAnexo}?tenant_id=${tenantId}`, { method: 'DELETE', headers: DEFAULT_HEADERS }),
-    'Erro ao remover o anexo.'
-  );
+  pedir<GenericProductAPIResponse>(`${API_BASE_URL}/produtos/${idItem}/anexos/${idAnexo}?tenant_id=${tenantId}`, { method: 'DELETE', headers: DEFAULT_HEADERS }, 'Erro ao remover o anexo.');
 
 /** Ordem das imagens do item: a 1ª vira a principal e a de medidas fica logo depois (o servidor garante). */
 export const ordenarImagens = async (idItem: number, ids: number[], tenantId: number = 1) =>
-  handleResponse<GenericProductAPIResponse>(
-    await fetch(`${API_BASE_URL}/produtos/${idItem}/anexos-ordem?tenant_id=${tenantId}`, { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ ids }) }),
-    'Erro ao salvar a ordem das fotos.'
-  );
+  pedir<GenericProductAPIResponse>(`${API_BASE_URL}/produtos/${idItem}/anexos-ordem?tenant_id=${tenantId}`, { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ ids }) }, 'Erro ao salvar a ordem das fotos.');
 
 /** Imagens de vários itens, na ordem em que vão para os canais. */
 export const listarImagensDosItens = async (ids: number[], tenantId: number = 1) =>
-  handleResponse<{ itens: { idItem: number; imagens: AnexoItem[] }[] }>(
-    await fetch(`${API_BASE_URL}/anexos/imagens?tenant_id=${tenantId}&ids=${ids.join(',')}`, { headers: DEFAULT_HEADERS }),
-    'Erro ao ler as fotos.'
-  );
+  pedir<{ itens: { idItem: number; imagens: AnexoItem[] }[] }>(`${API_BASE_URL}/anexos/imagens?tenant_id=${tenantId}&ids=${ids.join(',')}`, { headers: DEFAULT_HEADERS }, 'Erro ao ler as fotos.');
 
 /** A mesma foto (mesmo arquivo) na galeria de outros itens; quem já tem fica como está. */
 export const copiarImagem = async (idAnexo: number, idsItens: number[], tenantId: number = 1) =>
-  handleResponse<{ copiados: number; message: string }>(
-    await fetch(`${API_BASE_URL}/anexos/copiar?tenant_id=${tenantId}`, { method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ idAnexo, idsItens }) }),
-    'Erro ao copiar a foto.'
-  );
+  pedir<{ copiados: number; message: string }>(`${API_BASE_URL}/anexos/copiar?tenant_id=${tenantId}`, { method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ idAnexo, idsItens }) }, 'Erro ao copiar a foto.');
 
 /** Código de barras de uma embalagem do item (idUnidade vazio = a unidade base); gtin vazio tira. */
 export const salvarGtin = async (idItem: number, idUnidade: number | null, gtin: string, tenantId: number = 1) =>
-  handleResponse<GenericProductAPIResponse>(
-    await fetch(`${API_BASE_URL}/produtos/${idItem}/gtin?tenant_id=${tenantId}`, { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ idUnidade, gtin }) }),
-    'Erro ao salvar o código de barras.'
-  );
+  pedir<GenericProductAPIResponse>(`${API_BASE_URL}/produtos/${idItem}/gtin?tenant_id=${tenantId}`, { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ idUnidade, gtin }) }, 'Erro ao salvar o código de barras.');
 
 export const getProdutoDetalhe = async (idItem: number, tenantId: number = 1): Promise<ProdutoDetalhe> => {
-  const response = await fetch(`${API_BASE_URL}/produtos/${idItem}/detalhe?tenant_id=${tenantId}`, { headers: DEFAULT_HEADERS });
-  const dados = await handleResponse<Partial<ProdutoDetalhe>>(response, 'Erro ao carregar a ficha do produto.');
+  const dados = await pedir<Partial<ProdutoDetalhe>>(`${API_BASE_URL}/produtos/${idItem}/detalhe?tenant_id=${tenantId}`, { headers: DEFAULT_HEADERS }, 'Erro ao carregar a ficha do produto.');
   if (!dados.item) throw new Error('A ficha do produto veio incompleta do servidor.');
   // Listas sempre presentes: tolera backend desatualizado ou item sem dados em alguma seção
   return {
@@ -331,8 +282,7 @@ export interface OpcaoCadastro {
  */
 export const getListasCadastro = async (tenantId: number = 1) => {
   const buscar = async (caminho: string) => {
-    const response = await fetch(`${API_BASE_URL}/${caminho}?tenant_id=${tenantId}`, { headers: DEFAULT_HEADERS });
-    return handleResponse<Record<string, unknown>[]>(response, `Erro ao carregar ${caminho}.`);
+    return pedir<Record<string, unknown>[]>(`${API_BASE_URL}/${caminho}?tenant_id=${tenantId}`, { headers: DEFAULT_HEADERS }, `Erro ao carregar ${caminho}.`);
   };
   const [marcas, categorias, familias] = await Promise.all([
     buscar('marcas'),
@@ -360,11 +310,9 @@ export const saveProdutosLote = async (
   };
   
   
-  const response = await fetch(`${API_BASE_URL}/produtos/lote?tenant_id=${tenantId}`, {
+  return pedir<GenericProductAPIResponse>(`${API_BASE_URL}/produtos/lote?tenant_id=${tenantId}`, {
     method: 'POST',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify(payload),
-  });
-
-  return handleResponse<GenericProductAPIResponse>(response, 'Erro ao salvar o lote de produtos.');
+  }, 'Erro ao salvar o lote de produtos.');
 };

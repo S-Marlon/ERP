@@ -12,25 +12,16 @@ import {
   GenericFamiliaAPIResponse,
   ItemAssociado 
 } from './CatalogManager.types';
+import { json, pedir } from '../../../shared/api/cliente';
 
 const API_BASE_URL = `${API_URL}/api/catalogo`;
 const DEFAULT_HEADERS = { 'Content-Type': 'application/json' };
 
-const handleResponse = async <T>(response: Response, defaultError: string): Promise<T> => {
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || errorData.message || defaultError);
-  }
-  return response.json();
-};
-
 export const getCategorias = async (tenantId: number = 1): Promise<CategoriaAPIResponse[]> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/categorias?tenant_id=${tenantId}`, {
+  const dados = await pedir<any[]>(`${API_BASE_URL}/cadastros/categorias?tenant_id=${tenantId}`, {
     method: 'GET',
     headers: DEFAULT_HEADERS,
-  });
-
-  const dados = await handleResponse<any[]>(response, 'Erro ao carregar as categorias.');
+  }, 'Erro ao carregar as categorias.');
 
   return dados.map((cat: any): CategoriaAPIResponse => ({
     id: String(cat.id),
@@ -43,12 +34,10 @@ export const getCategorias = async (tenantId: number = 1): Promise<CategoriaAPIR
  * 🔄 GET Famílias de Produtos com Atributos (Integração Total com BD)
  */
 export const getFamilies = async (tenantId: number = 1): Promise<Grupo[]> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias?tenant_id=${tenantId}`, {
+  const familias = await pedir<any[]>(`${API_BASE_URL}/cadastros/familias?tenant_id=${tenantId}`, {
     method: 'GET',
     headers: DEFAULT_HEADERS,
-  });
-
-  const familias = await handleResponse<any[]>(response, 'Erro ao carregar as famílias.');
+  }, 'Erro ao carregar as famílias.');
 
   return familias.map((fam: any): Grupo => ({
     id: String(fam.id),
@@ -133,12 +122,11 @@ export const createFamilia = async (
     tenantId = typeof arg2 === 'number' ? arg2 : 1;
   }
 
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias?tenant_id=${tenantId}`, {
+  return pedir<GenericFamiliaAPIResponse>(`${API_BASE_URL}/cadastros/familias?tenant_id=${tenantId}`, {
     method: 'POST',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify(data),
-  });
-  return handleResponse<GenericFamiliaAPIResponse>(response, 'Erro ao criar família.');
+  }, 'Erro ao criar família.');
 };
 
 export const updateFamilia = async (
@@ -146,12 +134,11 @@ export const updateFamilia = async (
   data: UpdateFamiliaPayload, 
   tenantId: number = 1
 ): Promise<GenericFamiliaAPIResponse> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias/${idFamilia}?tenant_id=${tenantId}`, {
+  return pedir<GenericFamiliaAPIResponse>(`${API_BASE_URL}/cadastros/familias/${idFamilia}?tenant_id=${tenantId}`, {
     method: 'PUT',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify(data),
-  });
-  return handleResponse<GenericFamiliaAPIResponse>(response, 'Erro ao atualizar família.');
+  }, 'Erro ao atualizar família.');
 };
 
 /** Envia a foto da família (arquivo) e devolve o link novo. */
@@ -162,22 +149,20 @@ export const enviarImagemFamilia = async (idFamilia: number, arquivo: File, tena
     leitor.onerror = () => reject(new Error('Não foi possível ler o arquivo.'));
     leitor.readAsDataURL(arquivo);
   });
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias/${idFamilia}/imagem/arquivo?tenant_id=${tenantId}`, {
+  return pedir<{ imagem: string }>(`${API_BASE_URL}/cadastros/familias/${idFamilia}/imagem/arquivo?tenant_id=${tenantId}`, {
     method: 'POST',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify({ nome: arquivo.name, conteudo }),
-  });
-  return handleResponse<{ imagem: string }>(response, 'Erro ao enviar a foto da família.');
+  }, 'Erro ao enviar a foto da família.');
 };
 
 /** Foto da família por link (vazio tira a foto). */
 export const definirImagemFamilia = async (idFamilia: number, url: string | null, tenantId: number = 1): Promise<{ imagem: string | null }> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias/${idFamilia}/imagem?tenant_id=${tenantId}`, {
+  return pedir<{ imagem: string | null }>(`${API_BASE_URL}/cadastros/familias/${idFamilia}/imagem?tenant_id=${tenantId}`, {
     method: 'PUT',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify({ url: url || '' }),
-  });
-  return handleResponse<{ imagem: string | null }>(response, 'Erro ao salvar a foto da família.');
+  }, 'Erro ao salvar a foto da família.');
 };
 
 // ---------------------------------------------------------------- galeria da família (a 1ª é a principal-modelo)
@@ -193,42 +178,41 @@ const lerArquivo = (arquivo: File) => new Promise<string>((resolve, reject) => {
 const urlFotos = (idFamilia: number, resto = '', tenantId = 1) => `${API_BASE_URL}/cadastros/familias/${idFamilia}/fotos${resto}?tenant_id=${tenantId}`;
 
 export const fotosFamiliaApi = {
-  listar: async (idFamilia: number) => handleResponse<{ fotos: FotoFamilia[] }>(await fetch(urlFotos(idFamilia)), 'Erro ao ler as fotos da família.'),
+  listar: async (idFamilia: number) => pedir<{ fotos: FotoFamilia[] }>(urlFotos(idFamilia), undefined, 'Erro ao ler as fotos da família.'),
   enviar: async (idFamilia: number, arquivo: File, posicao?: number) =>
-    handleResponse<{ fotos: FotoFamilia[] }>(await fetch(urlFotos(idFamilia, '/arquivo'), {
+    pedir<{ fotos: FotoFamilia[] }>(urlFotos(idFamilia, '/arquivo'), {
       method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ nome: arquivo.name, conteudo: await lerArquivo(arquivo), posicao }),
-    }), 'Erro ao enviar a foto da família.'),
+    }, 'Erro ao enviar a foto da família.'),
   link: async (idFamilia: number, url: string) =>
-    handleResponse<{ fotos: FotoFamilia[] }>(await fetch(urlFotos(idFamilia), { method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ url }) }), 'Erro ao adicionar a foto da família.'),
+    pedir<{ fotos: FotoFamilia[] }>(urlFotos(idFamilia), { method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ url }) }, 'Erro ao adicionar a foto da família.'),
   /** Leva uma foto do item para a família (mesmo arquivo); posicao 1 = principal-modelo. */
   doItem: async (idFamilia: number, idAnexo: number, posicao?: number) =>
-    handleResponse<{ fotos: FotoFamilia[] }>(await fetch(urlFotos(idFamilia, '/do-item'), { method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ idAnexo, posicao }) }), 'Erro ao levar a foto para a família.'),
+    pedir<{ fotos: FotoFamilia[] }>(urlFotos(idFamilia, '/do-item'), { method: 'POST', headers: DEFAULT_HEADERS, body: JSON.stringify({ idAnexo, posicao }) }, 'Erro ao levar a foto para a família.'),
   remover: async (idFamilia: number, idFoto: number) =>
-    handleResponse<{ fotos: FotoFamilia[] }>(await fetch(urlFotos(idFamilia, `/${idFoto}`), { method: 'DELETE', headers: DEFAULT_HEADERS }), 'Erro ao tirar a foto da família.'),
+    pedir<{ fotos: FotoFamilia[] }>(urlFotos(idFamilia, `/${idFoto}`), { method: 'DELETE', headers: DEFAULT_HEADERS }, 'Erro ao tirar a foto da família.'),
   ordenar: async (idFamilia: number, ids: number[]) =>
-    handleResponse<{ fotos: FotoFamilia[] }>(await fetch(`${API_BASE_URL}/cadastros/familias/${idFamilia}/fotos-ordem?tenant_id=1`, { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ ids }) }), 'Erro ao ordenar as fotos da família.'),
+    pedir<{ fotos: FotoFamilia[] }>(`${API_BASE_URL}/cadastros/familias/${idFamilia}/fotos-ordem?tenant_id=1`, { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ ids }) }, 'Erro ao ordenar as fotos da família.'),
   /** Papel da foto: PRINCIPAL (uma só por família), COMUM ou EDITOR. */
   definirUso: async (idFamilia: number, idFoto: number, uso: UsoFotoFamilia) =>
-    handleResponse<{ fotos: FotoFamilia[] }>(await fetch(urlFotos(idFamilia, `/${idFoto}/uso`), { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ uso }) }), 'Erro ao mudar o papel da foto.'),
+    pedir<{ fotos: FotoFamilia[] }>(urlFotos(idFamilia, `/${idFoto}/uso`), { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ uso }) }, 'Erro ao mudar o papel da foto.'),
   /** Modelo do editor de imagem (JSON) guardado numa foto da família. */
   lerModelo: async (idFamilia: number, idFoto: number) =>
-    handleResponse<{ modelo: string | null }>(await fetch(urlFotos(idFamilia, `/${idFoto}/modelo`)), 'Erro ao ler o modelo do editor.'),
+    pedir<{ modelo: string | null }>(urlFotos(idFamilia, `/${idFoto}/modelo`), undefined, 'Erro ao ler o modelo do editor.'),
   /** Itens ativos da família com as fotos limpas e os campos do cadastro (para o editor aplicar nas variações). */
   dadosEditor: async (idFamilia: number) =>
-    handleResponse<{
+    pedir<{
       familia: { id: number; nome: string }; fotos: FotoFamilia[]; variam: string[]; modeloPadrao: string;
       itens: { idItem: number; sku: string; nome: string; foto: string | null; fotos: { url: string; nome: string }[]; campos: { chave: string; nome: string; valor: string }[] }[];
-    }>(await fetch(`${API_BASE_URL}/cadastros/familias/${idFamilia}/editor-imagem?tenant_id=1`), 'Erro ao ler os itens da família.'),
+    }>(`${API_BASE_URL}/cadastros/familias/${idFamilia}/editor-imagem?tenant_id=1`, undefined, 'Erro ao ler os itens da família.'),
   salvarModelo: async (idFamilia: number, idFoto: number, modelo: string | null) =>
-    handleResponse<{ success: boolean }>(await fetch(urlFotos(idFamilia, `/${idFoto}/modelo`), { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ modelo }) }), 'Erro ao guardar o modelo do editor.'),
+    pedir<{ success: boolean }>(urlFotos(idFamilia, `/${idFoto}/modelo`), { method: 'PUT', headers: DEFAULT_HEADERS, body: JSON.stringify({ modelo }) }, 'Erro ao guardar o modelo do editor.'),
 };
 
 export const deleteFamilia = async (idFamilia: string, tenantId: number = 1): Promise<GenericFamiliaAPIResponse> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias/${idFamilia}?tenant_id=${tenantId}`, {
+  return pedir<GenericFamiliaAPIResponse>(`${API_BASE_URL}/cadastros/familias/${idFamilia}?tenant_id=${tenantId}`, {
     method: 'DELETE',
     headers: DEFAULT_HEADERS,
-  });
-  return handleResponse<GenericFamiliaAPIResponse>(response, 'Erro ao excluir família.');
+  }, 'Erro ao excluir família.');
 };
 
 // Aliases globais em inglês e português para compatibilidade total
@@ -236,8 +220,7 @@ export const createFamily = createFamilia;
 
 // Marcas do cadastro ("Sem Marca" fica de fora: vale como ausência de marca)
 export const getMarcasCatalogo = async (tenantId: number = 1): Promise<Array<{ id: string; nome: string }>> => {
-  const response = await fetch(`${API_BASE_URL}/marcas?tenant_id=${tenantId}`, { method: 'GET', headers: DEFAULT_HEADERS });
-  const dados = await handleResponse<any>(response, 'Erro ao carregar as marcas.');
+  const dados = await pedir<any>(`${API_BASE_URL}/marcas?tenant_id=${tenantId}`, { method: 'GET', headers: DEFAULT_HEADERS }, 'Erro ao carregar as marcas.');
   const lista: any[] = Array.isArray(dados) ? dados : Array.isArray(dados?.data) ? dados.data : [];
   return lista
     .filter(m => String(m.nome || '').trim().toLowerCase() !== 'sem marca')
@@ -250,20 +233,17 @@ export const getMarcasCatalogo = async (tenantId: number = 1): Promise<Array<{ i
 // ==========================================
 
 export const getAtributosDaCategoria = async (idCategoria: string, tenantId: number = 1): Promise<any[]> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/categorias/${idCategoria}/atributos?tenant_id=${tenantId}`, {
+  return pedir<any[]>(`${API_BASE_URL}/cadastros/categorias/${idCategoria}/atributos?tenant_id=${tenantId}`, {
     method: 'GET',
     headers: DEFAULT_HEADERS,
-  });
-  return handleResponse<any[]>(response, 'Erro ao carregar atributos da categoria.');
+  }, 'Erro ao carregar atributos da categoria.');
 };
 
 export const getAtributosGlobais = async (tenantId: number = 1): Promise<AtributoConfig[]> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/atributos?tenant_id=${tenantId}`, {
+  const dados = await pedir<any[]>(`${API_BASE_URL}/cadastros/atributos?tenant_id=${tenantId}`, {
     method: 'GET',
     headers: DEFAULT_HEADERS,
-  });
-
-  const dados = await handleResponse<any[]>(response, 'Erro ao carregar pool de atributos.');
+  }, 'Erro ao carregar pool de atributos.');
 
   return dados.map((attr: any): AtributoConfig => ({
     id: String(attr.id),
@@ -286,12 +266,10 @@ export const getAtributosGlobais = async (tenantId: number = 1): Promise<Atribut
 };
 
 export const getItensDaFamilia = async (familiaId: string, tenantId: number = 1): Promise<ItemAssociado[]> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias/${familiaId}/produtos?tenant_id=${tenantId}`, {
+  const dados = await pedir<any[]>(`${API_BASE_URL}/cadastros/familias/${familiaId}/produtos?tenant_id=${tenantId}`, {
     method: 'GET',
     headers: DEFAULT_HEADERS,
-  });
-
-  const dados = await handleResponse<any[]>(response, 'Erro ao carregar itens associados.');
+  }, 'Erro ao carregar itens associados.');
 
   return dados.map((item: any): ItemAssociado => {
     const idItem = String(item.id ?? item.idItem ?? item.id_item ?? '');
@@ -318,11 +296,10 @@ export const getItensDaFamilia = async (familiaId: string, tenantId: number = 1)
 };
 
 export const getDiagnosticoFormalizacao = async (familiaId: string, tenantId: number = 1): Promise<any> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias/${familiaId}/formalizacao?tenant_id=${tenantId}`, {
+  return pedir<any>(`${API_BASE_URL}/cadastros/familias/${familiaId}/formalizacao?tenant_id=${tenantId}`, {
     method: 'GET',
     headers: DEFAULT_HEADERS,
-  });
-  return handleResponse<any>(response, 'Erro ao diagnosticar a formalização da família.');
+  }, 'Erro ao diagnosticar a formalização da família.');
 };
 
 export const formalizarItensDaFamilia = async (
@@ -332,42 +309,34 @@ export const formalizarItensDaFamilia = async (
   /** Pendentes: grava os atributos preenchidos e mantém o nome/SKU atuais */
   parcial = false
 ): Promise<any> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias/${familiaId}/formalizacao?tenant_id=${tenantId}`, {
+  return pedir<any>(`${API_BASE_URL}/cadastros/familias/${familiaId}/formalizacao?tenant_id=${tenantId}`, {
     method: 'POST',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify({ itens, parcial }),
-  });
-  return handleResponse<any>(response, 'Erro ao formalizar os itens da família.');
+  }, 'Erro ao formalizar os itens da família.');
 };
 
 /** Sigla da marca (usada por {MARCA:cod} no SKU). */
 export const definirSiglaMarca = async (idMarca: number, codigo: string, tenantId = 1) => {
-  const response = await fetch(`${API_BASE_URL}/marcas/${idMarca}/sigla?tenant_id=${tenantId}`, {
+  return pedir<{ success: boolean; codigo: string }>(`${API_BASE_URL}/marcas/${idMarca}/sigla?tenant_id=${tenantId}`, {
     method: 'PUT',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify({ codigo }),
-  });
-  return handleResponse<{ success: boolean; codigo: string }>(response, 'Erro ao salvar a sigla da marca.');
+  }, 'Erro ao salvar a sigla da marca.');
 };
 
 /** Acrescenta uma opção à lista do atributo (ex.: bitola que faltava). Devolve as opções ativas. */
 export const adicionarOpcaoAtributo = async (idAtributo: string | number, valor: string, codigo?: string, tenantId = 1) => {
-  const response = await fetch(`${API_BASE_URL}/atributos-globais/${idAtributo}/opcoes?tenant_id=${tenantId}`, {
+  return pedir<{ success: boolean; opcoes: Array<{ valor: string; codigo: string }> }>(`${API_BASE_URL}/atributos-globais/${idAtributo}/opcoes?tenant_id=${tenantId}`, {
     method: 'POST',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify({ valor, codigo }),
-  });
-  return handleResponse<{ success: boolean; opcoes: Array<{ valor: string; codigo: string }> }>(response, 'Erro ao acrescentar a opção.');
+  }, 'Erro ao acrescentar a opção.');
 };
 // Incluir / tirar itens da família. Itens de outra família só mudam com mover = true.
 export const vincularItensFamilia = async (
   idFamilia: string | number, ids: number[], acao: 'adicionar' | 'remover', mover = false, tenantId = 1
 ): Promise<{ alterados: number; emOutraFamilia: Array<{ idItem: number; sku: string; familia: string }> }> => {
-  const response = await fetch(`${API_BASE_URL}/cadastros/familias/${idFamilia}/itens?tenant_id=${tenantId}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, acao, mover }),
-  });
-  const dados = await response.json().catch(() => ({}));
-  if (response.status === 404 && !dados.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!response.ok) throw new Error(dados.error || 'Erro ao alterar os itens da família.');
-  return dados;
+  return pedir<any>(`${API_BASE_URL}/cadastros/familias/${idFamilia}/itens?tenant_id=${tenantId}`, json('POST', { ids, acao, mover }),
+    'Erro ao alterar os itens da família.');
 };
