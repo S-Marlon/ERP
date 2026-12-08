@@ -1,23 +1,30 @@
 // Etiquetas de patrimônio na térmica: escolhe os bens, confere a prévia (os pontos que a impressora vai imprimir) e baixa
 // o PRN. O rolo (medidas, colunas, vão) e os ajustes da impressora ficam guardados neste navegador.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Col, Collapse, Empty, Modal, Row, Segmented, Space, Switch, Table, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Col, Collapse, Empty, Input, Modal, Row, Segmented, Space, Switch, Table, Tooltip, Typography, message } from 'antd';
 import { DownloadOutlined, UndoOutlined } from '@ant-design/icons';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { useConfiguracoes } from '../../../shared/core/configuracoes/ConfiguracoesContext';
 import { montarPrnBitmap, PONTOS_POR_MM } from '../../../shared/core/impressao/prnBitmap';
 import { previaTermica } from '../../../shared/core/impressao/etiquetaCanvas';
 import { baixarBinario } from '../../../shared/core/impressao/saida';
-import { ordenarTexto } from '../../../shared/core/tabelas/tabelas';
+import { ordenarNumero, ordenarTexto } from '../../../shared/core/tabelas/tabelas';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import type { Ativo } from '../patrimonioApi';
-import { CHAVE_ROLO, etiquetaDoBem, larguraDaLinha, lerRolo, montarLinhas, perfilDoRolo, ROLO_PADRAO, RoloEtiqueta } from './etiquetaPatrimonio';
+import {
+  CHAVE_OPCOES, CHAVE_ROLO, etiquetasDosBens, larguraDaLinha, lerOpcoes, lerRolo, limitarNome, MAX_NOME_ETIQUETA, montarLinhas, OpcoesEtiquetas,
+  perfilDoRolo, ROLO_PADRAO, RoloEtiqueta, unidadesDoBem,
+} from './etiquetaPatrimonio';
 import { renderizarLinha, renderizarLinhaTeste } from './etiquetaPatrimonioCanvas';
 
 const { Text } = Typography;
 
 const lerRoloGuardado = () => {
   try { return lerRolo(JSON.parse(localStorage.getItem(CHAVE_ROLO) || 'null')); } catch { return ROLO_PADRAO; }
+};
+
+const lerOpcoesGuardadas = () => {
+  try { return lerOpcoes(JSON.parse(localStorage.getItem(CHAVE_OPCOES) || 'null')); } catch { return lerOpcoes(null); }
 };
 
 const prnDe = (canvases: HTMLCanvasElement[], r: RoloEtiqueta) => montarPrnBitmap(
@@ -39,17 +46,25 @@ export const EtiquetasPatrimonioModal: React.FC<{ open: boolean; ativos: Ativo[]
   const [marcados, setMarcados] = useState<number[]>([]);
   const [pular, setPular] = useState(0);
   const [copias, setCopias] = useState(1);
+  const [opcoes, setOpcoes] = useState<OpcoesEtiquetas>(lerOpcoesGuardadas);
   const paginacao = usePaginacao();
   const tamanho = useTamanhoTabela();
 
   useEffect(() => { if (open) { setMarcados(ativos.map(a => a.idAtivo)); setPular(0); setCopias(1); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { localStorage.setItem(CHAVE_ROLO, JSON.stringify(rolo)); } catch { /* sem armazenamento */ } }, [rolo]);
   const ajustar = (parte: Partial<RoloEtiqueta>) => setRolo(r => lerRolo({ ...r, ...parte }));
+  useEffect(() => { try { localStorage.setItem(CHAVE_OPCOES, JSON.stringify(opcoes)); } catch { /* sem armazenamento */ } }, [opcoes]);
+  // Nome editado fica guardado por bem; voltar ao da ficha apaga a edição
+  const editarNome = (a: Ativo, nome: string) => setOpcoes(o => {
+    const nomes = { ...(o.nomes || {}) };
+    if (nome === limitarNome(a.descricao)) delete nomes[a.idAtivo]; else nomes[a.idAtivo] = nome.slice(0, MAX_NOME_ETIQUETA);
+    return { ...o, nomes };
+  });
 
   const escolhidos = useMemo(() => ativos.filter(a => marcados.includes(a.idAtivo)), [ativos, marcados]);
-  const linhas = useMemo(() => montarLinhas(escolhidos.map(a => etiquetaDoBem(a, loja)), rolo.colunas, { pular, copias }),
-    [escolhidos, loja, rolo.colunas, pular, copias]);
-  const totalEtiquetas = escolhidos.length * copias;
+  const etiquetas = useMemo(() => etiquetasDosBens(escolhidos, loja, opcoes), [escolhidos, loja, opcoes]);
+  const linhas = useMemo(() => montarLinhas(etiquetas, rolo.colunas, { pular, copias }), [etiquetas, rolo.colunas, pular, copias]);
+  const totalEtiquetas = etiquetas.length * copias;
 
   // Prévia: os pontos exatos que a impressora vai imprimir (até 4 linhas)
   const previas = useMemo(() => (open ? linhas.slice(0, 4).map(l => previaTermica(renderizarLinha(l, rolo, PONTOS_POR_MM), rolo.limiar)) : []),
@@ -68,7 +83,7 @@ export const EtiquetasPatrimonioModal: React.FC<{ open: boolean; ativos: Ativo[]
   const larguraPrevia = `${larguraDaLinha(rolo) * 1.6}mm`;
 
   return (
-    <Modal open={open} onCancel={onFechar} destroyOnHidden width={980} title="Etiquetas de patrimônio (térmica)"
+    <Modal open={open} onCancel={onFechar} destroyOnHidden width={1120} title="Etiquetas de patrimônio (térmica)"
       footer={<Space>
         <Tooltip title="Imprime uma linha com a moldura de cada coluna, para acertar posição e vão antes de gastar etiquetas">
           <Button onClick={baixarTeste}>Linha de teste</Button>
@@ -79,18 +94,37 @@ export const EtiquetasPatrimonioModal: React.FC<{ open: boolean; ativos: Ativo[]
         </Button>
       </Space>}>
       <Row gutter={16}>
-        <Col xs={24} md={13}>
+        <Col xs={24} md={14}>
           <Table<Ativo> size={tamanho} rowKey="idAtivo" dataSource={ativos} pagination={paginacao}
             rowSelection={{ selectedRowKeys: marcados, onChange: k => setMarcados(k as number[]) }}
             locale={{ emptyText: <Empty description="Nenhum bem na lista (os baixados não entram)." /> }}
             columns={[
               { title: 'Nº', dataIndex: 'numero', width: 95, sorter: ordenarTexto<Ativo>(a => a.numero), defaultSortOrder: 'ascend' },
               { title: 'Bem', dataIndex: 'descricao', ellipsis: true, sorter: ordenarTexto<Ativo>(a => a.descricao) },
-              { title: 'Proprietário', width: 120, ellipsis: true, sorter: ordenarTexto<Ativo>(a => a.proprietario), render: (_: unknown, a: Ativo) => a.proprietario || '—' },
-              { title: 'Local', width: 110, ellipsis: true, sorter: ordenarTexto<Ativo>(a => a.local), render: (_: unknown, a: Ativo) => a.local || '—' },
+              ...(opcoes.mostrarNome ? [{
+                title: <Tooltip title={`Nome que sai na etiqueta (até ${MAX_NOME_ETIQUETA} letras). Vem do nome do bem; apague tudo para sair sem nome.`}>Nome na etiqueta</Tooltip>,
+                width: 210,
+                render: (_: unknown, a: Ativo) => (
+                  <Input size="small" maxLength={MAX_NOME_ETIQUETA} showCount value={opcoes.nomes?.[a.idAtivo] ?? limitarNome(a.descricao)}
+                    onChange={e => editarNome(a, e.target.value)} />
+                ),
+              }] : []),
+              {
+                title: <Tooltip title="Quantidade do bem: com &quot;uma etiqueta por unidade&quot;, sai uma etiqueta para cada (1/N)">Qtd</Tooltip>,
+                width: 60, align: 'right' as const, sorter: ordenarNumero<Ativo>(a => a.quantidade), render: (_: unknown, a: Ativo) => unidadesDoBem(a),
+              },
+              { title: 'Proprietário', width: 110, ellipsis: true, sorter: ordenarTexto<Ativo>(a => a.proprietario), render: (_: unknown, a: Ativo) => a.proprietario || '—' },
             ]} />
         </Col>
-        <Col xs={24} md={11}>
+        <Col xs={24} md={10}>
+          <Space wrap style={{ marginBottom: 8 }}>
+            <span><Switch size="small" checked={opcoes.mostrarNome} onChange={v => setOpcoes(o => ({ ...o, mostrarNome: v }))} />
+              <Text style={{ fontSize: 12 }}> Nome do bem</Text></span>
+            <Tooltip title="Bem com quantidade (ex.: 30 caixas bin) sai em uma etiqueta para cada, numeradas 1/30, 2/30…">
+              <span><Switch size="small" checked={opcoes.porUnidade} onChange={v => setOpcoes(o => ({ ...o, porUnidade: v }))} />
+                <Text style={{ fontSize: 12 }}> Uma etiqueta por unidade</Text></span>
+            </Tooltip>
+          </Space>
           <Space wrap style={{ marginBottom: 10 }}>
             <Tooltip title="Se a primeira linha do rolo já foi usada pela metade, comece na coluna 2">
               <span><Text style={{ fontSize: 12 }}>Começar na </Text>

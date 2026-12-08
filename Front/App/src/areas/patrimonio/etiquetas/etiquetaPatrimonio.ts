@@ -62,16 +62,67 @@ export const perfilDoRolo = (r: RoloEtiqueta): PerfilTermica => ({
   girar180: r.girar180, inverter: false, limiar: r.limiar,
 });
 
-export interface EtiquetaPatrimonio { numero: string; titulo: string; rodape: string }
+export interface EtiquetaPatrimonio { numero: string; titulo: string; nome: string; rodape: string }
 
-const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '');
+/** Nome do bem na etiqueta: no máximo isto (numa etiqueta de 39 mm, uma linha legível). */
+export const MAX_NOME_ETIQUETA = 24;
 
-/** Texto da etiqueta: "PATRIMÔNIO", o número (vai no código de barras) e a loja ou o proprietário embaixo. */
-export const etiquetaDoBem = (a: Pick<Ativo, 'numero' | 'proprietario'>, loja: string): EtiquetaPatrimonio => ({
-  numero: semAcento(String(a.numero || '').trim()).toUpperCase(),
-  titulo: 'PATRIMÔNIO',
-  rodape: (a.proprietario?.trim() || loja.trim()).slice(0, 40),
-});
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Corta o nome no limite, de preferência no fim de uma palavra. */
+export const limitarNome = (texto: string, max = MAX_NOME_ETIQUETA) => {
+  const t = String(texto || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const corte = t.slice(0, max + 1).lastIndexOf(' ');
+  return (corte >= max / 2 ? t.slice(0, corte) : t.slice(0, max)).trim();
+};
+
+export interface OpcoesEtiquetas {
+  mostrarNome: boolean;
+  porUnidade: boolean;            // bem com quantidade N sai em N etiquetas numeradas 1/N
+  nomes?: Record<number, string>; // nome editado por bem (idAtivo); sem edição = nome da ficha cortado
+}
+
+type BemEtiqueta = Pick<Ativo, 'idAtivo' | 'numero' | 'descricao' | 'proprietario' | 'quantidade'>;
+
+/** Nome que vai na etiqueta: o editado (se houver) ou o da ficha, sempre dentro do limite. */
+export const nomeNaEtiqueta = (a: Pick<Ativo, 'idAtivo' | 'descricao'>, nomes?: Record<number, string>) =>
+  limitarNome(nomes?.[a.idAtivo] ?? a.descricao);
+
+/** Unidades do bem para etiquetar (no máximo 999 por bem). */
+export const unidadesDoBem = (a: Pick<Ativo, 'quantidade'>) => Math.min(999, Math.max(1, Math.floor(Number(a.quantidade) || 1)));
+
+/** Texto de uma etiqueta: "PATRIMÔNIO", o nome (opcional), o número (vai no código de barras) e embaixo 1/N e o dono. */
+export const etiquetaDoBem = (a: BemEtiqueta, loja: string, opcoes: OpcoesEtiquetas, unidade?: { i: number; n: number }): EtiquetaPatrimonio => {
+  const dono = (a.proprietario?.trim() || loja.trim()).slice(0, 40);
+  const fracao = unidade && unidade.n > 1 ? `${unidade.i}/${unidade.n}` : '';
+  return {
+    numero: semAcento(String(a.numero || '').trim()).toUpperCase(),
+    titulo: 'PATRIMÔNIO',
+    nome: opcoes.mostrarNome ? nomeNaEtiqueta(a, opcoes.nomes) : '',
+    rodape: [fracao, dono].filter(Boolean).join(' · '),
+  };
+};
+
+/** Todas as etiquetas dos bens, na ordem: com "por unidade", o bem de quantidade N vira N etiquetas (1/N…N/N). */
+export const etiquetasDosBens = (bens: BemEtiqueta[], loja: string, opcoes: OpcoesEtiquetas): EtiquetaPatrimonio[] =>
+  bens.flatMap(a => {
+    if (!opcoes.porUnidade) return [etiquetaDoBem(a, loja, opcoes)];
+    const n = unidadesDoBem(a);
+    return Array.from({ length: n }, (_, i) => etiquetaDoBem(a, loja, opcoes, { i: i + 1, n }));
+  });
+
+export const CHAVE_OPCOES = 'erp.patrimonio.etiquetaOpcoes';
+
+/** Opções guardadas no navegador (nomes editados só com texto e dentro do limite). */
+export const lerOpcoes = (bruto: unknown): OpcoesEtiquetas => {
+  const o = (bruto && typeof bruto === 'object' ? bruto : {}) as Partial<OpcoesEtiquetas>;
+  const nomes: Record<number, string> = {};
+  if (o.nomes && typeof o.nomes === 'object') {
+    for (const [id, nome] of Object.entries(o.nomes)) if (typeof nome === 'string' && Number(id) > 0) nomes[Number(id)] = nome.slice(0, MAX_NOME_ETIQUETA);
+  }
+  return { mostrarNome: o.mostrarNome !== false, porUnidade: o.porUnidade === true, nomes };
+};
 
 /**
  * Distribui as etiquetas nas linhas do rolo. "pular" deixa em branco as primeiras posições (linha já usada pela

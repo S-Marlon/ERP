@@ -22,20 +22,25 @@ const desenharUma = (ctx: Ctx, e: EtiquetaPatrimonio, x0: number, r: RoloEtiquet
   const util = W - 3 * k; // 1,5 mm de margem de cada lado
   const centro = x0 + W / 2;
   ctx.fillStyle = '#000';
-  textoCentrado(ctx, e.titulo, centro, 0.05 * H, 0.12 * H, util, 700);
+  // Com o nome do bem, o título diminui e o código de barras fica um pouco mais baixo (continua legível)
+  const L = e.nome
+    ? { titulo: [0.03, 0.1], nome: [0.14, 0.12], codigo: [0.28, 0.32], numero: [0.62, 0.19], rodape: [0.84, 0.11] }
+    : { titulo: [0.05, 0.12], nome: [0, 0], codigo: [0.2, 0.4], numero: [0.62, 0.2], rodape: [0.85, 0.11] };
+  textoCentrado(ctx, e.titulo, centro, L.titulo[0] * H, L.titulo[1] * H, util, 700);
+  if (e.nome) textoCentrado(ctx, e.nome, centro, L.nome[0] * H, L.nome[1] * H, util, 400);
 
   const codigo = escolherCodigo(null, e.numero);
   if (codigo) {
     const m = Math.max(1, moduloDoCodigo(codigo.modulos.length, Math.floor(util)));
     const largura = (codigo.modulos.length + 20) * m;
     let x = Math.round(centro - largura / 2) + 10 * m;
-    const topo = Math.round(0.2 * H);
-    const altura = Math.round(0.4 * H);
+    const topo = Math.round(L.codigo[0] * H);
+    const altura = Math.round(L.codigo[1] * H);
     for (const bit of codigo.modulos) { if (bit === '1') ctx.fillRect(x, topo, m, altura); x += m; }
   }
 
-  textoCentrado(ctx, e.numero, centro, 0.62 * H, 0.2 * H, util, 700);
-  if (e.rodape) textoCentrado(ctx, e.rodape, centro, 0.85 * H, 0.11 * H, util, 400);
+  textoCentrado(ctx, e.numero, centro, L.numero[0] * H, L.numero[1] * H, util, 700);
+  if (e.rodape) textoCentrado(ctx, e.rodape, centro, L.rodape[0] * H, L.rodape[1] * H, util, 400);
 };
 
 const novaLinha = (r: RoloEtiqueta, k: number) => {
