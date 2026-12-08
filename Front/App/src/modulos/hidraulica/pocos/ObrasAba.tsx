@@ -110,7 +110,7 @@ const LocalEPocoCartao: React.FC<{ obra: Obra; onSalvo: () => void; onRelatorio:
   };
   const nada = (t: string) => <Text type="secondary" style={{ fontWeight: 400 }}>{t}</Text>;
   return (
-    <div className="p-cartao" style={{ marginBottom: 14 }}>
+    <div className="p-cartao">
       <div className="p-cab"><h2>Local e poço</h2>
         <Space size={16}>
           {obra.idPoco && <button type="button" className="p-link" onClick={() => abrirFichaPoco(obra.idPoco!)}>ficha do poço</button>}
@@ -854,11 +854,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
         </div>
       </NaFaixa>
 
-      {/* onde é a obra e as medidas do poço, à vista (antes ficavam só no relatório técnico) */}
-      <LocalEPocoCartao obra={obra} onRelatorio={() => setParte('RELATORIO')}
-        onSalvo={() => obrasApi.obra(obra.idObra).then(o => { setObra(o); setVersao(v => v + 1); }).catch(e => message.error(e.message))} />
-
-      {/* valores e datas em destaque (blocos com o número grande) e, ao lado, o que falta, compacto */}
+      {/* à esquerda: local e poço e, embaixo, valores e datas (blocos com o número grande); à direita, o que falta */}
       <Row gutter={[14, 14]} style={{ marginBottom: 14 }}>
         <Col xs={{ span: 24, order: 2 }} xl={{ span: 10, order: 2 }} xxl={{ span: 9, order: 2 }}>
           <div className="p-cartao p-compacta" style={{ height: '100%' }}>
@@ -888,8 +884,11 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
             )}
           </div>
         </Col>
-        <Col xs={{ span: 24, order: 1 }} xl={{ span: 14, order: 1 }} xxl={{ span: 15, order: 1 }}>
-          <div className="p-cartao" style={{ height: '100%' }}>
+        <Col xs={{ span: 24, order: 1 }} xl={{ span: 14, order: 1 }} xxl={{ span: 15, order: 1 }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* onde é a obra e as medidas do poço, à vista (antes ficavam só no relatório técnico) */}
+          <LocalEPocoCartao obra={obra} onRelatorio={() => setParte('RELATORIO')}
+            onSalvo={() => obrasApi.obra(obra.idObra).then(o => { setObra(o); setVersao(v => v + 1); }).catch(e => message.error(e.message))} />
+          <div className="p-cartao" style={{ flex: 1 }}>
             <div className="p-cab"><h2>Valores e datas</h2>
               <button type="button" className="p-link" onClick={() => setEditando(true)}><EditOutlined /> editar dados da obra</button></div>
             {[
