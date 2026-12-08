@@ -1,5 +1,5 @@
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { Layout } from "antd";
 
 // Componentes de Layout
@@ -8,83 +8,84 @@ import AppHeader from './layout/AppHeader/AppHeader';
 import PDVHeader from './layout/AppHeader/PDVHeader';
 import Panel from './layout/AppContent/panel';
 
-// Páginas Principais
+// Tela inicial (carrega junto, sem espera)
 import CentralDoDia from "../areas/inicio/CentralDoDia";
-import Estoque from "../areas/estoque/Estoque";
-import { AjudaSuporte, CentralNotificacoes, DadosDaEmpresa, MeuPerfil, PreferenciasSistema } from "../areas/configuracoes/Configuracoes";
-import CertificadoDigital from "../areas/configuracoes/CertificadoDigital";
 
-// Contexts
-
-// Formulários e subpáginas
-import SaldoEstoque from '../areas/estoque/saldo/SaldoEstoque';
-import Movimentacoes from '../areas/estoque/movimentacoes/Movimentacoes';
-import Etiquetagem from '../areas/estoque/etiquetagem/Etiquetagem';
-import InventarioRotativo from '../areas/estoque/inventario/InventarioRotativo';
-import ArmazenagemPagina from '../areas/estoque/armazenagem/ArmazenagemPagina';
-import PatrimonioPagina from '../areas/patrimonio/PatrimonioPagina';
-import Consignacao from '../areas/estoque/consignacao/Consignacao';
-import CurvaAbc from '../areas/estoque/curvaAbc/CurvaAbcPagina';
-import OndeFocar from '../areas/estoque/curvaAbc/OndeFocarPagina';
-import Equivalencias from '../areas/estoque/curvaAbc/EquivalenciasPagina';
-import FundosReposicao from '../areas/financeiro/reservas/FundosReposicao';
-import PDVContent from '../areas/vendas/pdv/PDV';
-import CentralVendas from '../areas/vendas/painel/CentralVendas';
-import VendasDoDia from '../areas/vendas/vendasDoDia/VendasDoDia';
-import CaixasHistorico from '../areas/vendas/caixa/historico/CaixasHistorico';
-import RegrasVenda from '../areas/vendas/regras/RegrasVenda';
-import GruposPreco from '../areas/vendas/gruposPreco/GruposPreco';
-import TaxasPagamento from '../areas/vendas/taxas/taxasPagamento/TaxasPagamento';
-import Orcamentos from '../areas/vendas/orcamentos/Orcamentos';
-import PedidosFaturados from '../areas/vendas/pedidos/PedidosFaturados';
-import NotasFiscais from '../areas/fiscal/notasSaida/NotasFiscais';
+// Caixa, taxa e módulos (usados pelo próprio layout)
 import { CaixaPaineis } from '../areas/vendas/caixa/CaixaPainel';
 import { carregarTaxaPreco } from '../shared/core/precos/taxaPreco';
 import { rotasDosModulos } from '../modulos/registroModulos';
-import ModulosSistema from '../modulos/ModulosSistema';
 import { useModulos } from '../modulos/modulosStore';
-import { Suspense } from 'react';
-import NotasEntrada from '../areas/compras/notasEntrada/NotasEntrada';
-import ComprasDashboard from "../areas/compras/ComprasDashboard";
-import CompraInteligente from "../areas/compras/inteligente/CompraInteligente";
-import StockEntryForm from "../areas/compras/entradaNf/StockEntryForm";
-import { CatalogManager } from "../areas/catalogo/CatalogManager";
-import { CategoryManager } from "../areas/catalogo/categorias/CategoryManager";
-import { GlobalAttributeManager } from "../areas/catalogo/atributos/GlobalAttributeManager";
 
-
-import { FamilyManager } from "../areas/catalogo/familias/FamilyManager";
-
-
-import CatalogSku from "../areas/catalogo/skus/CatalogSku";
-import FornecedoresList from "../areas/parceiros/fornecedores/FornecedoresList";
-import RelatoriosPage from "../areas/estoque/relatorios/Relatorios";
-
-import { ParceirosDashboard } from "../areas/parceiros/ParceirosDashboard";
-import FuncionariosPage from "../areas/parceiros/FuncionariosPage";
-
-import { MarcasPage } from "../areas/catalogo/marcas/MarcasPage";
-import TagsCatalogo from "../areas/catalogo/tags/TagsCatalogo";
-import LogisticaLote from "../areas/catalogo/logistica/LogisticaLote";
-import PendenciasPim from "../areas/catalogo/pendencias/PendenciasPim";
-import ItensDuplicados from "../areas/catalogo/duplicados/ItensDuplicados";
-import UnidadesPage from "../areas/catalogo/unidades/UnidadesPage";
-import KitsPage from "../areas/catalogo/kits/KitsPage";
-import Pedidos from "../areas/clientes/Pedidos";
-import ListaComprasExport from "../areas/compras/ListaComprasExport";
-import { LeitorXML } from "../areas/compras/entradaNf/xml/LeitorXML";
-import EmissaoFaturado from "../areas/compras/EmissaoFaturado";
-import { FinanceiroContasReceber } from "../areas/financeiro/FinanceiroContasReceber";
-import FinanceiroContasPagar from "../areas/financeiro/pagar/FinanceiroContasPagar";
-import { VendasFaturamento } from "../areas/financeiro/VendasFaturamento";
-import PainelFinanceiro from "../areas/financeiro/painel/PainelFinanceiro";
-import ContasFixas from "../areas/financeiro/pagar/ContasFixas";
-import ResultadoMes from "../areas/financeiro/resultado/ResultadoMes";
-import Clientes from "../areas/parceiros/Clientes";
-import FamilyManagementPanel from "../areas/catalogo/familias/FamilyManagementPanel";
-import ProductPricingModule from "../areas/catalogo/precos/ProductPricingModule";
-import VarejoAtacadoLote from "../areas/catalogo/precos/VarejoAtacadoLote";
-import { StockEntryStagingView } from "../areas/catalogo/staging/StockEntryStagingView";
+// Cada tela é um pedaço separado do pacote, baixado só quando o operador abre a tela (a primeira abertura fica
+// rápida). Tela nova do núcleo entra aqui; os módulos plugáveis já fazem o mesmo em registroModulos.tsx.
+function tela<M extends Record<string, any>>(carregar: () => Promise<M>, nome: keyof M = 'default') {
+  return lazy(async () => ({ default: (await carregar())[nome] as ComponentType }));
+}
+const Estoque = tela(() => import('../areas/estoque/Estoque'));
+const AjudaSuporte = tela(() => import('../areas/configuracoes/Configuracoes'), 'AjudaSuporte');
+const CentralNotificacoes = tela(() => import('../areas/configuracoes/Configuracoes'), 'CentralNotificacoes');
+const DadosDaEmpresa = tela(() => import('../areas/configuracoes/Configuracoes'), 'DadosDaEmpresa');
+const MeuPerfil = tela(() => import('../areas/configuracoes/Configuracoes'), 'MeuPerfil');
+const PreferenciasSistema = tela(() => import('../areas/configuracoes/Configuracoes'), 'PreferenciasSistema');
+const CertificadoDigital = tela(() => import('../areas/configuracoes/CertificadoDigital'));
+const SaldoEstoque = tela(() => import('../areas/estoque/saldo/SaldoEstoque'));
+const Movimentacoes = tela(() => import('../areas/estoque/movimentacoes/Movimentacoes'));
+const Etiquetagem = tela(() => import('../areas/estoque/etiquetagem/Etiquetagem'));
+const InventarioRotativo = tela(() => import('../areas/estoque/inventario/InventarioRotativo'));
+const ArmazenagemPagina = tela(() => import('../areas/estoque/armazenagem/ArmazenagemPagina'));
+const PatrimonioPagina = tela(() => import('../areas/patrimonio/PatrimonioPagina'));
+const Consignacao = tela(() => import('../areas/estoque/consignacao/Consignacao'));
+const CurvaAbc = tela(() => import('../areas/estoque/curvaAbc/CurvaAbcPagina'));
+const OndeFocar = tela(() => import('../areas/estoque/curvaAbc/OndeFocarPagina'));
+const Equivalencias = tela(() => import('../areas/estoque/curvaAbc/EquivalenciasPagina'));
+const FundosReposicao = tela(() => import('../areas/financeiro/reservas/FundosReposicao'));
+const PDVContent = tela(() => import('../areas/vendas/pdv/PDV'));
+const CentralVendas = tela(() => import('../areas/vendas/painel/CentralVendas'));
+const VendasDoDia = tela(() => import('../areas/vendas/vendasDoDia/VendasDoDia'));
+const CaixasHistorico = tela(() => import('../areas/vendas/caixa/historico/CaixasHistorico'));
+const RegrasVenda = tela(() => import('../areas/vendas/regras/RegrasVenda'));
+const GruposPreco = tela(() => import('../areas/vendas/gruposPreco/GruposPreco'));
+const TaxasPagamento = tela(() => import('../areas/vendas/taxas/taxasPagamento/TaxasPagamento'));
+const Orcamentos = tela(() => import('../areas/vendas/orcamentos/Orcamentos'));
+const PedidosFaturados = tela(() => import('../areas/vendas/pedidos/PedidosFaturados'));
+const NotasFiscais = tela(() => import('../areas/fiscal/notasSaida/NotasFiscais'));
+const ModulosSistema = tela(() => import('../modulos/ModulosSistema'));
+const NotasEntrada = tela(() => import('../areas/compras/notasEntrada/NotasEntrada'));
+const ComprasDashboard = tela(() => import('../areas/compras/ComprasDashboard'));
+const CompraInteligente = tela(() => import('../areas/compras/inteligente/CompraInteligente'));
+const StockEntryForm = tela(() => import('../areas/compras/entradaNf/StockEntryForm'));
+const CatalogManager = tela(() => import('../areas/catalogo/CatalogManager'), 'CatalogManager');
+const CategoryManager = tela(() => import('../areas/catalogo/categorias/CategoryManager'), 'CategoryManager');
+const GlobalAttributeManager = tela(() => import('../areas/catalogo/atributos/GlobalAttributeManager'), 'GlobalAttributeManager');
+const FamilyManager = tela(() => import('../areas/catalogo/familias/FamilyManager'), 'FamilyManager');
+const CatalogSku = tela(() => import('../areas/catalogo/skus/CatalogSku'));
+const FornecedoresList = tela(() => import('../areas/parceiros/fornecedores/FornecedoresList'));
+const RelatoriosPage = tela(() => import('../areas/estoque/relatorios/Relatorios'));
+const ParceirosDashboard = tela(() => import('../areas/parceiros/ParceirosDashboard'), 'ParceirosDashboard');
+const FuncionariosPage = tela(() => import('../areas/parceiros/FuncionariosPage'));
+const MarcasPage = tela(() => import('../areas/catalogo/marcas/MarcasPage'), 'MarcasPage');
+const TagsCatalogo = tela(() => import('../areas/catalogo/tags/TagsCatalogo'));
+const LogisticaLote = tela(() => import('../areas/catalogo/logistica/LogisticaLote'));
+const PendenciasPim = tela(() => import('../areas/catalogo/pendencias/PendenciasPim'));
+const ItensDuplicados = tela(() => import('../areas/catalogo/duplicados/ItensDuplicados'));
+const UnidadesPage = tela(() => import('../areas/catalogo/unidades/UnidadesPage'));
+const KitsPage = tela(() => import('../areas/catalogo/kits/KitsPage'));
+const Pedidos = tela(() => import('../areas/clientes/Pedidos'));
+const ListaComprasExport = tela(() => import('../areas/compras/ListaComprasExport'));
+const LeitorXML = tela(() => import('../areas/compras/entradaNf/xml/LeitorXML'), 'LeitorXML');
+const EmissaoFaturado = tela(() => import('../areas/compras/EmissaoFaturado'));
+const FinanceiroContasReceber = tela(() => import('../areas/financeiro/FinanceiroContasReceber'), 'FinanceiroContasReceber');
+const FinanceiroContasPagar = tela(() => import('../areas/financeiro/pagar/FinanceiroContasPagar'));
+const VendasFaturamento = tela(() => import('../areas/financeiro/VendasFaturamento'), 'VendasFaturamento');
+const PainelFinanceiro = tela(() => import('../areas/financeiro/painel/PainelFinanceiro'));
+const ContasFixas = tela(() => import('../areas/financeiro/pagar/ContasFixas'));
+const ResultadoMes = tela(() => import('../areas/financeiro/resultado/ResultadoMes'));
+const Clientes = tela(() => import('../areas/parceiros/Clientes'));
+const FamilyManagementPanel = tela(() => import('../areas/catalogo/familias/FamilyManagementPanel'));
+const ProductPricingModule = tela(() => import('../areas/catalogo/precos/ProductPricingModule'));
+const VarejoAtacadoLote = tela(() => import('../areas/catalogo/precos/VarejoAtacadoLote'));
+const StockEntryStagingView = tela(() => import('../areas/catalogo/staging/StockEntryStagingView'), 'StockEntryStagingView');
 
 const { Sider, Header } = Layout;
 
@@ -156,6 +157,7 @@ export default function AppLayout() {
         
         <Panel isDarkMode={isDarkMode}  
           >
+          <Suspense fallback={<div style={{ padding: 24, color: '#999' }}>Carregando…</div>}>
           <Routes>
             <Route path="/" element={<CentralDoDia />} />
             <Route path="/pedidos" element={<Pedidos />} />
@@ -207,7 +209,7 @@ export default function AppLayout() {
             <Route path="/configuracoes/modulos" element={<ModulosSistema />} />
             <Route path="/configuracoes/certificado" element={<CertificadoDigital />} />
             {rotasDosModulos(modulosAtivos).map(r => (
-              <Route key={r.path} path={r.path} element={<Suspense fallback={null}>{r.element}</Suspense>} />
+              <Route key={r.path} path={r.path} element={r.element} />
             ))}
             <Route path="/ajuda" element={<AjudaSuporte />} />
             <Route path="/catalogo/familias" element={<FamilyManager />} />
@@ -236,13 +238,12 @@ export default function AppLayout() {
 
             
 
-
             <Route path="*" element={<h2>404 | Página Não Encontrada</h2>} />
-
 
             <Route path="/compras/xml" element={< LeitorXML/>} />
 
           </Routes>
+          </Suspense>
         </Panel>
       </Layout>
     </Layout>
