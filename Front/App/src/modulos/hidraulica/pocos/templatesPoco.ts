@@ -189,6 +189,8 @@ const completo = (d: Dados, op: OpcoesModelo, b: boolean) => {
     ${f('c4', 'Coordenadas (GPS)', d.localizacao)}${f('c2', 'Profundidade', com(d.profundidade, ' m'))}
     ${f('c2', 'Diâmetro interno', com(d.diametroInterno, d.diamInternoUnidade || '"'))}${f('c2', 'Vazão (perfuração)', vazao(d.vazaoAprox, d.vazaoAproxAproximada))}
     ${f('c2', 'Última limpeza', data(d.dtLimpeza))}
+    ${d.limpezaMetodo || d.limpezaDuracao ? f('c6', 'Limpeza', [d.limpezaMetodo, d.limpezaDuracao ? `${String(d.limpezaDuracao).replace('.', ',')} h` : null].filter(Boolean).join(' · ')) : ''}
+    ${d.limpezaObs ? f('c6', 'Como ficou', d.limpezaObs) : ''}
   </div></div>` : ''}
 
   ${s.perfuracao ? `<div class="section"><div class="section-title">Perfuração e revestimento</div><div class="grid">

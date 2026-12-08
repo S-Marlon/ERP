@@ -30,6 +30,8 @@ export interface RelatorioDaObra {
    * sobrepõe o gravado ao abrir, para o relatório sempre acompanhar o cadastro.
    */
   fixos?: Dados;
+  /** Serviços da obra: escolhem as partes do formulário (perfuração, limpeza, teste, bomba). */
+  servicos?: string[];
 }
 
 export function useRelatorioPoco(obra?: RelatorioDaObra) {

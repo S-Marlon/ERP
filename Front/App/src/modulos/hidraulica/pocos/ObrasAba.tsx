@@ -889,7 +889,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
         ? (
           <RelatorioPocoPage key={versao}
             obra={{
-              idObra: obra.idObra, idCliente: obra.idCliente, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados),
+              idObra: obra.idObra, idCliente: obra.idCliente, servicos: obra.servicos, dados: obra.relatorio || {}, salvar: dados => obrasApi.salvarRelatorio(obra.idObra, dados),
               // o cliente vem do cadastro (o relatório acompanha); o que o cadastro não tem fica como está no relatório
               fixos: Object.fromEntries(Object.entries({
                 cliente: obra.cliente, documento: obra.documento ? mascaraCpfCnpj(obra.documento) : null, celular: obra.telefone ? mascaraTelefone(obra.telefone) : null,

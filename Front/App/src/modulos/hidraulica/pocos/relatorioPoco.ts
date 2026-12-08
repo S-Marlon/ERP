@@ -149,6 +149,7 @@ export const resumoTeste = (d: Dados): ResumoTeste => {
 export const CAMPOS_SECAO: Record<string, string[]> = {
   cliente: ['cliente', 'documento', 'celular', 'endereco', 'bairro', 'cidade', 'uf', 'cep'],
   dadosPoco: ['localizacao', 'dtLimpeza', 'vazaoAprox', 'profundidade', 'diametroInterno'],
+  limpeza: ['dtLimpeza', 'limpezaMetodo', 'limpezaDuracao', 'vazaoAprox'],
   perfuracao: ['dtInicio', 'dtTermino', 'tipoSolo', 'garantiaMeses', 'perfuracoes', 'revestimentos', 'respNomePerf'],
   diagnostico: ['manutAmperagem', 'manutMegometro', 'manutPeriodicidadeLimpeza', 'manutDiretrizesTexto'],
   bombeamento: ['bombaMarca', 'imgMotorModelo', 'imgBombeadorModelo', 'bombaDtInstalacao', 'bombaProfundidade', 'bombaNivelEstatico', 'bombaNivelDinamico', 'bombaVazaoEstimada'],

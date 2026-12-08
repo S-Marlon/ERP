@@ -22,6 +22,7 @@ import { BarraAcoes, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
 import { LUVAS } from './desenhoConjunto';
 import type { MaterialPoco } from './obrasApi';
 import { CampoGps } from './CampoGps';
+import { derivadosDaObra, gruposDaObra, partesDaObra } from './formularioObra';
 import { preencherVazios } from './mapaRegional';
 import { formatarCep, mascaraCep, mascaraCnpj, mascaraCpfCnpj, mascaraTelefone, UFS } from '../../../shared/formularios/documentos';
 import { abrirFichaCliente } from './navPocos';
@@ -40,6 +41,7 @@ const INFO_SECOES: Record<string, { titulo: string; ajuda: string }> = {
   cliente: { titulo: 'Cliente', ajuda: 'Quem é o dono do poço e onde ele fica. Na obra, vem do cadastro do cliente e do local da obra.' },
   dadosPoco: { titulo: 'Dados do poço', ajuda: 'Localização, profundidade, vazão e níveis medidos. Ao concluir a obra, viram a ficha do poço.' },
   perfuracao: { titulo: 'Perfuração e revestimento', ajuda: 'As etapas de perfuração (de, até e diâmetro), o revestimento e o perfil geológico.' },
+  limpeza: { titulo: 'Limpeza e desenvolvimento', ajuda: 'A limpeza feita na obra (antes de concluir): quando, como, quanto tempo e a vazão no air-lift.' },
   diagnostico: { titulo: 'Diagnóstico técnico', ajuda: 'O que foi encontrado e as ocorrências da obra.' },
   bombeamento: { titulo: 'Bombeamento', ajuda: 'A bomba instalada: motor, cabo, tubulação e profundidade.' },
   testeVazao: { titulo: 'Teste de vazão', ajuda: 'As leituras do bombeamento e da recuperação, e a vazão estabilizada.' },
@@ -47,16 +49,29 @@ const INFO_SECOES: Record<string, { titulo: string; ajuda: string }> = {
   empresa: { titulo: 'Empresa e garantia', ajuda: 'Dados da empresa no cabeçalho, chave PIX, texto da garantia e assinaturas. Ficam neste computador e saem em todos os relatórios.' },
 };
 
+/** Na obra, as partes levam o nome do trabalho (o impresso continua com os nomes do relatório). */
+const INFO_OBRA: Record<string, { titulo: string; ajuda: string }> = {
+  perfuracao: { titulo: 'Perfuração', ajuda: 'Etapas, revestimento (vira material da obra), perfil geológico e completação; o desenho do poço vai se montando ao lado.' },
+  diagnostico: { titulo: 'Ocorrências e observações', ajuda: 'O que aconteceu na obra (checklist) e as observações para o cliente.' },
+  dadosPoco: { titulo: 'Resultado: o poço', ajuda: 'Montado sozinho do que foi preenchido. Ao concluir a obra, vira a ficha do poço.' },
+};
+
 export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: RelatorioDaObra; titulo?: string; onVoltar?: () => void } = {}) {
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const p = useRelatorioPoco(obra);
-  // dentro da obra (com o que vem dela): cliente e local não se digitam aqui
+  // dentro da obra (com o que vem dela): cliente e local não se digitam aqui; as partes seguem os serviços da obra
   const daObra = !!obra?.fixos;
+  const servicos = obra?.servicos || [];
+  const tituloDe = (k: string) => (daObra && INFO_OBRA[k]) || INFO_SECOES[k];
+  // profundidade e diâmetro interno saem da perfuração e do revestimento (vão para a ficha do poço)
+  const derivados = daObra ? derivadosDaObra(p.valores) : {};
+  React.useEffect(() => { if (Object.keys(derivados).length) p.form.setFieldsValue(derivados); }, [JSON.stringify(derivados)]); // eslint-disable-line react-hooks/exhaustive-deps
   const { form, valores } = p;
   const [previa, setPrevia] = useState<ModeloId | null>(null);
   // seção aberta à direita (as outras ficam montadas e escondidas: o formulário é um só e grava tudo)
-  const [secaoAtual, setSecaoAtual] = useState('cliente');
+  // na obra, começa na primeira parte do trabalho (pelos serviços)
+  const [secaoAtual, setSecaoAtual] = useState<string>(() => (obra?.fixos ? partesDaObra(obra.servicos)[0] : 'cliente'));
 
   const unidade = (name: string | Array<string | number>) => (
     <Form.Item name={name} noStyle initialValue={'"'}><Select style={{ width: 82 }} options={UNIDADES} /></Form.Item>
@@ -261,6 +276,27 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
     </Card>
   );
 
+  // Resultado da obra: nada se digita, vem das partes (vai para a ficha do poço ao concluir)
+  const n2 = (v: unknown) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  const resultadoDaObra = (
+    <Flex vertical gap={10}>
+      <Form.Item name="localizacao" hidden><Input /></Form.Item>
+      <Form.Item name="profundidade" hidden><Input /></Form.Item>
+      <Form.Item name="diametroInterno" hidden><Input /></Form.Item>
+      <Form.Item name="diamInternoUnidade" hidden><Input /></Form.Item>
+      <Descriptions size="small" bordered column={{ xs: 1, md: 2 }} items={[
+        { key: 'pr', label: 'Profundidade', children: valores.profundidade ? `${n2(valores.profundidade)} m${fundoPerfuracao > 0 ? ' (fundo da perfuração)' : ''}` : '—' },
+        { key: 'di', label: 'Diâmetro interno', children: valores.diametroInterno ? `${n2(valores.diametroInterno)}${(valores.diamInternoUnidade || '"') === 'mm' ? ' mm' : '"'}${revestimentosDe(valores).length ? ' (menor revestimento)' : ''}` : '—' },
+        { key: 'va', label: 'Vazão', children: teste.vazaoM3h !== null ? `${n2(teste.vazaoM3h)} m³/h (teste de vazão)` : valores.vazaoAprox ? `${valores.vazaoAproxAproximada ? '~' : ''}${n2(valores.vazaoAprox)} L/h (na limpeza)` : '—' },
+        { key: 'ni', label: 'Níveis', children: teste.ne !== null || teste.nd !== null ? `estático ${teste.ne !== null ? `${n2(teste.ne)} m` : '—'} · dinâmico ${teste.nd !== null ? `${n2(teste.nd)} m` : '—'}` : '—' },
+        { key: 'bo', label: 'Bomba', children: [valores.bombaMarca, valores.bombaProfundidade ? `a ${n2(valores.bombaProfundidade)} m` : null].filter(Boolean).join(' ') || '—' },
+        { key: 'gp', label: 'GPS', children: valores.localizacao || '—' },
+      ]} />
+      {temEstrutura(valores) && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{resumoEstrutura(valores).map(l => <li key={l}>{l}</li>)}</ul>}
+      <Text type="secondary" style={{ fontSize: 13 }}>Nada aqui se digita: vem das partes acima (o GPS, de Onde é a obra). Ao concluir a obra, vai para a ficha do poço.</Text>
+    </Flex>
+  );
+
   // campos do cliente e do endereço (no relatório avulso, digitados; na obra, vêm da obra e ficam escondidos)
   const camposCliente = (
     <Row gutter={12}>
@@ -301,7 +337,7 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
     },
     {
       key: 'dadosPoco', label: cabecalho(<DashboardOutlined style={{ color: token.colorPrimary }} />, 'Dados do poço', 'dadosPoco', 'dadosPoco'),
-      children: (
+      children: daObra ? resultadoDaObra : (
         <Row gutter={12}>
           <Col span={24}>
             {daObra ? (
@@ -354,6 +390,27 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
         </Row>
       ),
     },
+    ...(daObra ? [{
+      key: 'limpeza', label: cabecalho(<ExperimentOutlined style={{ color: '#13a8a8' }} />, 'Limpeza e desenvolvimento', 'limpeza'),
+      children: (
+        <Row gutter={12}>
+          <Col xs={12} md={6}><Form.Item label="Data da limpeza" name="dtLimpeza"><DatePicker format={FORMATOS_DATA} style={{ width: '100%' }} /></Form.Item></Col>
+          <Col xs={12} md={6}><Form.Item label="Método" name="limpezaMetodo">
+            <Select allowClear options={['Air-lift (compressor)', 'Pistoneamento', 'Bombeamento', 'Escova / química'].map(m => ({ value: m, label: m }))} />
+          </Form.Item></Col>
+          <Col xs={12} md={4}><Form.Item label="Duração" name="limpezaDuracao"><CampoNumero min={0} style={{ width: '100%' }} suffix="h" /></Form.Item></Col>
+          <Col xs={12} md={8}>
+            <Form.Item label="Vazão na limpeza (air-lift)" tooltip="Sem teste de vazão, é a vazão que vai para a ficha do poço">
+              <Form.Item name="vazaoAprox" noStyle><CampoNumero min={0} style={{ width: '100%' }} suffix="L/h" /></Form.Item>
+              <Form.Item name="vazaoAproxAproximada" valuePropName="checked" noStyle><Checkbox style={{ marginTop: 4 }}>valor aproximado (~)</Checkbox></Form.Item>
+            </Form.Item>
+          </Col>
+          <Col xs={24}><Form.Item label="Como ficou" name="limpezaObs" style={{ marginBottom: 0 }}>
+            <TextArea autoSize={{ minRows: 2, maxRows: 5 }} placeholder="O que saiu (areia, lama, pedra), a cor da água no fim..." />
+          </Form.Item></Col>
+        </Row>
+      ),
+    }] : []),
     {
       key: 'perfuracao', label: cabecalho(<BuildOutlined style={{ color: '#8c5e3c' }} />, 'Perfuração e revestimento', 'perfuracao', 'perfuracao'),
       children: (
@@ -423,10 +480,14 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
               <Col xs={12} md={6}><Form.Item label="Tampa" name="compTampa"><Input placeholder="Ex.: tampa 6&quot; com cadeado" /></Form.Item></Col>
             </Row>
           </Card>
-          {grupos('Ocorrências na obra (checklist)', ['PERFURACAO', 'LOCAL'])}
-          <Form.Item label="Outras ocorrências na obra" name="obsOcorrencias" style={{ marginBottom: 0 }}>
-            <TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="O que não está na lista: o que aconteceu, a profundidade, o que foi feito..." />
-          </Form.Item>
+          {!daObra && (
+            <>
+              {grupos('Ocorrências na obra (checklist)', ['PERFURACAO', 'LOCAL'])}
+              <Form.Item label="Outras ocorrências na obra" name="obsOcorrencias" style={{ marginBottom: 0 }}>
+                <TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="O que não está na lista: o que aconteceu, a profundidade, o que foi feito..." />
+              </Form.Item>
+            </>
+          )}
           <Row gutter={12}>
             <Col xs={24} md={12}><Form.Item label="Equipe / sonda" name="equipePerfuracao"><Input /></Form.Item></Col>
             <Col xs={24} md={12}><Form.Item label="Responsável técnico" name="respNomePerf"><Input placeholder="Nome e registro (CREA/CFT)" /></Form.Item></Col>
@@ -439,16 +500,25 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
       key: 'diagnostico', label: cabecalho(<ExperimentOutlined style={{ color: '#08979c' }} />, 'Diagnóstico técnico', 'diagnostico', 'diagnostico'),
       children: (
         <Flex vertical gap={12}>
-          {grupos('Anomalias encontradas (checklist; só as marcadas saem na impressão)', ['AGUA', 'POCO', 'BOMBA'])}
+          {daObra ? (
+            <>
+              {grupos('Ocorrências na obra (checklist; só as marcadas saem na impressão)', gruposDaObra(servicos))}
+              <Form.Item label="Outras ocorrências na obra" name="obsOcorrencias" style={{ marginBottom: 0 }}>
+                <TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="O que não está na lista: o que aconteceu, a profundidade, o que foi feito..." />
+              </Form.Item>
+            </>
+          ) : grupos('Anomalias encontradas (checklist; só as marcadas saem na impressão)', ['AGUA', 'POCO', 'BOMBA'])}
           <Row gutter={12}>
-            <Col xs={12} md={6}><Form.Item label="Amperagem (leitura)" name="manutAmperagem"><CampoNumero min={0} style={{ width: '100%' }} suffix="A" /></Form.Item></Col>
-            <Col xs={12} md={6}><Form.Item label="Isolamento (megômetro)" name="manutMegometro"><CampoNumero min={0} style={{ width: '100%' }} suffix="MΩ" /></Form.Item></Col>
+            {/* leituras elétricas: na obra, só quando mexe na bomba */}
+            <Col xs={12} md={6} style={daObra && !servicos.some(s => ['INSTALACAO', 'TROCA_BOMBA', 'MANUTENCAO', 'OUTRO'].includes(s)) ? { display: 'none' } : undefined}>
+              <Form.Item label="Amperagem (leitura)" name="manutAmperagem"><CampoNumero min={0} style={{ width: '100%' }} suffix="A" /></Form.Item></Col>
+            <Col xs={12} md={6} style={daObra && !servicos.some(s => ['INSTALACAO', 'TROCA_BOMBA', 'MANUTENCAO', 'OUTRO'].includes(s)) ? { display: 'none' } : undefined}><Form.Item label="Isolamento (megômetro)" name="manutMegometro"><CampoNumero min={0} style={{ width: '100%' }} suffix="MΩ" /></Form.Item></Col>
             <Col xs={24} md={12}>
               <Form.Item label="Limpeza química" name="manutPeriodicidadeLimpeza">
                 <Select allowClear options={[{ value: '6_meses', label: 'A cada 6 meses' }, { value: '12_meses', label: 'Anual' }]} />
               </Form.Item>
             </Col>
-            <Col xs={24}><Form.Item label="Diretrizes preventivas / observações" name="manutDiretrizesTexto"><TextArea autoSize={{ minRows: 2, maxRows: 5 }} placeholder="Ex.: monitorar a queda de vazão e o nível dinâmico..." /></Form.Item></Col>
+            <Col xs={24}><Form.Item label={daObra ? 'Observações e recomendações para o cliente' : 'Diretrizes preventivas / observações'} name="manutDiretrizesTexto"><TextArea autoSize={{ minRows: 2, maxRows: 5 }} placeholder="Ex.: monitorar a queda de vazão e o nível dinâmico..." /></Form.Item></Col>
           </Row>
         </Flex>
       ),
@@ -634,18 +704,19 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
   ];
 
   // lista da esquerda: cada seção com o quanto já foi preenchido e se entra no relatório impresso
+  const visiveis = daObra ? partesDaObra(servicos).map(k => secoes.find(s => s.key === k)!).filter(Boolean) : secoes;
   const itensLista: ItemLista[] = [
-    ...secoes.map(sec => {
+    ...visiveis.map(sec => {
       const pr = progresso(valores, sec.key);
       const id = sec.key === 'cliente' ? undefined : (sec.key as SecaoId);
       const fora = id && !p.secoes[id];
       return {
-        chave: sec.key, titulo: INFO_SECOES[sec.key]?.titulo || sec.key,
+        chave: sec.key, titulo: tituloDe(sec.key)?.titulo || sec.key,
         estado: (pr.total && pr.feitos === pr.total ? 'concluido' : 'normal') as ItemLista['estado'],
         resumo: pr.total ? `${pr.feitos} de ${pr.total} preenchidos${fora ? ' · fora do impresso' : ''}` : (fora ? 'fora do impresso' : undefined),
       };
     }),
-    { chave: 'empresa', titulo: INFO_SECOES.empresa.titulo, resumo: p.empresa.nome || 'nome da empresa no cabeçalho' },
+    ...(daObra ? [] : [{ chave: 'empresa', titulo: INFO_SECOES.empresa.titulo, resumo: p.empresa.nome || 'nome da empresa no cabeçalho' }]),
   ];
   const chaveNoImpresso = (id: SecaoId) => (
     <Tooltip title="Incluir esta seção no relatório impresso">
@@ -734,10 +805,10 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
           <Col xs={24} md={16} xl={17}>
             <Card size="small">
               {secoes.map(sec => {
-                const id = sec.key === 'cliente' ? undefined : (sec.key as SecaoId);
+                const id = sec.key === 'cliente' || sec.key === 'limpeza' ? undefined : (sec.key as SecaoId);
                 return (
                   <div key={sec.key} style={{ display: sec.key === secaoAtual ? 'block' : 'none' }}>
-                    <TituloSecao titulo={INFO_SECOES[sec.key]?.titulo || sec.key} ajuda={INFO_SECOES[sec.key]?.ajuda} extra={id ? chaveNoImpresso(id) : undefined} />
+                    <TituloSecao titulo={tituloDe(sec.key)?.titulo || sec.key} ajuda={tituloDe(sec.key)?.ajuda} extra={id ? chaveNoImpresso(id) : undefined} />
                     {sec.children}
                   </div>
                 );
