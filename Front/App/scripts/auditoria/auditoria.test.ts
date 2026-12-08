@@ -14,9 +14,10 @@ const brl = `const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', {
 
 const arquivos = {
   'src/main.tsx': `import { App } from './App';\nimport('./Tela');\nApp();`,
-  'src/App.tsx': `import { usado, type Tipo } from './util';\nimport * as tudo from './tudo';\n${brl}\nexport const App = () => usado(tudo);`,
+  'src/App.tsx': `import { usado, type Tipo } from './util';\nimport { usa } from './spread';\nimport * as tudo from './tudo';\n${brl}\nexport const App = () => usado(tudo);`,
   'src/util.ts': `export const usado = (x: unknown) => x;\nexport const morto = () => 1;\nexport const interno = () => 2;\nexport const usaInterno = () => interno();\nexport type Tipo = string;`,
   'src/tudo.ts': `export const a = 1;\nexport const b = 2;`,
+  'src/spread.ts': `export const LISTA = [1, 2];\nexport const OUTRA = 3;\nexport const usa = (obj: Record<string, number>) => [...LISTA, obj.OUTRA];`,
   'src/Tela.tsx': `${brl}\nexport default function Tela() { return brl(1); }`,
   'src/Outra.tsx': `// ninguém importa\n${brl}\nexport const Outra = () => null;`,
   'src/util.test.ts': `import { usado } from './util';`,
@@ -27,7 +28,8 @@ teste('órfãos e exports sem uso', () => {
   assert.deepStrictEqual(r.orfaos, ['src/Outra.tsx']);
   const sem = r.exportsSemUso.map(e => `${e.arquivo}:${e.nome}:${e.morto ? 'morto' : 'interno'}`).sort();
   // morto: ninguém usa; interno: só o próprio arquivo usa (o "export" sobra); tipo importado conta como uso; namespace usa tudo
-  assert.deepStrictEqual(sem, ['src/util.ts:interno:interno', 'src/util.ts:morto:morto', 'src/util.ts:usaInterno:morto']);
+  // LISTA é usada com spread (...LISTA) = só interna; OUTRA só aparece como propriedade de outro objeto = morta
+  assert.deepStrictEqual(sem, ['src/spread.ts:LISTA:interno', 'src/spread.ts:OUTRA:morto', 'src/util.ts:interno:interno', 'src/util.ts:morto:morto', 'src/util.ts:usaInterno:morto']);
 });
 
 teste('funções iguais em arquivos diferentes e mesmo nome', () => {

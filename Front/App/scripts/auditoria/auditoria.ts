@@ -92,7 +92,8 @@ export interface Achados {
 }
 
 /** Quantas vezes o identificador aparece no texto (fora a própria declaração = usado no arquivo). */
-const ocorrencias = (texto: string, nome: string) => (texto.match(new RegExp(`(?<![\\w$.])${nome.replace(/\$/g, '\\$')}(?![\\w$])`, 'g')) || []).length;
+// x.nome (propriedade de outro objeto) não conta; ...nome (spread) conta
+export const ocorrencias = (texto: string, nome: string) => (texto.match(new RegExp(`(?<![\\w$])(?<![^.]\\.)${nome.replace(/\$/g, '\\$')}(?![\\w$])`, 'g')) || []).length;
 
 const ehEntrada = (p: string, entradas: RegExp[]) => entradas.some(r => r.test(p));
 
