@@ -11,7 +11,7 @@ import {
   materiaisApi, Poco, processoApi, resumoItens, Servico, SERVICOS, UNIDADES_ITEM, urlArquivo, custosObraApi,
 } from './obrasApi';
 import { CustoRapido, EstimativaRapida } from './CustoRapido';
-import { lerGpsTexto } from './mapaRegional';
+import { lerGpsTexto, preencherVazios } from './mapaRegional';
 import { CampoGps } from './CampoGps';
 import { htmlAditivo, htmlContrato, htmlOrcamento } from './documentosPocos';
 import { ClientePocoModal } from './ClientesPoco';
@@ -265,7 +265,8 @@ export const OrcamentoRapido: React.FC<{
             <Col xs={24} md={10}><Input placeholder="Endereço / sítio / estrada" value={local.endereco} maxLength={150} onChange={e => setLocal({ ...local, endereco: e.target.value })} /></Col>
             <Col xs={18} md={10}><Input placeholder="Cidade" value={local.cidade} maxLength={60} onChange={e => setLocal({ ...local, cidade: e.target.value })} /></Col>
             <Col xs={6} md={4}><Input placeholder="UF" value={local.uf} maxLength={2} onChange={e => setLocal({ ...local, uf: e.target.value })} /></Col>
-            <Col span={24} style={{ marginTop: 8 }}><CampoGps value={local.gps} altura={180} onChange={gps => setLocal({ ...local, gps: gps || '' })} /></Col>
+            <Col span={24} style={{ marginTop: 8 }}><CampoGps value={local.gps} altura={180} onChange={gps => setLocal({ ...local, gps: gps || '' })}
+              onEndereco={e => setLocal({ ...local, ...preencherVazios(local, e) as Partial<typeof local> })} /></Col>
           </Row>
         )}
         <Row gutter={8} align="bottom">

@@ -242,6 +242,18 @@ export interface LinhaMaterialForm {
   idMaterial?: number | null; descricao?: string | null; unidade?: string | null; qtdPrevista: number; qtdUsada?: number | null; custoUnitario?: number | null; observacao?: string | null;
 }
 
+/** Endereço perto do ponto do poço (Nominatim/OpenStreetMap; CEP completado pelo ViaCEP). */
+export interface EnderecoGps {
+  endereco: string | null; bairro: string | null; cidade: string | null; uf: string | null; cep: string | null;
+  /** CEP achado pela rua (não pelo ponto): conferir */
+  cepAproximado: boolean;
+  descricao: string | null;
+}
+export const gpsApi = {
+  endereco: (latitude: number, longitude: number) =>
+    pedir<{ endereco: EnderecoGps | null }>(`${API}/gps/endereco?lat=${latitude}&lon=${longitude}`, undefined, 'Erro ao buscar o endereço pelo GPS.'),
+};
+
 export const materiaisApi = {
   cadastro: (f: { busca?: string; todos?: boolean } = {}) =>
     pedir<MaterialPoco[]>(`${API}/materiais?${q({ busca: f.busca, todos: f.todos ? 1 : null })}`, undefined, 'Erro ao listar os materiais.'),

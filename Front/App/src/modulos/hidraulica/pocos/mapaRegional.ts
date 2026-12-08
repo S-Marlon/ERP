@@ -95,3 +95,18 @@ export const lerGpsTexto = (v: string | null | undefined): { latitude: number; l
 
 /** Coordenada no formato gravado: "-23.139081, -46.557203". */
 export const textoGps = (g: { latitude: number; longitude: number }) => `${g.latitude.toFixed(6)}, ${g.longitude.toFixed(6)}`;
+
+/**
+ * Endereço achado pelo GPS no que o operador já tem: só preenche o que está vazio (nunca apaga o digitado).
+ * Devolve só os campos que mudam.
+ */
+export const preencherVazios = <T extends { endereco?: string | null; bairro?: string | null; cidade?: string | null; uf?: string | null; cep?: string | null }>(
+  atual: T, achado: { endereco: string | null; bairro: string | null; cidade: string | null; uf: string | null; cep: string | null },
+): Partial<T> => {
+  const out: Partial<T> = {};
+  for (const k of ['endereco', 'bairro', 'cidade', 'uf', 'cep'] as const) {
+    const ja = atual[k];
+    if ((ja === null || ja === undefined || String(ja).trim() === '') && achado[k]) (out as any)[k] = achado[k];
+  }
+  return out;
+};

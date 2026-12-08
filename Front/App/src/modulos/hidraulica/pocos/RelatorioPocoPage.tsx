@@ -21,6 +21,7 @@ import { BarraAcoes, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
 import { LUVAS } from './desenhoConjunto';
 import type { MaterialPoco } from './obrasApi';
 import { CampoGps } from './CampoGps';
+import { preencherVazios } from './mapaRegional';
 import { mascaraCep, mascaraCnpj, mascaraCpfCnpj, mascaraTelefone, UFS } from '../../../shared/formularios/documentos';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
@@ -250,7 +251,13 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
       children: (
         <Row gutter={12}>
           <Col span={24}>
-            <Form.Item label="Localização (GPS)" name="localizacao"><CampoGps /></Form.Item>
+            <Form.Item label="Localização (GPS)" name="localizacao">
+              <CampoGps onEndereco={e => {
+                // o endereço do relatório fica na seção Cliente / proprietário
+                const novo = preencherVazios(form.getFieldsValue(['endereco', 'bairro', 'cidade', 'uf', 'cep']), { ...e, cep: e.cep ? `${e.cep.slice(0, 5)}-${e.cep.slice(5)}` : null });
+                form.setFieldsValue(novo); p.aoMudar({});
+              }} />
+            </Form.Item>
           </Col>
           <Col xs={12} md={5}>
             <Form.Item label="Profundidade" name="profundidade"

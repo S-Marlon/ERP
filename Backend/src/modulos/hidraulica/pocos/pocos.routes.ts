@@ -11,6 +11,7 @@
 // Central: contratos a finalizar, informações a completar e a prévia do plano mensal.
 // Orçamento rápido (itens), duplicar, termos aditivos e a ficha completa do cliente.
 import { Router } from 'express';
+import { enderecoDoGps } from './enderecoGps.controller';
 import { salvarProfundidadePoco, salvarDatasObra, criarObra, criarPoco, definirContrato, detalheObra, listarObras, listarPocos, mudarSituacao, salvarObra, salvarPoco, salvarRelatorio } from './obras.controller';
 import { criarCliente, detalheCliente, listarClientes, salvarCliente } from './clientes.controller';
 import {
@@ -124,6 +125,7 @@ router.post('/clientes', criarCliente);
 router.get('/clientes/:id', detalheCliente);
 router.put('/clientes/:id', salvarCliente);
 router.get('/mapa/resumo', resumoMapa);
+router.get('/gps/endereco', enderecoDoGps);
 router.get('/mapa/pocos', pocosDoMapa);
 router.get('/mapa/referencias', referenciasDoMapa);
 router.get('/mapa/potencial', potencialDoMapa);

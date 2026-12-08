@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { CAMADAS_PADRAO, CENTRO_PADRAO, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, textoGps, textoRaio } from './mapaRegional';
+import { CAMADAS_PADRAO, CENTRO_PADRAO, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, preencherVazios, textoGps, textoRaio } from './mapaRegional';
 import { foneBr } from './obrasApi';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -37,4 +37,11 @@ teste('GPS: aceita o formato que vier (decimal, graus/minutos/segundos, link)', 
   assert.ok(perto(lerGpsTexto('23°08.345\'S 46°33.432\'W'), { latitude: -23.139083, longitude: -46.5572 }), 'graus e minutos');
   for (const t of ['rua das flores', '-23.1', '23°70\'00"S 46°00\'00"W', '95, 10', '', '0, 0']) assert.strictEqual(lerGpsTexto(t), null, t);
   assert.strictEqual(textoGps({ latitude: -23.1, longitude: -46.557203 }), '-23.100000, -46.557203');
+});
+
+teste('endereço pelo GPS: só preenche o que está vazio', () => {
+  const achado = { endereco: 'Rua Casuarina', bairro: 'Jardim Paulista', cidade: 'Atibaia', uf: 'SP', cep: '12947452' };
+  assert.deepStrictEqual(preencherVazios({ endereco: 'Sítio Boa Vista', bairro: '', cidade: null, uf: 'SP' }, achado),
+    { bairro: 'Jardim Paulista', cidade: 'Atibaia', cep: '12947452' });
+  assert.deepStrictEqual(preencherVazios({ cidade: 'Atibaia' }, { ...achado, endereco: null, cep: null }), { bairro: 'Jardim Paulista', uf: 'SP' });
 });

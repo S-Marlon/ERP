@@ -37,7 +37,7 @@ import { DatasObraModal } from './DatasObraModal';
 import { ConferenciaPoco } from './ConferenciaPoco';
 import { NaFaixa } from './faixaPocos';
 import { DocumentosDaObra } from './DocumentosObra';
-import { lerGpsTexto, textoRaio } from './mapaRegional';
+import { lerGpsTexto, preencherVazios, textoRaio } from './mapaRegional';
 import { CampoGps } from './CampoGps';
 import { abrirFichaCliente, abrirFichaPoco, agendarObra, ParteObra, useNavPocos, useNivelPocos, verNoMapa, VistaObras } from './navPocos';
 import { DestinoPasso, parteDaSituacao, proximoPasso, rotuloDestino } from './proximoPasso';
@@ -73,7 +73,8 @@ const CamposLocal: React.FC<{ p: Partial<PocoForm>; mudar: (x: Partial<PocoForm>
       </Col>
       <Col span={24}>
         <Text>Localização (GPS)</Text>
-        <CampoGps value={p.gps} onChange={gps => mudar({ gps })} />
+        <CampoGps value={p.gps} onChange={gps => mudar({ gps })}
+          onEndereco={e => { const novo = preencherVazios(p, e); mudar(novo); message.success(Object.keys(novo).length ? 'Endereço preenchido pelo GPS: confira.' : 'Os campos de endereço já estavam preenchidos.'); }} />
       </Col>
     </Row>
   );
