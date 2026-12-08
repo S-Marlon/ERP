@@ -3,6 +3,7 @@
 // repetir a consulta a cada mudança de quantidade.
 import { API_URL } from '../../../../shared/api/config';
 import type { Product } from '../types/product.types';
+import { pedir } from '../../../../shared/api/cliente';
 
 export type ProdutoEquivalente = Product & { decisaoCompra?: 'PREFERIDO' | 'NAO_RECOMPRAR' | null };
 export interface RespostaEquivalentes {
@@ -18,12 +19,7 @@ const guardados = new Map<number, { quando: number; resposta: Promise<RespostaEq
 export const buscarEquivalentes = (idItem: number): Promise<RespostaEquivalentes> => {
   const g = guardados.get(idItem);
   if (g && Date.now() - g.quando < VALIDADE_MS) return g.resposta;
-  const resposta = fetch(`${API_URL}/api/vendas/pdv/itens/${idItem}/equivalentes`)
-    .then(async r => {
-      const corpo = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(corpo?.error || 'Não foi possível buscar os equivalentes.');
-      return corpo as RespostaEquivalentes;
-    });
+  const resposta = pedir<RespostaEquivalentes>(`${API_URL}/api/vendas/pdv/itens/${idItem}/equivalentes`, undefined, 'Não foi possível buscar os equivalentes.');
   resposta.catch(() => guardados.delete(idItem));
   guardados.set(idItem, { quando: Date.now(), resposta });
   return resposta;

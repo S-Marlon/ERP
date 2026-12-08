@@ -1,5 +1,6 @@
 // Estoque no modelo novo (itens_core): saldos, movimentações e ajustes — backend em /api/estoque
 import { API_URL } from '../../../shared/api/config';
+import { json, pedir } from '../../../shared/api/cliente';
 const API = `${API_URL}/api/estoque`;
 
 export type SituacaoSaldo = 'NEGATIVO' | 'ZERADO' | 'ABAIXO_MINIMO' | 'OK';
@@ -84,11 +85,6 @@ export interface Paginacao {
   totalPages: number;
 }
 
-const lerErro = async (r: Response, padrao: string) => {
-  const d = await r.json().catch(() => ({}));
-  return new Error(d.error || d.message || padrao);
-};
-
 const qs = (filtros: Record<string, unknown>) => {
   const p = new URLSearchParams();
   Object.entries(filtros).forEach(([k, v]) => {
@@ -98,15 +94,11 @@ const qs = (filtros: Record<string, unknown>) => {
 };
 
 export const getSaldos = async (filtros: { deposito?: Deposito; busca?: string; categoria?: string; situacao?: string; page?: number; limit?: number }) => {
-  const r = await fetch(`${API}/saldos?${qs(filtros)}`);
-  if (!r.ok) throw await lerErro(r, 'Erro ao carregar os saldos.');
-  return r.json() as Promise<{ data: SaldoItem[]; resumo: ResumoSaldos; pagination: Paginacao }>;
+  return pedir<{ data: SaldoItem[]; resumo: ResumoSaldos; pagination: Paginacao }>(`${API}/saldos?${qs(filtros)}`, undefined, 'Erro ao carregar os saldos.');
 };
 
 export const getMovimentos = async (filtros: { idItem?: number; deposito?: string; de?: string; ate?: string; origem?: string; tipo?: string; busca?: string; page?: number; limit?: number }) => {
-  const r = await fetch(`${API}/movimentos?${qs(filtros)}`);
-  if (!r.ok) throw await lerErro(r, 'Erro ao carregar as movimentações.');
-  return r.json() as Promise<{ data: Movimento[]; pagination: Paginacao }>;
+  return pedir<{ data: Movimento[]; pagination: Paginacao }>(`${API}/movimentos?${qs(filtros)}`, undefined, 'Erro ao carregar as movimentações.');
 };
 
 export interface AjusteItem {
@@ -117,42 +109,23 @@ export interface AjusteItem {
 }
 
 export const lancarAjuste = async (payload: { deposito?: Deposito; origem: 'AJUSTE_MANUAL' | 'INVENTARIO' | 'CONSUMO_INTERNO'; motivo: string; itens: AjusteItem[] }) => {
-  const r = await fetch(`${API}/ajustes`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!r.ok) throw await lerErro(r, 'Erro ao lançar o ajuste.');
-  return r.json() as Promise<{ lote: number; documento: string; lancados: number; semDiferenca: number }>;
+  return pedir<{ lote: number; documento: string; lancados: number; semDiferenca: number }>(`${API}/ajustes`, json('POST', payload), 'Erro ao lançar o ajuste.');
 };
 
 export const salvarParametrosEstoque = async (
   idItem: number,
   parametros: { deposito?: Deposito; estoqueMinimo?: number | null; estoqueMaximo?: number | null; localizacao?: string }
 ) => {
-  const r = await fetch(`${API}/itens/${idItem}/parametros`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(parametros),
-  });
-  if (!r.ok) throw await lerErro(r, 'Erro ao salvar os parâmetros.');
-  return r.json();
+  return pedir<any>(`${API}/itens/${idItem}/parametros`, json('PUT', parametros), 'Erro ao salvar os parâmetros.');
 };
 
 export const transferirEstoque = async (payload: { de: Deposito; para: Deposito; motivo: string; itens: Array<{ idItem: number; quantidade: number }> }) => {
-  const r = await fetch(`${API}/transferencias`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!r.ok) throw await lerErro(r, 'Erro ao transferir.');
-  return r.json() as Promise<{ lote: number; documento: string }>;
+  return pedir<{ lote: number; documento: string }>(`${API}/transferencias`, json('POST', payload), 'Erro ao transferir.');
 };
 
 export const getCategoriasEstoque = async (): Promise<string[]> => {
   try {
-    const r = await fetch(`${API_URL}/api/vendas/pdv/categorias`);
-    return r.ok ? r.json() : ['Todas'];
+    return await pedir<string[]>(`${API_URL}/api/vendas/pdv/categorias`, undefined, 'Erro ao carregar as categorias.');
   } catch {
     return ['Todas'];
   }

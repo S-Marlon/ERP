@@ -1,5 +1,6 @@
 // Notas de entrada (modelo novo): /api/compras/notas
 import { API_URL } from '../../../shared/api/config';
+import { json, pedir } from '../../../shared/api/cliente';
 const API = `${API_URL}/api/compras`;
 
 export type SituacaoNota = 'EM_CONFERENCIA' | 'PRONTA' | 'IMPORTADA' | 'DESCARTADA';
@@ -90,24 +91,15 @@ export interface DetalheNota {
   resumo: { totalItens: number; conferidos: number; semVinculo: number; comAlerta?: number };
 }
 
-const lerErro = async (r: Response, padrao: string) => {
-  const d = await r.json().catch(() => ({}));
-  return new Error(d.error || d.message || padrao);
-};
-
 // campoData: 'entrada' (no sistema, padrão) ou 'emissao' (data da NF) para o período de/ate
 export const listarNotas = async (filtros: { campoData?: 'entrada' | 'emissao'; duplicatas?: '' | 'com' | 'sem'; de?: string; ate?: string; situacao?: string; busca?: string; incluirDescartadas?: boolean }) => {
   const p = new URLSearchParams();
   Object.entries(filtros).forEach(([k, v]) => { if (v !== undefined && v !== '' && v !== false) p.append(k, String(v)); });
-  const r = await fetch(`${API}/notas?${p.toString()}`);
-  if (!r.ok) throw await lerErro(r, 'Erro ao carregar as notas.');
-  return r.json() as Promise<{ data: NotaEntrada[]; resumo: ResumoNotas }>;
+  return pedir<{ data: NotaEntrada[]; resumo: ResumoNotas }>(`${API}/notas?${p.toString()}`, undefined, 'Erro ao carregar as notas.');
 };
 
 export const detalheNota = async (idLote: number): Promise<DetalheNota> => {
-  const r = await fetch(`${API}/notas/${idLote}`);
-  if (!r.ok) throw await lerErro(r, 'Erro ao carregar a nota.');
-  return r.json();
+  return pedir<DetalheNota>(`${API}/notas/${idLote}`, undefined, 'Erro ao carregar a nota.');
 };
 
 export interface ResultadoCorrecao {
@@ -128,23 +120,12 @@ export const corrigirLinhaNota = async (
   idLote: number, idStaging: number,
   dados: { idItemNovo: number; fator: number; motivo?: string; inativarAnterior?: boolean; simular?: boolean }
 ): Promise<ResultadoCorrecao> => {
-  const r = await fetch(`${API}/notas/${idLote}/itens/${idStaging}/correcao`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('O servidor não conhece esta função ainda: reinicie o backend (npm start).');
-  if (!r.ok) {
-    const erro: any = new Error(d.error || 'Erro ao corrigir a linha.');
-    erro.detalhes = d.detalhes;
-    throw erro;
-  }
-  return d;
+  // o erro traz "detalhes" (o que impede a correção), que a tela lista
+  return pedir<ResultadoCorrecao>(`${API}/notas/${idLote}/itens/${idStaging}/correcao`, json('POST', dados), 'Erro ao corrigir a linha.');
 };
 
 export const descartarNota = async (idLote: number) => {
-  const r = await fetch(`${API}/lotes/${idLote}`, { method: 'DELETE' });
-  if (!r.ok) throw await lerErro(r, 'Erro ao descartar a nota.');
-  return r.json();
+  return pedir<any>(`${API}/lotes/${idLote}`, json('DELETE'), 'Erro ao descartar a nota.');
 };
 
 export const SITUACOES_NOTA: Record<SituacaoNota, { label: string; color: string }> = {

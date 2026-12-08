@@ -1,5 +1,6 @@
 import { API_URL } from '../../../shared/api/config';
 import { ClassificacaoFornecedor, InfoClassificacao } from './classificacaoFornecedor';
+import { json, pedir } from '../../../shared/api/cliente';
 const API_BASE_URL = `${API_URL}/api/parceiros/fornecedores`; // Base para fornecedores
 
 // --- INTERFACES DE SOLICITAÇÃO E RESPOSTA ---
@@ -38,14 +39,7 @@ export interface FornecedorLista extends InfoClassificacao {
 }
 
 export const getFornecedores = async (tenantId: number = 1): Promise<FornecedorLista[]> => {
-    const response = await fetch(`${API_BASE_URL}?tenant_id=${tenantId}`);
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao buscar lista de fornecedores.');
-    }
-
-    return await response.json();
+    return pedir<FornecedorLista[]>(`${API_BASE_URL}?tenant_id=${tenantId}`, undefined, 'Erro ao buscar lista de fornecedores.');
 };
 
 /**
@@ -123,36 +117,19 @@ export interface FornecedorDetalhe extends InfoClassificacao {
 export type FornecedorEdicao = Pick<FornecedorDetalhe, 'razaoSocial' | 'nomeFantasia' | 'inscricaoEstadual' | 'inscricaoMunicipal' | 'status' | 'observacoes' | 'email' | 'telefone' | 'whatsapp' | 'nomeContato'> & { endereco: Partial<EnderecoFornecedor> | null };
 
 export const getFornecedor = async (id: number, tenantId: number = 1): Promise<FornecedorDetalhe> => {
-    const response = await fetch(`${API_BASE_URL}/${id}?tenant_id=${tenantId}`);
-    const dados = await response.json().catch(() => ({}));
-    if (response.status === 404 && !dados.error) throw new Error('Rota não encontrada: reinicie o backend.');
-    if (!response.ok) throw new Error(dados.error || 'Erro ao carregar o fornecedor.');
-    return dados;
+    return pedir<FornecedorDetalhe>(`${API_BASE_URL}/${id}?tenant_id=${tenantId}`, undefined, 'Erro ao carregar o fornecedor.');
 };
 
 export const updateFornecedor = async (id: number, dados: FornecedorEdicao, tenantId: number = 1): Promise<void> => {
-    const response = await fetch(`${API_BASE_URL}/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id: tenantId, ...dados }),
-    });
-    const r = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(r.error || 'Erro ao salvar o fornecedor.');
+    await pedir(`${API_BASE_URL}/${id}`, json('PUT', { tenant_id: tenantId, ...dados }), 'Erro ao salvar o fornecedor.');
 };
 
 /** Muda a classificação (regular, ocasional, e-commerce). Com idLote, a nota de e-commerce aberta já fica com a cobrança dispensada. */
 export const classificarFornecedor = async (
     id: number, dados: { classificacao: ClassificacaoFornecedor; canal?: string | null; idLote?: number | null }, tenantId: number = 1,
 ): Promise<{ success: boolean; dispensouCobranca: boolean }> => {
-    const response = await fetch(`${API_BASE_URL}/${id}/classificacao`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id: tenantId, ...dados }),
-    });
-    const r = await response.json().catch(() => ({}));
-    if (response.status === 404 && !r.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-    if (!response.ok) throw new Error(r.error || 'Erro ao classificar o fornecedor.');
-    return r;
+    return pedir<{ success: boolean; dispensouCobranca: boolean }>(`${API_BASE_URL}/${id}/classificacao`, json('PUT', { tenant_id: tenantId, ...dados }),
+        'Erro ao classificar o fornecedor.');
 };
 
 // ==========================================

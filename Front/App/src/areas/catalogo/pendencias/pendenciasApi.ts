@@ -1,4 +1,5 @@
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 const API = `${API_URL}/api/catalogo`;
 
 export type NivelPendencia = 'critico' | 'incompleto' | 'logistica';
@@ -48,9 +49,5 @@ export const getPendenciasPim = async (f: FiltrosPendencias, tenantId: number = 
   if (f.lote) qs.set('lote', String(f.lote));
   if (f.page) qs.set('page', String(f.page));
   if (f.limit) qs.set('limit', String(f.limit));
-  const r = await fetch(`${API}/pendencias?${qs}`);
-  const data = await r.json().catch(() => ({}));
-  if (r.status === 404) throw new Error('O servidor não conhece esta função ainda: reinicie o backend (npm start).');
-  if (!r.ok) throw new Error(data.error || 'Erro ao carregar as pendências do PIM.');
-  return data;
+  return pedir<any>(`${API}/pendencias?${qs}`, undefined, 'Erro ao carregar as pendências do PIM.');
 };

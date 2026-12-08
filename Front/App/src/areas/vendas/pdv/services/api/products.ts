@@ -2,7 +2,7 @@
 // PDV no modelo novo (itens_core): backend em /api/vendas/pdv
 import { Product } from '../../types/product.types';
 import { API_URL } from '../../../../../shared/api/config';
-import { pedir } from '../../../../../shared/api/cliente';
+import { ErroApi, pedir } from '../../../../../shared/api/cliente';
 
 const API_BASE_URL = `${API_URL}`;
 const PDV_URL = `${API_BASE_URL}/api/vendas/pdv`;
@@ -53,10 +53,7 @@ export const getPdvProducts = async (filters: ProductFilters = {}): Promise<Prod
     if (filters.onlyInStock) params.append('onlyInStock', 'true');
     if (filters.incluirNaoPublicaveis) params.append('incluirNaoPublicaveis', 'true');
 
-    const response = await fetch(`${PDV_URL}/itens?${params.toString()}`);
-    if (!response.ok) throw new Error(`API error: ${response.status}`);
-
-    const data = await response.json();
+    const data = await pedir<any>(`${PDV_URL}/itens?${params.toString()}`, undefined, 'Erro ao buscar os itens.');
     return {
       data: data.data || [],
       pagination: {
@@ -79,10 +76,10 @@ export const getPdvProducts = async (filters: ProductFilters = {}): Promise<Prod
 
 // Dados atualizados do item (estoque, preço, unidades e faixas)
 export const getPdvProductDetail = async (productId: number | string): Promise<Product | null> => {
-  const response = await fetch(`${PDV_URL}/itens/${productId}`);
-  if (!response.ok) return null;
-  const { data } = await response.json();
-  return data || null;
+  // item que o backend não acha (ou recusa) = sem detalhe; sem conexão continua sendo erro
+  const d = await pedir<any>(`${PDV_URL}/itens/${productId}`, undefined, 'Erro ao carregar o item.')
+    .catch(e => { if (e instanceof ErroApi && e.status > 0) return null; throw e; });
+  return d?.data || null;
 };
 
 export const getPdvBrands = async (): Promise<string[]> => {
@@ -121,9 +118,7 @@ export const cadastrarClienteRapido = async (nome: string, telefone: string): Pr
 
 export const buscarClientesPdv = async (busca: string): Promise<ClienteBusca[]> => {
   try {
-    const response = await fetch(`${PDV_URL}/clientes?busca=${encodeURIComponent(busca)}`);
-    if (!response.ok) return [];
-    return await response.json();
+    return await pedir<ClienteBusca[]>(`${PDV_URL}/clientes?busca=${encodeURIComponent(busca)}`, undefined, 'Erro ao buscar clientes.');
   } catch {
     return [];
   }
@@ -134,9 +129,7 @@ export interface CategoriaNo { value: string; title: string; children: Categoria
 
 export const getArvoreCategoriasPdv = async (): Promise<CategoriaNo[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/catalogo/cadastros/categorias?tenant_id=1`);
-    if (!response.ok) return [];
-    const lista: any[] = await response.json();
+    const lista = await pedir<any[]>(`${API_BASE_URL}/api/catalogo/cadastros/categorias?tenant_id=1`, undefined, 'Erro ao carregar as categorias.');
     const ativas = lista.filter(c => c.ativa !== false);
     const montar = (pai: string | null): CategoriaNo[] => ativas
       .filter(c => (c.categoria_pai_id ? String(c.categoria_pai_id) : null) === pai)

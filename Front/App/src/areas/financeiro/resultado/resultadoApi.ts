@@ -1,5 +1,6 @@
 // API do resultado do mês (/api/financeiro/resultado): os últimos meses com as linhas da cascata.
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 
 export type TipoLinha = 'RECEITA' | 'DEDUCAO' | 'SUBTOTAL' | 'RESULTADO';
 export interface LinhaResultado { chave: string; rotulo: string; tipo: TipoLinha; valor: number; pct: number | null; detalhe?: { nome: string; valor: number }[] }
@@ -7,10 +8,7 @@ export interface MesResultado { mes: string; rotulo: string; linhas: LinhaResult
 
 export const resultadoApi = {
   carregar: async (meses: number): Promise<{ hoje: string; meses: MesResultado[] }> => {
-    const r = await fetch(`${API_URL}/api/financeiro/resultado?tenant_id=1&meses=${meses}`);
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || (r.status === 404 ? 'Rota não encontrada: reinicie o backend.' : 'Erro ao carregar o resultado.'));
-    return d;
+    return pedir<{ hoje: string; meses: MesResultado[] }>(`${API_URL}/api/financeiro/resultado?tenant_id=1&meses=${meses}`, undefined, 'Erro ao carregar o resultado.');
   },
 };
 

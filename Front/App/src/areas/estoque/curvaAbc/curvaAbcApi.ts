@@ -1,6 +1,7 @@
 // Curva ABC: API e tipos. Backend em areas/estoque/curvaAbc (GET /api/estoque/curva-abc?dias=90).
 import { API_URL } from '../../../shared/api/config';
 import type { ClasseExibida, ItemClassificado } from './curvaAbc';
+import { pedir } from '../../../shared/api/cliente';
 
 export interface ItemCurvaTela extends ItemClassificado {
   sku: string; nome: string; unidade: string | null; categoria: string | null; categoriaTopoNome: string | null;
@@ -11,11 +12,7 @@ export interface RespostaCurva { dias: number; historicoDesde: string | null; di
 
 export const curvaAbcApi = {
   carregar: async (dias: number): Promise<RespostaCurva> => {
-    const r = await fetch(`${API_URL}/api/estoque/curva-abc?dias=${dias}`);
-    const d = await r.json().catch(() => ({}));
-    if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-    if (!r.ok) throw new Error(d.error || 'Erro ao calcular a curva ABC.');
-    return d;
+    return pedir<RespostaCurva>(`${API_URL}/api/estoque/curva-abc?dias=${dias}`, undefined, 'Erro ao calcular a curva ABC.');
   },
 };
 

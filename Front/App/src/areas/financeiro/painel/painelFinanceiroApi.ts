@@ -1,6 +1,7 @@
 // API do painel do financeiro (/api/financeiro/painel): fluxo previsto, realizado por mês, vencimentos e atrasados.
 import { API_URL } from '../../../shared/api/config';
 import { brl } from '../../../shared/utils/formatar';
+import { pedir } from '../../../shared/api/cliente';
 
 export interface TituloPainel {
   tipo: 'RECEBER' | 'PAGAR'; idTitulo: number; nome: string; descricao: string | null; vencimento: string; valor: number;
@@ -32,10 +33,7 @@ export interface PainelFinanceiro {
 
 export const painelFinanceiroApi = {
   carregar: async (dias: number): Promise<PainelFinanceiro> => {
-    const r = await fetch(`${API_URL}/api/financeiro/painel?tenant_id=1&dias=${dias}`);
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || (r.status === 404 ? 'Rota não encontrada: reinicie o backend.' : 'Erro ao carregar o painel financeiro.'));
-    return d;
+    return pedir<PainelFinanceiro>(`${API_URL}/api/financeiro/painel?tenant_id=1&dias=${dias}`, undefined, 'Erro ao carregar o painel financeiro.');
   },
 };
 

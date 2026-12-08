@@ -1,5 +1,6 @@
 // Vendas › resultado do pedido (fechamento, só leitura): GET /api/vendas/pedidos/:idVenda/resultado.
 import { API_URL } from '../../../shared/api/config';
+import { pedir } from '../../../shared/api/cliente';
 
 export type NivelResultado = 'PREJUIZO' | 'ABAIXO_MINIMA' | 'ABAIXO_ALVO' | 'BOA' | 'OTIMA';
 export interface ItemDoResultado {
@@ -20,8 +21,5 @@ export interface ResultadoPedido {
 }
 
 export const carregarResultadoPedido = async (idVenda: number): Promise<ResultadoPedido> => {
-  const r = await fetch(`${API_URL}/api/vendas/pedidos/${idVenda}/resultado?tenant_id=1`);
-  const corpo = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(corpo?.error || 'Não foi possível calcular o resultado do pedido.');
-  return corpo as ResultadoPedido;
+  return pedir<ResultadoPedido>(`${API_URL}/api/vendas/pedidos/${idVenda}/resultado?tenant_id=1`, undefined, 'Não foi possível calcular o resultado do pedido.');
 };

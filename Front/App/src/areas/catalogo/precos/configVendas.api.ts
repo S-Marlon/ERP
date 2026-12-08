@@ -1,5 +1,6 @@
 // API do configurador de vendas (unidades de venda, faixas de preço e custo gerencial)
 import { API_URL } from '../../../shared/api/config';
+import { json, pedir } from '../../../shared/api/cliente';
 const API_BASE_URL = `${API_URL}/api/catalogo`;
 
 export interface UnidadeVendaApi {
@@ -69,35 +70,22 @@ export interface ItemBusca {
   unitOfMeasure: string;
 }
 
-const tratar = async (response: Response) => {
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.success === false) {
-    throw new Error(data.error || 'Erro na comunicação com o servidor.');
-  }
+// o backend também pode responder 200 com success: false
+const tratar = async <T,>(url: string, init?: RequestInit): Promise<T> => {
+  const data = await pedir<any>(url, init, 'Erro na comunicação com o servidor.');
+  if (data?.success === false) throw new Error(data.error || 'Erro na comunicação com o servidor.');
   return data;
 };
 
 export const buscarItens = async (termo: string, tenantId = 1, signal?: AbortSignal): Promise<ItemBusca[]> => {
-  const response = await fetch(
-    `${API_BASE_URL}/produtos/search?tenant_id=${tenantId}&term=${encodeURIComponent(termo)}`,
-    { signal }
-  );
-  return tratar(response);
+  return tratar(`${API_BASE_URL}/produtos/search?tenant_id=${tenantId}&term=${encodeURIComponent(termo)}`, { signal });
 };
 
 export const carregarConfigVendas = async (idItem: number, tenantId = 1): Promise<ConfigVendasApi> =>
-  tratar(await fetch(`${API_BASE_URL}/itens/${idItem}/config-vendas?tenant_id=${tenantId}`));
+  tratar(`${API_BASE_URL}/itens/${idItem}/config-vendas?tenant_id=${tenantId}`);
 
 export const salvarConfigVendas = async (idItem: number, payload: SalvarConfigPayload, tenantId = 1): Promise<ConfigVendasApi> =>
-  tratar(await fetch(`${API_BASE_URL}/itens/${idItem}/config-vendas?tenant_id=${tenantId}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }));
+  tratar(`${API_BASE_URL}/itens/${idItem}/config-vendas?tenant_id=${tenantId}`, json('PUT', payload));
 
 export const atualizarCustoGerencial = async (idItem: number, custo: number, tenantId = 1): Promise<ConfigVendasApi & { message: string }> =>
-  tratar(await fetch(`${API_BASE_URL}/itens/${idItem}/custo-gerencial?tenant_id=${tenantId}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ custo_gerencial: custo }),
-  }));
+  tratar(`${API_BASE_URL}/itens/${idItem}/custo-gerencial?tenant_id=${tenantId}`, json('POST', { custo_gerencial: custo }));

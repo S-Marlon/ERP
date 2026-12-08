@@ -3,6 +3,7 @@ import { API_URL } from '../../../shared/api/config';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import type { ListaFundos } from '../../financeiro/reservas/reservasApi';
 import { brl, brl0, esc, pct0 as pct } from '../../../shared/utils/formatar';
+import { pedir } from '../../../shared/api/cliente';
 
 export type Quadrante = 'PROTEGER' | 'REVER_PRECO' | 'DIVULGAR' | 'LIQUIDAR' | 'ACOMPANHAR';
 export interface CategoriaFoco {
@@ -33,11 +34,7 @@ export const QUADRANTES: Record<Quadrante, { titulo: string; cor: string; acao: 
 
 export const ondeFocarApi = {
   carregar: async (dias: number): Promise<RelatorioFoco> => {
-    const r = await fetch(`${API_URL}/api/estoque/curva-abc/onde-focar?dias=${dias}`);
-    const d = await r.json().catch(() => ({}));
-    if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-    if (!r.ok) throw new Error(d.error || 'Erro ao montar o relatório.');
-    return d;
+    return pedir<RelatorioFoco>(`${API_URL}/api/estoque/curva-abc/onde-focar?dias=${dias}`, undefined, 'Erro ao montar o relatório.');
   },
 };
 

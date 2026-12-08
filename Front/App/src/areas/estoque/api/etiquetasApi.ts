@@ -1,5 +1,6 @@
 // Dados para etiquetas: mesmo preço/unidade/GTIN do PDV (modelo novo)
 import { API_URL } from '../../../shared/api/config';
+import { json, pedir } from '../../../shared/api/cliente';
 const PDV = `${API_URL}/api/vendas/pdv`;
 
 export interface ItemEtiquetaApi {
@@ -23,18 +24,14 @@ export interface ItemEtiquetaApi {
 
 export const getDadosEtiquetas = async (ids: number[]): Promise<ItemEtiquetaApi[]> => {
   if (ids.length === 0) return [];
-  const r = await fetch(`${PDV}/etiquetas?ids=${ids.join(',')}`);
-  if (!r.ok) throw new Error('Erro ao carregar os dados das etiquetas.');
-  const d = await r.json();
+  const d = await pedir<any>(`${PDV}/etiquetas?ids=${ids.join(',')}`, undefined, 'Erro ao carregar os dados das etiquetas.');
   return d.data || [];
 };
 
 // Busca de itens para incluir na fila (inclui os não publicáveis: etiqueta não depende de publicação)
 export const buscarItensEtiqueta = async (termo: string): Promise<ItemEtiquetaApi[]> => {
   const p = new URLSearchParams({ query: termo, limit: '20', incluirNaoPublicaveis: 'true' });
-  const r = await fetch(`${PDV}/itens?${p.toString()}`);
-  if (!r.ok) throw new Error('Erro ao buscar itens.');
-  const d = await r.json();
+  const d = await pedir<any>(`${PDV}/itens?${p.toString()}`, undefined, 'Erro ao buscar itens.');
   return d.data || [];
 };
 
@@ -49,19 +46,10 @@ export interface EtiquetaDesatualizada {
 
 /** Guarda o preço que está na gôndola (ao confirmar a impressão ou ao marcar como já etiquetado). */
 export const registrarEtiquetasImpressas = async (itens: Array<{ idItem: number; unidade: string; preco: number }>, operador: string) => {
-  const r = await fetch(`${ESTOQUE}/impressas`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itens, operador }),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || 'Erro ao registrar as etiquetas.');
-  return d as { registradas: number };
+  return pedir<{ registradas: number }>(`${ESTOQUE}/impressas`, json('POST', { itens, operador }), 'Erro ao registrar as etiquetas.');
 };
 
 export const getEtiquetasDesatualizadas = async (): Promise<EtiquetaDesatualizada[]> => {
-  const r = await fetch(`${ESTOQUE}/desatualizadas`);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || 'Erro ao carregar as etiquetas desatualizadas.');
+  const d = await pedir<any>(`${ESTOQUE}/desatualizadas`, undefined, 'Erro ao carregar as etiquetas desatualizadas.');
   return d.itens || [];
 };

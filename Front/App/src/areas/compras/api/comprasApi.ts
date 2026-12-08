@@ -1,6 +1,6 @@
 import { API_URL } from '../../../shared/api/config';
 import type { AtributoFicha } from '../../catalogo/skus/CatalogSku.service';
-import { pedir } from '../../../shared/api/cliente';
+import { json, pedir } from '../../../shared/api/cliente';
 const API_BASE_URL = `${API_URL}/api`; // Mudado para a raiz da API para facilitar o roteamento
 
 // --- INTERFACES DE SOLICITAÇÃO E RESPOSTA ---
@@ -60,44 +60,20 @@ export const buscarItensCatalogo = async (
     tenantId: number = 1,
     signal?: AbortSignal
 ): Promise<ItemCatalogoBusca[]> => {
-    const response = await fetch(
-        `${API_BASE_URL}/catalogo/produtos/search?tenant_id=${tenantId}&term=${encodeURIComponent(termo)}`,
-        { signal }
-    );
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao buscar itens do catálogo.');
-    }
-
-    return response.json();
+    return pedir<ItemCatalogoBusca[]>(`${API_BASE_URL}/catalogo/produtos/search?tenant_id=${tenantId}&term=${encodeURIComponent(termo)}`,
+        { signal }, 'Erro ao buscar itens do catálogo.');
 };
 
 /**
  * 4. SINCRONIZAÇÃO EM LOTE DE ITENS DA NF-E (Envia o XML e todos os produtos de uma vez)
  */
 export const sincronizarLoteXMLCompleto = async (payloadData: any) => {
-    const response = await fetch(`${API_BASE_URL}/compras/lotes/sincronizar-xml`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payloadData),
-    });
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao sincronizar lote completo da NF-e.');
-    }
-
-    return response.json();
+    return pedir<any>(`${API_BASE_URL}/compras/lotes/sincronizar-xml`, json('POST', payloadData), 'Erro ao sincronizar lote completo da NF-e.');
 };
 
 /**
  * RECONHECIMENTO AUTOMÁTICO: item do catálogo sugerido por código do fornecedor (notas anteriores) ou GTIN
  */
-// 404 numa rota nova quase sempre é o backend rodando uma versão antiga (ts-node não recarrega sozinho)
-const MSG_ROTA_NOVA = 'O servidor não conhece esta função ainda: reinicie o backend (npm start) e tente de novo.';
 
 /**
  * ATRIBUTOS QUE UM ITEM NOVO TERÁ pela família (que traz a categoria) ou só pela categoria
@@ -110,11 +86,7 @@ export const getAtributosParaItem = async (
     const qs = new URLSearchParams({ tenant_id: String(tenantId) });
     if (familiaId) qs.set('familia_id', String(familiaId));
     if (categoriaId) qs.set('categoria_id', String(categoriaId));
-    const response = await fetch(`${API_BASE_URL}/catalogo/atributos-para-item?${qs}`);
-    const data = await response.json().catch(() => ({}));
-    if (response.status === 404) throw new Error(MSG_ROTA_NOVA);
-    if (!response.ok) throw new Error(data.error || 'Erro ao carregar os atributos da família/categoria.');
-    return data;
+    return pedir<any>(`${API_BASE_URL}/catalogo/atributos-para-item?${qs}`, undefined, 'Erro ao carregar os atributos da família/categoria.');
 };
 
 /**
@@ -125,14 +97,7 @@ export const buscarClassificacaoItens = async (
     tenantId: number = 1
 ): Promise<Record<string, { familia: { id: number; nome: string; status: string } | null; categoria: { id: number; nome: string } | null }>> => {
     if (ids.length === 0) return {};
-    const response = await fetch(`${API_BASE_URL}/compras/classificacao-itens?tenant_id=${tenantId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (response.status === 404) throw new Error(MSG_ROTA_NOVA);
-    if (!response.ok) throw new Error(data.error || 'Erro ao carregar a classificação dos itens.');
+    const data = await pedir<any>(`${API_BASE_URL}/compras/classificacao-itens?tenant_id=${tenantId}`, json('POST', { ids }), 'Erro ao carregar a classificação dos itens.');
     return data.itens || {};
 };
 
@@ -148,9 +113,7 @@ export interface AnaliseLote {
 }
 
 export const analisarLoteStaging = async (loteId: number, tenantId: number = 1): Promise<AnaliseLote> => {
-    const response = await fetch(`${API_BASE_URL}/compras/lotes/${loteId}/analise?tenant_id=${tenantId}`);
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Erro ao analisar o lote.');
+    const data = await pedir<any>(`${API_BASE_URL}/compras/lotes/${loteId}/analise?tenant_id=${tenantId}`, undefined, 'Erro ao analisar o lote.');
     return data.analise;
 };
 
@@ -192,14 +155,7 @@ export const buscarEstadoLote = async (
     const caminho = 'loteId' in alvo
         ? `lotes/${alvo.loteId}/estado`
         : `lotes/chave/${encodeURIComponent(alvo.chave)}/estado`;
-    const response = await fetch(`${API_BASE_URL}/compras/${caminho}?tenant_id=${tenantId}`);
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Erro ao buscar o estado salvo do lote.');
-    }
-
-    return response.json();
+    return pedir<any>(`${API_BASE_URL}/compras/${caminho}?tenant_id=${tenantId}`, undefined, 'Erro ao buscar o estado salvo do lote.');
 };
 
 // ---------------------------------------------------------------------------------------------
