@@ -25,7 +25,10 @@ export const SITUACOES_OBRA: Record<SituacaoObra, { texto: string; cor: string; 
 };
 
 export interface ObraForm {
-  idCliente: number | null; idPoco: number | null; servicos: Servico[]; titulo: string | null; dataPrevisao: string | null;
+  idCliente: number | null;
+  /** Obra sem cliente (serviço prestado para outra empresa, sem dados do proprietário); contratante = o nome dela, opcional. */
+  semCliente?: boolean; contratante?: string | null;
+  idPoco: number | null; servicos: Servico[]; titulo: string | null; dataPrevisao: string | null;
   garantiaMeses: number | null; metrosPrevistos: number | null; valorContratado: number | null; valorMetroExcedente: number | null; observacao: string | null;
   /** Total se pago parcelado (cartão), ao lado do à vista; vazio = sem condição parcelada. */
   valorParcelado?: number | null;
@@ -40,7 +43,8 @@ export interface FechamentoContrato { formaContrato: FormaContrato; fechadoEm: s
 
 export interface Obra extends Omit<ObraForm, 'idCliente'> {
   formaContrato: FormaContrato | null; fechadoEm: string | null; combinadoComo: string | null;
-  idObra: number; idCliente: number; cliente: string; telefone: string | null; poco: string | null; cidade: string | null;
+  /** cliente = nome do cliente de poço ou, na obra sem cliente, da empresa contratante (null = sem cliente e sem nome) */
+  idObra: number; idCliente: number | null; cliente: string | null; telefone: string | null; poco: string | null; cidade: string | null;
   /** Bairro e UF do poço (sem poço ainda, do endereço do relatório) */
   bairro?: string | null; uf?: string | null;
   latitude: number | null; longitude: number | null;
@@ -196,7 +200,7 @@ export interface CobrancaObra {
   resumo: ResumoCobranca; sinalQuando: 'ANTES' | 'NO_ATO'; adicionais: Adicional[]; parcelas: ParcelaObra[]; recebimentos: RecebimentoObra[];
   metrosPerfurados: number | null; sugestao: (AdicionalForm & { valor: number }) | null;
 }
-export interface AReceberObra extends ParcelaObra { obra: string | null; obraSituacao: SituacaoObra; idCliente: number; cliente: string | null; telefone: string | null }
+export interface AReceberObra extends ParcelaObra { obra: string | null; obraSituacao: SituacaoObra; idCliente: number | null; cliente: string | null; telefone: string | null }
 
 export const cobrancaApi = {
   daObra: (id: number) => pedir<CobrancaObra>(`${API}/obras/${id}/cobranca?tenant_id=1`, undefined, 'Erro ao carregar a cobrança.'),

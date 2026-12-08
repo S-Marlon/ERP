@@ -84,14 +84,17 @@ export const lerServicos = (v: unknown): Servico[] => {
 };
 
 export const validarObra = (b: any) => {
-  const idCliente = Number(b?.idCliente);
-  if (!(idCliente > 0)) throw new ErroObra('Escolha o cliente da obra.');
+  // sem cliente só por escolha explícita: serviço prestado para outra empresa, sem dados do proprietário
+  const semCliente = b?.semCliente === true || b?.semCliente === 'true';
+  const idCliente = semCliente ? null : Number(b?.idCliente);
+  if (!semCliente && !(Number(idCliente) > 0)) throw new ErroObra('Escolha o cliente da obra (ou marque "sem cliente" quando o serviço é para outra empresa).');
   const servicos = lerServicos(b?.servicos);
   if (!servicos.length) throw new ErroObra('Escolha ao menos um serviço (perfuração, instalação, limpeza...).');
   const garantia = b?.garantiaMeses === undefined || b?.garantiaMeses === null || b?.garantiaMeses === '' ? null : Math.floor(Number(b.garantiaMeses));
   if (garantia !== null && !(garantia >= 0 && garantia <= 120)) throw new ErroObra('Garantia: de 0 a 120 meses.');
   return {
-    idCliente, idPoco: Number(b?.idPoco) > 0 ? Number(b.idPoco) : null, servicos,
+    idCliente, contratante: semCliente ? texto(b?.contratante, 120) : null,
+    idPoco: Number(b?.idPoco) > 0 ? Number(b.idPoco) : null, servicos,
     titulo: texto(b?.titulo, 150), dataPrevisao: dataIso(b?.dataPrevisao, 'Início previsto'),
     garantiaMeses: garantia, metrosPrevistos: numero(b?.metrosPrevistos, 'Metros previstos', 2000),
     valorContratado: numero(b?.valorContratado, 'Valor contratado'), valorMetroExcedente: numero(b?.valorMetroExcedente, 'Valor do metro excedente'),

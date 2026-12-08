@@ -15,6 +15,11 @@ teste('obras de poços: obra e serviços', () => {
   assert.throws(() => validarObra({ idCliente: 7, servicos: ['PERFURACAO'], prazoExecucaoDias: 0 }), /1 a 365/);
   assert.deepStrictEqual(lerServicos('LIMPEZA, troca_bomba'), ['LIMPEZA', 'TROCA_BOMBA']);
   assert.throws(() => validarObra({ servicos: ['PERFURACAO'] }), /cliente/);
+  // sem cliente só marcando: serviço para outra empresa (o nome dela é opcional; com cliente, não guarda contratante)
+  const sem = validarObra({ semCliente: true, contratante: '  Perfuradora   Alfa ', servicos: ['PERFURACAO'] });
+  assert.deepStrictEqual([sem.idCliente, sem.contratante], [null, 'Perfuradora Alfa']);
+  assert.strictEqual(validarObra({ semCliente: true, servicos: ['LIMPEZA'] }).contratante, null);
+  assert.strictEqual(validarObra({ idCliente: 7, contratante: 'Outra', servicos: ['LIMPEZA'] }).contratante, null);
   assert.throws(() => validarObra({ idCliente: 1, servicos: [] }), /ao menos um serviço/);
   assert.throws(() => validarObra({ idCliente: 1, servicos: ['VOAR'] }), /Serviço inválido/);
 });

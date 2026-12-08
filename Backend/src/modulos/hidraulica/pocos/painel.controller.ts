@@ -27,7 +27,7 @@ export const painelPocos = async (req: Request, res: Response) => {
     if (!dia.test(de) || !dia.test(ate) || ate < de) throw new ErroObra('Período inválido.');
 
     const [obras]: any = await pool.execute(
-      `SELECT o.id_obra, o.titulo, o.servicos, o.situacao, o.valor_contratado, c.nome AS cliente,
+      `SELECT o.id_obra, o.titulo, o.servicos, o.situacao, o.valor_contratado, COALESCE(c.nome, o.contratante) AS cliente,
               DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada, DATE_FORMAT(o.data_previsao, '%Y-%m-%d') AS previsao,
               DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino,
               CASE WHEN o.situacao = 'CONCLUIDA' AND o.data_termino BETWEEN ? AND ? THEN o.dados_relatorio ELSE NULL END AS relatorio_periodo,

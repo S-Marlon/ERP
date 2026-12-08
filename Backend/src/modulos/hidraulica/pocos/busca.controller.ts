@@ -43,12 +43,12 @@ export const buscar = async (req: Request, res: Response) => {
        ORDER BY p.identificacao LIMIT 40`,
       [tenant, like, like, like, like, like, ...paramDigitos(2)]);
     const [obras]: any = await pool.execute(
-      `SELECT o.id_obra, o.titulo, o.servicos, o.situacao, o.forma_contrato, o.valor_contratado, o.id_cliente, c.nome AS cliente, c.telefone, o.id_poco,
+      `SELECT o.id_obra, o.titulo, o.servicos, o.situacao, o.forma_contrato, o.valor_contratado, o.id_cliente, COALESCE(c.nome, o.contratante) AS cliente, c.telefone, o.id_poco,
               po.identificacao AS poco, po.cidade, ${ASSINADO} AS assinado, DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada
        FROM modulo_hidraulica_pocos_obras o
        LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
        LEFT JOIN modulo_hidraulica_pocos_pocos po ON po.id_poco = o.id_poco
-       WHERE o.tenant_id = ? AND (o.id_obra = ? OR o.titulo LIKE ? OR c.nome LIKE ? OR po.identificacao LIKE ? OR po.cidade LIKE ?${porDigitos(['c.telefone', 'c.documento'])})
+       WHERE o.tenant_id = ? AND (o.id_obra = ? OR o.titulo LIKE ? OR COALESCE(c.nome, o.contratante) LIKE ? OR po.identificacao LIKE ? OR po.cidade LIKE ?${porDigitos(['c.telefone', 'c.documento'])})
        ORDER BY o.id_obra = ? DESC, o.id_obra DESC LIMIT 40`,
       [tenant, t.numero ?? 0, like, like, like, like, ...paramDigitos(2), t.numero ?? 0]);
 
@@ -82,7 +82,7 @@ export const pocoCompleto = async (req: Request, res: Response) => {
     const [[dono]]: any = p.id_proprietario ? await pool.execute(
       `SELECT id_cliente, nome, telefone, documento, cidade, uf FROM modulo_hidraulica_pocos_clientes WHERE id_cliente = ? AND tenant_id = ?`, [p.id_proprietario, tenant]) : [[]];
     const [obras]: any = await pool.execute(
-      `SELECT o.id_obra, o.titulo, o.servicos, o.situacao, o.forma_contrato, o.valor_contratado, o.garantia_meses, o.dados_relatorio, o.id_cliente, c.nome AS cliente,
+      `SELECT o.id_obra, o.titulo, o.servicos, o.situacao, o.forma_contrato, o.valor_contratado, o.garantia_meses, o.dados_relatorio, o.id_cliente, COALESCE(c.nome, o.contratante) AS cliente,
               DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada, DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino,
               ${ASSINADO} AS assinado,
               (SELECT COALESCE(SUM(a.valor), 0) FROM modulo_hidraulica_pocos_adicionais a WHERE a.id_obra = o.id_obra AND a.situacao = 'APROVADO') AS adicionais,

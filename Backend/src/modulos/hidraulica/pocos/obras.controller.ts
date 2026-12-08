@@ -16,6 +16,8 @@ import { responderErro } from '../../../infra/erros';
 export { responderErro }; // as outras telas do módulo usam daqui
 
 const NOME_PESSOA = 'c.nome';
+/** Na obra: o cliente de poço ou, na obra sem cliente (serviço para outra empresa), a empresa contratante. */
+const NOME_CLIENTE_OBRA = 'COALESCE(c.nome, o.contratante)';
 const JOIN_PESSOA = (col: string) => `LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = ${col}`;
 
 const lerJson = (s: unknown) => { try { return s ? JSON.parse(String(s)) : {}; } catch { return {}; } };
@@ -136,7 +138,7 @@ const formatarObra = (r: any, comRelatorio = false) => {
   const rel = r.id_poco ? null : lerJson(r.dados_relatorio);
   const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   return {
-    idObra: Number(r.id_obra), idCliente: Number(r.id_cliente), cliente: r.cliente, telefone: r.telefone || null,
+    idObra: Number(r.id_obra), idCliente: nulo(r.id_cliente), cliente: r.cliente || null, contratante: r.contratante || null, telefone: r.telefone || null,
     idPoco: nulo(r.id_poco), poco: r.poco_identificacao || null, cidade: r.poco_cidade || texto(rel?.cidade),
     bairro: r.poco_bairro || texto(rel?.bairro), uf: r.poco_uf || texto(rel?.uf),
     latitude: nulo(r.poco_latitude), longitude: nulo(r.poco_longitude),
@@ -153,7 +155,7 @@ const formatarObra = (r: any, comRelatorio = false) => {
     ...(comRelatorio ? { relatorio: lerJson(r.dados_relatorio), estimativaCusto: r.estimativa_custo ? lerJson(r.estimativa_custo) : null } : {}),
   };
 };
-const SELECT_OBRA = `SELECT o.*, ${NOME_PESSOA} AS cliente, c.telefone,
+const SELECT_OBRA = `SELECT o.*, ${NOME_CLIENTE_OBRA} AS cliente, c.telefone,
          po.identificacao AS poco_identificacao, po.cidade AS poco_cidade, po.bairro AS poco_bairro, po.uf AS poco_uf, po.latitude AS poco_latitude, po.longitude AS poco_longitude,
          DATE_FORMAT(o.data_previsao, '%Y-%m-%d') AS data_previsao_txt, DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS data_inicio_txt,
          DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS data_termino_txt, DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada_txt,
@@ -179,7 +181,7 @@ export const listarObras = async (req: Request, res: Response) => {
       if (Number(req.query[chave]) > 0) { where.push(`${coluna} = ?`); params.push(Number(req.query[chave])); }
     }
     const busca = String(req.query.busca || '').trim();
-    if (busca) { where.push(`(o.titulo LIKE ? OR po.identificacao LIKE ? OR po.cidade LIKE ? OR ${NOME_PESSOA} LIKE ? OR o.id_obra = ?)`); params.push(...Array(4).fill(`%${busca}%`), Number(busca) || 0); }
+    if (busca) { where.push(`(o.titulo LIKE ? OR po.identificacao LIKE ? OR po.cidade LIKE ? OR ${NOME_CLIENTE_OBRA} LIKE ? OR o.id_obra = ?)`); params.push(...Array(4).fill(`%${busca}%`), Number(busca) || 0); }
     const [rows]: any = await pool.execute(`${SELECT_OBRA} WHERE ${where.join(' AND ')} ORDER BY FIELD(o.situacao, 'EM_EXECUCAO', 'AGUARDANDO_SINAL', 'ORCAMENTO', 'CONCLUIDA', 'CANCELADA'), o.id_obra DESC LIMIT 500`, params);
     return res.json(rows.map((r: any) => formatarObra(r)));
   } catch (e) { return responderErro(res, e, 'Erro ao listar as obras.'); }
@@ -191,8 +193,9 @@ export const detalheObra = async (req: Request, res: Response) => {
   catch (e) { return responderErro(res, e, 'Erro ao abrir a obra.'); }
 };
 
-/** Cliente de poço (nome, documento, telefone) para preencher o relatório da obra nova. */
-const dadosDoCliente = async (conn: any, tenant: number, idCliente: number) => {
+/** Cliente de poço (nome, documento, telefone) para preencher o relatório da obra nova; sem cliente, a empresa contratante. */
+const dadosDoCliente = async (conn: any, tenant: number, idCliente: number | null, contratante: string | null = null) => {
+  if (!idCliente) return { nome: contratante || '', documento: null, telefone: null };
   const [[c]]: any = await conn.execute(
     `SELECT nome, documento, telefone FROM modulo_hidraulica_pocos_clientes WHERE id_cliente = ? AND tenant_id = ?`, [idCliente, tenant]
   );
@@ -207,7 +210,7 @@ export const criarObra = async (req: Request, res: Response) => {
   try {
     const o = validarObra(req.body);
     await conn.beginTransaction();
-    const cliente = await dadosDoCliente(conn, tenant, o.idCliente);
+    const cliente = await dadosDoCliente(conn, tenant, o.idCliente, o.contratante);
     let idPoco = o.idPoco;
     if (!idPoco && req.body?.novoPoco) idPoco = await gravarPoco(conn, tenant, { idProprietario: o.idCliente, ...req.body.novoPoco }, null, operadorDe(req));
     let poco: any = null;
@@ -219,11 +222,11 @@ export const criarObra = async (req: Request, res: Response) => {
     }
     const relatorio = relatorioInicial(cliente, poco, o);
     const [ins]: any = await conn.execute(
-      `INSERT INTO modulo_hidraulica_pocos_obras (tenant_id, id_cliente, id_poco, titulo, servicos, situacao, data_previsao, garantia_meses, metros_previstos,
+      `INSERT INTO modulo_hidraulica_pocos_obras (tenant_id, id_cliente, contratante, id_poco, titulo, servicos, situacao, data_previsao, garantia_meses, metros_previstos,
          valor_contratado, valor_parcelado, valor_metro_excedente, valor_sinal, sinal_quando, dados_relatorio, observacao, escopo, prazo_execucao_dias, forma_pagamento,
          validade_orcamento_dias, operador)
-       VALUES (?, ?, ?, ?, ?, 'ORCAMENTO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [tenant, o.idCliente, idPoco, o.titulo, o.servicos.join(','), o.dataPrevisao, o.garantiaMeses, o.metrosPrevistos, o.valorContratado, o.valorParcelado,
+       VALUES (?, ?, ?, ?, ?, ?, 'ORCAMENTO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [tenant, o.idCliente, o.contratante, idPoco, o.titulo, o.servicos.join(','), o.dataPrevisao, o.garantiaMeses, o.metrosPrevistos, o.valorContratado, o.valorParcelado,
         o.valorMetroExcedente, o.valorSinal, o.sinalQuando, JSON.stringify(relatorio), o.observacao, o.escopo, o.prazoExecucaoDias, o.formaPagamento,
         o.validadeOrcamentoDias, operadorDe(req)]
     );
@@ -247,10 +250,10 @@ export const salvarObra = async (req: Request, res: Response) => {
     const o = validarObra(req.body);
     await conn.beginTransaction();
     await conn.execute(
-      `UPDATE modulo_hidraulica_pocos_obras SET id_cliente = ?, id_poco = ?, titulo = ?, servicos = ?, data_previsao = ?, garantia_meses = ?, metros_previstos = ?,
+      `UPDATE modulo_hidraulica_pocos_obras SET id_cliente = ?, contratante = ?, id_poco = ?, titulo = ?, servicos = ?, data_previsao = ?, garantia_meses = ?, metros_previstos = ?,
          valor_contratado = ?, valor_parcelado = ?, valor_metro_excedente = ?, valor_sinal = ?, sinal_quando = ?, observacao = ?, escopo = ?, prazo_execucao_dias = ?,
          forma_pagamento = ?, validade_orcamento_dias = ?, operador = ? WHERE id_obra = ? AND tenant_id = ?`,
-      [o.idCliente, o.idPoco, o.titulo, o.servicos.join(','), o.dataPrevisao, o.garantiaMeses, o.metrosPrevistos, o.valorContratado, o.valorParcelado,
+      [o.idCliente, o.contratante, o.idPoco, o.titulo, o.servicos.join(','), o.dataPrevisao, o.garantiaMeses, o.metrosPrevistos, o.valorContratado, o.valorParcelado,
         o.valorMetroExcedente, o.valorSinal, o.sinalQuando, o.observacao, o.escopo, o.prazoExecucaoDias, o.formaPagamento, o.validadeOrcamentoDias,
         operadorDe(req), id, tenant]
     );

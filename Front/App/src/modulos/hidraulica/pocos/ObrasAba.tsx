@@ -253,15 +253,15 @@ const ObraModal: React.FC<{
       setNovoPoco({ perfuradoPor: 'NOS' });
       return;
     }
-    setF({ ...obra });
-    setCliente({ id: obra.idCliente, nome: obra.cliente });
+    setF({ ...obra, semCliente: !obra.idCliente, contratante: obra.idCliente ? null : obra.cliente });
+    setCliente(obra.idCliente ? { id: obra.idCliente, nome: obra.cliente || '' } : null);
     setModoPoco(obra.idPoco ? 'EXISTENTE' : 'DEPOIS');
     setPerfurado(Number(obra.relatorio?.profundidade) || null);
   }, [obra]);
   useEffect(() => { if (obra) obrasApi.pocos({ idProprietario: cliente?.id ?? null }).then(setPocos).catch(() => setPocos([])); }, [obra, cliente]);
   const mudar = (x: Partial<ObraForm>) => setF(a => ({ ...a, ...x }));
   const etapas = etapasDoFormObra({
-    f, cliente: cliente?.nome ?? null, servicos: SERVICOS, modoPoco,
+    f, cliente: f.semCliente ? (f.contratante || 'Sem cliente') : cliente?.nome ?? null, servicos: SERVICOS, modoPoco,
     nomePoco: pocos.find(x => x.idPoco === f.idPoco)?.identificacao ?? null, novoPocoNome: novoPoco.identificacao || null,
   });
   const etapa = etapas[atual];
@@ -275,7 +275,8 @@ const ObraModal: React.FC<{
     }
     setSalvando(true);
     try {
-      const dados = { ...f, idCliente: cliente?.id ?? null, idPoco: modoPoco === 'EXISTENTE' ? f.idPoco : null };
+      const dados = { ...f, idCliente: f.semCliente ? null : cliente?.id ?? null, contratante: f.semCliente ? f.contratante || null : null,
+        idPoco: modoPoco === 'EXISTENTE' ? f.idPoco : null };
       const r = obra === 'nova'
         ? await obrasApi.criarObra(modoPoco === 'NOVO' ? { ...dados, novoPoco: novoPoco } : dados)
         : await obrasApi.salvarObra((obra as Obra).idObra, dados);
@@ -317,11 +318,21 @@ const ObraModal: React.FC<{
   const conteudo: Record<EtapaForm, React.ReactNode> = {
     CLIENTE: (
       <Space direction="vertical" size={18} style={{ width: '100%' }}>
-        <CampoForm rotulo="Cliente" obrigatorio ajuda="Cliente de poço do módulo (separado do cadastro de clientes da loja). Não achou? Cadastre na mesma janela.">
-          <Button size="large" block icon={<UserOutlined />} onClick={() => setEscolhendo(true)} type={cliente ? 'default' : 'primary'} ghost={!cliente}
-            danger={tentou && !cliente} style={{ justifyContent: 'flex-start' }}>
-            {cliente?.nome || 'Escolher o cliente (ou cadastrar)'}
-          </Button>
+        <CampoForm rotulo="Cliente" obrigatorio ajuda="Cliente de poço do módulo (separado do cadastro de clientes da loja). Não achou? Cadastre na mesma janela. Serviço para outra empresa, sem os dados do proprietário: marque &quot;Sem cliente&quot;.">
+          {!f.semCliente && (
+            <Button size="large" block icon={<UserOutlined />} onClick={() => setEscolhendo(true)} type={cliente ? 'default' : 'primary'} ghost={!cliente}
+              danger={tentou && !cliente} style={{ justifyContent: 'flex-start' }}>
+              {cliente?.nome || 'Escolher o cliente (ou cadastrar)'}
+            </Button>
+          )}
+          <Checkbox style={{ marginTop: f.semCliente ? 0 : 8 }} checked={!!f.semCliente}
+            onChange={e => { mudar({ semCliente: e.target.checked }); if (e.target.checked) { setCliente(null); mudar({ semCliente: true, idPoco: null }); } }}>
+            Sem cliente (serviço para outra empresa)
+          </Checkbox>
+          {f.semCliente && (
+            <Input style={{ marginTop: 8 }} maxLength={120} allowClear placeholder="Empresa contratante (opcional): aparece no lugar do cliente"
+              value={f.contratante || ''} onChange={e => mudar({ contratante: e.target.value || null })} />
+          )}
         </CampoForm>
         <CampoForm rotulo="O que vai ser feito" obrigatorio ajuda="Marque todos os serviços da obra: eles aparecem no orçamento e definem o que o relatório técnico pede.">
           <Checkbox.Group value={f.servicos} onChange={v => mudar({ servicos: v as Servico[] })} style={{ width: '100%' }}>
@@ -558,7 +569,7 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
   const irPara = (d: DestinoPasso) => {
     if (d === 'DADOS_OBRA') setEditando(true);
     else if (d === 'POCO') { if (obra.idPoco) abrirFichaPoco(obra.idPoco); else setEditando(true); }
-    else if (d === 'CLIENTE') abrirFichaCliente(obra.idCliente);
+    else if (d === 'CLIENTE') { if (obra.idCliente) abrirFichaCliente(obra.idCliente); }
     else setParte(d);
   };
   // sair do orçamento pede o fechamento do contrato (escrito ou informal), se a obra ainda não tem
@@ -664,9 +675,14 @@ const ObraAberta: React.FC<{ idObra: number; parte?: ParteObra; onVoltar: () => 
                 {obra.servicos.map(s => <span key={s} className="p-chip">{SERVICOS[s]}</span>)}
               </div>
               <h1>
-                <Tooltip title={fora.cliente ? 'Falta dado no cadastro do cliente' : 'Ficha do cliente'}>
-                  <a onClick={() => abrirFichaCliente(obra.idCliente)}>{obra.cliente}</a>
-                </Tooltip>
+                {obra.idCliente ? (
+                  <Tooltip title={fora.cliente ? 'Falta dado no cadastro do cliente' : 'Ficha do cliente'}>
+                    <a onClick={() => abrirFichaCliente(obra.idCliente!)}>{obra.cliente}</a>
+                  </Tooltip>
+                ) : (
+                  // serviço para outra empresa: sem ficha de cliente
+                  <Tooltip title="Obra sem cliente (serviço para outra empresa)"><span>{obra.cliente || 'Sem cliente'}</span></Tooltip>
+                )}
                 {fora.cliente > 0 && <span className="p-ponto" />}
                 {obra.telefone && <span className="p-fone">{foneBr(obra.telefone)}</span>}
               </h1>
@@ -886,7 +902,8 @@ const ListaObras: React.FC<{ onAbrir: (id: number) => void; novaPara?: { idClien
               // o operador procura pelo cliente e pelo lugar ("o poço do bairro X, na cidade Y, do cliente Z")
               title: 'Cliente e local', render: (_, o) => (
                 <div style={{ lineHeight: 1.4 }}>
-                  <Text strong style={{ fontSize: 14 }}>{o.cliente}</Text>
+                  <Text strong style={{ fontSize: 14 }}>{o.cliente || 'Sem cliente'}</Text>
+                  {!o.idCliente && <Tag style={{ marginLeft: 6 }}>outra empresa</Tag>}
                   <div>
                     <EnvironmentOutlined style={{ color: '#8c8c8c', marginRight: 4 }} />
                     <Text>{[o.poco, localDaObra(o)].filter(Boolean).join(' · ') || <Text type="secondary">local ainda não informado</Text>}</Text>

@@ -16,7 +16,7 @@ const SELECT_OBRAS = `SELECT o.id_obra, o.id_poco, o.id_cliente, o.titulo, o.sit
     DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino
   FROM modulo_hidraulica_pocos_obras o`;
 const formatarObra = (o: any) => ({
-  idObra: Number(o.id_obra), idPoco: nulo(o.id_poco), idCliente: Number(o.id_cliente), titulo: o.titulo || `Obra ${o.id_obra}`, situacao: o.situacao,
+  idObra: Number(o.id_obra), idPoco: nulo(o.id_poco), idCliente: nulo(o.id_cliente), titulo: o.titulo || `Obra ${o.id_obra}`, situacao: o.situacao,
   servicos: lerServicos(o.servicos), criadaEm: o.criada, dataInicio: o.inicio || null, dataTermino: o.termino || null,
   garantiaAte: garantiaAte(o.termino || null, nulo(o.garantia_meses)),
 });
@@ -178,7 +178,7 @@ export const listaManutencoes = async (req: Request, res: Response) => {
     }).filter((p: any) => req.query.todas || p.situacao === 'VENCIDA' || p.situacao === 'A_VENCER')
       .sort((a: any, b: any) => String(a.proxima || '9999').localeCompare(String(b.proxima || '9999')));
     const [cli]: any = await pool.execute(
-      `SELECT o.id_obra, c.nome, c.telefone, po.identificacao AS poco FROM modulo_hidraulica_pocos_obras o
+      `SELECT o.id_obra, COALESCE(c.nome, o.contratante) AS nome, c.telefone, po.identificacao AS poco FROM modulo_hidraulica_pocos_obras o
        LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
        LEFT JOIN modulo_hidraulica_pocos_pocos po ON po.id_poco = o.id_poco WHERE o.tenant_id = ? AND o.situacao = 'CONCLUIDA'`, [tenant]);
     const extra = new Map<number, any>(cli.map((x: any) => [Number(x.id_obra), x]));

@@ -4,6 +4,7 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { operadorDe } from '../../../infra/requisicao';
+import { nulo } from '../../../infra/numeros';
 import { ErroObra, pocoDoRelatorio } from './obras';
 import { responderErro } from './obras.controller';
 import {
@@ -233,14 +234,14 @@ export const aReceberDeObras = async (req: Request, res: Response) => {
   try {
     const hoje = new Date();
     const [rows]: any = await pool.execute(
-      `SELECT p.*, DATE_FORMAT(p.vencimento, '%Y-%m-%d') AS vencimento_txt, o.titulo, o.situacao AS obra_situacao, o.id_cliente, c.nome AS cliente, c.telefone
+      `SELECT p.*, DATE_FORMAT(p.vencimento, '%Y-%m-%d') AS vencimento_txt, o.titulo, o.situacao AS obra_situacao, o.id_cliente, COALESCE(c.nome, o.contratante) AS cliente, c.telefone
        FROM modulo_hidraulica_pocos_parcelas p
        JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = p.id_obra
        LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
        WHERE p.tenant_id = ? AND p.status = 'ABERTO'
        ORDER BY p.vencimento IS NULL, p.vencimento, p.id_obra, p.parcela LIMIT 1000`, [tenant]);
     return res.json(rows.map((r: any) => ({
-      ...formatarParcela(r, hoje), obra: r.titulo || null, obraSituacao: r.obra_situacao, idCliente: Number(r.id_cliente), cliente: r.cliente, telefone: r.telefone || null,
+      ...formatarParcela(r, hoje), obra: r.titulo || null, obraSituacao: r.obra_situacao, idCliente: nulo(r.id_cliente), cliente: r.cliente || null, telefone: r.telefone || null,
     })));
   } catch (e) { return responderErro(res, e, 'Erro ao listar o a receber das obras.'); }
 };

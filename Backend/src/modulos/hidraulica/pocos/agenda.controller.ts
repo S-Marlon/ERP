@@ -89,7 +89,7 @@ const carregarCompromissos = async (conn: any, tenant: number, f: { de?: string;
   if (f.ids) { if (!f.ids.length) return []; where.push(`a.id_agenda IN (${f.ids.map(() => '?').join(',')})`); params.push(...f.ids); }
   const [rows]: any = await conn.execute(
     `SELECT a.*, DATE_FORMAT(a.data_inicio, '%Y-%m-%d') AS inicio_txt, DATE_FORMAT(a.data_fim, '%Y-%m-%d') AS fim_txt, TIME_FORMAT(a.hora_inicio, '%H:%i') AS hora_txt,
-            o.titulo AS obra_titulo, o.situacao AS obra_situacao, c.nome AS cliente, c.telefone AS cliente_telefone
+            o.titulo AS obra_titulo, o.situacao AS obra_situacao, COALESCE(c.nome, o.contratante) AS cliente, c.telefone AS cliente_telefone
      FROM modulo_hidraulica_pocos_agenda a
      LEFT JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = a.id_obra
      LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente

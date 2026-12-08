@@ -238,7 +238,7 @@ const carregarObra = async (tenant: number, id: number) => {
   const [[o]]: any = await pool.execute(
     `SELECT o.*, DATE_FORMAT(o.created_at, '%Y-%m-%d %H:%i:%s') AS criada_txt, DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio_txt,
             DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino_txt, DATE_FORMAT(o.data_previsao, '%Y-%m-%d') AS previsao_txt,
-            DATE_FORMAT(o.fechado_em, '%Y-%m-%d') AS fechado_txt, c.nome AS cliente, c.telefone, po.identificacao AS poco
+            DATE_FORMAT(o.fechado_em, '%Y-%m-%d') AS fechado_txt, COALESCE(c.nome, o.contratante) AS cliente, c.telefone, po.identificacao AS poco
      FROM modulo_hidraulica_pocos_obras o LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
      LEFT JOIN modulo_hidraulica_pocos_pocos po ON po.id_poco = o.id_poco WHERE o.id_obra = ? AND o.tenant_id = ?`, [id, tenant]);
   if (!o) throw new ErroObra('Obra não encontrada.', 404);
@@ -364,7 +364,7 @@ export const apagarFoto = async (req: Request, res: Response) => {
 export const galeria = async (req: Request, res: Response) => {
   try {
     const [rows]: any = await pool.execute(
-      `SELECT f.*, DATE_FORMAT(f.created_at, '%Y-%m-%d %H:%i') AS criada_txt, o.titulo, po.cidade, c.nome AS cliente
+      `SELECT f.*, DATE_FORMAT(f.created_at, '%Y-%m-%d %H:%i') AS criada_txt, o.titulo, po.cidade, COALESCE(c.nome, o.contratante) AS cliente
        FROM modulo_hidraulica_pocos_fotos f JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = f.id_obra
        LEFT JOIN modulo_hidraulica_pocos_pocos po ON po.id_poco = o.id_poco LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
        WHERE f.tenant_id = ? AND f.pode_divulgar = 1 ORDER BY f.id_foto DESC LIMIT 500`, [tenantDe(req)]);
@@ -377,7 +377,7 @@ export const galeria = async (req: Request, res: Response) => {
 const obrasEmProcesso = async (tenant: number, cfg: Config) => {
   const [rows]: any = await pool.execute(
     `SELECT o.*, DATE_FORMAT(o.created_at, '%Y-%m-%d %H:%i:%s') AS criada_txt, DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio_txt,
-            DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino_txt, c.nome AS cliente, c.telefone, po.identificacao AS poco
+            DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino_txt, COALESCE(c.nome, o.contratante) AS cliente, c.telefone, po.identificacao AS poco
      FROM modulo_hidraulica_pocos_obras o LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
      LEFT JOIN modulo_hidraulica_pocos_pocos po ON po.id_poco = o.id_poco
      WHERE o.tenant_id = ? AND o.situacao <> 'CANCELADA' AND (o.data_termino IS NULL OR o.data_termino >= CURDATE() - INTERVAL ? MONTH)
@@ -452,7 +452,11 @@ export const dadosDoDocumento = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     const [o, cfg] = await Promise.all([carregarObra(tenant, id), carregarConfig(tenant)]);
-    const [[cli]]: any = await pool.execute(`SELECT * FROM modulo_hidraulica_pocos_clientes WHERE id_cliente = ?`, [o.id_cliente]);
+    const [[cadastro]]: any = o.id_cliente
+      ? await pool.execute(`SELECT * FROM modulo_hidraulica_pocos_clientes WHERE id_cliente = ?`, [o.id_cliente])
+      : [[null]];
+    // obra sem cliente (serviço para outra empresa): o documento sai com o nome da empresa contratante
+    const cli = cadastro || (o.contratante ? { nome: o.contratante, tipo_pessoa: 'PJ' } : null);
     const [[poco]]: any = o.id_poco
       ? await pool.execute(`SELECT p.*, DATE_FORMAT(p.data_perfuracao, '%Y-%m-%d') AS perfuracao_txt FROM modulo_hidraulica_pocos_pocos p WHERE p.id_poco = ?`, [o.id_poco])
       : [[null]];

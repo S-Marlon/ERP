@@ -25,6 +25,10 @@ teste('central de poços: fases e pendências do contrato', () => {
   // concluída e tudo certo: sai da lista
   assert.deepStrictEqual(textos(contrato({ situacao: 'CONCLUIDA', total: 18000, parcelado: 18000, recebido: 18000 })), []);
   assert.deepStrictEqual(textos(contrato({ situacao: 'CONCLUIDA', servicos: ['LIMPEZA'], parcelado: 18000, recebido: 18000, temPoco: false })), ['MEDIA:Obra sem poço ligado']);
+  // cliente sem telefone é pendência; obra sem cliente (serviço para outra empresa) não cobra dado de cliente
+  const pago = { situacao: 'CONCLUIDA', parcelado: 18000, recebido: 18000, clienteComTelefone: false };
+  assert.deepStrictEqual(textos(contrato(pago)), ['MEDIA:Cliente sem telefone']);
+  assert.deepStrictEqual(textos(contrato({ ...pago, semCliente: true })), []);
 });
 
 teste('central de poços: informações a completar', () => {

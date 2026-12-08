@@ -45,7 +45,7 @@ export const calcularCentral = async (tenant: number) => {
       `SELECT o.id_obra, o.id_cliente, o.id_poco, o.titulo, o.servicos, o.situacao, o.valor_contratado, o.garantia_meses,
               DATE_FORMAT(o.created_at, '%Y-%m-%d %H:%i:%s') AS criada_txt, DATE_FORMAT(o.data_previsao, '%Y-%m-%d') AS previsao_txt,
               DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio_txt, DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino_txt,
-              c.nome AS cliente, c.telefone, po.identificacao AS poco, po.latitude, po.profundidade_m, po.vazao_lh,
+              COALESCE(c.nome, o.contratante) AS cliente, c.telefone, po.identificacao AS poco, po.latitude, po.profundidade_m, po.vazao_lh,
               (SELECT COALESCE(SUM(a.valor), 0) FROM modulo_hidraulica_pocos_adicionais a WHERE a.id_obra = o.id_obra AND a.situacao = 'APROVADO') AS adicionais,
               (SELECT COALESCE(SUM(p.valor), 0) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS parcelado,
               (SELECT COALESCE(SUM(p.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS recebido,
@@ -76,11 +76,11 @@ export const calcularCentral = async (tenant: number) => {
         situacao: o.situacao, servicos, criadaEm: o.criada_txt, dataPrevisao: o.previsao_txt || null, dataInicio: o.inicio_txt || null, dataTermino: o.termino_txt || null,
         valorContratado: nulo(o.valor_contratado), garantiaMeses: nulo(o.garantia_meses), total, parcelado: n(o.parcelado), recebido: n(o.recebido), vencido: n(o.vencido),
         temPoco: !!o.id_poco, pocoComGps: o.latitude !== null, pocoComProfundidade: !!n(o.profundidade_m), pocoComVazao: !!n(o.vazao_lh),
-        clienteComTelefone: !!o.telefone, materiaisLinhas: n(o.mat_linhas), materiaisSemConferir: n(o.mat_sem), etapasProcesso: etapas,
+        clienteComTelefone: !!o.telefone, semCliente: !o.id_cliente, materiaisLinhas: n(o.mat_linhas), materiaisSemConferir: n(o.mat_sem), etapasProcesso: etapas,
       }, hoje);
       if (fase === 'FECHAMENTO' && !pendencias.length) continue;
       contratos.push({
-        idObra: Number(o.id_obra), titulo: o.titulo || `Obra ${o.id_obra}`, cliente: o.cliente || null, telefone: o.telefone || null, idCliente: Number(o.id_cliente),
+        idObra: Number(o.id_obra), titulo: o.titulo || `Obra ${o.id_obra}`, cliente: o.cliente || null, telefone: o.telefone || null, idCliente: nulo(o.id_cliente),
         idPoco: nulo(o.id_poco), poco: o.poco || null, servicos, situacao: o.situacao, fase, total, recebido: n(o.recebido),
         aReceber: Math.round((total - n(o.recebido)) * 100) / 100, desde: o.termino_txt || o.inicio_txt || o.criada_txt.slice(0, 10), pendencias,
         gravidade: pendencias.some(p => p.gravidade === 'ALTA') ? 'ALTA' : pendencias.some(p => p.gravidade === 'MEDIA') ? 'MEDIA' : 'BAIXA',

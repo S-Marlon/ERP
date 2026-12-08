@@ -15,6 +15,8 @@ export interface ContratoParaCentral {
   situacao: string; servicos: string[]; criadaEm: string; dataPrevisao: string | null; dataInicio: string | null; dataTermino: string | null;
   valorContratado: number | null; garantiaMeses: number | null; total: number; parcelado: number; recebido: number; vencido: number;
   temPoco: boolean; pocoComGps: boolean; pocoComProfundidade: boolean; pocoComVazao: boolean; clienteComTelefone: boolean;
+  /** Obra sem cliente (serviço para outra empresa): não cobra dado de cliente. */
+  semCliente?: boolean;
   materiaisLinhas: number; materiaisSemConferir: number;
   /** As etapas do checklist do processo que estão pendentes ou atrasadas (do checklist da obra). */
   etapasProcesso: { titulo: string; estado: 'PENDENTE' | 'ATRASADO' }[];
@@ -61,7 +63,7 @@ export const pendenciasDoContrato = (c: ContratoParaCentral, hoje: string): Pend
       if (perfuracao && !c.pocoComVazao) p.push({ texto: 'Poço sem vazão', gravidade: 'BAIXA', acao: 'POCO' });
     }
   }
-  if (!c.clienteComTelefone && c.situacao !== 'ORCAMENTO') p.push({ texto: 'Cliente sem telefone', gravidade: 'MEDIA', acao: 'CLIENTE' });
+  if (!c.semCliente && !c.clienteComTelefone && c.situacao !== 'ORCAMENTO') p.push({ texto: 'Cliente sem telefone', gravidade: 'MEDIA', acao: 'CLIENTE' });
   for (const e of c.etapasProcesso) p.push({ texto: e.titulo, gravidade: e.estado === 'ATRASADO' ? 'ALTA' : 'BAIXA', acao: 'PROCESSO' });
   const peso = { ALTA: 0, MEDIA: 1, BAIXA: 2 };
   return p.sort((a, b) => peso[a.gravidade] - peso[b.gravidade]);
