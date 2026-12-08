@@ -3,29 +3,29 @@
 Uma linha por etapa, com os números do resumo de `relatorio.md` (rodar `npx tsx scripts/auditoria/auditar.ts --relatorio`
 em `Front/App` ao fechar cada etapa e acrescentar a coluna). A primeira coluna é a linha de base (commit `45f187c`).
 
-| | Antes (base) | Etapa 1: limpeza | Etapa 2: kit do núcleo | Etapa 3: cliente HTTP | Etapa 5 (lote 1) |
-|---|---|---|---|---|---|
-| **Front** · arquivos | 641 | 631 | 635 (+kit e testes) | 635 (+kit e teste) | 635 |
-| Arquivos órfãos | 10 (1.452 linhas) | **0** | 0 | 0 | 0 |
-| Exports mortos | 74 | **8** | 8 | 8 | 8 |
-| Funções iguais em arquivos diferentes | 51 grupos | 49 | **37** | **33** | **28** |
-| Mesmo nome em 3+ arquivos | 45 | 45 | **41** | 41 | **39** |
-| Blocos copiados (10+ linhas) | 17 (260 linhas) | **9 (106)** | 9 (106) | 9 (106) | 9 (106) |
-| Dinheiro formatado à mão | 139 em 107 arquivos | 139 | **46 em 23** | 46 em 23 | **39 em 16** |
-| `fetch` fora do arquivo de API | 89 em 35 | 80 em 33 | 80 em 33 | 80 em 33 | 80 em 33 |
-| Impressão com aba nova | 24 em 19 | 24 | 24 | 24 | **6** (só documentos) |
-| `localStorage` solto | 49 em 20 | 49 | 49 | 49 | 49 |
-| `console.log` | 6 | **0** | 0 | 0 | 0 |
-| `any` | 472 | 447 | 447 | 450 | 450 |
-| Erros do typecheck (`tsc`) | 72 | **47** | 47 | 47 | 47 |
-| **Backend** · arquivos | 400 | 400 | 403 (+kit e teste) | 403 | 403 |
-| Exports mortos | 15 | **1** | 1 | 1 | 1 |
-| Funções iguais em arquivos diferentes | 21 grupos | 21 | **16** | 16 | 16 |
-| Mesmo nome em 3+ arquivos | 47 | 47 | **41** | 41 | 41 |
-| Cópias de `tenantDe`/`operadorDe` | 94 | 94 | **1** | 1 | 1 |
-| Erro 500 genérico | 167 | 166 | 166 | 166 | 166 |
-| `any` | 2.716 | 2.714 | 2.714 | 2.714 | 2.714 |
-| Erros do typecheck (`tsc`) | 1 (antigo) | 1 | 1 | 1 | 1 |
+| | Antes (base) | Etapa 1: limpeza | Etapa 2: kit do núcleo | Etapa 3: cliente HTTP | Etapa 5 (lote 1) | Etapa 5 (lote 2) |
+|---|---|---|---|---|---|---|
+| **Front** · arquivos | 641 | 631 | 635 (+kit e testes) | 635 (+kit e teste) | 635 | 635 |
+| Arquivos órfãos | 10 (1.452 linhas) | **0** | 0 | 0 | 0 | 0 |
+| Exports mortos | 74 | **8** | 8 | 8 | 8 | 8 |
+| Funções iguais em arquivos diferentes | 51 grupos | 49 | **37** | **33** | **28** | 28 |
+| Mesmo nome em 3+ arquivos | 45 | 45 | **41** | 41 | **39** | 39 |
+| Blocos copiados (10+ linhas) | 17 (260 linhas) | **9 (106)** | 9 (106) | 9 (106) | 9 (106) | 9 (106) |
+| Dinheiro formatado à mão | 139 em 107 arquivos | 139 | **46 em 23** | 46 em 23 | **39 em 16** | 39 em 16 |
+| `fetch` fora do arquivo de API | 89 em 35 | 80 em 33 | 80 em 33 | 80 em 33 | 80 em 33 | 80 em 33 |
+| Impressão com aba nova | 24 em 19 | 24 | 24 | 24 | **6** (só documentos) | 6 |
+| `localStorage` solto | 49 em 20 | 49 | 49 | 49 | 49 | 49 |
+| `console.log` | 6 | **0** | 0 | 0 | 0 | 0 |
+| `any` | 472 | 447 | 447 | 450 | 450 | 450 |
+| Erros do typecheck (`tsc`) | 72 | **47** | 47 | 47 | 47 | 47 |
+| **Backend** · arquivos | 400 | 400 | 403 (+kit e teste) | 403 | 403 | 405 (+kit e teste) |
+| Exports mortos | 15 | **1** | 1 | 1 | 1 | 1 |
+| Funções iguais em arquivos diferentes | 21 grupos | 21 | **16** | 16 | 16 | 17 |
+| Mesmo nome em 3+ arquivos | 47 | 47 | **41** | 41 | 41 | **40** |
+| Cópias de `tenantDe`/`operadorDe` | 94 | 94 | **1** | 1 | 1 | 1 |
+| Erro 500 genérico | 167 | 166 | 166 | 166 | 166 | **0** |
+| `any` | 2.716 | 2.714 | 2.714 | 2.714 | 2.714 | **2.682** |
+| Erros do typecheck (`tsc`) | 1 (antigo) | 1 | 1 | 1 | 1 | 1 |
 
 Notas:
 - **Etapa 1:** −1.452 linhas de arquivos órfãos e −861 linhas de exports mortos.
@@ -39,6 +39,11 @@ Notas:
   sem abrir pop-up (`imprimirHtml`); 12 cópias de `brl`, `esc`, `hojeIso` e `escaparHtml` viraram o kit. A regra de
   "impressão com aba nova" passou a contar só a janela em branco: link de WhatsApp e mapa não é impressão, e os 6 que
   sobram são documentos para ver e salvar em PDF (espelho da nota, orçamento e contrato, documentos dos poços).
+- **Etapa 5 (lote 2):** kit `infra/erros.ts` (`responderErro`, regra pura `traduzirErro` com teste) no lugar de 34
+  `responderErro` locais e de 130 respostas 500 soltas nos `catch`. Além da regra de negócio (classes ErroXxx), o operador
+  passa a ler o motivo dos erros do banco: cadastro repetido (409, com a mensagem própria da tela quando há), registro em uso
+  (409), item ligado que sumiu (400), alteração ao mesmo tempo (409), script do banco não rodado (500 com aviso) e banco fora
+  do ar (503). "Funções iguais" subiu 1 porque as duas telas de atributos têm o mesmo repasse de uma linha.
 - O que sobra em "funções iguais" e "mesmo nome" são variações de propósito (com parâmetro de casas, exportadas, ou
   porcentagem que já vem em %) e helpers que entram nas próximas etapas (`pedir`, `responderErro`).
 
