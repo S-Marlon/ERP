@@ -96,7 +96,7 @@ export const htmlRelacao = (ativos: Ativo[], titulo: string, hoje: string) => {
 export const htmlFolhaLevantamento = (paginas = 4, linhasPorPagina = 15) => {
   const caixas = (l: string[]) => l.map(x => `<span class="cx">&#9744;</span>${x}`).join(' ');
   const linhas = (pagina: number) => Array.from({ length: linhasPorPagina }, (_, i) => `<tr>
-    <td class="n">${(pagina - 1) * linhasPorPagina + i + 1}</td><td></td><td></td><td></td>
+    <td class="n">${(pagina - 1) * linhasPorPagina + i + 1}</td><td></td><td></td><td></td><td></td>
     <td class="op">${caixas(['N', 'B', 'R', 'Ru'])}</td><td class="op">${caixas(['M', 'E', 'I', 'In', 'O'])}</td><td></td><td></td><td class="ok">&#9744;</td></tr>`).join('');
   const folha = (pagina: number) => `<section class="folha">
     <div class="topo">
@@ -107,13 +107,15 @@ export const htmlFolhaLevantamento = (paginas = 4, linhasPorPagina = 15) => {
       </div>
     </div>
     <table>
-      <colgroup><col style="width:4%"><col style="width:26%"><col style="width:5%"><col style="width:15%"><col style="width:10%"><col style="width:12%"><col style="width:9%"><col style="width:15%"><col style="width:4%"></colgroup>
-      <thead><tr><th>#</th><th>O que é</th><th>Qtd</th><th>Marca / modelo</th><th>Estado</th><th>Categoria</th><th>Valor estimado (R$)</th><th>Obs. (série, outro dono...)</th><th>Dig.</th></tr></thead>
+      <colgroup><col style="width:3.5%"><col style="width:20.5%"><col style="width:4.5%"><col style="width:8.5%"><col style="width:13%"><col style="width:10%"><col style="width:12%"><col style="width:9%"><col style="width:14%"><col style="width:5%"></colgroup>
+      <thead><tr><th>#</th><th>O que é</th><th>Qtd</th><th>Nº etiqueta<br><span class="th2">(se já tiver)</span></th><th>Marca / modelo</th><th>Estado</th><th>Categoria</th><th>Valor estimado (R$)</th><th>Obs. (série, outro dono...)</th><th>Lanç.</th></tr></thead>
       <tbody>${linhas(pagina)}</tbody>
     </table>
     <div class="leg">
       <span><b>Estado:</b> N novo · B bom · R regular · Ru ruim</span>
       <span><b>Categoria:</b> M máquinas e ferramentas · E móveis e expositores · I informática · In instalações · O outros</span>
+      <span><b>Nº etiqueta:</b> bem que já tem etiqueta PAT- não é cadastrado de novo; anote o número para conferir</span>
+      <span><b>Lanç.:</b> marque quando a linha já foi lançada no sistema</span>
       <span>Qtd maior que 1 = lote igual: o valor é do lote inteiro. Mudou de local ou de dono? Comece outra folha. Valor não sabe? Deixe em branco.</span>
     </div>
   </section>`;
@@ -125,8 +127,60 @@ export const htmlFolhaLevantamento = (paginas = 4, linhasPorPagina = 15) => {
     .campos{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:12px;min-width:118mm}
     .campos div{display:flex;align-items:flex-end;gap:6px}.linha{flex:1;border-bottom:1px solid #333;height:15px;font-size:12px}.linha.curta{flex:0 0 32mm}
     table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1}th,td{border:1px solid #555;padding:2px 4px;font-size:11px}
-    th{background:#e5e7eb;text-align:left;height:20px}td{height:9.4mm}td.n{text-align:center;color:#777}
+    th{background:#e5e7eb;text-align:left;height:20px;line-height:1.1}.th2{font-weight:400;font-size:9px;color:#555}td{height:9.4mm}td.n{text-align:center;color:#777}
     td.op{font-size:10.5px;white-space:nowrap}.cx{font-size:13px;margin-right:1px}td.ok{text-align:center;font-size:15px}
     .leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:10px;color:#333;margin-top:5px}
     </style></head><body>${Array.from({ length: paginas }, (_, i) => folha(i + 1)).join('')}</body></html>`;
+};
+
+/**
+ * Folha de conferência (A4 deitado): os bens já cadastrados, agrupados por local, para conferir andando pela loja.
+ * Em cada bem: achei · estado mudou (N/B/R/Ru) · não achei, e espaço para o local novo ou observação.
+ */
+export const htmlFolhaConferencia = (ativos: Ativo[], titulo: string, hoje: string) => {
+  const validos = ativos.filter(a => a.situacao !== 'BAIXADO');
+  const grupos = new Map<string, Ativo[]>();
+  for (const a of validos) {
+    const local = a.local?.trim() || 'Sem local';
+    if (!grupos.has(local)) grupos.set(local, []);
+    grupos.get(local)!.push(a);
+  }
+  const ordenados = [...grupos.entries()].sort((a, b) =>
+    (a[0] === 'Sem local' ? 1 : 0) - (b[0] === 'Sem local' ? 1 : 0) || a[0].localeCompare(b[0], 'pt-BR'));
+  const cx = '<span class="cx">&#9744;</span>';
+  const blocos = ordenados.map(([local, lista]) => `
+    <tr class="grupo"><td colspan="8">${esc(local)} <small>· ${lista.length} bem(ns)</small></td></tr>
+    ${[...lista].sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true })).map(a => `<tr>
+      <td class="num">${esc(a.numero)}</td>
+      <td>${esc(a.descricao)}${a.marcaModelo || a.proprietario ? `<br><small>${esc([a.marcaModelo, a.proprietario].filter(Boolean).join(' · '))}</small>` : ''}</td>
+      <td class="c">${a.quantidade}</td><td>${esc(ESTADOS[a.estado]?.rotulo)}</td>
+      <td class="c">${cx}</td><td class="op">${['N', 'B', 'R', 'Ru'].map(x => `${cx}${x}`).join(' ')}</td><td class="c">${cx}</td><td></td></tr>`).join('')}`).join('');
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
+    @page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0;font-size:11px}
+    .topo{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:6px}
+    h1{font-size:17px;margin:0}.sub{font-size:10.5px;color:#555;margin-top:2px}
+    .campos{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:12px;min-width:110mm}
+    .campos div{display:flex;align-items:flex-end;gap:6px}.linha{flex:1;border-bottom:1px solid #333;height:15px}
+    table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #555;padding:2px 4px;vertical-align:middle}
+    thead{display:table-header-group}tr{page-break-inside:avoid}th{background:#e5e7eb;text-align:left;line-height:1.1}
+    td{height:8.5mm}td.num{font-weight:700;white-space:nowrap}td.c{text-align:center}td.op{white-space:nowrap}
+    .cx{font-size:14px;margin-right:1px}small{color:#555}tr.grupo td{background:#f3f4f6;font-weight:700;height:6.5mm}
+    .leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:10px;color:#333;margin-top:5px}
+    </style></head><body>
+    <div class="topo">
+      <div><h1>${esc(titulo)}</h1><div class="sub">Impressa em ${dataBr(hoje)} · ${validos.length} bem(ns) cadastrados, por local (os baixados não entram)</div></div>
+      <div class="campos"><div><b>Data:</b><span class="linha"></span></div><div><b>Quem conferiu:</b><span class="linha"></span></div></div>
+    </div>
+    <table>
+      <colgroup><col style="width:8%"><col style="width:33%"><col style="width:4.5%"><col style="width:7.5%"><col style="width:6%"><col style="width:13%"><col style="width:6.5%"><col style="width:21.5%"></colgroup>
+      <thead><tr><th>Nº</th><th>Bem</th><th>Qtd</th><th>Estado</th><th>Achei</th><th>Estado mudou</th><th>Não achei</th><th>Local novo / obs.</th></tr></thead>
+      <tbody>${blocos || '<tr><td colspan="8">Nenhum bem.</td></tr>'}</tbody>
+    </table>
+    <div class="leg">
+      <span><b>Achei:</b> o bem está no local e a etiqueta está nele</span>
+      <span><b>Estado mudou:</b> N novo · B bom · R regular · Ru ruim</span>
+      <span><b>Não achei:</b> procure antes de dar baixa; achou em outro lugar? anote o local novo</span>
+      <span>Qtd maior que 1: anote em obs. quantas achou se faltar alguma (ex.: 28 de 30)</span>
+    </div>
+    </body></html>`;
 };

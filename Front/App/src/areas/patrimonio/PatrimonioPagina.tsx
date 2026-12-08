@@ -8,11 +8,11 @@ import {
 import type { InputRef } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import ExigeCertificado from '../../shared/core/certificado/ExigeCertificado';
-import { CalculatorOutlined, DeleteOutlined, FileAddOutlined, FileTextOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, TagsOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, CheckSquareOutlined, DeleteOutlined, FileAddOutlined, FileTextOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, TagsOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { CampoData, CampoDinheiro, CampoNumero } from '../../shared/formularios/CamposNumero';
 import { Ativo, AtivoForm, Avaliacao, AvaliacaoForm, Categoria, Criterio, Estado, ItemImportar, ItemSemFicha, PainelPatrimonio, patrimonioApi, Situacao } from './patrimonioApi';
-import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, filtrarPorColunas, FiltrosColuna, htmlFolhaLevantamento, htmlRelacao, ORIGENS, SITUACOES, sugerirValor, totalDaLista } from './patrimonioRegras';
+import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, filtrarPorColunas, FiltrosColuna, htmlFolhaConferencia, htmlFolhaLevantamento, htmlRelacao, ORIGENS, SITUACOES, sugerirValor, totalDaLista } from './patrimonioRegras';
 import { ordenarData, ordenarNumero, ordenarTexto } from '../../shared/core/tabelas/tabelas';
 import { usePaginacao, useTamanhoTabela } from '../../shared/core/tabelas/usePaginacao';
 import { EtiquetasPatrimonioModal } from './etiquetas/EtiquetasPatrimonioModal';
@@ -390,6 +390,10 @@ const PatrimonioPagina: React.FC = () => {
           </Tooltip>
           <Tooltip title="Folha em branco (A4 deitado) para anotar andando pela loja, na ordem do Levantamento rápido">
             <Button icon={<FileTextOutlined />} onClick={() => imprimir(htmlFolhaLevantamento())}>Folha para o levantamento</Button>
+          </Tooltip>
+          <Tooltip title="Bens da lista (os filtros valem) agrupados por local, para conferir andando pela loja: achei, estado mudou, não achei">
+            <Button icon={<CheckSquareOutlined />} disabled={!paraEtiquetas.length}
+              onClick={() => imprimir(htmlFolhaConferencia(paraEtiquetas, dono !== null ? `Conferência de patrimônio · ${dono}` : 'Conferência de patrimônio', hoje()))}>Folha de conferência</Button>
           </Tooltip>
           <Button icon={<PlusOutlined />} onClick={() => setAberto('NOVO')}>Novo bem</Button>
           <Button type="primary" icon={<ThunderboltOutlined />} onClick={() => setLevantando(true)}>Levantamento rápido</Button>

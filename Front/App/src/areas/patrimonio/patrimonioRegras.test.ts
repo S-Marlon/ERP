@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { filtrarPorColunas, htmlFolhaLevantamento, htmlRelacao, sugerirValor, totalDaLista } from './patrimonioRegras';
+import { filtrarPorColunas, htmlFolhaConferencia, htmlFolhaLevantamento, htmlRelacao, sugerirValor, totalDaLista } from './patrimonioRegras';
 import type { Ativo } from './patrimonioApi';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
@@ -33,6 +33,10 @@ teste('folha do levantamento: páginas, linhas numeradas e as opções', () => {
   assert.ok(h.includes('Folha 3 de 3'));
   assert.ok(h.includes('<td class="n">30</td>') && !h.includes('<td class="n">31</td>'));
   assert.ok(h.includes('Proprietário:') && h.includes('Ru') && h.includes('size:A4 landscape'));
+  assert.ok(h.includes('Nº etiqueta') && h.includes('Lanç.') && h.includes('já foi lançada no sistema') && !h.includes('Dig.'));
+  // 10 colunas no cabeçalho e em cada linha
+  assert.strictEqual((h.match(/<col style/g) || []).length / 3, 10);
+  assert.strictEqual(((h.split('<tbody>')[1].split('</tr>')[0]).match(/<td/g) || []).length, 10);
 });
 
 teste('total de todas as páginas e filtros das colunas', () => {
@@ -43,4 +47,18 @@ teste('total de todas as páginas e filtros das colunas', () => {
   assert.strictEqual(filtrarPorColunas(lista, { proprietario: [''] }).length, 1);
   assert.strictEqual(filtrarPorColunas(lista, { estado: ['RUIM', 'BOM'], proprietario: null }).length, 62);
   assert.strictEqual(filtrarPorColunas(lista, { estado: ['RUIM'] })[0].valorAtual, 5);
+});
+
+teste('folha de conferência: por local, sem baixados, com as caixas para marcar', () => {
+  const a = (x: Partial<Ativo>) => ({ numero: 'PAT-0001', descricao: 'Bem', quantidade: 1, estado: 'BOM', situacao: 'ATIVO', local: 'Balcão', proprietario: null, marcaModelo: null, ...x }) as Ativo;
+  const h = htmlFolhaConferencia([
+    a({ numero: 'PAT-0010', descricao: 'Caixa bin', quantidade: 30, local: 'Depósito' }),
+    a({ numero: 'PAT-0002', descricao: 'Expositor <cordas>', proprietario: 'Marlo' }),
+    a({ numero: 'PAT-0003', local: '' }),
+    a({ numero: 'PAT-0009', situacao: 'BAIXADO' }),
+  ], 'Conferência de patrimônio', '2026-12-08');
+  assert.ok(h.indexOf('Balcão') < h.indexOf('Depósito') && h.indexOf('Depósito') < h.indexOf('Sem local'));
+  assert.ok(h.includes('Expositor &lt;cordas&gt;') && h.includes('Marlo') && h.includes('08/12/2026'));
+  assert.ok(!h.includes('PAT-0009') && h.includes('3 bem(ns) cadastrados'));
+  assert.ok(h.includes('Não achei') && h.includes('size:A4 landscape'));
 });
