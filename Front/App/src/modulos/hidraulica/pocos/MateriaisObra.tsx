@@ -233,7 +233,7 @@ export const CadastroMateriais: React.FC = () => {
           { title: 'Categoria', width: 160, render: (_, m) => CATEGORIAS_MATERIAL[m.categoria] },
           { title: 'Un.', width: 60, dataIndex: 'unidade' },
           { title: 'Custo', width: 120, align: 'right', render: (_, m) => (m.custo ? brl(m.custo) : <Text type="warning">sem custo</Text>) },
-          { title: 'Preço (à parte)', width: 130, align: 'right', render: (_, m) => brl(m.precoVenda) },
+          { title: 'Preço de venda', width: 130, align: 'right', render: (_, m) => brl(m.precoVenda) },
           { title: 'Obras', width: 70, align: 'center', dataIndex: 'usos' },
         ]} />
       <Modal open={!!aberto} title={aberto === 'novo' ? 'Novo material' : 'Material'} okText="Salvar" cancelText="Voltar" onOk={salvar} onCancel={() => setAberto(null)} destroyOnHidden>
@@ -252,7 +252,7 @@ export const CadastroMateriais: React.FC = () => {
             <Col span={12}><CampoForm rotulo={`Custo por ${f.unidade}`}>
               <CampoDinheiro min={0} precision={4} style={{ width: '100%' }} value={f.custo} onChange={v => setF({ ...f, custo: Number(v) || 0 })} />
             </CampoForm></Col>
-            <Col span={12}><CampoForm rotulo="Preço quando cobrado à parte">
+            <Col span={12}><CampoForm rotulo="Preço de venda" ajuda="O que o cliente paga: vai para o orçamento (Trazer os materiais da obra) e para a cobrança à parte. Vazio = custo + a margem das Configurações.">
               <CampoDinheiro min={0} precision={2} style={{ width: '100%' }} value={f.precoVenda ?? undefined} onChange={v => setF({ ...f, precoVenda: v === null ? null : Number(v) })} />
             </CampoForm></Col>
           </Row>

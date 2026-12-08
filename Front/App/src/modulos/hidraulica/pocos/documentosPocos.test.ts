@@ -9,7 +9,7 @@ const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok
 const doc: DocumentoObra = {
   empresa: {
     empresaNome: 'Poços <Silva>', empresaDocumento: '12345678000190', empresaTelefone: '1144556677', empresaWhatsapp: '11999990000', empresaEmail: null,
-    empresaEndereco: 'Rua A, 10', logo: null, textoGarantia: 'Cobre a perfuração.\nNão cobre a bomba.', formaPagamentoPadrao: null, validadeOrcamentoDias: 15,
+    empresaEndereco: 'Rua A, 10', logo: null, textoGarantia: 'Cobre a perfuração.\nNão cobre a bomba.', formaPagamentoPadrao: null, validadeOrcamentoDias: 15, margemMaterialPct: 100,
     linkAvaliacao: null, msgAvaliacao: '', msgRevisao: '', respostaLeadMin: 60, orcamentoHoras: 24, avaliacaoDias: 7, revisaoMeses: 11,
     horaAbre: '08:00', horaFecha: '18:00', sabadoFecha: '12:00', configurado: true,
     modeloContrato: null, modeloAditivo: null, foroCidade: 'Jundiaí', responsavelTecnico: 'Eng. Carlos', registroTecnico: 'CREA 123', usaMonitoramento: false, usaMapa: false, empresaRepresentante: null, empresaRepresentanteCpf: null,

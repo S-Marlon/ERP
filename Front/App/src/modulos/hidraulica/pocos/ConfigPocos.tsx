@@ -122,6 +122,8 @@ const Orcamento: React.FC<{ c: ConfigProcesso; mudar: Mudar }> = ({ c, mudar }) 
   <Row gutter={12}>
     <Col xs={24} md={16}><Texto c={c} k="formaPagamentoPadrao" mudar={mudar} rotulo="Forma de pagamento padrão" placeholder="Ex.: 30% de sinal, saldo na entrega ou em até 3 vezes" /></Col>
     <Col xs={24} md={8}><Numero c={c} k="validadeOrcamentoDias" mudar={mudar} rotulo="Validade do orçamento" sufixo="dias" min={1} max={365} /></Col>
+    <Col xs={24} md={8}><Numero c={c} k="margemMaterialPct" mudar={mudar} rotulo="Margem dos materiais sem preço de venda" sufixo="%" min={0} max={1000}
+      dica="Ao trazer os materiais da obra para o orçamento: custo + esta margem (100% = custo 600, venda 1.200). Com preço de venda no cadastro, vale o do cadastro." /></Col>
     <Col span={24}>
       <Form.Item label="Texto de garantia" extra="Sai no orçamento e no laudo de entrega." style={{ marginBottom: 12 }}>
         <Input.TextArea autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} value={c.textoGarantia || ''} onChange={e => mudar({ textoGarantia: e.target.value || null })}

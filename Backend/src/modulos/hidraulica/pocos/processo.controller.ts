@@ -32,6 +32,8 @@ export const carregarConfig = async (tenant: number) => {
     empresaWhatsapp: c?.empresa_whatsapp || null, empresaEmail: c?.empresa_email || null, empresaEndereco: c?.empresa_endereco || null,
     logo: c?.logo ? `/uploads/${c.logo}` : null, textoGarantia: c?.texto_garantia || null, formaPagamentoPadrao: c?.forma_pagamento_padrao || null,
     validadeOrcamentoDias: c ? Number(c.validade_orcamento_dias) : 15, linkAvaliacao: c?.link_avaliacao || null,
+    // material sem preço de venda entra no orçamento pelo custo + esta margem (%)
+    margemMaterialPct: c && c.margem_material_pct !== undefined && c.margem_material_pct !== null ? Number(c.margem_material_pct) : 100,
     msgAvaliacao: c?.msg_avaliacao || MSG_AVALIACAO_PADRAO, msgRevisao: c?.msg_revisao || MSG_REVISAO_PADRAO,
     respostaLeadMin: c ? Number(c.resposta_lead_min) : CONFIG_PADRAO.respostaLeadMin, orcamentoHoras: c ? Number(c.orcamento_horas) : CONFIG_PADRAO.orcamentoHoras,
     avaliacaoDias: c ? Number(c.avaliacao_dias) : CONFIG_PADRAO.avaliacaoDias, revisaoMeses: c ? Number(c.revisao_meses) : CONFIG_PADRAO.revisaoMeses,
@@ -69,7 +71,7 @@ export const salvarConfig = async (req: Request, res: Response) => {
     const campos: [string, unknown][] = [
       ['empresa_nome', c.empresaNome], ['empresa_documento', c.empresaDocumento], ['empresa_telefone', c.empresaTelefone], ['empresa_whatsapp', c.empresaWhatsapp],
       ['empresa_email', c.empresaEmail], ['empresa_endereco', c.empresaEndereco], ['logo', logo], ['texto_garantia', c.textoGarantia],
-      ['forma_pagamento_padrao', c.formaPagamentoPadrao], ['validade_orcamento_dias', c.validadeOrcamentoDias], ['link_avaliacao', c.linkAvaliacao],
+      ['forma_pagamento_padrao', c.formaPagamentoPadrao], ['validade_orcamento_dias', c.validadeOrcamentoDias], ['margem_material_pct', c.margemMaterialPct], ['link_avaliacao', c.linkAvaliacao],
       ['msg_avaliacao', c.msgAvaliacao], ['msg_revisao', c.msgRevisao], ['resposta_lead_min', c.respostaLeadMin], ['orcamento_horas', c.orcamentoHoras],
       ['avaliacao_dias', c.avaliacaoDias], ['revisao_meses', c.revisaoMeses], ['hora_abre', c.horaAbre], ['hora_fecha', c.horaFecha], ['sabado_fecha', c.sabadoFecha],
       ['modelo_contrato', c.modeloContrato], ['modelo_aditivo', c.modeloAditivo], ['foro_cidade', c.foroCidade], ['responsavel_tecnico', c.responsavelTecnico],

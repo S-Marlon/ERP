@@ -8,7 +8,7 @@ import {
 } from '@ant-design/icons';
 import {
   AdicionalDoAditivo, Aditivo, dataBr, GRUPOS_ITEM, GrupoItem, ItemOrcamentoForm, ITENS_PRONTOS, Lead, linhaItem, NovoOrcamento, Obra, obrasApi, orcamentoApi,
-  Poco, processoApi, resumoItens, Servico, SERVICOS, UNIDADES_ITEM, urlArquivo, custosObraApi,
+  materiaisApi, Poco, processoApi, resumoItens, Servico, SERVICOS, UNIDADES_ITEM, urlArquivo, custosObraApi,
 } from './obrasApi';
 import { CustoRapido, EstimativaRapida } from './CustoRapido';
 import { lerGpsTexto } from './mapaRegional';
@@ -16,6 +16,7 @@ import { htmlAditivo, htmlContrato, htmlOrcamento } from './documentosPocos';
 import { ClientePocoModal } from './ClientesPoco';
 import { abrirObra } from './navPocos';
 import { CustoMargemObra } from './CustoMargemObra';
+import { materiaisParaOrcamento } from './materiaisNoOrcamento';
 import { EstimativaCusto, travaPrecoMinimo } from './custoObra';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { brlOuTraco as brl, hojeIso } from '../../../shared/utils/formatar';
@@ -48,7 +49,11 @@ const documentoDaObra = (idObra: number, qual: 'ORCAMENTO' | 'CONTRATO') => impr
 
 // ------------------------------------------------------------------ editor dos itens
 
-export const EditorItens: React.FC<{ itens: ItemOrcamentoForm[]; onChange: (i: ItemOrcamentoForm[]) => void; bloqueado?: boolean }> = ({ itens, onChange, bloqueado }) => {
+export const EditorItens: React.FC<{
+  itens: ItemOrcamentoForm[]; onChange: (i: ItemOrcamentoForm[]) => void; bloqueado?: boolean;
+  /** Obra aberta: traz os materiais lançados na obra, a preço de venda */
+  onTrazerMateriais?: () => void;
+}> = ({ itens, onChange, bloqueado, onTrazerMateriais }) => {
   const mudar = (i: number, x: Partial<ItemOrcamentoForm>) => onChange(itens.map((it, k) => (k === i ? linhaItem({ ...it, ...x }) : it)));
   const r = resumoItens(itens);
   return (
@@ -118,6 +123,11 @@ export const EditorItens: React.FC<{ itens: ItemOrcamentoForm[]; onChange: (i: I
           </Dropdown>
           <Button size="small" type="dashed" icon={<PlusOutlined />}
             onClick={() => onChange([...itens, linhaItem({ grupo: 'OUTRO', descricao: '', quantidade: 1, unidade: 'un', valorUnitario: 0, opcional: false })])}>Linha em branco</Button>
+          {onTrazerMateriais && (
+            <Tooltip title="Uma linha por material lançado na obra, a preço de venda (do cadastro ou custo + a margem das Configurações). O custo não vai para o orçamento.">
+              <Button size="small" icon={<PlusOutlined />} onClick={onTrazerMateriais}>Trazer os materiais da obra</Button>
+            </Tooltip>
+          )}
         </Space>
       )}
       <Flex justify="flex-end" gap={16} wrap>
@@ -371,6 +381,19 @@ export const OrcamentoEContrato: React.FC<{ obra: Obra; onMudou: () => void }> =
   }, [obra.idObra]);
   useEffect(() => { carregar(); }, [carregar]);
   const [estimativa, setEstimativa] = useState<EstimativaCusto | null>(null);
+  // materiais lançados na obra viram linhas a preço de venda (o custo fica só no resultado da obra)
+  const trazerMateriais = async () => {
+    if (!itens) return;
+    try {
+      const [m, cfg] = await Promise.all([materiaisApi.daObra(obra.idObra), processoApi.config()]);
+      const r = materiaisParaOrcamento(m.linhas, cfg.margemMaterialPct, itens);
+      const fora = [r.repetidos && `${r.repetidos} já estava(m) no orçamento`, r.cobradosAParte && `${r.cobradosAParte} já cobrado(s) à parte`].filter(Boolean).join(', ');
+      if (!r.itens.length) { message.info(m.linhas.length ? `Nada novo para trazer${fora ? ` (${fora})` : ''}.` : 'Nenhum material lançado nesta obra (aba Materiais).'); return; }
+      setItens([...itens, ...r.itens]); setMudou(true);
+      message.success(`${r.itens.length} material(is) no orçamento${r.pelaMargem ? `; ${r.pelaMargem} pelo custo + ${cfg.margemMaterialPct}% (sem preço de venda no cadastro)` : ''}`
+        + `${fora ? `; ${fora}` : ''}. Confira os preços e salve.`, 6);
+    } catch (e) { erro(e); }
+  };
   if (!itens) return <Card size="small" loading />;
   const bloqueado = obra.situacao === 'CONCLUIDA' || obra.situacao === 'CANCELADA';
   const totalItens = resumoItens(itens).total;
@@ -420,7 +443,7 @@ export const OrcamentoEContrato: React.FC<{ obra: Obra; onMudou: () => void }> =
         </Space>}>
         {bloqueado && <Alert type="info" showIcon style={{ marginBottom: 8 }} message="Obra concluída ou cancelada: os itens ficam como estão (o que mudou de preço entra como adicional e termo aditivo)." />}
         {!itens.length && obra.valorContratado ? <Alert type="info" showIcon style={{ marginBottom: 8 }} message={`Esta obra tem só o valor fechado (${brl(obra.valorContratado)}). Ao salvar itens, o total deles passa a ser o valor contratado.`} /> : null}
-        <EditorItens itens={itens} bloqueado={bloqueado} onChange={i => { setItens(i); setMudou(true); }} />
+        <EditorItens itens={itens} bloqueado={bloqueado} onChange={i => { setItens(i); setMudou(true); }} onTrazerMateriais={trazerMateriais} />
         {(trava.nivel === 'PREJUIZO' || trava.nivel === 'ABAIXO_MINIMO') && (
           <Alert type={trava.nivel === 'PREJUIZO' ? 'error' : 'warning'} showIcon style={{ marginTop: 8 }}
             message={trava.nivel === 'PREJUIZO'

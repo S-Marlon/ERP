@@ -119,6 +119,14 @@ const inteiro = (v: unknown, nome: string, min: number, max: number, padrao: num
   return n;
 };
 
+/** Margem sobre o custo do material sem preço de venda, em % (100 = dobra o custo); vazio = 100. */
+const margem = (v: unknown) => {
+  if (v === undefined || v === null || v === '') return 100;
+  const n = Number(String(v).replace(',', '.'));
+  if (!Number.isFinite(n) || n < 0 || n > 1000) throw new ErroObra('Margem dos materiais: de 0% a 1000%.');
+  return Math.round(n * 100) / 100;
+};
+
 export const validarConfig = (b: any) => {
   const email = texto(b?.empresaEmail, 120);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ErroObra('E-mail inválido.');
@@ -129,6 +137,7 @@ export const validarConfig = (b: any) => {
     empresaWhatsapp: digitos(b?.empresaWhatsapp), empresaEmail: email ? email.toLowerCase() : null, empresaEndereco: texto(b?.empresaEndereco, 200),
     textoGarantia: textoLongo(b?.textoGarantia, 2000), formaPagamentoPadrao: texto(b?.formaPagamentoPadrao, 255),
     validadeOrcamentoDias: inteiro(b?.validadeOrcamentoDias, 'Validade do orçamento', 1, 365, 15), linkAvaliacao: link,
+    margemMaterialPct: margem(b?.margemMaterialPct),
     msgAvaliacao: textoLongo(b?.msgAvaliacao, 1000), msgRevisao: textoLongo(b?.msgRevisao, 1000),
     respostaLeadMin: inteiro(b?.respostaLeadMin, 'Prazo de resposta', 5, 1440, 60), orcamentoHoras: inteiro(b?.orcamentoHoras, 'Prazo do orçamento', 1, 240, 24),
     avaliacaoDias: inteiro(b?.avaliacaoDias, 'Dias para pedir avaliação', 1, 90, 7), revisaoMeses: inteiro(b?.revisaoMeses, 'Meses para a revisão', 1, 60, 11),

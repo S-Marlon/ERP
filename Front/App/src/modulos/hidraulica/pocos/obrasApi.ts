@@ -476,6 +476,8 @@ export const ETAPAS_FOTO: Record<EtapaFoto, string> = { ANTES: 'Antes', DURANTE:
 export interface ConfigProcesso {
   empresaNome: string | null; empresaDocumento: string | null; empresaTelefone: string | null; empresaWhatsapp: string | null; empresaEmail: string | null;
   empresaEndereco: string | null; logo: string | null; textoGarantia: string | null; formaPagamentoPadrao: string | null; validadeOrcamentoDias: number;
+  /** Margem sobre o custo do material sem preço de venda, ao trazer os materiais para o orçamento (100 = dobra o custo). */
+  margemMaterialPct: number;
   linkAvaliacao: string | null; msgAvaliacao: string; msgRevisao: string; respostaLeadMin: number; orcamentoHoras: number; avaliacaoDias: number;
   revisaoMeses: number; horaAbre: string; horaFecha: string; sabadoFecha: string | null; configurado: boolean;
   /** Contrato e aditivo: modelos com {campos} (vazio = modelo padrão), foro e responsável técnico. */
