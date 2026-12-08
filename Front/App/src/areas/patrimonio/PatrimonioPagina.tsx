@@ -8,13 +8,14 @@ import {
 import type { InputRef } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import ExigeCertificado from '../../shared/core/certificado/ExigeCertificado';
-import { CalculatorOutlined, DeleteOutlined, FileAddOutlined, FileTextOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, DeleteOutlined, FileAddOutlined, FileTextOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, TagsOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { CampoData, CampoDinheiro, CampoNumero } from '../../shared/formularios/CamposNumero';
 import { Ativo, AtivoForm, Avaliacao, AvaliacaoForm, Categoria, Criterio, Estado, ItemImportar, ItemSemFicha, PainelPatrimonio, patrimonioApi, Situacao } from './patrimonioApi';
 import { brl, CATEGORIAS, CRITERIOS, dataBr, ESTADOS, filtrarPorColunas, FiltrosColuna, htmlFolhaLevantamento, htmlRelacao, ORIGENS, SITUACOES, sugerirValor, totalDaLista } from './patrimonioRegras';
 import { ordenarData, ordenarNumero, ordenarTexto } from '../../shared/core/tabelas/tabelas';
 import { usePaginacao, useTamanhoTabela } from '../../shared/core/tabelas/usePaginacao';
+import { EtiquetasPatrimonioModal } from './etiquetas/EtiquetasPatrimonioModal';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -341,6 +342,7 @@ const PatrimonioPagina: React.FC = () => {
   const [p, setP] = useState<PainelPatrimonio | null>(null);
   const [aberto, setAberto] = useState<number | 'NOVO' | null>(null);
   const [levantando, setLevantando] = useState(false);
+  const [etiquetando, setEtiquetando] = useState(false);
   const [importando, setImportando] = useState(false);
   const navigate = useNavigate();
   const [busca, setBusca] = useState('');
@@ -362,7 +364,9 @@ const PatrimonioPagina: React.FC = () => {
     const t = busca.trim().toLowerCase();
     return !t || `${a.numero} ${a.descricao} ${a.marcaModelo || ''} ${a.numeroSerie || ''} ${a.local || ''}`.toLowerCase().includes(t);
   }), [p, busca, dono, categoria, situacao, baixados]);
-  const total = useMemo(() => totalDaLista(filtrarPorColunas(lista, filtrosColuna)), [lista, filtrosColuna]);
+  const visiveis = useMemo(() => filtrarPorColunas(lista, filtrosColuna), [lista, filtrosColuna]);
+  const total = useMemo(() => totalDaLista(visiveis), [visiveis]);
+  const paraEtiquetas = useMemo(() => visiveis.filter(a => a.situacao !== 'BAIXADO'), [visiveis]);
   if (!p) return <div style={{ padding: 16 }}><Card loading /></div>;
   const aConferir = p.ativos.filter(a => a.situacao === 'A_CONFERIR').length;
   return (
@@ -381,6 +385,9 @@ const PatrimonioPagina: React.FC = () => {
           <ExigeCertificado recurso="XML_PELA_CHAVE"><Button icon={<FileAddOutlined />}>Buscar NF pela chave</Button></ExigeCertificado>
           {p.itensSemFicha.length > 0 && <Tooltip title="Itens que entraram por nota como ativo e ainda não têm ficha"><Button icon={<ImportOutlined />} onClick={() => setImportando(true)}>Trazer das notas ({p.itensSemFicha.length})</Button></Tooltip>}
           <Button icon={<PrinterOutlined />} disabled={!p.ativos.length} onClick={() => imprimir(htmlRelacao(dono !== null ? lista : p.ativos, dono !== null ? `Relação de bens · ${dono}` : 'Relação de bens', hoje()))}>Imprimir relação</Button>
+          <Tooltip title="Etiquetas adesivas na térmica para os bens da lista (os filtros valem; baixados não entram)">
+            <Button icon={<TagsOutlined />} disabled={!p.ativos.length} onClick={() => setEtiquetando(true)}>Etiquetas</Button>
+          </Tooltip>
           <Tooltip title="Folha em branco (A4 deitado) para anotar andando pela loja, na ordem do Levantamento rápido">
             <Button icon={<FileTextOutlined />} onClick={() => imprimir(htmlFolhaLevantamento())}>Folha para o levantamento</Button>
           </Tooltip>
@@ -452,6 +459,7 @@ const PatrimonioPagina: React.FC = () => {
             },
           ]} />
       </Card>
+      <EtiquetasPatrimonioModal open={etiquetando} ativos={paraEtiquetas} onFechar={() => setEtiquetando(false)} />
       <Levantamento aberto={levantando} painel={p} onFechar={() => setLevantando(false)} onMudou={carregar} />
       <ImportarNotas aberto={importando} painel={p} onFechar={() => setImportando(false)} onMudou={carregar} />
       <FichaAtivo id={aberto} painel={p} onFechar={() => setAberto(null)} onMudou={carregar} />
