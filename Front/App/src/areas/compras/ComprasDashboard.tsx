@@ -11,20 +11,15 @@ import { listarNotas, NotaEntrada, SITUACOES_NOTA } from './notasEntrada/notasEn
 import { getFornecedores } from '../parceiros/fornecedores/fornecedores.api';
 import { getSaldos, ResumoSaldos, SaldoItem } from '../estoque/api/estoqueItensApi';
 import { useListaTrabalho } from '../../shared/core/listaTrabalho/ListaTrabalhoContext';
-import { API_URL } from '../../shared/api/config';
 import { brl } from '../../shared/utils/formatar';
+import { resumoSituacoes } from '../catalogo/precos/precosApi';
 
 const { Text, Title } = Typography;
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const isoDia = (d: Date) => d.toISOString().slice(0, 10);
 const inicioMes = (deslocamento = 0) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + deslocamento); return d; };
 
-const getCustosDefasados = async (): Promise<number | null> => {
-  const r = await fetch(`${API_URL}/api/catalogo/precos/painel?tenant_id=1&limit=1`);
-  if (!r.ok) return null;
-  const d = await r.json().catch(() => null);
-  return d?.resumo?.porSituacao?.CUSTO_DEFASADO ?? null;
-};
+const getCustosDefasados = async (): Promise<number | null> => (await resumoSituacoes())?.CUSTO_DEFASADO ?? null;
 
 export default function ComprasDashboard() {
   const navigate = useNavigate();

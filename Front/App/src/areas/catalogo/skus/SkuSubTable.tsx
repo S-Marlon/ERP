@@ -7,7 +7,6 @@ import type { ColumnsType } from 'antd/es/table';
 import {
   ClusterOutlined, DisconnectOutlined, DollarOutlined, DownOutlined, EditOutlined, SearchOutlined, SwapOutlined, UnorderedListOutlined,
 } from '@ant-design/icons';
-import { API_URL } from '../../../shared/api/config';
 import { useListaTrabalho } from '../../../shared/core/listaTrabalho/ListaTrabalhoContext';
 import { TAGS_LISTA, TagLista } from '../../../shared/core/listaTrabalho/listaTrabalho';
 import { vincularItensFamilia } from '../familias/FamilyManager.api';
@@ -15,6 +14,7 @@ import type { SkuChildType } from './CatalogSku.types';
 import type { Linha } from './catalogoVisoes';
 import type { ItemParaMover } from './MoverParaFamiliaModal';
 import { brl } from '../../../shared/utils/formatar';
+import { atributosDoItem } from '../catalogoApi';
 
 const { Text } = Typography;
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -48,8 +48,7 @@ export const SkuSubTable: React.FC<Props> = ({ linha, onEditar, onPreco, onMover
     setVariacoes(linha.skus);
     Promise.all(linha.skus.map(async s => {
       try {
-        const r = await fetch(`${API_URL}/api/catalogo/${encodeURIComponent(s.sku || String(s.id_item))}/atributos`);
-        const d = await r.json();
+        const d: any = await atributosDoItem(s.sku || String(s.id_item));
         return { ...s, dna: d?.atributos?.dna || [], grade: d?.atributos?.grade || [] };
       } catch {
         return s;

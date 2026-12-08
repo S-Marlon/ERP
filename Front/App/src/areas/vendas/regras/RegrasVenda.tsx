@@ -3,24 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Radio, Space, Tag, Typography, message } from 'antd';
 import { LockOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
-import { API_URL } from '../../../shared/api/config';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { regrasVendaApi, type Regras } from './regrasVendaApi';
 
 const { Text, Title } = Typography;
-const API = `${API_URL}/api/vendas/configuracoes`;
-
-interface Regras {
-  descontoMaxPercentual: number; politicaAbaixoCusto: 'PERMITIR' | 'AVISAR' | 'BLOQUEAR'; temSenha: boolean;
-  /** Orçamento de negociação (0,3 = 30%). */
-  margemAlvoPadrao: number; margemMinimaNegociacao: number;
-}
-
-const ler = async (r: Response, erro: string) => {
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d;
-};
 
 const RegrasVenda: React.FC = () => {
   const [form] = Form.useForm();
@@ -29,7 +15,7 @@ const RegrasVenda: React.FC = () => {
 
   const carregar = async () => {
     try {
-      const r: Regras = await ler(await fetch(API), 'Erro ao carregar as regras.');
+      const r = await regrasVendaApi.obter();
       setRegras(r);
       form.setFieldsValue({
         descontoMaxPercentual: r.descontoMaxPercentual, politicaAbaixoCusto: r.politicaAbaixoCusto, senhaAtual: '', novaSenha: '', confirmar: '',
@@ -45,17 +31,14 @@ const RegrasVenda: React.FC = () => {
     const v = await form.validateFields();
     setSalvando(true);
     try {
-      const r: Regras = await ler(await fetch(API, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const r = await regrasVendaApi.salvar({
           descontoMaxPercentual: v.descontoMaxPercentual,
           politicaAbaixoCusto: v.politicaAbaixoCusto,
           margemAlvoPadrao: Number(v.margemAlvoPct) / 100,
           margemMinimaNegociacao: Number(v.margemMinimaPct) / 100,
           senhaAtual: v.senhaAtual || undefined,
           novaSenha: v.novaSenha || undefined,
-        }),
-      }), 'Erro ao salvar as regras.');
+      });
       setRegras(r);
       form.setFieldsValue({ senhaAtual: '', novaSenha: '', confirmar: '' });
       message.success('Regras de venda salvas.');

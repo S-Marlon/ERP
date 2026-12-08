@@ -3,29 +3,10 @@
 // consignação ou categorias do parceiro); quem decide é o operador. Sem parceiro cadastrado, não aparece.
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Select, Space, Tag, Typography, message } from 'antd';
-import { API_URL } from '../../../../shared/api/config';
+import { donoNotaApi, type DonoNota } from './donoNotaApi';
+export { donoNotaApi, type DonoNota };
 
 const { Text } = Typography;
-const API = `${API_URL}/api/compras/lotes`;
-
-export interface DonoNota {
-  idParceiro: number | null; parceiro: string | null; editavel: boolean;
-  parceiros: Array<{ id: number; nome: string; ativo: boolean }>;
-  sugestao: { idParceiro: number; motivo: string } | null;
-}
-
-const ler = async <T,>(r: Response, erro: string): Promise<T> => {
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
-export const donoNotaApi = {
-  carregar: async (loteId: number) => ler<DonoNota>(await fetch(`${API}/${loteId}/dono`), 'Erro ao carregar o dono da nota.'),
-  definir: async (loteId: number, idParceiro: number | null) => ler(await fetch(`${API}/${loteId}/dono`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idParceiro }),
-  }), 'Erro ao definir o dono da nota.'),
-};
 
 export const DonoDaNota: React.FC<{ loteId: number; readOnly?: boolean; onMudou?: () => void }> = ({ loteId, readOnly, onMudou }) => {
   const [dono, setDono] = useState<DonoNota | null>(null);

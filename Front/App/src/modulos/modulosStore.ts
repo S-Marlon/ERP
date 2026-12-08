@@ -1,9 +1,9 @@
 // Quais módulos plugáveis estão ligados nesta loja (GET /api/sistema/modulos). Carregado uma vez e
 // recarregado ao ligar/desligar em Configurações › Módulos.
 import { useEffect, useSyncExternalStore } from 'react';
-import { API_URL } from '../shared/api/config';
+import { json, pedir } from '../shared/api/cliente';
 
-const API = `${API_URL}/api/sistema/modulos`;
+const API = '/api/sistema/modulos';
 
 export interface ModuloInfo { codigo: string; nome: string; area: string; descricao: string; ativo: boolean }
 
@@ -17,17 +17,14 @@ const definir = (lista: ModuloInfo[]) => {
 };
 
 export const recarregarModulos = () => {
-  carregando = fetch(API)
-    .then(r => (r.ok ? r.json() : []))
-    .then((lista: ModuloInfo[]) => definir(Array.isArray(lista) ? lista : []))
+  carregando = pedir<ModuloInfo[]>(API, undefined, 'Erro ao carregar os módulos.')
+    .then(lista => definir(Array.isArray(lista) ? lista : []))
     .catch(() => definir([]));
   return carregando;
 };
 
 export const salvarModulo = async (codigo: string, ativo: boolean) => {
-  const r = await fetch(`${API}/${codigo}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ativo }) });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || (r.status === 404 ? 'Rota não encontrada: reinicie o backend.' : 'Erro ao salvar o módulo.'));
+  await pedir(`${API}/${codigo}`, json('PUT', { ativo }), 'Erro ao salvar o módulo.');
   await recarregarModulos();
 };
 

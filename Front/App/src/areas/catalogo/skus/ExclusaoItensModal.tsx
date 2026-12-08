@@ -2,19 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Empty, Flex, List, Modal, Spin, Tag, Typography, message } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
-import { API_URL } from '../../../shared/api/config';
-
-interface ItemConferido { idItem: number; sku: string; nome: string; podeApagar: boolean; motivos: string[] }
-
-const chamar = async <T,>(rota: string, ids: number[]): Promise<T> => {
-  const r = await fetch(`${API_URL}/api/catalogo/itens/${rota}?tenant_id=1`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || 'Erro ao apagar os itens.');
-  return d as T;
-};
+import { apagarItens, conferirExclusao, type ItemConferido } from '../catalogoApi';
 
 interface Props {
   ids: number[];
@@ -33,7 +21,7 @@ export const ExclusaoItensModal: React.FC<Props> = ({ ids, onFechar, onApagados 
     if (!aberto) return;
     setItens(null);
     setEntendi(false);
-    chamar<{ itens: ItemConferido[] }>('exclusao/conferir', ids)
+    conferirExclusao(ids)
       .then(d => setItens(d.itens))
       .catch(e => { message.error(e.message); onFechar(); });
   }, [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -44,7 +32,7 @@ export const ExclusaoItensModal: React.FC<Props> = ({ ids, onFechar, onApagados 
   const apagar = async () => {
     setApagando(true);
     try {
-      const r = await chamar<{ apagados: ItemConferido[]; bloqueados: ItemConferido[] }>('exclusao', livres.map(i => i.idItem));
+      const r = await apagarItens(livres.map(i => i.idItem));
       message.success(`${r.apagados.length} item(ns) apagado(s).${r.bloqueados.length ? ` ${r.bloqueados.length} ganharam histórico no meio do caminho e ficaram.` : ''}`);
       onApagados(r.apagados.map(i => i.idItem));
     } catch (e) {

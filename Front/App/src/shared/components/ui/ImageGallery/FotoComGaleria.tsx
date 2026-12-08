@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { Image, Spin } from 'antd';
 import { PictureOutlined } from '@ant-design/icons';
-import { API_URL } from '../../../api/config';
 import { montarGaleria, FotoNaGaleria, ImagemDaGaleria } from './galeriaFotos';
+import { pedir } from '../../../api/cliente';
 
 interface Props {
   /** Foto mostrada na miniatura */
@@ -20,11 +20,8 @@ interface Props {
   style?: React.CSSProperties;
 }
 
-const lerFotos = async (ids: number[]): Promise<Array<{ imagens: ImagemDaGaleria[] }>> => {
-  const r = await fetch(`${API_URL}/api/catalogo/anexos/imagens?tenant_id=1&familias=1&ids=${ids.join(',')}`);
-  if (!r.ok) throw new Error('Erro ao ler as fotos.');
-  return (await r.json()).itens || [];
-};
+const lerFotos = async (ids: number[]): Promise<Array<{ imagens: ImagemDaGaleria[] }>> =>
+  (await pedir<{ itens?: Array<{ imagens: ImagemDaGaleria[] }> }>(`/api/catalogo/anexos/imagens?tenant_id=1&familias=1&ids=${ids.join(',')}`, undefined, 'Erro ao ler as fotos.')).itens || [];
 
 export const FotoComGaleria: React.FC<Props> = ({ src, idsItens, size = 40, radius = 6, alt, title, fit = 'cover', style }) => {
   const [fotos, setFotos] = useState<FotoNaGaleria[]>([]);

@@ -2,18 +2,10 @@
 // Novo preço = custo gerencial x fator da unidade x markup x 1 / (1 - taxa de referência).
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Empty, Modal, Space, Table, Tag, Typography, message } from 'antd';
-import { API_URL } from '../../../shared/api/config';
 import { brl } from '../../../shared/utils/formatar';
+import { aplicarTaxa, previaTaxa, type FaixaPrevia, type ItemPrevia } from './precosApi';
 
 const { Text } = Typography;
-const API = `${API_URL}/api/catalogo/precos/taxa`;
-
-interface FaixaPrevia {
-  idFaixa: number; sigla: string; tipo: string; quantidadeMinima: number; markup: number;
-  precoAtual: number; precoNovo: number; variacaoPct: number | null; margemAtual: number | null; margemNova: number | null;
-  taxaEmbutida?: number | null;
-}
-interface ItemPrevia { idItem: number; sku: string; nome: string; custo: number; faixas: FaixaPrevia[] }
 
 /** ids: só esses itens (ex.: os que o painel apontou como defasados); sem ids, todos os da prévia. */
 export const PrecosComTaxaModal: React.FC<{ aberto: boolean; onFechar: () => void; onAplicado: () => void; ids?: number[] | null }> = ({ aberto, onFechar, onAplicado, ids }) => {
@@ -26,9 +18,7 @@ export const PrecosComTaxaModal: React.FC<{ aberto: boolean; onFechar: () => voi
   const carregar = async (filtro = soEstes) => {
     setCarregando(true);
     try {
-      const r = await fetch(`${API}/previa${filtro?.length ? `?ids=${filtro.join(',')}` : ''}`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || (r.status === 404 ? 'Rota não encontrada: reinicie o backend.' : 'Erro na prévia.'));
+      const d = await previaTaxa(filtro);
       setDados(d);
       setSelecionados(d.itens.map((i: ItemPrevia) => i.idItem));
     } catch (e) {
@@ -47,9 +37,7 @@ export const PrecosComTaxaModal: React.FC<{ aberto: boolean; onFechar: () => voi
   const aplicar = async () => {
     setAplicando(true);
     try {
-      const r = await fetch(`${API}/aplicar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: selecionados }) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'Erro ao aplicar.');
+      const d = await aplicarTaxa(selecionados);
       message.success(`${d.itens} item(ns) e ${d.faixas} faixa(s) de preço atualizados.`);
       onAplicado();
       carregar();

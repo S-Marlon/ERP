@@ -3,9 +3,9 @@
 // O markup é líquido: depois de descontada a taxa, o preço rende o markup sobre o custo.
 // Carregada no início do app; as contas de preço do front leem o valor atual.
 import { useSyncExternalStore } from 'react';
-import { API_URL } from '../../api/config';
+import { pedir } from '../../api/cliente';
 
-const API = `${API_URL}/api/vendas/taxas`;
+const API = '/api/vendas/taxas';
 
 let estado = { percentual: 0, fator: 1, carregado: false };
 const ouvintes = new Set<() => void>();
@@ -15,9 +15,7 @@ export const percentualTaxaPreco = () => estado.percentual;
 
 export const carregarTaxaPreco = async () => {
   try {
-    const r = await fetch(API);
-    if (!r.ok) return;
-    const cfg = await r.json();
+    const cfg = await pedir<{ taxaReferencia?: number }>(API, undefined, 'Erro ao carregar a taxa.');
     const p = Number(cfg.taxaReferencia) || 0;
     estado = { percentual: p, fator: p > 0 && p < 100 ? 1 / (1 - p / 100) : 1, carregado: true };
     ouvintes.forEach(o => o());

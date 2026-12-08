@@ -1,6 +1,5 @@
 // Vendas › Taxas de pagamento: taxas da maquininha por forma e faixa de parcelas, qual taxa o preço de tabela
 // embute, até quantas parcelas a loja absorve e o simulador (quanto cobrar e quanto recebe em cada forma).
-import { API_URL } from '../../../../shared/api/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Dropdown, Empty, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
@@ -9,6 +8,7 @@ import { ConfigTaxas, invalidarTaxas, ROTULO_FORMA_TAXA, TaxaPagamento, taxasApi
 import { carregarTaxaPreco, percentualTaxaPreco } from '../../../../shared/core/precos/taxaPreco';
 import { CampoDinheiro, CampoNumero } from '../../../../shared/formularios/CamposNumero';
 import { brl } from '../../../../shared/utils/formatar';
+import { regrasVendaApi } from '../../regras/regrasVendaApi';
 
 const { Text, Title } = Typography;
 const FORMAS = ['CREDITO', 'DEBITO', 'PIX', 'DINHEIRO', 'TRANSFERENCIA', 'PRAZO'];
@@ -78,7 +78,7 @@ const TaxasPagamento: React.FC = () => {
 
   useEffect(() => {
     taxasApi.obter().then(aplicar).catch(e => message.error(e.message));
-    fetch(`${API_URL}/api/vendas/configuracoes`).then(r => r.json()).then(r => setTemSenha(Boolean(r.temSenha))).catch(() => undefined);
+    regrasVendaApi.obter().then(r => setTemSenha(Boolean(r.temSenha))).catch(() => undefined);
   }, []);
 
   const sujo = cfg !== null && fotografia(linhas, formaRef, parcelasRef, semJuros, automatico) !== salvo;

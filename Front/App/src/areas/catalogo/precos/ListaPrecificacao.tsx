@@ -3,7 +3,6 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Button, Drawer, Empty, Flex, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip, Typography, message, theme } from 'antd';
 import { DeleteOutlined, SaveOutlined, SlidersOutlined, UndoOutlined } from '@ant-design/icons';
-import { API_URL } from '../../../shared/api/config';
 import ProductCommercialSalesConfig from './ProductCommercialSalesConfig';
 import { fatorTaxaPreco, useTaxaPreco } from '../../../shared/core/precos/taxaPreco';
 import {
@@ -12,6 +11,7 @@ import {
 import SeletorUnidade from '../unidades/SeletorUnidade';
 import { salvarPrecosLote } from './precificacaoLote.api';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { painelPrecos } from './precosApi';
 
 const brl = (v: number | null | undefined, casas = 2) => (v === null || v === undefined ? '—'
   : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: casas }));
@@ -42,8 +42,7 @@ export const ListaPrecificacao: React.FC<Props> = ({ aberta, linhas, onChange, o
   // Ao fechar o editor a linha volta com o que ficou gravado (a lista não sobrescreve o que foi acertado lá)
   const recarregarLinha = async (l: LinhaLote) => {
     try {
-      const r = await fetch(`${API_URL}/api/catalogo/precos/painel?tenant_id=1&limit=50&busca=${encodeURIComponent(l.sku)}`);
-      const d = await r.json();
+      const d = await painelPrecos({ busca: l.sku, page: 1, limit: 50 });
       const item = (d.data || []).find((i: { idItem: number }) => i.idItem === l.idItem);
       if (item) onChange(linhas.map(x => (x.idItem === l.idItem ? linhaDoPainel(item, fatorTaxaPreco()) : x)));
     } catch {

@@ -3,17 +3,13 @@
 import { API_URL } from '../../../shared/api/config';
 import { imprimirExtratoElgin } from '../../../shared/utils/printService';
 import { esc } from '../../../shared/utils/formatar';
+import { pedir } from '../../../shared/api/cliente';
 
 const ROTULO_FORMA: Record<string, string> = {
   DINHEIRO: 'Dinheiro', PIX: 'PIX', DEBITO: 'Débito', CREDITO: 'Crédito', PRAZO: 'Crediário', TRANSFERENCIA: 'Transferência', ADIANTAMENTO: 'Sinal / crédito',
 };
 
-const lerJson = async (url: string, erro: string) => {
-  const r = await fetch(url);
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d?.error || erro);
-  return d;
-};
+const lerJson = (url: string, erro: string) => pedir<any>(url, undefined, erro);
 
 /** Reimprime o comprovante da venda (mesmo layout da finalização). */
 export const reimprimirComprovante = async (idVenda: number) => {

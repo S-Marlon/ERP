@@ -10,25 +10,9 @@ import {
 import { getPendenciasPim } from './pendencias/pendenciasApi';
 import { getDuplicados } from './duplicados/duplicadosApi';
 import { getTipoRecursoConfig } from '../compras/entradaNf/tipoRecurso';
-import { API_URL } from '../../shared/api/config';
+import { resumoCatalogo as getResumo, type ResumoCatalogo } from './catalogoApi';
 
 const { Text, Title } = Typography;
-
-interface ResumoCatalogo {
-  itens: { total: number; ativos: number; inativos: number; porTipo: Record<string, number> };
-  publicacao: { itensVenda: number; publicaveis: number; foraDoPdv: number };
-  cadastro: { semClassificacao: number; semFamilia: number; semPreco: number; semGtin: number };
-  estrutura: { familias: { total: number; porStatus: Record<string, number> }; categorias: number; atributos: number; marcas: number };
-  entradas: { aguardandoAprovacao: number; importadas30dias: number };
-}
-
-const getResumo = async (): Promise<ResumoCatalogo> => {
-  const r = await fetch(`${API_URL}/api/catalogo/resumo?tenant_id=1`);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404) throw new Error('O servidor não conhece o resumo do catálogo ainda: reinicie o backend (npm start).');
-  if (!r.ok) throw new Error(d.error || 'Erro ao carregar o resumo do catálogo.');
-  return d;
-};
 
 const pct = (parte: number, total: number) => (total > 0 ? Math.round((parte / total) * 100) : 0);
 

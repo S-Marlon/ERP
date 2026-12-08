@@ -3,22 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Card, Flex, Select, Typography, message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
-import { API_URL } from '../../../shared/api/config';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
+import { buscarItensNegociacao as buscar, type ItemBuscado } from './negociacaoApi';
+export type { ItemBuscado };
 
 const { Text } = Typography;
-export interface ItemBuscado { idItem: number; sku: string; nome: string; unidade: string; idUnidade: number | null; preco: number; estoque: number; ehKit: boolean }
-
-const buscar = async (texto: string): Promise<ItemBuscado[]> => {
-  const q = new URLSearchParams({ query: texto, limit: '20', status: 'Ativo' });
-  const r = await fetch(`${API_URL}/api/vendas/pdv/itens?${q}`);
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d?.error || 'Erro ao buscar os itens.');
-  return (d.data || []).map((p: any) => ({
-    idItem: Number(p.id), sku: p.sku || '', nome: p.name || '', unidade: p.unitOfMeasure || p.unidadeBase || '',
-    idUnidade: p.idUnidadeVenda ?? null, preco: Number(p.salePrice ?? p.price ?? 0) || 0, estoque: Number(p.estoqueBase) || 0, ehKit: Boolean(p.ehKit),
-  }));
-};
 
 export const AdicionarItemNegociacao: React.FC<{ onAdicionar: (p: ItemBuscado, quantidade: number) => Promise<void> }> = ({ onAdicionar }) => {
   const [texto, setTexto] = useState('');

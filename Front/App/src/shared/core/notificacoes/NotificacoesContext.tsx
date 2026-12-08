@@ -7,7 +7,7 @@ import { listarNotas } from '../../../areas/compras/notasEntrada/notasEntradaApi
 import { getSaldos } from '../../../areas/estoque/api/estoqueItensApi';
 import { getPendenciasPim } from '../../../areas/catalogo/pendencias/pendenciasApi';
 import { getDuplicados } from '../../../areas/catalogo/duplicados/duplicadosApi';
-import { API_URL } from '../../api/config';
+import { painelPrecos } from '../../../areas/catalogo/precos/precosApi';
 
 const CHAVE_LIDAS = 'erp.notificacoes.lidas';
 const CHAVE_DUPLICADOS_IGNORADOS = 'erp.duplicados.ignorados';
@@ -16,11 +16,7 @@ const lerJson = <T,>(chave: string, padrao: T): T => {
   try { return JSON.parse(localStorage.getItem(chave) || 'null') ?? padrao; } catch { return padrao; }
 };
 
-const getPainelPrecos = async () => {
-  const r = await fetch(`${API_URL}/api/catalogo/precos/painel?tenant_id=1&limit=1`);
-  if (!r.ok) throw new Error('painel de preços indisponível');
-  return (await r.json()).resumo?.porSituacao as Record<string, number> | undefined;
-};
+const getPainelPrecos = async () => (await painelPrecos({ page: 1, limit: 1 })).resumo?.porSituacao as Record<string, number> | undefined;
 
 const valor = <T,>(r: PromiseSettledResult<T>): T | null => (r.status === 'fulfilled' ? r.value : null);
 

@@ -1,9 +1,9 @@
 // Taxas dos meios de pagamento no front: mesma conta do servidor (Backend/src/routes/Venda/taxas/taxas.ts).
 // Preço de tabela embute a taxa de referência; na forma f o equivalente é tabela x (1 - t_ref) / (1 - t_f).
-import { API_URL } from '../../../shared/api/config';
 import { useEffect, useState } from 'react';
+import { json, pedir } from '../../../shared/api/cliente';
 
-const API = `${API_URL}/api/vendas/taxas`;
+const API = '/api/vendas/taxas';
 
 // percentual = taxa da faixa; vendaPercentual = taxa % de toda venda (ex.: 3,09%); fixa = R$ por venda
 export interface TaxaPagamento { forma: string; parcelasDe: number; parcelasAte: number; percentual: number; vendaPercentual?: number; fixa: number; observacao?: string | null }
@@ -48,17 +48,10 @@ export const descontoDaForma = (cfg: ConfigTaxas | null, forma: string) => {
   return ajuste < 0 ? Math.floor(-ajuste * 100) / 100 : 0;
 };
 
-const ler = async (r: Response, erro: string) => {
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d;
-};
-
 export const taxasApi = {
-  obter: async (): Promise<ConfigTaxas> => ler(await fetch(API), 'Erro ao carregar as taxas.'),
-  salvar: async (dados: Omit<ConfigTaxas, 'taxaReferencia' | 'ajustes'> & { senhaAtual?: string }): Promise<ConfigTaxas> =>
-    ler(await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) }), 'Erro ao salvar as taxas.'),
+  obter: () => pedir<ConfigTaxas>(API, undefined, 'Erro ao carregar as taxas.'),
+  salvar: (dados: Omit<ConfigTaxas, 'taxaReferencia' | 'ajustes'> & { senhaAtual?: string }) =>
+    pedir<ConfigTaxas>(API, json('PUT', dados), 'Erro ao salvar as taxas.'),
 };
 
 // Carregadas uma vez por sessão da tela (mudam pouco)

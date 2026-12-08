@@ -1,8 +1,8 @@
 // Destinatário da nota de entrada e quem pagou (nota no CPF do sócio ou de terceiro, comum em compra pelo Mercado Livre).
 // Backend: GET/PUT /api/compras/lotes/:id/pagamento.
-import { API_URL } from '../../../../shared/api/config';
 import { formatarDocumento } from '../../../../shared/formularios/documentos';
 import { brl } from '../../../../shared/utils/formatar';
+import { json, pedir } from '../../../../shared/api/cliente';
 
 export type OrigemPagamento = 'LOJA' | 'SOCIO' | 'TERCEIRO';
 
@@ -41,17 +41,8 @@ export const resumoDoPagamento = (p: PagamentoDaNota) => {
 /** Nome sugerido para quem pagou: o do destinatário quando a nota saiu num CPF. */
 export const nomeSugerido = (p: PagamentoDaNota) => p.nome || (p.destinatario?.tipo === 'CPF' ? p.destinatario.nome : null) || '';
 
-const ler = async <T,>(r: Response, erro: string): Promise<T> => {
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-  if (!r.ok) throw new Error(d.error || erro);
-  return d as T;
-};
-
-const API = `${API_URL}/api/compras/lotes`;
+const API = '/api/compras/lotes';
 export const pagamentoNotaApi = {
-  carregar: async (loteId: number) => ler<PagamentoDaNota>(await fetch(`${API}/${loteId}/pagamento`), 'Erro ao carregar o destinatário da nota.'),
-  definir: async (loteId: number, e: EscolhaPagamento) => ler(await fetch(`${API}/${loteId}/pagamento`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e),
-  }), 'Erro ao salvar quem pagou a nota.'),
+  carregar: async (loteId: number) => pedir<PagamentoDaNota>(`${API}/${loteId}/pagamento`, undefined, 'Erro ao carregar o destinatário da nota.'),
+  definir: async (loteId: number, e: EscolhaPagamento) => pedir<unknown>(`${API}/${loteId}/pagamento`, json('PUT', e), 'Erro ao salvar quem pagou a nota.'),
 };

@@ -1,6 +1,5 @@
 // Central de Vendas: faturamento, margem líquida (custo + taxas), comparação com o período anterior,
 // formas de pagamento, vendas por hora/dia, mais vendidos, caixa, a receber e atalhos do módulo.
-import { API_URL } from '../../../shared/api/config';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, Col, DatePicker, Empty, Row, Segmented, Space, Spin, Table, Tag, Tooltip, Typography, message } from 'antd';
@@ -14,30 +13,10 @@ import { ROTULO_FORMA } from '../caixa/caixaApi';
 import GraficoBarras from '../../../shared/components/graficos/GraficoBarras';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 import { brl } from '../../../shared/utils/formatar';
+import { painelVendas, type Painel } from './painelVendasApi';
 
 const { Text, Title } = Typography;
-const API = `${API_URL}/api/vendas/painel`;
 const COR_FORMA: Record<string, string> = { DINHEIRO: '#52c41a', PIX: '#13c2c2', DEBITO: '#1677ff', CREDITO: '#722ed1', PRAZO: '#fa8c16', TRANSFERENCIA: '#8c8c8c' };
-
-interface Painel {
-  intervalo: { de: string; ate: string; anteriorDe: string; anteriorAte: string; dias: number; agrupamento: 'hora' | 'dia' };
-  totais: {
-    qtd: number; faturamento: number; bruto: number; descontos: number; custo: number; taxas: number; qtdCanceladas: number; canceladas: number;
-    autorizadas: number; ticketMedio: number; lucroLiquido: number; margemLiquida: number | null;
-    faturamentoBruto: number; devolucoes: number; qtdDevolucoes: number;
-  };
-  anterior: { faturamento: number; qtd: number; ticketMedio: number; margemLiquida: number | null };
-  variacao: { faturamento: number | null; qtd: number | null; ticketMedio: number | null };
-  formas: Array<{ forma: string; total: number; qtd: number; taxas: number }>;
-  serie: Array<{ chave: string; rotulo: string; total: number; qtd: number }>;
-  maisVendidos: Array<{ idItem: number; sku: string; nome: string; quantidade: number; unidade: string; total: number; custo: number; vendas: number; margem: number | null }>;
-  operadores: Array<{ operador: string; qtd: number; total: number }>;
-  clientes: Array<{ idCliente: number; nome: string; qtd: number; total: number }>;
-  ultimasVendas: Array<{ idVenda: number; status: string; cliente: string; total: number; criadoEm: string; operador: string | null; autorizado: boolean; formas: string[] }>;
-  receber: { emAberto: number; vencido: number; qtdVencidos: number; proximos7: number };
-  estoque: { negativos: number };
-  caixa: { idCaixa: number; operador: string; abertoEm: string; dinheiroEsperado: number; vendas: number } | null;
-}
 
 const PERIODOS = [
   { value: 'hoje', label: 'Hoje' }, { value: 'ontem', label: 'Ontem' }, { value: '7dias', label: '7 dias' },
@@ -68,10 +47,7 @@ const CentralVendas: React.FC = () => {
     try {
       const qs = new URLSearchParams({ periodo });
       if (periodo === 'personalizado' && personalizado) { qs.set('de', personalizado[0].format('YYYY-MM-DD')); qs.set('ate', personalizado[1].format('YYYY-MM-DD')); }
-      const r = await fetch(`${API}?${qs}`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || (r.status === 404 ? 'Rota não encontrada: reinicie o backend.' : 'Erro ao carregar o painel.'));
-      setDados(d);
+      setDados(await painelVendas(qs));
     } catch (e) {
       message.error(e instanceof Error ? e.message : 'Erro ao carregar o painel.');
     } finally {

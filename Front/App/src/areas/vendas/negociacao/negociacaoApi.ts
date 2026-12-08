@@ -64,3 +64,15 @@ export const aberturaDoOrcamento = (d: PedidoAbertoDetalhe) => ({
     prazoEntrega: d.prazoEntrega ?? null, descricoesSecoes: d.descricoesSecoes ?? {},
   },
 });
+
+export interface ItemBuscado { idItem: number; sku: string; nome: string; unidade: string; idUnidade: number | null; preco: number; estoque: number; ehKit: boolean }
+
+/** Busca do catálogo para incluir item (a mesma do PDV: nome, SKU ou código de barras). */
+export const buscarItensNegociacao = async (texto: string): Promise<ItemBuscado[]> => {
+  const q = new URLSearchParams({ query: texto, limit: '20', status: 'Ativo' });
+  const d = await pedirApi<{ data?: any[] }>(`/api/vendas/pdv/itens?${q}`, undefined, 'Erro ao buscar os itens.');
+  return (d.data || []).map((p: any) => ({
+    idItem: Number(p.id), sku: p.sku || '', nome: p.name || '', unidade: p.unitOfMeasure || p.unidadeBase || '',
+    idUnidade: p.idUnidadeVenda ?? null, preco: Number(p.salePrice ?? p.price ?? 0) || 0, estoque: Number(p.estoqueBase) || 0, ehKit: Boolean(p.ehKit),
+  }));
+};

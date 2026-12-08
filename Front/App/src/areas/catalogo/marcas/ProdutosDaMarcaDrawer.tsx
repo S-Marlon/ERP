@@ -3,44 +3,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Drawer, Empty, Flex, Input, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { DollarOutlined, SwapOutlined } from '@ant-design/icons';
-import { API_URL } from '../../../shared/api/config';
 import ProductCommercialSalesConfig from '../precos/ProductCommercialSalesConfig';
 import { TagMarca } from '../../../shared/components/TagMarca';
 import type { Marca } from './services/comercialMarcas.service';
 import { brl, brl0 } from '../../../shared/utils/formatar';
+import { produtosDaMarca as carregar, trocarMarcaDoItem as trocarMarca, type ItemMarca, type ProdutosDaMarca } from './marcasApi';
 
 const { Text } = Typography;
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const pct = (v: number | null) => (v === null || v === undefined ? '—' : `${Math.round(v * 100)}%`);
 const COR_CLASSE: Record<string, string> = { A: '#389e0d', B: '#d48806', C: '#8c8c8c', P: '#cf1322', N: '#1677ff', '-': '#bfbfbf' };
 
-interface ItemMarca {
-  idItem: number; sku: string; nome: string; unidade: string | null; categoria: string | null; receita: number; lucro: number; margem: number | null;
-  quantidade: number; vendas: number; estoque: number; valorEstoque: number; custoUnitario: number; precoVenda: number; coberturaDias: number | null;
-  ultimaVenda: string | null; situacao: string; classeVenda: string; classeEstoque: string | null; xyz: string | null; recomendacao: string | null;
-  decisaoCompra: string | null; pelaFamilia: boolean;
-}
-interface Resposta {
-  marca: { id: number; nome: string }; dias: number; diasDeHistorico: number; inativos: number;
-  totais: { itens: number; vendidos: number; receita: number; lucro: number; estoque: number; parado: number }; itens: ItemMarca[];
-}
-
-const carregar = async (id: string, dias: number): Promise<Resposta> => {
-  const r = await fetch(`${API_URL}/api/catalogo/marcas/${id}/produtos?dias=${dias}`);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend (rs).');
-  if (!r.ok) throw new Error(d.error || 'Erro ao carregar os produtos da marca.');
-  return d;
-};
-const trocarMarca = async (idItem: number, idMarca: number | null) => {
-  const r = await fetch(`${API_URL}/api/catalogo/marcas/itens/${idItem}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idMarca }) });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Erro ao trocar a marca.');
-};
-
 type Filtro = 'TODOS' | 'VENDEM' | 'PARADOS';
 
 export const ProdutosDaMarcaDrawer: React.FC<{ marca: Marca | null; marcas: Marca[]; onFechar: () => void; onMudou: () => void }> = ({ marca, marcas, onFechar, onMudou }) => {
-  const [dados, setDados] = useState<Resposta | null>(null);
+  const [dados, setDados] = useState<ProdutosDaMarca | null>(null);
   const [dias, setDias] = useState(90);
   const [filtro, setFiltro] = useState<Filtro>('TODOS');
   const [busca, setBusca] = useState('');

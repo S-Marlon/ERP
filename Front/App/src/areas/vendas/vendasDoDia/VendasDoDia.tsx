@@ -1,6 +1,5 @@
 // Vendas do dia (PDV, modelo novo): resumo do caixa, detalhe de cada venda, reimpressão do comprovante, espelho da NF
 // (para emissão manual) e cancelamento com estorno de estoque.
-import { API_URL } from '../../../shared/api/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, Dropdown, Empty, Input, Row, Space, Spin, Statistic, Table, Tag, Tooltip, message } from 'antd';
 import { FilePdfOutlined, PrinterOutlined, ReloadOutlined, StopOutlined, RiseOutlined } from '@ant-design/icons';
@@ -10,8 +9,6 @@ import Swal from 'sweetalert2';
 import { ModalDevolucao } from '../pdv/components/ModalDevolucao';
 import { salesService, VendaResumo } from '../pdv/services/salesService';
 import { brl as money, hojeIso as hoje } from '../../../shared/utils/formatar';
-
-const API_VENDAS = `${API_URL}/api/vendas/pdv/vendas`;
 
 const FORMAS: Record<string, { label: string; cor: string }> = {
   DINHEIRO: { label: 'Dinheiro', cor: 'green' },
@@ -38,8 +35,7 @@ const DetalheLinha: React.FC<{ idVenda: number }> = ({ idVenda }) => {
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API_VENDAS}/${idVenda}`)
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error('Falha ao carregar a venda.'))))
+    salesService.detalheVenda<DetalheVenda>(idVenda)
       .then(setDetalhe)
       .catch(e => setErro(e.message));
   }, [idVenda]);

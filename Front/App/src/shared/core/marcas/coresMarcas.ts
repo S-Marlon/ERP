@@ -1,7 +1,7 @@
 // Cores das marcas (Catálogo › Marcas): carregadas uma vez e compartilhadas por todas as etiquetas de marca (TagMarca).
 // Recarrega quando uma marca é salva (invalidarCoresMarcas).
 import { useEffect, useSyncExternalStore } from 'react';
-import { API_URL } from '../../api/config';
+import { pedir } from '../../api/cliente';
 
 export interface CoresMarca { cor: string | null; corSecundaria: string | null }
 
@@ -14,8 +14,7 @@ const carregar = async () => {
   if (estado !== 'vazio') return;
   estado = 'carregando';
   try {
-    const r = await fetch(`${API_URL}/api/catalogo/marcas`);
-    const lista = r.ok ? await r.json() : [];
+    const lista = await pedir<any[]>('/api/catalogo/marcas', undefined, 'Erro ao carregar as marcas.');
     mapa = new Map((Array.isArray(lista) ? lista : []).map((m: any) => [String(m.nome).trim().toUpperCase(), { cor: m.cor || null, corSecundaria: m.cor_secundaria || null }]));
     estado = 'pronto';
   } catch {

@@ -1,6 +1,5 @@
 // Precificação: painel com custo, preço de varejo, margem e situação de cada item de venda.
 // Clicar num item abre o configurador de preço dele (unidades de venda, faixas de atacado, custo defasado).
-import { API_URL } from '../../../shared/api/config';
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Drawer, Empty, Input, Row, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
@@ -15,50 +14,9 @@ import { LinhaLote, linhaDoPainel } from './precificacaoLote';
 import ProductCommercialSalesConfig from './ProductCommercialSalesConfig';
 import PrecosComTaxaModal from './PrecosComTaxaModal';
 import { carregarTaxaPreco, fatorTaxaPreco, useTaxaPreco } from '../../../shared/core/precos/taxaPreco';
+import { painelPrecos as getPainel, type ItemPreco, type Nivel, type RespostaPainel } from './precosApi';
 
 const { Text, Title } = Typography;
-
-type Nivel = 'critico' | 'atencao';
-interface ItemPreco {
-  idItem: number;
-  sku: string;
-  nome: string;
-  familia: string | null;
-  unidadeBase: string | null;
-  estoqueVenda: number;
-  custoGerencial: number | null;
-  custoMedio: number | null;
-  ultimoCusto: number | null;
-  precoVarejo: number | null;
-  variacaoUltimoPct: number | null;
-  margemPct: number | null;
-  markupVarejo: number | null;
-  // custo × markup = preço sem taxa; + taxa = preço que o markup manda
-  composicao: { custo: number; markup: number; semTaxa: number; valorTaxa: number; esperado: number; taxaEmbutida: number | null } | null;
-  conferenciaTaxa: 'OK' | 'TAXA_ANTIGA' | 'SEM_TAXA' | 'FORA_DO_MARKUP' | null;
-  faixasAtacado: number;
-  unidadesVenda: number;
-  situacoes: string[];
-}
-interface RespostaPainel {
-  data: ItemPreco[];
-  pagination: { page: number; limit: number; total: number };
-  resumo: { itensVenda: number; margemMedia: number | null; comMargem: number; porSituacao: Record<string, number> };
-  situacoes: Record<string, { label: string; nivel: Nivel }>;
-  taxa?: { percentual: number; fator: number };
-}
-
-const getPainel = async (f: { situacao?: string | null; busca?: string; ids?: number[]; page: number; limit: number }): Promise<RespostaPainel> => {
-  const qs = new URLSearchParams({ tenant_id: '1', page: String(f.page), limit: String(f.limit) });
-  if (f.ids?.length) qs.set('ids', f.ids.join(','));
-  if (f.situacao) qs.set('situacao', f.situacao);
-  if (f.busca) qs.set('busca', f.busca);
-  const r = await fetch(`${API_URL}/api/catalogo/precos/painel?${qs}`);
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404) throw new Error('O servidor não conhece o painel de preços ainda: reinicie o backend (npm start).');
-  if (!r.ok) throw new Error(d.error || 'Erro ao carregar o painel de preços.');
-  return d;
-};
 
 const brl = (v: number | null, casas = 2) => (v === null || v === undefined ? '—'
   : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: casas }));

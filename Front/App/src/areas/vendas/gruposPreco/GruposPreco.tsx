@@ -9,6 +9,7 @@ import { API_URL } from '../../../shared/api/config';
 import { CampoNumero, CampoPercentual } from '../../../shared/formularios/CamposNumero';
 import { AlvoRegra, ClienteDoGrupo, GrupoPreco, gruposPrecoApi, OpcoesGrupos, RegraGrupo, ROTULO_ALVO } from './gruposPrecoApi';
 import { brl as real } from '../../../shared/utils/formatar';
+import { pedir } from '../../../shared/api/cliente';
 
 const { Title, Text, Paragraph } = Typography;
 const NOVO: Omit<GrupoPreco, 'idGrupo' | 'clientes'> & { idGrupo?: number } = { nome: '', descricao: '', markupMinimo: 1.3, ativo: true, regras: [] };
@@ -27,7 +28,7 @@ const useBusca = (url: (termo: string) => string, ler: (d: any) => Array<{ value
       if (termo.trim().length < 2) return;
       timer = setTimeout(async () => {
         setBuscando(true);
-        try { const r = await fetch(url(termo)); setOpcoes(ler(await r.json())); } catch { setOpcoes([]); } finally { setBuscando(false); }
+        try { setOpcoes(ler(await pedir<any>(url(termo)))); } catch { setOpcoes([]); } finally { setBuscando(false); }
       }, 300);
     };
   }, [url, ler]);

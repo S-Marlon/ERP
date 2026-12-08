@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, Divider, Form, Input, Modal, Select, message } from 'antd';
 import type { SelectProps } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
-import { API_URL } from '../../../shared/api/config';
+import { json, pedir } from '../../../shared/api/cliente';
 
 export interface UnidadeItem { id_unidade: number; sigla: string; descricao: string }
 
@@ -16,8 +16,7 @@ const ouvintes = new Set<(u: UnidadeItem[]) => void>();
 const carregarUnidades = (forcar = false): Promise<UnidadeItem[]> => {
   if (cache && !forcar) return Promise.resolve(cache);
   if (carregando && !forcar) return carregando;
-  carregando = fetch(`${API_URL}/api/catalogo/itens-unidades?tenant_id=1`)
-    .then(r => r.json())
+  carregando = pedir<{ unidades?: UnidadeItem[] }>('/api/catalogo/itens-unidades?tenant_id=1', undefined, 'Erro ao carregar as unidades.')
     .then(d => {
       cache = (d.unidades || []).map((u: UnidadeItem) => ({ ...u, sigla: String(u.sigla).toUpperCase() }));
       ouvintes.forEach(o => o(cache!));
@@ -29,12 +28,7 @@ const carregarUnidades = (forcar = false): Promise<UnidadeItem[]> => {
 };
 
 const criarUnidade = async (sigla: string, descricao: string): Promise<UnidadeItem> => {
-  const r = await fetch(`${API_URL}/api/catalogo/itens-unidades?tenant_id=1`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sigla, descricao }),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 404 && !d.error) throw new Error('Rota não encontrada: reinicie o backend.');
-  if (!r.ok) throw new Error(d.error || 'Erro ao cadastrar a unidade.');
+  const d = await pedir<{ unidade: UnidadeItem }>('/api/catalogo/itens-unidades?tenant_id=1', json('POST', { sigla, descricao }), 'Erro ao cadastrar a unidade.');
   await carregarUnidades(true);
   return d.unidade;
 };

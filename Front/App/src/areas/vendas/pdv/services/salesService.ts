@@ -1,5 +1,6 @@
 import { API_URL } from '../../../../shared/api/config';
 import { operadorAtual } from '../../caixa/caixaApi';
+import { json, pedir as pedirApi } from '../../../../shared/api/cliente';
 
 const apiBase = `${API_URL}/api/vendas/pdv`;
 
@@ -68,38 +69,29 @@ export class ErroVendaPdv extends Error {
     }
 }
 
-const lerErro = async (response: Response, padrao: string) => {
-    const data = await response.json().catch(() => ({}));
-    return new ErroVendaPdv(data.error || data.message || padrao, response.status, data.detalhes);
-};
+// Mesmo cliente HTTP do sistema; o erro sai como ErroVendaPdv (a finalização lê o código em `detalhes`)
+const pedir = <T,>(url: string, init: RequestInit | undefined, padrao: string) =>
+    pedirApi<T>(url, init, padrao, (m, s, d) => new ErroVendaPdv(m, s, d ?? undefined));
 
 export interface AutorizacaoVenda { senha: string; nome: string; motivo: string }
 
 export const salesService = {
     async saveVenda(venda: VendaPdvPayload, autorizacao?: AutorizacaoVenda): Promise<VendaPdvResposta> {
-        const response = await fetch(`${apiBase}/vendas`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...venda, operador: operadorAtual(), ...(autorizacao ? { autorizacao } : {}) }),
-        });
-        if (!response.ok) throw await lerErro(response, 'Erro ao registrar venda no servidor.');
-        return response.json();
+        return pedir(`${apiBase}/vendas`, json('POST', { ...venda, operador: operadorAtual(), ...(autorizacao ? { autorizacao } : {}) }),
+            'Erro ao registrar venda no servidor.');
     },
 
     async listarVendas(data?: string): Promise<VendaResumo[]> {
-        const response = await fetch(`${apiBase}/vendas${data ? `?data=${data}` : ''}`);
-        if (!response.ok) throw await lerErro(response, 'Erro ao listar vendas.');
-        return response.json();
+        return pedir(`${apiBase}/vendas${data ? `?data=${data}` : ''}`, undefined, 'Erro ao listar vendas.');
     },
 
     async cancelarVenda(idVenda: number, motivo: string): Promise<{ success: boolean }> {
-        const response = await fetch(`${apiBase}/vendas/${idVenda}/cancelar`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ motivo, operador: operadorAtual() }),
-        });
-        if (!response.ok) throw await lerErro(response, 'Erro ao cancelar a venda.');
-        return response.json();
+        return pedir(`${apiBase}/vendas/${idVenda}/cancelar`, json('POST', { motivo, operador: operadorAtual() }), 'Erro ao cancelar a venda.');
+    },
+
+    /** Itens e pagamentos de uma venda (detalhe da lista de vendas do dia). */
+    detalheVenda<T>(idVenda: number): Promise<T> {
+        return pedir<T>(`${apiBase}/vendas/${idVenda}`, undefined, 'Falha ao carregar a venda.');
     },
 };
 
@@ -117,20 +109,13 @@ export interface DadosDevolucao {
 
 export const devolucoesService = {
     async dados(idVenda: number): Promise<DadosDevolucao> {
-        const r = await fetch(`${apiBase}/vendas/${idVenda}/devolucao`);
-        if (!r.ok) throw await lerErro(r, 'Erro ao carregar a venda.');
-        return r.json();
+        return pedir(`${apiBase}/vendas/${idVenda}/devolucao`, undefined, 'Erro ao carregar a venda.');
     },
     async registrar(idVenda: number, dados: { itens: Array<{ idVendaItem: number; quantidade: number; voltaEstoque: boolean }>; reembolso: ReembolsoDevolucao; motivo: string }) {
-        const r = await fetch(`${apiBase}/vendas/${idVenda}/devolucoes`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...dados, operador: operadorAtual() }),
-        });
-        if (!r.ok) throw await lerErro(r, 'Erro ao registrar a devolução.');
-        return r.json() as Promise<{ idDevolucao: number; valor: number; idAdiantamento: number | null }>;
+        return pedir<{ idDevolucao: number; valor: number; idAdiantamento: number | null }>(`${apiBase}/vendas/${idVenda}/devolucoes`,
+            json('POST', { ...dados, operador: operadorAtual() }), 'Erro ao registrar a devolução.');
     },
     async detalhe(idDevolucao: number): Promise<{ idDevolucao: number; idVenda: number; idCliente: number | null; cliente: string; valor: number; idAdiantamento: number | null }> {
-        const r = await fetch(`${apiBase}/devolucoes/${idDevolucao}`);
-        if (!r.ok) throw await lerErro(r, 'Erro ao carregar a devolução.');
-        return r.json();
+        return pedir(`${apiBase}/devolucoes/${idDevolucao}`, undefined, 'Erro ao carregar a devolução.');
     },
 };
