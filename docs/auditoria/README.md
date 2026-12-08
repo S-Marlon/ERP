@@ -5,6 +5,9 @@ dentro**: o que sobrou de quando o importante era "botar para funcionar" e agora
 ou incoerente consigo mesmo. Nomes técnicos: *código morto* (dead code), *duplicação* (DRY: não se repita),
 *padronização* e *desempenho*. A correção é a *refatoração*: mudar o código sem mudar o que o sistema faz.
 
+**Para fazer uma rodada de limpeza, seguir `roteiro-limpeza.md`** (quando fazer, ordem, passo a passo de um lote,
+armadilhas). Os números de cada rodada ficam em `historico.md`.
+
 ## Como rodar (em `Front/App`)
 | O quê | Comando |
 |---|---|
@@ -30,15 +33,20 @@ O script só lê; não corrige nada. Regras em `scripts/auditoria/auditoria.ts` 
 ### Jeito padrão (o que o código novo usa)
 | Assunto | Padrão |
 |---|---|
-| Chamar o backend | `xApi.ts` da área (tipos, mensagens de erro); a tela não usa `fetch` |
+| Chamar o backend | `xApi.ts` da área com `pedir<T>(url, init, 'Erro ao ...')` e `json('POST', corpo)` (`shared/api/cliente.ts`); a tela não usa `fetch` |
 | Mostrar dinheiro, %, data, escapar HTML (front) | `shared/utils/formatar.ts`: `brl`, `brlOuTraco`, `brl0`, `brl4`, `brlTexto` (WhatsApp/PDF), `pct`, `pct0`, `hojeIso`, `dataBr`, `esc` |
 | Loja, operador e arredondamento (backend) | `infra/requisicao.ts` (`tenantDe`, `operadorDe`) e `infra/numeros.ts` (`r2`, `r4`, `f4`, `nulo`) |
 | Imprimir | `imprimirHtml` (`shared/core/impressao/saida.ts`): abre a impressão direto, sem aba nova |
 | Paginação/ordenação de tabela | `usePaginacao`, `ordenarTexto/Numero/Data` (`shared/core/tabelas/`) |
 | Campos de formulário | kit `shared/formularios/` |
-| Erro no backend | classe `ErroXxx` com status e mensagem para o operador |
+| Erro no backend | classe `ErroXxx` com status e mensagem para o operador; no `catch`, `responderErro(res, e, 'Erro ao ...')` (`infra/erros.ts`) |
+| Mensagem de erro na tela | `message.error(e.message)` no `catch`; padrão completo em `docs/conformidade/regras.md` ("Mensagens de erro") |
 
-## Plano em etapas (combinado com o dono; uma etapa por vez, cada uma com seus commits)
+## Plano da primeira rodada (dezembro de 2026)
+
+Etapas 1 a 4 feitas; a 5 está em lotes (falta o `localStorage`; o Mercado Livre ficou para quando o dono mexer no ML).
+Resultado e notas de cada lote em `historico.md`.
+
 A ordem vai do mais seguro (só apaga o que ninguém usa) para o que mexe em muitas telas.
 
 1. **Limpeza sem risco**: apagar os arquivos órfãos e os exports mortos; tirar `console.log`; os tipos do PDV que
