@@ -19,7 +19,7 @@ import { CampoMaterial, useCatalogoMateriais } from './CampoMaterial';
 import { barrasDoTrecho, caboSugerido, corDoMaterial, diametroEmNumero, qtdDoRevestimento, textoBarras } from './materiaisPoco';
 import { LancarMateriais } from './LancarMateriais';
 import { BarraAcoes, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
-import { LUVAS } from './desenhoConjunto';
+import { conferirConjunto, conjuntoDoRelatorio, LUVAS, svgConjunto } from './desenhoConjunto';
 import type { MaterialPoco } from './obrasApi';
 import { CampoGps } from './CampoGps';
 import { CampoEquipe, CampoResponsavel } from './CampoEquipe';
@@ -534,86 +534,130 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
     },
     {
       key: 'bombeamento', label: cabecalho(<SettingOutlined style={{ color: '#006d77' }} />, 'Sistema de bombeamento', 'bombeamento', 'bombeamento'),
-      children: (
-        <Row gutter={12}>
-          <Col xs={12} md={6}><Form.Item label="Marca da bomba" name="bombaMarca"><Input placeholder="Ebara" /></Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="Motor (modelo / potência)" name="imgMotorModelo"><Input placeholder="Franklin 1 HP" /></Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="Bombeador" name="imgBombeadorModelo"><Input placeholder="3BPS2-14" /></Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="Instalação" name="bombaDtInstalacao"><DatePicker format={FORMATOS_DATA} style={{ width: '100%' }} /></Form.Item></Col>
-          <Col xs={8} md={4}><Form.Item label="Tubos (barras)" name="bombaQtdTubos"><CampoNumero min={0} style={{ width: '100%' }} /></Form.Item></Col>
-          <Col xs={8} md={4}><Form.Item label="Comp. do tubo" name="bombaTamTubo"><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
-          <Col xs={8} md={5}>
-            <Form.Item label="Diâmetro do tubo">
-              <Space.Compact style={{ width: '100%' }}><Form.Item name="bombaMedidaTubo" noStyle><Input placeholder="1" /></Form.Item>{unidade('bombaTuboUnidade')}</Space.Compact>
-            </Form.Item>
-          </Col>
-          <Col xs={12} md={6}><Form.Item label="Tubo edutor (cadastro)" name="bombaTubulacao">
-            <CampoMaterial categorias={['TUBO']} cor={valores.bombaTuboCor} style={{ width: '100%' }}
-              onEscolher={m => aplicarSimples('bombaIdTubo', m, m ? {
-                bombaTuboCor: corDoMaterial(m), ...(m.comprimentoM ? { bombaTamTubo: m.comprimentoM } : {}),
-                ...(m.diametro ? { bombaMedidaTubo: String(m.diametro).replace(/["”]/g, '').trim(), bombaTuboUnidade: /mm/i.test(m.diametro) ? 'mm' : '"' } : {}),
-              } : { bombaTuboCor: null })} />
-          </Form.Item></Col>
-          <Col xs={12} md={5}>
-            {(() => {
-              const total = Number(valores.bombaQtdTubos) * Number(valores.bombaTamTubo);
-              const prof = Number(valores.bombaProfundidade) || 0;
-              const difere = total > 0 && prof > 0 && Math.abs(total - prof) > 1;
-              return (
-                <Form.Item label="Profundidade da bomba" name="bombaProfundidade" validateStatus={difere ? 'warning' : undefined}
-                  extra={total > 0 ? (
-                    <Space size={4} wrap>
-                      <Text type={difere ? 'warning' : 'secondary'} style={{ fontSize: 12 }}>
-                        {textoBarras(Number(valores.bombaQtdTubos), valores.bombaTamTubo)} = {String(total).replace('.', ',')} m{difere ? ' (não bate com a bomba)' : ''}
-                      </Text>
-                      {total !== prof && <Button type="link" size="small" style={{ padding: 0 }} onClick={() => { form.setFieldValue('bombaProfundidade', total); p.aoMudar({}); }}>usar {String(total).replace('.', ',')} m</Button>}
-                    </Space>
-                  ) : null}>
-                  <CampoNumero min={0} style={{ width: '100%' }} suffix="m" />
-                </Form.Item>
-              );
-            })()}
-          </Col>
-          <Col xs={12} md={5}><Form.Item label="Luva (união das barras)" name="bombaLuva">
-            <AutoComplete options={LUVAS.map(value => ({ value }))} placeholder="Luva galvanizada" allowClear />
-          </Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="Cabo elétrico (cadastro)" name="bombaCabeamento">
-            <CampoMaterial categorias={['CABO']} placeholder="Cabo PP 3x4 mm" style={{ width: '100%' }} onEscolher={m => aplicarSimples('bombaIdCabo', m)} />
-          </Form.Item></Col>
-          <Col xs={12} md={4}>
-            <Form.Item label="Metros de cabo" name="bombaCaboMetros"
-              extra={caboSugerido(valores.bombaProfundidade) && Number(valores.bombaCaboMetros) !== caboSugerido(valores.bombaProfundidade)
-                ? <Button type="link" size="small" style={{ padding: 0 }} onClick={() => { form.setFieldValue('bombaCaboMetros', caboSugerido(valores.bombaProfundidade)); p.aoMudar({}); }}>
-                    sugerido {caboSugerido(valores.bombaProfundidade)} m (bomba + 10 m)</Button>
-                : null}>
-              <CampoNumero min={0} style={{ width: '100%' }} suffix="m" />
-            </Form.Item>
-          </Col>
-          <Col xs={12} md={6}><Form.Item label="Corda de segurança" name="bombaCorda">
-            <CampoMaterial categorias={['CABO']} placeholder="Corda de segurança" style={{ width: '100%' }} onEscolher={m => aplicarSimples('bombaIdCorda', m)} />
-          </Form.Item></Col>
-          <Col xs={12} md={4}><Form.Item label="Metros de corda" name="bombaCordaMetros"><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="Cavalete de saída" name="bombaCavalete"><Input placeholder="PEAD / galvanizado" /></Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="Nível estático (NE)" name="bombaNivelEstatico"><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
-          <Col xs={12} md={6}><Form.Item label="Nível dinâmico (ND)" name="bombaNivelDinamico"><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
-          <Col xs={24} md={8}>
-            <Form.Item label="Vazão regulada">
-              <Form.Item name="bombaVazaoEstimada" noStyle><CampoNumero min={0} style={{ width: '100%' }} suffix="L/h" /></Form.Item>
-              <Form.Item name="bombaVazaoAproximada" valuePropName="checked" noStyle><Checkbox style={{ marginTop: 4 }}>valor aproximado (~)</Checkbox></Form.Item>
-            </Form.Item>
-          </Col>
-          <Col xs={24} md={8}><Form.Item label="Equipe de instalação" name="equipeInstalacaoBomba"><CampoEquipe tipos={['CAMINHAO', 'GERADOR', 'BOMBA_TESTE']} idObra={obra?.idObra} /></Form.Item></Col>
-          <Col xs={24} md={8}><Form.Item label="Responsável" name="respNomeBomba"><CampoResponsavel /></Form.Item></Col>
-          {daObra && (
-            <>
-              <Col xs={12} md={6}><Form.Item label="Amperagem (leitura)" name="manutAmperagem"><CampoNumero min={0} style={{ width: '100%' }} suffix="A" /></Form.Item></Col>
-              <Col xs={12} md={6}><Form.Item label="Isolamento (megômetro)" name="manutMegometro"><CampoNumero min={0} style={{ width: '100%' }} suffix="MΩ" /></Form.Item></Col>
-            </>
-          )}
-          <Col xs={24}><Form.Item label="Observações da instalação" name="bombaObsGerais"><TextArea autoSize={{ minRows: 2, maxRows: 5 }} /></Form.Item></Col>
-          {checklistDa('bombeamento') && <Col xs={24}>{checklistDa('bombeamento')}</Col>}
-        </Row>
-      ),
+      children: (() => {
+        const { conjunto, poco } = conjuntoDoRelatorio({ ...valores, profundidade: valores.profundidade || fundoPerfuracao || null }, teste);
+        const temConjunto = !!(conjunto.profundidadeBombaM || conjunto.tuboBarras || conjunto.bombaMarca || conjunto.fioMetros);
+        const conferencia = temConjunto ? conferirConjunto(conjunto, poco) : [];
+        const total = Number(valores.bombaQtdTubos) * Number(valores.bombaTamTubo);
+        const prof = Number(valores.bombaProfundidade) || 0;
+        const difere = total > 0 && prof > 0 && Math.abs(total - prof) > 1;
+        const sugerido = caboSugerido(valores.bombaProfundidade);
+        const usar = (campo: string, v: number) => { form.setFieldValue(campo, v); p.aoMudar({}); };
+        const botao = (texto: string, onClick: () => void) => <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 12 }} onClick={onClick}>{texto}</Button>;
+        return (
+          <Flex vertical gap={12}>
+            <Row gutter={12} align="top">
+              <Col xs={24} xl={14}>
+                <Flex vertical gap={12}>
+                  <Card size="small" title="Bomba">
+                    <Row gutter={10}>
+                      <Col xs={12} md={8}><Form.Item label="Marca" name="bombaMarca"><Input placeholder="Ebara" /></Form.Item></Col>
+                      <Col xs={12} md={8}><Form.Item label="Motor (modelo / potência)" name="imgMotorModelo"><Input placeholder="Franklin 1 HP" /></Form.Item></Col>
+                      <Col xs={12} md={8}><Form.Item label="Bombeador" name="imgBombeadorModelo"><Input placeholder="3BPS2-14" /></Form.Item></Col>
+                      <Col xs={12} md={8}>
+                        <Form.Item label="Profundidade da bomba" name="bombaProfundidade" validateStatus={difere ? 'warning' : undefined}
+                          extra={difere ? <Text type="warning" style={{ fontSize: 12 }}>os tubos somam {String(total).replace('.', ',')} m</Text> : null}>
+                          <CampoNumero min={0} style={{ width: '100%' }} suffix="m" />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={12} md={8}><Form.Item label="Instalação" name="bombaDtInstalacao"><DatePicker format={FORMATOS_DATA} style={{ width: '100%' }} /></Form.Item></Col>
+                    </Row>
+                  </Card>
+                  <Card size="small" title="Tubo edutor">
+                    <Row gutter={10}>
+                      <Col xs={24} md={12}><Form.Item label="Tubo (cadastro)" name="bombaTubulacao">
+                        <CampoMaterial categorias={['TUBO']} cor={valores.bombaTuboCor} style={{ width: '100%' }}
+                          onEscolher={m => aplicarSimples('bombaIdTubo', m, m ? {
+                            bombaTuboCor: corDoMaterial(m), ...(m.comprimentoM ? { bombaTamTubo: m.comprimentoM } : {}),
+                            ...(m.diametro ? { bombaMedidaTubo: String(m.diametro).replace(/["”]/g, '').trim(), bombaTuboUnidade: /mm/i.test(m.diametro) ? 'mm' : '"' } : {}),
+                          } : { bombaTuboCor: null })} />
+                      </Form.Item></Col>
+                      <Col xs={12} md={6}>
+                        <Form.Item label="Diâmetro">
+                          <Space.Compact style={{ width: '100%' }}><Form.Item name="bombaMedidaTubo" noStyle><Input placeholder="1" /></Form.Item>{unidade('bombaTuboUnidade')}</Space.Compact>
+                        </Form.Item>
+                      </Col>
+                      <Col xs={12} md={6}><Form.Item label="Luva (união)" name="bombaLuva">
+                        <AutoComplete options={LUVAS.map(value => ({ value }))} placeholder="Galvanizada" allowClear />
+                      </Form.Item></Col>
+                      <Col xs={12} md={6}><Form.Item label="Barras" name="bombaQtdTubos"><CampoNumero min={0} style={{ width: '100%' }} /></Form.Item></Col>
+                      <Col xs={12} md={6}><Form.Item label="Comprimento da barra" name="bombaTamTubo"><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item label="Total">
+                          {total > 0 ? (
+                            <Space size={6} wrap>
+                              <Text type={difere ? 'warning' : undefined}>{textoBarras(Number(valores.bombaQtdTubos), valores.bombaTamTubo)} = <b>{String(total).replace('.', ',')} m</b></Text>
+                              {total !== prof && botao(`usar como profundidade da bomba`, () => usar('bombaProfundidade', total))}
+                            </Space>
+                          ) : <Text type="secondary">barras × comprimento</Text>}
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  </Card>
+                  <Card size="small" title="Cabo elétrico e corda">
+                    <Row gutter={10}>
+                      <Col xs={16} md={16}><Form.Item label="Cabo (cadastro)" name="bombaCabeamento">
+                        <CampoMaterial categorias={['CABO']} placeholder="Cabo PP 3x4 mm" style={{ width: '100%' }} onEscolher={m => aplicarSimples('bombaIdCabo', m)} />
+                      </Form.Item></Col>
+                      <Col xs={8} md={8}>
+                        <Form.Item label="Metros" name="bombaCaboMetros"
+                          extra={sugerido && Number(valores.bombaCaboMetros) !== sugerido ? botao(`sugerido ${sugerido} m (bomba + 10 m)`, () => usar('bombaCaboMetros', sugerido)) : null}>
+                          <CampoNumero min={0} style={{ width: '100%' }} suffix="m" />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={16} md={16}><Form.Item label="Corda de segurança (cadastro)" name="bombaCorda">
+                        <CampoMaterial categorias={['CABO']} placeholder="Corda de segurança" style={{ width: '100%' }} onEscolher={m => aplicarSimples('bombaIdCorda', m)} />
+                      </Form.Item></Col>
+                      <Col xs={8} md={8}><Form.Item label="Metros" name="bombaCordaMetros"><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
+                    </Row>
+                  </Card>
+                  <Card size="small" title="Funcionamento">
+                    <Row gutter={10}>
+                      <Col xs={12} md={6}><Form.Item label="Nível estático" name="bombaNivelEstatico" tooltip="Vazio: usa o do teste de vazão no desenho"><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
+                      <Col xs={12} md={6}><Form.Item label="Nível dinâmico" name="bombaNivelDinamico" tooltip="Vazio: usa o do teste de vazão no desenho"><CampoNumero min={0} style={{ width: '100%' }} suffix="m" /></Form.Item></Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item label="Vazão regulada">
+                          <Flex gap={8} align="center">
+                            <Form.Item name="bombaVazaoEstimada" noStyle><CampoNumero min={0} style={{ width: '100%' }} suffix="L/h" /></Form.Item>
+                            <Form.Item name="bombaVazaoAproximada" valuePropName="checked" noStyle><Checkbox style={{ whiteSpace: 'nowrap' }}>aproximada</Checkbox></Form.Item>
+                          </Flex>
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}><Form.Item label="Cavalete de saída" name="bombaCavalete"><Input placeholder="PEAD / galvanizado" /></Form.Item></Col>
+                      {daObra && (
+                        <>
+                          <Col xs={12} md={6}><Form.Item label="Amperagem" name="manutAmperagem"><CampoNumero min={0} style={{ width: '100%' }} suffix="A" /></Form.Item></Col>
+                          <Col xs={12} md={6}><Form.Item label="Isolamento" name="manutMegometro" tooltip="Leitura do megômetro"><CampoNumero min={0} style={{ width: '100%' }} suffix="MΩ" /></Form.Item></Col>
+                        </>
+                      )}
+                    </Row>
+                  </Card>
+                </Flex>
+              </Col>
+              <Col xs={24} xl={10} style={{ position: 'sticky', top: 8 }}>
+                <Card size="small" title="Conjunto instalado">
+                  {temConjunto ? (
+                    <Flex vertical gap={6}>
+                      <div style={{ overflowX: 'auto' }} dangerouslySetInnerHTML={{ __html: svgConjunto(conjunto, poco, { altura: 440, largura: 420 }) }} />
+                      {conferencia.length > 0 && (
+                        <Flex vertical gap={2}>
+                          {conferencia.map(c => <Text key={c.texto} type={c.ok ? 'success' : 'warning'} style={{ fontSize: 12 }}>{c.ok ? '✓' : '⚠'} {c.texto}</Text>)}
+                        </Flex>
+                      )}
+                    </Flex>
+                  ) : <Text type="secondary">Preencha a bomba, os tubos e o cabo para ver o desenho do conjunto.</Text>}
+                </Card>
+              </Col>
+            </Row>
+            {checklistDa('bombeamento')}
+            <Row gutter={12}>
+              <Col xs={24} md={12}><Form.Item label="Equipe de instalação" name="equipeInstalacaoBomba"><CampoEquipe tipos={['CAMINHAO', 'GERADOR', 'BOMBA_TESTE']} idObra={obra?.idObra} /></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item label="Responsável" name="respNomeBomba"><CampoResponsavel /></Form.Item></Col>
+              <Col xs={24}><Form.Item label="Observações da instalação" name="bombaObsGerais"><TextArea autoSize={{ minRows: 2, maxRows: 5 }} /></Form.Item></Col>
+            </Row>
+          </Flex>
+        );
+      })(),
     },
     {
       key: 'testeVazao', label: cabecalho(<DashboardOutlined style={{ color: '#1d39c4' }} />, 'Teste de vazão', 'testeVazao', 'testeVazao'),

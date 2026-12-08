@@ -214,3 +214,28 @@ export const svgConjunto = (c: ConjuntoDesenho, p: PocoDoConjunto = {}, opcoes: 
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Segoe UI, Arial, sans-serif">${partes.join('')}</svg>`;
 };
+
+/**
+ * Relatório técnico › Sistema de bombeamento → o conjunto do desenho e da conferência (os nomes dos campos do relatório
+ * são os antigos: bombaQtdTubos, bombaTamTubo, bombaCabeamento...). Os níveis vêm da bomba ou, sem eles, do teste.
+ */
+export const conjuntoDoRelatorio = (d: Record<string, any>, teste?: { ne: number | null; nd: number | null }): { conjunto: ConjuntoDesenho; poco: PocoDoConjunto } => {
+  const barras = num(d.bombaQtdTubos), comp = num(d.bombaTamTubo);
+  const medida = String(d.bombaMedidaTubo ?? '').trim();
+  return {
+    conjunto: {
+      bombaMarca: d.bombaMarca || null, motorModelo: d.imgMotorModelo || null, bombeadorModelo: d.imgBombeadorModelo || null,
+      profundidadeBombaM: num(d.bombaProfundidade) || null,
+      tuboMaterial: d.bombaTubulacao || null, tuboDiametro: medida ? `${medida}${d.bombaTuboUnidade === 'mm' ? ' mm' : '"'}` : null,
+      tuboBarras: barras || null, tuboMetros: barras && comp ? Math.round(barras * comp * 100) / 100 : null, tuboLuva: d.bombaLuva || null,
+      fioTipo: d.bombaCabeamento || null, fioMetros: num(d.bombaCaboMetros) || null,
+      cordaMaterial: d.bombaCorda || null, cordaMetros: num(d.bombaCordaMetros) || null,
+      cabecaPoco: d.bombaCavalete || null,
+    },
+    poco: {
+      profundidadeM: num(d.profundidade) || null,
+      nivelEstaticoM: num(d.bombaNivelEstatico) || teste?.ne || null,
+      nivelDinamicoM: num(d.bombaNivelDinamico) || teste?.nd || null,
+    },
+  };
+};

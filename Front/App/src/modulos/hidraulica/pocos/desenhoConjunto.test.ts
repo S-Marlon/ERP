@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { barrasDoConjunto, conferirConjunto, luvaPeloMaterial, precisaCorda, sugestoesTubo, svgConjunto, textoTubo, tipoLuva } from './desenhoConjunto';
+import { barrasDoConjunto, conferirConjunto, luvaPeloMaterial, precisaCorda, sugestoesTubo, svgConjunto, textoTubo, tipoLuva, conjuntoDoRelatorio } from './desenhoConjunto';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 
@@ -64,4 +64,14 @@ teste('conjunto: luva de PVC ou de metal', () => {
   assert.ok(!conferirConjunto({ ...c, tuboLuva: 'Luva de PVC', anosDeUso: 6 }).some(x => x.texto.includes('Luvas')));
   const svg = svgConjunto({ ...c, tuboLuva: 'Luva de PVC' });
   assert.ok(svg.includes('fill="#e8e8e8"') && svg.includes('· luva de pvc'));
+});
+
+teste('conjunto do relatório técnico: campos do relatório para o desenho', () => {
+  const r = conjuntoDoRelatorio({
+    bombaMarca: 'Ebara', imgMotorModelo: 'Franklin 1 HP', bombaProfundidade: 54, bombaQtdTubos: 9, bombaTamTubo: 6, bombaMedidaTubo: '1 1/4',
+    bombaTubulacao: 'Tubo edutor 1 1/4"', bombaLuva: 'Luva galvanizada', bombaCabeamento: 'Cabo PP 3x4', bombaCaboMetros: 64, profundidade: 60,
+  }, { ne: 20, nd: 35 });
+  assert.deepStrictEqual([r.conjunto.tuboBarras, r.conjunto.tuboMetros, r.conjunto.tuboDiametro, r.conjunto.fioMetros, r.conjunto.profundidadeBombaM], [9, 54, '1 1/4"', 64, 54]);
+  assert.deepStrictEqual(r.poco, { profundidadeM: 60, nivelEstaticoM: 20, nivelDinamicoM: 35 }, 'sem níveis da bomba: os do teste');
+  assert.ok(conferirConjunto(r.conjunto, r.poco).some(c => c.ok && c.texto.includes('batem')), 'tubos batem com a bomba');
 });
