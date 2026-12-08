@@ -46,10 +46,52 @@ export const enquadramento = (pocos: { latitude: number; longitude: number }[], 
 /** "1,5 km" / "800 m" */
 export const textoRaio = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km` : `${m} m`);
 
-/** "-23.55, -46.63" (vírgula, ponto e vírgula ou espaço) → latitude e longitude; null quando não dá para ler. */
+/**
+ * Coordenada digitada ou colada do jeito que vier: "-23.139081, -46.557203", "-23,139081 -46,557203",
+ * 23°08'20.7"S 46°33'25.9"W, 23°08.345'S 46°33.432'O, S 23 08 20.7 W 46 33 25.9 ou um link do Google Maps.
+ * null quando não dá para ler. (A mesma regra está no backend, obras.ts › lerGps.)
+ */
 export const lerGpsTexto = (v: string | null | undefined): { latitude: number; longitude: number } | null => {
-  const m = String(v ?? '').match(/(-?\d{1,2}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?)/);
-  if (!m) return null;
-  const [latitude, longitude] = [Number(m[1].replace(',', '.')), Number(m[2].replace(',', '.'))];
-  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
+  let s = String(v ?? '').trim();
+  if (!s) return null;
+  const valida = (lat: number, lon: number) => (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0)
+    ? { latitude: Math.round(lat * 1e6) / 1e6, longitude: Math.round(lon * 1e6) / 1e6 } : null);
+  // link do Google Maps: …!3d-23.13!4d-46.55 · …/@-23.13,-46.55,17z · ?q=-23.13,-46.55
+  const d34 = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  const link = d34 || (/https?:\/\/|maps|goo\.gl/i.test(s) ? s.match(/[@=/](-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) : null);
+  if (link) return valida(Number(link[1]), Number(link[2]));
+  s = s.toUpperCase().replace(/[º˚]/g, '°').replace(/[′’‘´`]/g, "'").replace(/[″”“]/g, '"').replace(/−/g, '-');
+  // vírgula decimal ("-23,139081 -46,557203"): sem ponto e com dois números "d,d"
+  if (!s.includes('.') && (s.match(/\d,\d/g) || []).length === 2) s = s.replace(/(\d),(\d)/g, '$1.$2');
+  const nums: { neg: boolean; valor: number; ini: number; fim: number }[] = [];
+  const reNum = /(-?)\s*(\d+(?:\.\d+)?)/g;
+  for (let m = reNum.exec(s); m; m = reNum.exec(s)) nums.push({ neg: m[1] === '-', valor: Number(m[2]), ini: m.index, fim: m.index + m[0].length });
+  // 2 números = graus decimais; 4 = graus e minutos; 6 = graus, minutos e segundos
+  if (![2, 4, 6].includes(nums.length)) return null;
+  const k = nums.length / 2;
+  const metades = [nums.slice(0, k), nums.slice(k)];
+  // hemisfério: N/S, L/E (leste), O/W (oeste), antes ou depois do número
+  const letras: { l: string; pos: number }[] = [];
+  const reLetra = /[NSLOEW]/g;
+  for (let m = reLetra.exec(s); m; m = reLetra.exec(s)) {
+    if (!/[A-Z]/.test(s[m.index - 1] || '') && !/[A-Z]/.test(s[m.index + 1] || '')) letras.push({ l: m[0], pos: m.index });
+  }
+  const antes = letras.length > 0 && letras[0].pos < nums[0].ini;
+  const letraDe = [null, null] as (string | null)[];
+  for (const x of letras) {
+    const i = antes ? (x.pos < metades[0][k - 1].fim ? 0 : 1) : (x.pos >= metades[1][k - 1].fim ? 1 : 0);
+    letraDe[i] = x.l;
+  }
+  const coord = (g: typeof nums, letra: string | null) => {
+    if (g.slice(1).some(x => x.valor >= 60 || x.neg)) return NaN;
+    const v = g[0].valor + (g[1]?.valor || 0) / 60 + (g[2]?.valor || 0) / 3600;
+    return g[0].neg || letra === 'S' || letra === 'O' || letra === 'W' ? -v : v;
+  };
+  const trocado = (!!letraDe[0] && 'LOEW'.includes(letraDe[0])) || (!!letraDe[1] && 'NS'.includes(letraDe[1]));
+  const a = coord(metades[0], letraDe[0]);
+  const b = coord(metades[1], letraDe[1]);
+  return trocado ? valida(b, a) : valida(a, b);
 };
+
+/** Coordenada no formato gravado: "-23.139081, -46.557203". */
+export const textoGps = (g: { latitude: number; longitude: number }) => `${g.latitude.toFixed(6)}, ${g.longitude.toFixed(6)}`;

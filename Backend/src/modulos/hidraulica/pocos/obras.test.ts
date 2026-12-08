@@ -37,6 +37,12 @@ teste('obras de poços: ficha do poço e GPS', () => {
   assert.deepStrictEqual(lerGps('-23.550520, -46.633308'), { latitude: -23.55052, longitude: -46.633308 });
   assert.deepStrictEqual(lerGps('-23,5505; -46,6333'), { latitude: -23.5505, longitude: -46.6333 });
   assert.strictEqual(lerGps('rua tal'), null);
+  // graus/minutos/segundos (com S/W ou S/O), vírgula decimal e link do Google Maps: o mesmo ponto
+  for (const g of [`23°08'20.7"S 46°33'25.9"W`, `23º08'20.7"S 46º33'25.9"O`, '-23,139081 -46,557203', 'https://www.google.com/maps/@-23.139081,-46.557203,17z']) {
+    const r = lerGps(g);
+    assert.ok(r && Math.abs(r.latitude + 23.139081) < 1e-5 && Math.abs(r.longitude + 46.557203) < 1e-5, g);
+  }
+  assert.strictEqual(lerGps(`23°70'00"S 46°00'00"W`), null, 'minuto acima de 59');
   const p = validarPoco({ identificacao: ' Sítio  São José - poço 1 ', gps: '-23.05, -47.04', uf: 'sp', perfuradoPor: 'terceiro', profundidadeM: '150' });
   assert.deepStrictEqual([p.identificacao, p.latitude, p.longitude, p.uf, p.perfuradoPor, p.profundidadeM, p.situacao],
     ['Sítio São José - poço 1', -23.05, -47.04, 'SP', 'TERCEIRO', 150, 'ATIVO']);

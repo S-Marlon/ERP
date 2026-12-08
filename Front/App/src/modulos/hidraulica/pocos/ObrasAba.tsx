@@ -38,6 +38,7 @@ import { ConferenciaPoco } from './ConferenciaPoco';
 import { NaFaixa } from './faixaPocos';
 import { DocumentosDaObra } from './DocumentosObra';
 import { lerGpsTexto, textoRaio } from './mapaRegional';
+import { CampoGps } from './CampoGps';
 import { abrirFichaCliente, abrirFichaPoco, agendarObra, ParteObra, useNavPocos, useNivelPocos, verNoMapa, VistaObras } from './navPocos';
 import { DestinoPasso, parteDaSituacao, proximoPasso, rotuloDestino } from './proximoPasso';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
@@ -60,10 +61,6 @@ const obraVazia = (): ObraForm => ({
 /** Campos de endereço e GPS do poço (usados no poço novo da obra e na ficha). */
 
 const CamposLocal: React.FC<{ p: Partial<PocoForm>; mudar: (x: Partial<PocoForm>) => void }> = ({ p, mudar }) => {
-  const obterGps = () => navigator.geolocation?.getCurrentPosition(
-    pos => mudar({ gps: `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}` }),
-    () => message.warning('Não deu para pegar a localização deste aparelho.'),
-  );
   return (
     <Row gutter={[10, 8]}>
       <Col span={14}><Text>Endereço</Text><Input value={p.endereco || ''} onChange={e => mudar({ endereco: e.target.value || null })} placeholder="Estrada Municipal, km 4" /></Col>
@@ -74,10 +71,9 @@ const CamposLocal: React.FC<{ p: Partial<PocoForm>; mudar: (x: Partial<PocoForm>
         <CampoCep value={p.cep} onChange={cep => mudar({ cep: cep || null })}
           onEndereco={e => mudar({ endereco: p.endereco || e.logradouro || null, bairro: p.bairro || e.bairro || null, cidade: e.cidade || p.cidade || null, uf: e.uf || p.uf || null })} />
       </Col>
-      <Col span={8}>
+      <Col span={24}>
         <Text>Localização (GPS)</Text>
-        <Input value={p.gps || ''} onChange={e => mudar({ gps: e.target.value || null })} placeholder="-23.550520, -46.633308"
-          suffix={<Button type="link" size="small" icon={<EnvironmentOutlined />} onClick={obterGps}>Obter</Button>} />
+        <CampoGps value={p.gps} onChange={gps => mudar({ gps })} />
       </Col>
     </Row>
   );
@@ -99,7 +95,7 @@ const LocalEPocoCartao: React.FC<{ obra: Obra; onSalvo: () => void; onRelatorio:
   });
   const salvar = async () => {
     if (!editando) return;
-    if (editando.gps && !lerGpsTexto(editando.gps)) { message.error('GPS inválido: informe "latitude, longitude" (ex.: -23.550520, -46.633308).'); return; }
+    if (editando.gps && !lerGpsTexto(editando.gps)) { message.error('Não deu para ler o GPS: cole como aparece no Google Maps ou clique no mapa no lugar do poço.'); return; }
     setSalvando(true);
     try {
       await obrasApi.salvarRelatorio(obra.idObra, {

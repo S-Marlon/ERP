@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { CAMADAS_PADRAO, CENTRO_PADRAO, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, textoRaio } from './mapaRegional';
+import { CAMADAS_PADRAO, CENTRO_PADRAO, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, textoGps, textoRaio } from './mapaRegional';
 import { foneBr } from './obrasApi';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -22,4 +22,19 @@ teste('mapa de poços: camadas lembradas e enquadramento', () => {
   assert.deepStrictEqual([textoRaio(2000), textoRaio(1500), textoRaio(800)], ['2 km', '1,5 km', '800 m']);
   assert.deepStrictEqual([lerGpsTexto('-23.0544, -47.0466'), lerGpsTexto('-23,05; -47,04'), lerGpsTexto('rua')], [{ latitude: -23.0544, longitude: -47.0466 }, { latitude: -23.05, longitude: -47.04 }, null]);
   assert.deepStrictEqual([foneBr('11998765432'), foneBr('1144556677'), foneBr(null)], ['(11) 99876-5432', '(11) 4455-6677', '']);
+});
+
+teste('GPS: aceita o formato que vier (decimal, graus/minutos/segundos, link)', () => {
+  const ok = { latitude: -23.139081, longitude: -46.557203 };
+  const perto = (g: { latitude: number; longitude: number } | null, o = ok) => !!g && Math.abs(g.latitude - o.latitude) < 1e-5 && Math.abs(g.longitude - o.longitude) < 1e-5;
+  for (const t of [
+    '-23.139081, -46.557203', '-23.139081 -46.557203', '-23.139081;-46.557203', '-23,139081 -46,557203', '-23,139081, -46,557203',
+    '23°08\'20.7"S 46°33\'25.9"W', '23°08′20.7″S 46°33′25.9″W', '23º08\'20.7"S, 46º33\'25.9"O', 'S 23° 08\' 20.7" W 46° 33\' 25.9"',
+    '23 08 20.7 S 46 33 25.9 W', '46°33\'25.9"W 23°08\'20.7"S', 'Lat: -23.139081 Long: -46.557203',
+    'https://www.google.com/maps/@-23.139081,-46.557203,17z', 'https://maps.google.com/?q=-23.139081,-46.557203',
+    'https://www.google.com/maps/place/x/@-23.1,-46.5,17z/data=!3m1!4b1!4m5!3m4!1s0x0:0x0!8m2!3d-23.139081!4d-46.557203',
+  ]) assert.ok(perto(lerGpsTexto(t)), t);
+  assert.ok(perto(lerGpsTexto('23°08.345\'S 46°33.432\'W'), { latitude: -23.139083, longitude: -46.5572 }), 'graus e minutos');
+  for (const t of ['rua das flores', '-23.1', '23°70\'00"S 46°00\'00"W', '95, 10', '', '0, 0']) assert.strictEqual(lerGpsTexto(t), null, t);
+  assert.strictEqual(textoGps({ latitude: -23.1, longitude: -46.557203 }), '-23.100000, -46.557203');
 });

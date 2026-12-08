@@ -2,9 +2,9 @@
 // impressão (completo, cobrança, teste de vazão, garantia, em branco) com pré-visualização e arquivo XML para guardar/reabrir.
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AutoComplete, Button, Card, Checkbox, Col, DatePicker, Drawer, Dropdown, Flex, Form, Input, message, Row, Segmented, Select, Space, Statistic, Switch, Tag, Tooltip, Typography, Upload, theme } from 'antd';
+import { AutoComplete, Button, Card, Checkbox, Col, DatePicker, Drawer, Dropdown, Flex, Form, Input, Row, Segmented, Select, Space, Statistic, Switch, Tag, Tooltip, Typography, Upload, theme } from 'antd';
 import {
-  ArrowLeftOutlined, BuildOutlined, CompassOutlined, MoreOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, DownloadOutlined, ExperimentOutlined, EyeOutlined,
+  ArrowLeftOutlined, BuildOutlined, MoreOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, DownloadOutlined, ExperimentOutlined, EyeOutlined,
   FileAddOutlined, LineChartOutlined, PlusOutlined, PrinterOutlined, SettingOutlined, UnorderedListOutlined, UploadOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { RelatorioDaObra, useRelatorioPoco } from './useRelatorioPoco';
@@ -20,6 +20,7 @@ import { LancarMateriais } from './LancarMateriais';
 import { BarraAcoes, ItemLista, ListaEtapas, TituloSecao } from './uiPocos';
 import { LUVAS } from './desenhoConjunto';
 import type { MaterialPoco } from './obrasApi';
+import { CampoGps } from './CampoGps';
 import { mascaraCep, mascaraCnpj, mascaraCpfCnpj, mascaraTelefone, UFS } from '../../../shared/formularios/documentos';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
@@ -55,15 +56,6 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
   const unidade = (name: string | Array<string | number>) => (
     <Form.Item name={name} noStyle initialValue={'"'}><Select style={{ width: 82 }} options={UNIDADES} /></Form.Item>
   );
-
-  const obterGps = () => {
-    if (!('geolocation' in navigator)) { message.error('Este aparelho não informa a localização.'); return; }
-    navigator.geolocation.getCurrentPosition(
-      pos => { form.setFieldValue('localizacao', `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`); p.aoMudar({}); message.success('Coordenadas obtidas.'); },
-      () => message.error('Não foi possível obter a localização (permita o acesso ao GPS).'),
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
-  };
 
   // Cabeçalho de cada seção: título, quanto já foi preenchido e se entra no relatório
   const cabecalho = (icone: React.ReactNode, titulo: string, secao: string, id?: SecaoId) => {
@@ -257,10 +249,8 @@ export default function RelatorioPocoPage({ obra, titulo, onVoltar }: { obra?: R
       key: 'dadosPoco', label: cabecalho(<DashboardOutlined style={{ color: token.colorPrimary }} />, 'Dados do poço', 'dadosPoco', 'dadosPoco'),
       children: (
         <Row gutter={12}>
-          <Col xs={24} md={10}>
-            <Form.Item label="Localização (GPS)" name="localizacao">
-              <Input placeholder="-23.550520, -46.633308" suffix={<Button type="link" size="small" icon={<CompassOutlined />} onClick={obterGps}>Obter</Button>} />
-            </Form.Item>
+          <Col span={24}>
+            <Form.Item label="Localização (GPS)" name="localizacao"><CampoGps /></Form.Item>
           </Col>
           <Col xs={12} md={5}>
             <Form.Item label="Profundidade" name="profundidade"
