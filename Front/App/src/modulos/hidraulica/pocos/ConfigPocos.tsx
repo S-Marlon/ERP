@@ -85,16 +85,17 @@ const Empresa: React.FC<{ c: ConfigProcesso; mudar: Mudar; logoNovo: string | nu
     <Row gutter={24}>
       <Col xs={24} md={7}>
         <Form.Item label="Logo" extra="PNG ou JPG; sai no cabeçalho dos documentos." style={{ marginBottom: 12 }}>
-          <div style={{ border: '1px dashed #d9d9d9', borderRadius: 8, height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8, background: '#fafafa' }}>
-            {logoNovo || c.logo
-              ? <img src={logoNovo || urlArquivo(c.logo) || ''} alt="logo" style={{ maxHeight: 104, maxWidth: '100%' }} />
-              : <Text type="secondary">sem logo</Text>}
-          </div>
+          {/* clicar ou arrastar a imagem para a área */}
+          <Upload.Dragger accept="image/png,image/jpeg,image/webp" showUploadList={false} style={{ padding: 0 }}
+            beforeUpload={async f => { try { setLogoNovo(await reduzirImagem(f, 600, 0.9)); } catch (e) { erro(e); } return false; }}>
+            <div style={{ height: 104, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+              {logoNovo || c.logo
+                ? <img src={logoNovo || urlArquivo(c.logo) || ''} alt="logo" style={{ maxHeight: 96, maxWidth: '100%' }} />
+                : <Text type="secondary">Arraste a imagem aqui ou clique para escolher</Text>}
+            </div>
+          </Upload.Dragger>
           <Space style={{ marginTop: 8 }}>
-            <Upload accept="image/png,image/jpeg,image/webp" showUploadList={false}
-              beforeUpload={async f => { try { setLogoNovo(await reduzirImagem(f, 600, 0.9)); } catch (e) { erro(e); } return false; }}>
-              <Button size="small">{c.logo || logoNovo ? 'Trocar' : 'Escolher'}</Button>
-            </Upload>
+            {(c.logo || logoNovo) && <Text type="secondary" style={{ fontSize: 12 }}>Para trocar, arraste outra ou clique na imagem.</Text>}
             {logoNovo && <Button size="small" type="link" onClick={() => setLogoNovo(null)}>desfazer</Button>}
             {c.logo && !logoNovo && <Button size="small" type="link" danger onClick={tirarLogo}>tirar</Button>}
           </Space>

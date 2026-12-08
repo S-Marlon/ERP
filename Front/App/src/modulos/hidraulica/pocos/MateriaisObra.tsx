@@ -11,6 +11,7 @@ import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNu
 import { Bolinha, catalogoMateriais } from './CampoMaterial';
 import { corDoMaterial, corPadrao, sugerirDadosTecnicos } from './materiaisPoco';
 import { BarraFiltros, CampoForm } from './uiPocos';
+import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
@@ -171,6 +172,8 @@ const vazio = (): MaterialForm => ({ nome: '', categoria: 'OUTRO', unidade: 'un'
 
 /** Cadastro de materiais do módulo. */
 export const CadastroMateriais: React.FC = () => {
+  const paginacao = usePaginacao();
+  const tamanhoTabela = useTamanhoTabela();
   const [lista, setLista] = useState<MaterialPoco[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState('');
@@ -222,7 +225,7 @@ export const CadastroMateriais: React.FC = () => {
       </>} />
     <Card size="small" title={`${lista.length} material(is)`}
       extra={<Text type="secondary" style={{ fontSize: 12 }}>Só do módulo de poços (fora do catálogo e do estoque da loja). O custo daqui é o sugerido ao lançar na obra.</Text>}>
-      <Table<MaterialPoco> size="small" rowKey="idMaterial" loading={carregando} dataSource={lista} pagination={{ pageSize: 50, hideOnSinglePage: true }}
+      <Table<MaterialPoco> size={tamanhoTabela} rowKey="idMaterial" loading={carregando} dataSource={lista} pagination={paginacao}
         onRow={m => ({ onClick: () => setAberto(m), style: { cursor: 'pointer', opacity: m.ativo ? 1 : 0.55 } })}
         columns={[
           { title: 'Material', render: (_, m) => (
