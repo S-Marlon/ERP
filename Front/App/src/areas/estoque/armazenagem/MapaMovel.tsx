@@ -12,8 +12,8 @@ const { Text } = Typography;
 
 const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: () => void; largura?: number | string }> = ({ g, empilha, mudou, onClick, largura }) => {
   const base: React.CSSProperties = {
-    width: largura, minWidth: 62, height: 50, borderRadius: 6, padding: '3px 5px', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden',
-    display: 'flex', flexDirection: 'column', justifyContent: 'center', fontSize: 11, lineHeight: 1.25, position: 'relative', boxSizing: 'border-box',
+    width: largura, minWidth: 52, height: 34, borderRadius: 5, padding: '1px 4px', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden',
+    display: 'flex', flexDirection: 'column', justifyContent: 'center', fontSize: 10.5, lineHeight: 1.15, position: 'relative', boxSizing: 'border-box',
   };
   let corpo: React.ReactNode, estilo: React.CSSProperties, dica: React.ReactNode;
   if (g.situacao === 'ITEM' && g.item && g.item.tipo === 'ROLAMENTO') {
@@ -49,7 +49,7 @@ const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: 
     </div>;
   } else if (g.situacao === 'RESERVADA') {
     estilo = { background: '#fff7ed', border: '1.5px dashed #f97316', color: '#9a3412' };
-    corpo = <><span style={{ fontWeight: 700 }}>{g.forma ? FORMAS[g.forma].curto : 'vaga'}</span><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.vagaDescricao}</span></>;
+    corpo = <><span style={{ fontWeight: 700 }}>{g.forma ? FORMAS[g.forma].curto : 'vaga'}</span><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String(g.vagaDescricao ?? '').replace(/^Hylik\s+/, '')}</span></>;
     dica = <div><b>Vaga reservada</b><div>{g.vagaDescricao}</div><div>{endereco(g, empilha)}</div></div>;
   } else if (g.situacao === 'BLOQUEADA') {
     estilo = { background: 'repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 4px, #f1f5f9 4px, #f1f5f9 8px)', border: '1px solid #cbd5e1', color: '#64748b', alignItems: 'center' };
@@ -64,10 +64,10 @@ const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: 
   return <Tooltip title={dica} mouseEnterDelay={0.25}><div style={{ ...base, ...estilo }} onClick={onClick}>{corpo}</div></Tooltip>;
 };
 
-const Mais: React.FC<{ titulo: string; onClick: () => void; alto?: number; largo?: number | string }> = ({ titulo, onClick, alto = 26, largo = '100%' }) => (
+const Mais: React.FC<{ titulo: string; onClick: () => void; alto?: number; largo?: number | string }> = ({ titulo, onClick, alto = 16, largo = '100%' }) => (
   <Tooltip title={titulo}>
-    <div onClick={onClick} style={{ height: alto, width: largo, minWidth: 30, border: '1px dashed #94a3b8', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', cursor: 'pointer' }}>
-      <PlusOutlined style={{ fontSize: 11 }} />
+    <div onClick={onClick} style={{ height: alto, width: largo, minWidth: 20, border: '1px dashed #94a3b8', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', cursor: 'pointer' }}>
+      <PlusOutlined style={{ fontSize: 10 }} />
     </div>
   </Tooltip>
 );
@@ -92,19 +92,19 @@ export const MapaMovel: React.FC<{
   const ultimaLinha = mapa[mapa.length - 1].linha;
   return (
     <div style={{ overflowX: 'auto' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: empilha ? 10 : 6, minWidth: 'min-content' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: empilha ? 4 : 3, minWidth: 'min-content' }}>
         {mapa.map(l => {
           const r = resumo.get(l.linha);
           const dashLinha = l.colunas.flatMap(c => c.gavetas).find(g => g.dash !== null)?.dash ?? null;
           return (
-            <div key={l.linha} style={{ display: 'flex', gap: 8, alignItems: empilha ? 'flex-start' : 'center', padding: empilha ? '8px 8px 10px' : 0, background: empilha ? '#f1f5f9' : undefined, borderRadius: 8 }}>
-              <div style={{ width: 92, flexShrink: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
+            <div key={l.linha} style={{ display: 'flex', gap: 6, alignItems: empilha ? 'flex-start' : 'center', padding: empilha ? '5px 6px' : 0, background: empilha ? '#f1f5f9' : undefined, borderRadius: 8 }}>
+              <div style={{ width: 64, flexShrink: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
                 <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}</Text>
               </div>
               {(() => {
                 const torres = (cols: typeof l.colunas) => cols.map(c => (
-                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: empilha ? '0 0 86px' : '1 1 0', minWidth: empilha ? 86 : 62 }}>
+                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: empilha ? '0 0 64px' : '1 1 0', minWidth: empilha ? 64 : 52 }}>
                     {c.gavetas.map(g => (
                       <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
                     ))}
@@ -112,21 +112,21 @@ export const MapaMovel: React.FC<{
                   </div>
                 ));
                 const novaTorre = empilha && onNova && (
-                  <div style={{ flex: '0 0 34px' }}><Mais titulo="Nova torre neste nível" alto={50} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
+                  <div style={{ flex: '0 0 22px' }}><Mais titulo="Nova torre neste nível" alto={34} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
                 );
-                if (!ilha) return <div style={{ display: 'flex', gap: empilha ? 8 : 4, flex: 1 }}>{torres(l.colunas)}{novaTorre}</div>;
+                if (!ilha) return <div style={{ display: 'flex', gap: empilha ? 4 : 3, flex: 1 }}>{torres(l.colunas)}{novaTorre}</div>;
                 const [a, b] = dividirFaces(l.colunas);
                 const face = (nome: string, cols: typeof l.colunas, fim?: React.ReactNode) => (
-                  <div style={{ flex: empilha ? '0 0 auto' : '1 1 0', minWidth: 0 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#6d28d9', marginBottom: 4 }}>{nome} · nível {l.linha}</div>
-                    <div style={{ display: 'flex', gap: empilha ? 8 : 4 }}>{cols.length ? torres(cols) : <Text type="secondary" style={{ fontSize: 11 }}>sem torres</Text>}{fim}</div>
+                  <div style={{ flex: empilha ? 'none' : '1 1 0', width: empilha ? 'max-content' : undefined, minWidth: 0 }}>
+                    <div style={{ fontSize: 10.5, fontWeight: 700, color: '#6d28d9', marginBottom: 2 }}>{nome} · nível {l.linha}</div>
+                    <div style={{ display: 'flex', gap: empilha ? 4 : 3 }}>{cols.length ? torres(cols) : <Text type="secondary" style={{ fontSize: 11 }}>sem torres</Text>}{fim}</div>
                   </div>
                 );
                 return (
-                  <div style={{ display: 'flex', gap: 10, flex: 1, alignItems: 'stretch' }}>
+                  <div style={{ display: 'flex', gap: 6, flex: empilha ? 'none' : 1, width: empilha ? 'max-content' : undefined, justifyContent: 'flex-start', alignItems: 'stretch' }}>
                     {face('Face A', a)}
                     <Tooltip title="Costas da ilha: a face A fica de um lado do móvel e a face B do outro.">
-                      <div style={{ flex: '0 0 auto', borderLeft: '2px dashed #8b5cf6', margin: '0 2px' }} />
+                      <div style={{ flex: 'none', width: 0, borderLeft: '2px dashed #8b5cf6' }} />
                     </Tooltip>
                     {face('Face B', b, novaTorre)}
                   </div>
