@@ -123,7 +123,8 @@ teste('prateleira JIC com o catálogo da Hylik: #01 junta 3/16, 1/4 e 5/16; o qu
   const tem = terminal(20, 'TERMINAL FÊMEA JIC RETA', '5/16"', 'JIC', '1/2"-20');                 // = HFJ0505
   const itens = [tem,
     terminal(21, 'TERMINAL FÊMEA JIC RETA SEXTAVADO DUPLO', '1/4"', 'JIC', '7/16"-20'),
-    terminal(22, 'TERMINAL JIC MACHO', '1.1/4"', 'JIC', '1.5/8"-12'),
+    terminal(22, 'TERMINAL JIC MACHO', '1.1/4"', 'JIC', '1.5/8"-12'),                         // = HMJ2020
+    terminal(23, 'TERMINAL JIC MACHO', '2.1/2"', 'JIC', '2.1/2"-12'),
   ].map(classificar);
   const p = montarPrateleira({ ...prateleiraJic, porTorre: 6 }, itens, [], null, refs);
   const codigo = (q: { idItem: number | null; vagaDescricao?: string | null }) => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1]);
@@ -137,12 +138,12 @@ teste('prateleira JIC com o catálogo da Hylik: #01 junta 3/16, 1/4 e 5/16; o qu
   assert.strictEqual(torre(1, 'FEMEA_RETA')[6].andar, 1);
   assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFJ0805'))!.vagaDescricao, 'Hylik HFJ0805 · Fêmea reta JIC 3/4 × mang. 5/16 — a comprar');
   assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFJ0805'))!.situacao, 'RESERVADA');
-  // níveis #01 a #06 (1" é a maior); 1.1/4" para cima fica para o anexo
-  assert.deepStrictEqual(p.linhas.map(l => l.dash), [5, 6, 8, 10, 12, 16]);
-  assert.ok(!p.posicoes.some(q => (q.dash || 0) > 16));
+  // níveis #01 a #09 (até 2"); acima de 2" fica para o anexo
+  assert.deepStrictEqual(p.linhas.map(l => l.dash), [5, 6, 8, 10, 12, 16, 20, 24, 32]);
+  assert.deepStrictEqual(torre(7, 'MACHO').map(codigo), ['item 22', 'HMJ2420']);
   assert.deepStrictEqual(p.sobras.map(s => [s.idItem, s.motivo]), [
     [21, 'terminal especial (sextavado duplo): vai para a prateleira de especiais ou para os bins'],
-    [22, 'mangueira de 1.1/4": peça grande, vai para o anexo'],
+    [23, 'mangueira de 2.1/2": peça grande, vai para o anexo'],
   ]);
   // prateleira de especiais: só os especiais, sem vagas do catálogo
   const esp = montarPrateleira({ ...prateleiraJic, nome: 'JIC especiais' }, itens, [], null, refs);

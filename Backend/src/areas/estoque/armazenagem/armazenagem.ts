@@ -271,8 +271,8 @@ const agrupar = (m: RegraMovel, itens: ItemClassificado[], sobras: SobraPlano[])
 /** Nível da prateleira de uma mangueira: 3/16, 1/4 e 5/16 juntas (os terminais pequenos ocupam pouco); as outras, cada
  *  uma no seu. */
 export const nivelDaMangueira = (dash: number) => (dash <= 5 ? 5 : dash);
-/** Maior mangueira da prateleira: de 1.1/4" para cima as peças vão para o anexo. */
-export const MAIOR_MANGUEIRA_PRATELEIRA = 16;
+/** Maior mangueira da prateleira: até 2" (#07 = 1.1/4", #08 = 1.1/2", #09 = 2"; combinado em 2026-12-08); acima, anexo. */
+export const MAIOR_MANGUEIRA_PRATELEIRA = 32;
 
 /** Descrição da vaga reservada do catálogo: "Hylik HFJ0805 · F reta JIC 3/4 × mang. 5/16 — a comprar". */
 export const descricaoReferencia = (r: ReferenciaCatalogo) =>
@@ -284,7 +284,7 @@ const chaveReferencia = (forma: Forma, dashRosca: number | null, dashMangueira: 
  *  + 1/4 + 5/16, #02 = 3/8…), uma torre por forma (na ordem do móvel) e as gavetas da torre de cima para baixo pela
  *  mangueira e depois pela rosca (HFJ0403, 0404, 0504, 0604, 0804, 0505, 0605, 0805). A torre que passa das gavetas por
  *  torre continua numa torre ao lado. Com o catálogo de referência, o que a loja não tem vira vaga reservada no lugar
- *  dele. Especiais (sextavado duplo, 90° longa, inox) só na prateleira de especiais; de 1.1/4" para cima, anexo. As
+ *  dele. Especiais (sextavado duplo, 90° longa, inox) só na prateleira de especiais; acima de 2", anexo. As
  *  gavetas reservadas e bloqueadas à mão ficam onde estão; o que cairia nelas desce uma gaveta. */
 export const montarPrateleira = (
   m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null = null, referencias: ReferenciaCatalogo[] = [],
