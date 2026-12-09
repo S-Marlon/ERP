@@ -177,6 +177,8 @@ export const classificar = (item: ItemArmazenagem): ItemClassificado => {
     roscas.push({ rosca: r.rosca, valor: a.valor, dash: dashDaRosca(r.rosca, a.valor), ordem: r.lado });
   }
   roscas.sort((x, y) => x.ordem - y.ordem);
+  // BSP JIS (assento 30°): a rosca é BSP, mas é outra peça; vai para a prateleira JIS, não para a BSP 60°
+  if (/\bJIS\b/.test(semAcento(item.nome))) for (const r of roscas) if (r.rosca === 'BSP') r.rosca = 'JIS';
   const tipo = mang ? 'TERMINAL' : 'ADAPTADOR';
   const ladosDiferentes = roscas.length >= 2 && medidaBase(roscas[0].valor) !== medidaBase(roscas[1].valor);
   const forma = formaDoItem(item.nome, tipo, angulo, ladosDiferentes);

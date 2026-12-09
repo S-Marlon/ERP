@@ -162,6 +162,11 @@ teste('prateleira BSP com o catálogo da Hylik: rosca nominal, 1/8" na #01 e a t
   assert.deepStrictEqual(torre('FEMEA_RETA'), ['HFB0203', 'HFB0403', 'HFB0204', 'HFB0404', 'HFB0604', 'HFB0405', 'HFB0605']);
   assert.deepStrictEqual(torre('FEMEA_90_COMPACTA'), ['item 30', 'HFB90C0604', 'HFB90C0605']);
   assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFB0604'))!.vagaDescricao, 'Hylik HFB0604 · Fêmea reta BSP 3/8 × mang. 1/4 — a comprar');
+  // BSP JIS (assento 30°) não é BSP 60°: vai para a prateleira JIS
+  const jis = classificar(terminal(31, 'TERMINAL PRENSÁVEL BSP JIS FÊMEA GIRATÓRIA RETA', '3/8"', 'BSP', '1/2"-14'));
+  assert.deepStrictEqual([jis.roscas[0].rosca, jis.roscas[0].dash], ['JIS', 8]);
+  assert.deepStrictEqual(aceitaItem(prateleiraBsp, jis), { ok: false, motivo: 'o móvel é exclusivo de BSP' });
+  assert.ok(aceitaItem({ ...prateleiraBsp, rosca: 'JIS' }, jis).ok);
 });
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>
