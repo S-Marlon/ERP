@@ -63,7 +63,8 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   Os 4 "BSP JIC" do cadastro eram BSP JIS (assento 30°): nome corrigido e vão para a prateleira JIS.
 - ORFS no mesmo formato (Hylik, 78 referências; rosca pela tabela da ORFS: HFP0604 = 11/16" × mangueira 1/4").
 - Móveis criados em 2026-12-08 (PLANEJADO, 8 gavetinhas por torre): Prateleira jic (77 itens, 52 vagas), Prateleira
-  BSP (38 itens, 58 vagas) e Prateleira ORFS (44 itens, 34 vagas).
+  BSP (38 itens, 58 vagas), Prateleira ORFS (44 itens, 34 vagas) e Prateleira NPT (20 itens, 8 vagas; a Hylik só tem
+  macho e a fêmea fixa HFF0204 — o HFF0504 ficou de fora porque a página dele está com dados trocados).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

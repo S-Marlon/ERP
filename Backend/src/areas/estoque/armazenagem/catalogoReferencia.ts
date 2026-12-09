@@ -36,12 +36,19 @@ const HYLIK_ORFS: typeof HYLIK_JIC = [
   { forma: 'FEMEA_90', prefixo: 'HFP90', finais: '0404 0406 0604 0606 0608 0806 0808 0810 1008 1010 1012 1210 1212 1216 1612 1616 2016 2020 2420 2424' },
 ];
 
+// NPT(F): rosca nominal (HMN0604 = rosca 3/8" e mangueira 1/4"). A fêmea fixa só tem o HFF0204 confiável: a página
+// do HFF0504 traz a rosca "1/2 · −5" e o texto do ORFS, então ficou de fora até conferir com o fornecedor.
+const HYLIK_NPT: typeof HYLIK_JIC = [
+  { forma: 'MACHO', prefixo: 'HMN', finais: '0203 0204 0403 0404 0405 0406 0604 0605 0606 0608 0806 0808 0810 1208 1210 1212 1216 1610 1612 1616 2016 2020 2424 3232' },
+  { forma: 'FEMEA_RETA', prefixo: 'HFF', finais: '0204' },
+];
+
 const expandir = (fornecedor: string, rosca: string, linhas: typeof HYLIK_JIC): ReferenciaCatalogo[] =>
   linhas.flatMap(l => l.finais.split(/\s+/).map(f => ({
     fornecedor, codigo: `${l.prefixo}${f}`, forma: l.forma, rosca, dashRosca: Number(f.slice(0, 2)), dashMangueira: Number(f.slice(2, 4)),
   })));
 
-const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS)];
+const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS), ...expandir('Hylik', 'NPT', HYLIK_NPT)];
 
 /** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
 export const FORNECEDORES_REFERENCIA = [...new Set(CATALOGO.map(r => r.fornecedor))];
