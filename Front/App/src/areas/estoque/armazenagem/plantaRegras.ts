@@ -144,3 +144,14 @@ export const dividirFaces = <T,>(colunas: T[]): [T[], T[]] => {
   const meio = Math.ceil(colunas.length / 2);
   return [colunas.slice(0, meio), colunas.slice(meio)];
 };
+
+/** Muda o tipo do móvel na planta (pelo cartão do móvel). Se ele ainda não está na planta, entra depois do último,
+ *  como na aba Planta; os outros não mudam. */
+export const mudarTipoNaPlanta = (planta: { sala: Sala; blocos: BlocoPlanta[] } | null, idMovel: number, tipo: TipoModulo, ids: number[]) => {
+  const sala = planta?.sala ?? SALA_PADRAO;
+  const blocos = juntarComMoveis(planta?.blocos ?? [], ids.includes(idMovel) ? ids : [...ids, idMovel], sala);
+  return { sala, blocos: blocos.map(b => (b.idMovel === idMovel ? dentroDaSala({ ...b, tipo }, sala) : b)) };
+};
+
+/** Avisa a aba Planta (se já estiver aberta) que a planta salva mudou por fora dela. */
+export const EVENTO_PLANTA = 'armazenagem-planta-mudou';

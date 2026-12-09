@@ -9,7 +9,7 @@ import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { esc } from '../../../shared/utils/formatar';
 import type { MovelResumo } from './armazenagemApi';
 import {
-  arrumacaoInicial, BlocoPlanta, CHAVE_PLANTA, dentroDaSala, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
+  arrumacaoInicial, BlocoPlanta, CHAVE_PLANTA, dentroDaSala, EVENTO_PLANTA, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
   retanguloDo, Sala, SALA_PADRAO, TipoModulo, TIPOS_MODULO,
 } from './plantaRegras';
 
@@ -106,6 +106,12 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
   // móvel criado ou desativado depois: entra (ou sai) sem mexer nos outros
   useEffect(() => { setBlocos(b => juntarComMoveis(b, ids, sala)); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { localStorage.setItem(CHAVE, JSON.stringify({ sala, blocos })); }, [sala, blocos]);
+  // o tipo (parede, ilha, meia ilha) também muda pelo cartão do móvel: relê o que foi salvo
+  useEffect(() => {
+    const reler = () => { const p = lerPlanta(localStorage.getItem(CHAVE)); if (p) { setSala(p.sala); setBlocos(juntarComMoveis(p.blocos, ids, p.sala)); } };
+    window.addEventListener(EVENTO_PLANTA, reler);
+    return () => window.removeEventListener(EVENTO_PLANTA, reler);
+  }, [ids]);
 
   const problemas = useMemo(() => problemasDaPlanta(blocos, sala), [blocos, sala]);
   const ilhas = useMemo(() => ilhasDeMeias(blocos), [blocos]);

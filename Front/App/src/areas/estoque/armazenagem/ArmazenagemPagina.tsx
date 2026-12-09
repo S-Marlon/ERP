@@ -3,14 +3,14 @@
 // mostra a prévia antes de gravar; móvel planejado serve para simular antes de comprar. O endereço do móvel montado vai
 // para o estoque (PDV e inventário). Ver docs/plano-armazenagem.md.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, Col, Empty, Flex, Popconfirm, Row, Space, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
+import { Button, Card, Col, Empty, Flex, Popconfirm, Row, Segmented, Space, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
 import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { armazenagemApi, DetalheMovel, Gaveta, MovelResumo, Painel, PlanoMontagem, Vaga } from './armazenagemApi';
 import { ARRANJOS, FORMAS, rotuloRosca, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
 import { GavetaModal, MovelModal, RecipientesModal } from './ArmazenagemModais';
 import { PlantaArmazenagem } from './PlantaArmazenagem';
-import { CHAVE_PLANTA, faceNaPlanta, lerPlanta } from './plantaRegras';
+import { CHAVE_PLANTA, EVENTO_PLANTA, faceNaPlanta, lerPlanta, mudarTipoNaPlanta, TipoModulo } from './plantaRegras';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -40,6 +40,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   const [plano, setPlano] = useState<PlanoMontagem | null>(null);
   const [montando, setMontando] = useState(false);
   const [gaveta, setGaveta] = useState<Gaveta | null>(null);
+  const [, setVersaoPlanta] = useState(0);   // muda o tipo na planta pelo cartão: redesenha
   const carregar = useCallback(() => armazenagemApi.movel(id).then(setD).catch(erro), [id]);
   useEffect(() => { setD(null); setPlano(null); carregar(); }, [carregar]);
   const resumo = painel.moveis.find(m => m.idMovel === id);
@@ -54,7 +55,15 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   const m = d.movel;
   const rolamentos = m.conteudo === 'ROLAMENTOS';
   // como o móvel está na aba Planta (salva neste navegador): ilha mostra cada nível dividido em face A e face B
-  const naPlanta = faceNaPlanta(lerPlanta(localStorage.getItem(CHAVE_PLANTA)), id);
+  const planta = lerPlanta(localStorage.getItem(CHAVE_PLANTA));
+  const naPlanta = faceNaPlanta(planta, id);
+  const tipoNaSala: TipoModulo = naPlanta?.tipo ?? 'PAREDE';
+  const mudarTipo = (tipo: TipoModulo) => {
+    const ids = painel.moveis.filter(x => x.situacao !== 'DESATIVADO').map(x => x.idMovel);
+    localStorage.setItem(CHAVE_PLANTA, JSON.stringify(mudarTipoNaPlanta(planta, id, tipo, ids)));
+    window.dispatchEvent(new Event(EVENTO_PLANTA));
+    setVersaoPlanta(v => v + 1);
+  };
   const montar = async (aplicar: boolean) => {
     setMontando(true);
     try {
@@ -86,6 +95,15 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
           </Popconfirm>
         </Space>}>
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
+          <Flex align="center" gap={8} wrap>
+            <Text type="secondary" style={{ fontSize: 12 }}>Na sala:</Text>
+            <Segmented size="small" value={tipoNaSala} onChange={v => mudarTipo(v as TipoModulo)} options={[
+              { value: 'PAREDE', label: 'Parede (uma frente)' },
+              { value: 'ILHA', label: 'Ilha (face A + face B)' },
+              { value: 'MEIA_ILHA', label: 'Meia ilha (de costas com outro)' },
+            ]} />
+            <Text type="secondary" style={{ fontSize: 12 }}>o mesmo da aba Planta</Text>
+          </Flex>
           {rolamentos
             ? <Text type="secondary" style={{ fontSize: 12 }}>{ARRANJOS[m.arranjo || 'SERIE'].rotulo} · séries: {m.series || 'todas'}{m.porLinha ? ` · ${m.porLinha} caixas por nível` : ''}{m.porTorre && m.porTorre > 1 ? ` · torres de ${m.porTorre}` : ''} · cada caixa guarda todas as versões do código</Text>
             : <LegendaFormas formas={m.formas} />}

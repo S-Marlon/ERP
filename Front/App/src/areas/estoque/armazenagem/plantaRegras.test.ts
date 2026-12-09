@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { arrumacaoInicial, BlocoPlanta, dentroDaSala, dividirFaces, faceNaPlanta, encaixar, ilhasDeMeias, juntarComMoveis, lerPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
+import { arrumacaoInicial, BlocoPlanta, dentroDaSala, dividirFaces, faceNaPlanta, encaixar, ilhasDeMeias, juntarComMoveis, lerPlanta, mudarTipoNaPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -59,4 +59,11 @@ teste('planta: face do móvel no mapa (ilha, meia ilha com par) e as torres divi
   assert.strictEqual(faceNaPlanta(null, 1), null);
   assert.deepStrictEqual(dividirFaces([1, 2, 3, 4, 5]), [[1, 2, 3], [4, 5]]);
   assert.deepStrictEqual(dividirFaces([1]), [[1], []]);
+});
+
+teste('planta: tipo mudado pelo cartão do móvel (entra na planta se ainda não estava)', () => {
+  const p = mudarTipoNaPlanta(null, 7, 'ILHA', [3, 7]);
+  assert.deepStrictEqual(p.blocos.map(b => [b.idMovel, b.tipo ?? 'PAREDE']), [[3, 'PAREDE'], [7, 'ILHA']]);
+  const q = mudarTipoNaPlanta({ sala: { largura: 600, profundidade: 400 }, blocos: [{ idMovel: 3, x: 50, y: 60, modulos: 1, rotacao: 90 }] }, 3, 'MEIA_ILHA', [3]);
+  assert.deepStrictEqual(q.blocos, [{ idMovel: 3, x: 50, y: 60, modulos: 1, rotacao: 90, tipo: 'MEIA_ILHA' }]);
 });

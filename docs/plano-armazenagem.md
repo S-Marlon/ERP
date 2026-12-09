@@ -152,6 +152,7 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   No cartão do móvel (aba Móveis), o móvel que é ilha na planta mostra cada nível dividido ao meio: a primeira metade
   das torres é a face A, o resto a face B (ímpar: a sobra fica na A), separadas pela linha das costas, com a etiqueta
   "ilha dupla face". Meia ilha mostra de qual face é e com qual móvel forma a ilha (`faceNaPlanta`, `dividirFaces`).
+  O tipo (parede, ilha, meia ilha) também se escolhe no próprio cartão do móvel ("Na sala:"); grava na mesma planta.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
