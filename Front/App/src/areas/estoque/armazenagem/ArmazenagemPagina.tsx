@@ -10,6 +10,7 @@ import { ARRANJOS, FORMAS, rotuloRosca, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
 import { GavetaModal, MovelModal, RecipientesModal } from './ArmazenagemModais';
 import { PlantaArmazenagem } from './PlantaArmazenagem';
+import { CHAVE_PLANTA, faceNaPlanta, lerPlanta } from './plantaRegras';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -52,6 +53,8 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   if (!d) return <Card loading />;
   const m = d.movel;
   const rolamentos = m.conteudo === 'ROLAMENTOS';
+  // como o móvel está na aba Planta (salva neste navegador): ilha mostra cada nível dividido em face A e face B
+  const naPlanta = faceNaPlanta(lerPlanta(localStorage.getItem(CHAVE_PLANTA)), id);
   const montar = async (aplicar: boolean) => {
     setMontando(true);
     try {
@@ -70,6 +73,8 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
       <Card size="small"
         title={<Space wrap><span>{m.nome}</span>{m.rosca && <Tag color="geekblue">{rotuloRosca(m.rosca)}{m.exclusivo ? ' · exclusiva' : ''}</Tag>}<Tag color={COR_SITUACAO[m.situacao]}>{TEXTO_SITUACAO[m.situacao]}</Tag>
+          {naPlanta?.tipo === 'ILHA' && <Tooltip title="Na planta este móvel é uma ilha de 40 cm usada pelos dois lados: cada nível tem a face A de um lado e a face B do outro, de costas."><Tag color="purple">ilha dupla face · face A + face B</Tag></Tooltip>}
+          {naPlanta?.tipo === 'MEIA_ILHA' && <Tooltip title="Na planta este móvel é a metade de uma ilha: encosta de costas em outro móvel e os dois juntos formam a ilha de 40 cm."><Tag color="purple">{naPlanta.par ? `meia ilha · face ${naPlanta.face} da ilha com #${naPlanta.par} (de costas)` : 'meia ilha · ainda sem o par de costas na planta'}</Tag></Tooltip>}
           <Text type="secondary" style={{ fontWeight: 400, fontSize: 13 }}>{TIPOS[m.tipo].rotulo} · {m.conteudo.toLowerCase()}{m.lugar ? ` · ${m.lugar}` : ''}</Text></Space>}
         extra={!plano && <Space>
           <Tooltip title={rolamentos ? 'O sistema arruma os códigos das séries deste móvel pela regra (uma caixa por código, níveis pelo arranjo). Mostra a prévia antes de gravar.' : 'O sistema arruma os itens que este móvel aceita pela regra (bitola na linha, formas na ordem). Mostra a prévia antes de gravar.'}>
@@ -103,7 +108,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
               </Flex>
             </div>
           )}
-          <MapaMovel tipo={m.tipo} gavetas={plano ? gavetasPrevia : d.posicoes} linhasPlano={plano?.linhas ?? d.linhas} mudaram={mudaram}
+          <MapaMovel tipo={m.tipo} ilha={naPlanta?.tipo === 'ILHA'} gavetas={plano ? gavetasPrevia : d.posicoes} linhasPlano={plano?.linhas ?? d.linhas} mudaram={mudaram}
             onGaveta={plano ? undefined : setGaveta} onNova={plano ? undefined : g => setGaveta({ ...g, forma: null, situacao: 'LIVRE', idRecipiente: null, item: null })} />
         </Space>
       </Card>

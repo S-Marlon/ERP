@@ -124,3 +124,23 @@ export const lerPlanta = (texto: string | null): { sala: Sala; blocos: BlocoPlan
     return null;
   }
 };
+
+/** Onde a planta fica salva no navegador (a aba Planta grava; o mapa do móvel lê para dividir as faces). */
+export const CHAVE_PLANTA = 'armazenagem.planta.v1';
+
+/** Como o móvel está na planta, para o mapa dele: ilha (as duas faces no mesmo móvel), meia ilha (uma face da ilha,
+ *  com o móvel de costas: a de cima/esquerda é a face A, a outra é a B) ou parede/fora da planta (null). */
+export type FaceNaPlanta = { tipo: 'ILHA' } | { tipo: 'MEIA_ILHA'; face: 'A' | 'B' | null; par: number | null };
+export const faceNaPlanta = (planta: { blocos: BlocoPlanta[] } | null, idMovel: number): FaceNaPlanta | null => {
+  const b = planta?.blocos.find(x => x.idMovel === idMovel);
+  if (!b || !b.tipo || b.tipo === 'PAREDE') return null;
+  if (b.tipo === 'ILHA') return { tipo: 'ILHA' };
+  const ilha = ilhasDeMeias(planta!.blocos).find(i => i.a === idMovel || i.b === idMovel);
+  return { tipo: 'MEIA_ILHA', face: ilha ? (ilha.a === idMovel ? 'A' : 'B') : null, par: ilha ? (ilha.a === idMovel ? ilha.b : ilha.a) : null };
+};
+
+/** Divide as torres de um nível ao meio: a primeira metade é a face A, o resto a face B (ímpar: a sobra fica na A). */
+export const dividirFaces = <T,>(colunas: T[]): [T[], T[]] => {
+  const meio = Math.ceil(colunas.length / 2);
+  return [colunas.slice(0, meio), colunas.slice(meio)];
+};

@@ -9,12 +9,12 @@ import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { esc } from '../../../shared/utils/formatar';
 import type { MovelResumo } from './armazenagemApi';
 import {
-  arrumacaoInicial, BlocoPlanta, dentroDaSala, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
+  arrumacaoInicial, BlocoPlanta, CHAVE_PLANTA, dentroDaSala, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
   retanguloDo, Sala, SALA_PADRAO, TipoModulo, TIPOS_MODULO,
 } from './plantaRegras';
 
 const { Text } = Typography;
-const CHAVE = 'armazenagem.planta.v1';
+const CHAVE = CHAVE_PLANTA;
 const COR: Record<string, string> = { TERMINAIS: '#dbeafe', ADAPTADORES: '#ffedd5', MISTO: '#ede9fe', ROLAMENTOS: '#e5e7eb' };
 const ROTULO_CONTEUDO: Record<string, string> = { TERMINAIS: 'Terminais', ADAPTADORES: 'Adaptadores', MISTO: 'Misto (terminais + adaptadores)', ROLAMENTOS: 'Rolamentos' };
 

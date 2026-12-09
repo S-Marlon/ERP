@@ -6,6 +6,7 @@ import { Flex, Tooltip, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Gaveta, LinhaPlano } from './armazenagemApi';
 import { endereco, FORMAS, montarMapa } from './armazenagemRegras';
+import { dividirFaces } from './plantaRegras';
 
 const { Text } = Typography;
 
@@ -74,7 +75,9 @@ const Mais: React.FC<{ titulo: string; onClick: () => void; alto?: number; largo
 export const MapaMovel: React.FC<{
   tipo: string; gavetas: Gaveta[]; linhasPlano?: LinhaPlano[]; mudaram?: Set<string>;
   onGaveta?: (g: Gaveta) => void; onNova?: (g: { linha: number; coluna: number; andar: number; dash: number | null }) => void;
-}> = ({ tipo, gavetas, linhasPlano, mudaram, onGaveta, onNova }) => {
+  /** Ilha dupla face (na planta): cada nível mostra a metade das torres na face A e a outra metade na face B. */
+  ilha?: boolean;
+}> = ({ tipo, gavetas, linhasPlano, mudaram, onGaveta, onNova, ilha }) => {
   const empilha = tipo !== 'ESTANTE';
   const mapa = montarMapa(gavetas);
   const resumo = new Map((linhasPlano || []).map(l => [l.linha, l]));
@@ -99,19 +102,36 @@ export const MapaMovel: React.FC<{
                 <div style={{ fontWeight: 700, fontSize: 13 }}>{r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
                 <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}</Text>
               </div>
-              <div style={{ display: 'flex', gap: empilha ? 8 : 4, flex: 1 }}>
-                {l.colunas.map(c => (
+              {(() => {
+                const torres = (cols: typeof l.colunas) => cols.map(c => (
                   <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: empilha ? '0 0 86px' : '1 1 0', minWidth: empilha ? 86 : 62 }}>
                     {c.gavetas.map(g => (
                       <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
                     ))}
                     {empilha && onNova && <Mais titulo="Mais um andar nesta torre" onClick={() => onNova({ linha: l.linha, coluna: c.coluna, andar: Math.max(...c.gavetas.map(g => g.andar)) + 1, dash: dashLinha })} />}
                   </div>
-                ))}
-                {empilha && onNova && (
+                ));
+                const novaTorre = empilha && onNova && (
                   <div style={{ flex: '0 0 34px' }}><Mais titulo="Nova torre neste nível" alto={50} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
-                )}
-              </div>
+                );
+                if (!ilha) return <div style={{ display: 'flex', gap: empilha ? 8 : 4, flex: 1 }}>{torres(l.colunas)}{novaTorre}</div>;
+                const [a, b] = dividirFaces(l.colunas);
+                const face = (nome: string, cols: typeof l.colunas, fim?: React.ReactNode) => (
+                  <div style={{ flex: empilha ? '0 0 auto' : '1 1 0', minWidth: 0 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#6d28d9', marginBottom: 4 }}>{nome} · nível {l.linha}</div>
+                    <div style={{ display: 'flex', gap: empilha ? 8 : 4 }}>{cols.length ? torres(cols) : <Text type="secondary" style={{ fontSize: 11 }}>sem torres</Text>}{fim}</div>
+                  </div>
+                );
+                return (
+                  <div style={{ display: 'flex', gap: 10, flex: 1, alignItems: 'stretch' }}>
+                    {face('Face A', a)}
+                    <Tooltip title="Costas da ilha: a face A fica de um lado do móvel e a face B do outro.">
+                      <div style={{ flex: '0 0 auto', borderLeft: '2px dashed #8b5cf6', margin: '0 2px' }} />
+                    </Tooltip>
+                    {face('Face B', b, novaTorre)}
+                  </div>
+                );
+              })()}
             </div>
           );
         })}
