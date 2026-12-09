@@ -378,18 +378,18 @@ const estantesDaSequencia = async (tenant: number, movel: MovelBanco) => {
   return (linhas as any[]).map(movelDaLinha).filter(m => roscasDoMovel(m.rosca).sort().join(',') === chave);
 };
 
-/** O par do móvel (divisão dos adaptadores, ver ficaNoMovelDoPar): para a estante de adaptadores, a prateleira mista
- *  ativa com alguma rosca em comum; para a prateleira mista, a estante (ou anexo) de adaptadores. O nome dele ou null. */
-const parDoMovel = async (tenant: number, movel: MovelBanco): Promise<string | null> => {
+/** Roscas cobertas pelo par do móvel (divisão dos adaptadores, ver ficaNoMovelDoPar): para a estante de adaptadores, as
+ *  das prateleiras mistas ativas; para a prateleira mista, as das estantes (e anexos) de adaptadores. Só as em comum. */
+const roscasDoPar = async (tenant: number, movel: MovelBanco): Promise<string[]> => {
   const estante = (movel.tipo === 'ESTANTE' || movel.tipo === 'ANEXO') && movel.conteudo === 'ADAPTADORES';
   const prateleira = movel.tipo === 'PRATELEIRA' && movel.conteudo === 'MISTO';
-  if (!estante && !prateleira) return null;
+  if (!estante && !prateleira) return [];
   const [linhas]: any = await pool.execute(
     `SELECT * FROM estoque_armazenagem_moveis WHERE tenant_id = ? AND situacao <> 'DESATIVADO' AND id_movel <> ? AND
        ${estante ? `tipo = 'PRATELEIRA' AND conteudo = 'MISTO'` : `tipo IN ('ESTANTE', 'ANEXO') AND conteudo = 'ADAPTADORES'`}
      ORDER BY ordem, id_movel`, [tenant, movel.idMovel]);
   const minhas = roscasDoMovel(movel.rosca);
-  return (linhas as any[]).map(movelDaLinha).find(m => roscasDoMovel(m.rosca).some(r => minhas.includes(r)))?.nome ?? null;
+  return [...new Set((linhas as any[]).flatMap(l => roscasDoMovel(movelDaLinha(l).rosca)).filter(r => minhas.includes(r)))];
 };
 
 /** POST /api/estoque/armazenagem/moveis/:id/montar { aplicar? } — a prévia da arrumação pela regra; com aplicar, grava.
@@ -410,11 +410,11 @@ export const montarMovel = async (req: Request, res: Response) => {
       ? vagasDoCatalogo(classificados).filter(v => !movel.exclusivo || !roscasMovel.length || roscasMovel.includes(roscaPrincipal(v.lados) ?? '')) : [];
     const foraDaqui: Array<{ idItem: number; nome: string; sku: string; motivo: string }> = [];
     // estante de bins com prateleira mista da mesma rosca: o volumoso fica na prateleira e o resto nos bins
-    const par = await parDoMovel(tenant, movel);
-    vagas = vagas.filter(v => ficaNoMovelDoPar(movel.tipo, !!par, { tipo: 'ADAPTADOR', forma: v.forma, roscas: v.lados }));
+    const par = await roscasDoPar(tenant, movel);
+    vagas = vagas.filter(v => ficaNoMovelDoPar(movel.tipo, par, { tipo: 'ADAPTADOR', forma: v.forma, roscas: v.lados }));
     let entram = classificados.filter(c => {
       if (!aceitaItem(movel, c).ok) return false;       // de outra rosca / conteúdo: nem aparece
-      if (!ficaNoMovelDoPar(movel.tipo, !!par, c)) return false;   // é do par (fica na lista dele)
+      if (!ficaNoMovelDoPar(movel.tipo, par, c)) return false;   // é do par (fica na lista dele)
       const outro = (lugares.get(c.idItem) || []).find(l => l.idMovel !== movel.idMovel && l.montado);
       if (movel.situacao === 'MONTADO' && outro) { foraDaqui.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: `já está em ${outro.texto}` }); return false; }
       return true;

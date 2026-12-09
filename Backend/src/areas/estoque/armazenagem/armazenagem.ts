@@ -342,10 +342,14 @@ export const ehVolumoso = (forma: Forma, lados: Array<{ dash: number | null }>) 
   const pol = lados.map(l => l.dash).filter((d): d is number => d !== null && d < METRICA_BASE);
   return forma === 'COTOVELO_90' || forma === 'COTOVELO_45' || forma === 'TEE' || (pol.length > 0 && Math.max(...pol) > 16);
 };
-/** Com par (estante de bins + prateleira mista da mesma rosca), o adaptador fica num dos dois: o volumoso na prateleira,
- *  o resto na estante. Terminal e móvel sem par: sem divisão. */
-export const ficaNoMovelDoPar = (tipo: TipoMovel, temPar: boolean, c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ dash: number | null }> }) =>
-  !temPar || c.tipo === 'TERMINAL' || (tipo === 'PRATELEIRA') === ehVolumoso(c.forma, c.roscas);
+/** Com par (estante de bins + prateleira mista da rosca principal da peça), o adaptador fica num dos dois: o volumoso na
+ *  prateleira, o resto na estante. `roscasDoPar` = roscas cobertas pelos móveis par (na estante BSP/ORFS/ORB/métrica, só
+ *  BSP e ORFS têm prateleira mista: o ORB e a métrica ficam inteiros na estante). Terminal: sem divisão. */
+export const ficaNoMovelDoPar = (tipo: TipoMovel, roscasDoPar: string[],
+  c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }> }) => {
+  if (c.tipo === 'TERMINAL' || !roscasDoPar.includes(roscaPrincipal(c.roscas) ?? '')) return true;
+  return (tipo === 'PRATELEIRA') === ehVolumoso(c.forma, c.roscas);
+};
 
 /** Linha do item no móvel: terminal pela mangueira; adaptador pelo maior dash do lado da rosca do móvel (redução: o
  *  lado maior). Sem dash: null. */

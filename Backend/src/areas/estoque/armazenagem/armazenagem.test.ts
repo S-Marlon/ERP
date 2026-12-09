@@ -318,8 +318,11 @@ teste('NPT dividido: volumoso (cotovelo, tee, acima de 1") na prateleira mista, 
   const grande = classificar(adaptador(3, 'NIPLE NPT', [['NPT', '1.1/4"'], ['NPT', '1.1/4"']]));
   const term = classificar(terminal(4, 'TERMINAL MACHO NPT', '1/2"', 'NPT', '1/2"'));
   assert.deepStrictEqual([cot, niple, grande].map(c => ehVolumoso(c.forma, c.roscas)), [true, false, true]);
-  const fica = (tipo: 'ESTANTE' | 'PRATELEIRA', temPar: boolean) => [cot, niple, grande, term].filter(c => ficaNoMovelDoPar(tipo, temPar, c)).map(c => c.idItem);
-  assert.deepStrictEqual([fica('ESTANTE', true), fica('PRATELEIRA', true), fica('ESTANTE', false)], [[2, 4], [1, 3, 4], [1, 2, 3, 4]]);
+  const fica = (tipo: 'ESTANTE' | 'PRATELEIRA', par: string[]) => [cot, niple, grande, term].filter(c => ficaNoMovelDoPar(tipo, par, c)).map(c => c.idItem);
+  assert.deepStrictEqual([fica('ESTANTE', ['NPT']), fica('PRATELEIRA', ['NPT']), fica('ESTANTE', [])], [[2, 4], [1, 3, 4], [1, 2, 3, 4]]);
+  // estante BSP/ORFS/ORB/métrica com par só no BSP e no ORFS: o cotovelo ORB fica inteiro na estante
+  const cotOrb = classificar(adaptador(5, 'COTOVELO 90 ORB', [['ORB', '9/16"'], ['ORB', '9/16"']]));
+  assert.ok(ficaNoMovelDoPar('ESTANTE', ['BSP', 'ORFS'], cotOrb));
 });
 
 teste('adaptadores nas estantes de bins: rosca principal, estante de várias roscas e sequência de estantes', () => {

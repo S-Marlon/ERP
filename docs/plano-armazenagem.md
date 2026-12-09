@@ -128,7 +128,9 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   NPT (11) virou mista. Quando a estante de adaptadores tem uma prateleira mista da mesma rosca como **par**, o adaptador
   **volumoso** (cotovelo, tee ou acima de 1") fica na prateleira e o resto nos bins (`ehVolumoso`/`ficaNoMovelDoPar`).
   Ficou: prateleira com 20 terminais + 19 adaptadores e 25 vagas; estante NPT 12×9 com 35 + 12 vagas e 61 gavetas
-  livres. As outras estantes (BSP/ORFS/ORB/métrica) continuam inteiras até o dono decidir.
+  livres. No mesmo dia o dono pediu o mesmo no BSP e no ORFS: as Prateleiras BSP (9) e ORFS (10) viraram mistas e o
+  par vale pela rosca principal da peça (o ORB e a métrica, sem prateleira mista, ficam inteiros na estante). Ficou:
+  BSP 44 itens, ORFS 53 + 41 vagas, estante BSP/ORFS/ORB/métrica 1 com 67 + 9 e 32 livres, a estante 2 toda livre.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
