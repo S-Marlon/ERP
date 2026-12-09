@@ -20,7 +20,10 @@ export const TIPOS_MOVEL: TipoMovel[] = ['PRATELEIRA', 'ESTANTE', 'ANEXO'];
 export const SITUACOES_MOVEL: SituacaoMovel[] = ['PLANEJADO', 'MONTADO', 'DESATIVADO'];
 export const CONTEUDOS: Conteudo[] = ['TERMINAIS', 'ADAPTADORES', 'MISTO', 'ROLAMENTOS'];
 export const SITUACOES_POSICAO: SituacaoPosicao[] = ['LIVRE', 'ITEM', 'RESERVADA', 'BLOQUEADA'];
-export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS', 'METRICA'] as const;
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS_BSP', 'JIS_METRICA', 'METRICA'] as const;
+/** Como a rosca aparece para o operador (vaga reservada, móvel). */
+export const ROTULO_ROSCA: Record<string, string> = { JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', METRICA: 'métrica' };
+export const rotuloRosca = (r: string) => ROTULO_ROSCA[r] ?? r;
 export type Rosca = typeof ROSCAS[number];
 
 export const FORMAS: Record<Forma, { rotulo: string; curto: string }> = {
@@ -94,12 +97,12 @@ export const dashNominal = (valor: string | null | undefined): number | null => 
 
 /** Dash de uma rosca: JIC/ORB pela tabela UNF (9/16" → −6), ORFS pela própria tabela (11/16" → −6), NPT/BSP nominal.
  *  Métrica e sem tabela: null (a ordem usa a medida). */
-/** Rosca métrica dentro de uma família (JIS): 100 + mm (M14 → 114), para vir depois das em polegada e não confundir. */
+/** Rosca métrica (JIS métrico): 100 + mm (M14 → 114), para não se confundir com os dashes em polegada. */
 export const METRICA_BASE = 100;
 
 export const dashDaRosca = (rosca: string | null | undefined, valor: string | null | undefined): number | null => {
   const r = String(rosca || '').toUpperCase();
-  if (r === 'JIS') {
+  if (r === 'JIS_METRICA') {
     const mm = String(valor || '').match(/^\s*M\s*(\d+)/i);
     if (mm) return METRICA_BASE + Number(mm[1]);
   }
@@ -107,7 +110,7 @@ export const dashDaRosca = (rosca: string | null | undefined, valor: string | nu
   if (!b) return null;
   if (r === 'JIC' || r === 'ORB') return DASH_UNF[b] ?? null;
   if (r === 'ORFS') return DASH_ORFS[b] ?? null;
-  if (r === 'NPT' || r === 'BSP' || r === 'JIS') return dashNominal(b);   // JIS em polegada = BSP JIS
+  if (r === 'NPT' || r === 'BSP' || r === 'JIS_BSP') return dashNominal(b);
   return null;
 };
 
@@ -143,7 +146,7 @@ export const roscaDoAtributo = (a: AtributoItem): { rosca: string; lado: number 
   const cod = String(a.codigo || '').toLowerCase();
   // métrica JIS (Komatsu): rosca_metrica_jis
   const jis = cod.match(/^rosca_metrica_jis(?:_(\d))?$/) || semAcento(a.nome).trim().match(/^ROSCA\s+METRICA\s+JIS(?:\s+(\d))?$/);
-  if (jis) return { rosca: 'JIS', lado: jis[1] ? Number(jis[1]) : 1 };
+  if (jis) return { rosca: 'JIS_METRICA', lado: jis[1] ? Number(jis[1]) : 1 };
   let m = cod.match(/^rosca_([a-z]+?)(?:_(\d))?$/);
   if (!m) {
     const nome = semAcento(a.nome).trim();
@@ -189,8 +192,8 @@ export const classificar = (item: ItemArmazenagem): ItemClassificado => {
     roscas.push({ rosca: r.rosca, valor: a.valor, dash: dashDaRosca(r.rosca, a.valor), ordem: r.lado });
   }
   roscas.sort((x, y) => x.ordem - y.ordem);
-  // BSP JIS (assento 30°): a rosca é BSP, mas é outra peça; vai para a prateleira JIS, não para a BSP 60°
-  if (/\bJIS\b/.test(semAcento(item.nome))) for (const r of roscas) if (r.rosca === 'BSP') r.rosca = 'JIS';
+  // BSP JIS (assento 30°): a rosca é BSP, mas é outra peça; vai para a prateleira JIS BSP, não para a BSP 60°
+  if (/\bJIS\b/.test(semAcento(item.nome))) for (const r of roscas) if (r.rosca === 'BSP') r.rosca = 'JIS_BSP';
   const tipo = mang ? 'TERMINAL' : 'ADAPTADOR';
   const ladosDiferentes = roscas.length >= 2 && medidaBase(roscas[0].valor) !== medidaBase(roscas[1].valor);
   const forma = formaDoItem(item.nome, tipo, angulo, ladosDiferentes);
@@ -288,7 +291,7 @@ export const MAIOR_MANGUEIRA_PRATELEIRA = 32;
 
 /** Descrição da vaga reservada do catálogo: "Hylik HFJ0805 · F reta JIC 3/4 × mang. 5/16 — a comprar". */
 export const descricaoReferencia = (r: ReferenciaCatalogo) =>
-  `${r.fornecedor} ${r.codigo} · ${FORMAS[r.forma].rotulo} ${r.rosca} ${polDaRosca(r.rosca, r.dashRosca)} × mang. ${polDoDash(r.dashMangueira)} — a comprar`.slice(0, 120);
+  `${r.fornecedor} ${r.codigo} · ${FORMAS[r.forma].rotulo} ${rotuloRosca(r.rosca)} ${polDaRosca(r.rosca, r.dashRosca)} × mang. ${polDoDash(r.dashMangueira)} — a comprar`.slice(0, 120);
 
 const chaveReferencia = (forma: Forma, dashRosca: number | null, dashMangueira: number | null) => `${forma}|${dashRosca}|${dashMangueira}`;
 

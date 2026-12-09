@@ -29,7 +29,9 @@ export const ARRANJOS: Record<Arranjo, { rotulo: string; ajuda: string }> = {
 export const CONTEUDOS: Array<{ value: string; label: string }> = [
   { value: 'TERMINAIS', label: 'Terminais' }, { value: 'ADAPTADORES', label: 'Adaptadores' }, { value: 'MISTO', label: 'Misto' }, { value: 'ROLAMENTOS', label: 'Rolamentos' },
 ];
-export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS', 'METRICA'];
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS_BSP', 'JIS_METRICA', 'METRICA'];
+/** Como a rosca aparece (igual ao backend). */
+export const rotuloRosca = (r: string) => ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', METRICA: 'Métrica' } as Record<string, string>)[r] ?? r;
 export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
   PRATELEIRA: {
     rotulo: 'Prateleira (gavetinhas empilháveis)',

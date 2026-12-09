@@ -7,7 +7,7 @@ import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import {
   Arranjo, armazenagemApi, Candidato, Conteudo, Forma, Gaveta, LinhaGrade, Movel, Recipiente, SituacaoGaveta, SituacaoMovel, TipoMovel,
 } from './armazenagemApi';
-import { ARRANJOS, CONTEUDOS, endereco, FORMAS, formasDoMovel, gradeEf82, ROSCAS, rotuloDash, TIPOS } from './armazenagemRegras';
+import { ARRANJOS, CONTEUDOS, endereco, FORMAS, formasDoMovel, gradeEf82, ROSCAS, rotuloDash, rotuloRosca, TIPOS } from './armazenagemRegras';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -82,7 +82,7 @@ export const MovelModal: React.FC<{ aberto: boolean; movel: Movel | null; recipi
       <Row gutter={12}>
         {!rolamentos && <Col span={8}>
           <Campo rotulo="Rosca">
-            <Select allowClear placeholder="Misto" style={{ width: '100%' }} value={m.rosca ?? undefined} onChange={v => mudar({ rosca: v ?? null })} options={ROSCAS.map(r => ({ value: r, label: r }))} />
+            <Select allowClear placeholder="Misto" style={{ width: '100%' }} value={m.rosca ?? undefined} onChange={v => mudar({ rosca: v ?? null })} options={ROSCAS.map(r => ({ value: r, label: rotuloRosca(r) }))} />
           </Campo>
         </Col>}
         <Col span={8}>

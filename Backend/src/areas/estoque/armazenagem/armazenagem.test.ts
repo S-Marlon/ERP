@@ -163,11 +163,11 @@ teste('prateleira BSP com o catálogo da Hylik: rosca nominal, 1/8" na #01 e a t
   assert.deepStrictEqual(torre('FEMEA_RETA'), ['HFB0203', 'HFB0403', 'HFB0204', 'HFB0404', 'HFB0604', 'HFB0405', 'HFB0605']);
   assert.deepStrictEqual(torre('FEMEA_90_COMPACTA'), ['item 30', 'HFB90C0604', 'HFB90C0605']);
   assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFB0604'))!.vagaDescricao, 'Hylik HFB0604 · Fêmea reta BSP 3/8 × mang. 1/4 — a comprar');
-  // BSP JIS (assento 30°) não é BSP 60°: vai para a prateleira JIS
+  // BSP JIS (assento 30°) não é BSP 60°: vai para a prateleira JIS BSP
   const jis = classificar(terminal(31, 'TERMINAL PRENSÁVEL BSP JIS FÊMEA GIRATÓRIA RETA', '3/8"', 'BSP', '1/2"-14'));
-  assert.deepStrictEqual([jis.roscas[0].rosca, jis.roscas[0].dash], ['JIS', 8]);
+  assert.deepStrictEqual([jis.roscas[0].rosca, jis.roscas[0].dash], ['JIS_BSP', 8]);
   assert.deepStrictEqual(aceitaItem(prateleiraBsp, jis), { ok: false, motivo: 'o móvel é exclusivo de BSP' });
-  assert.ok(aceitaItem({ ...prateleiraBsp, rosca: 'JIS' }, jis).ok);
+  assert.ok(aceitaItem({ ...prateleiraBsp, rosca: 'JIS_BSP' }, jis).ok);
 });
 
 teste('catálogo ORFS da Hylik: rosca pela tabela da ORFS', () => {
@@ -192,19 +192,20 @@ teste('catálogo NPT da Hylik: rosca nominal, 1/8" na #01', () => {
   assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFF0204'))!.vagaDescricao, 'Hylik HFF0204 · Fêmea reta NPT 1/8 × mang. 1/4 — a comprar');
 });
 
-teste('JIS 30°: BSP JIS e métrica JIS (Komatsu) na mesma prateleira, a polegada antes da métrica', () => {
+teste('JIS 30°: uma prateleira para o BSP JIS e outra para o JIS métrico (Komatsu)', () => {
   const komatsu = classificar({ idItem: 60, sku: '100FK-14-04', nome: 'TERMINAL PRENSÁVEL KOMATSU (JIS) FÊMEA GIRATÓRIA - M14 X 1.5', categoria: null, atributos: [
     { codigo: 'terminal_mangueira', nome: 'Mangueira', valor: '1/4"' }, { codigo: 'rosca_metrica_jis', nome: 'Rosca métrica JIS', valor: 'M14 X 1.5' },
   ] });
-  assert.deepStrictEqual(komatsu.roscas.map(r => [r.rosca, r.dash]), [['JIS', 114]]);
-  const refs = referenciasDaRosca('JIS');
-  assert.strictEqual(refs.length, 76);
-  const prateleiraJis: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'JIS', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null, porTorre: 8 };
-  const p = montarPrateleira(prateleiraJis, [komatsu], [], null, refs);
-  assert.deepStrictEqual(p.posicoes.filter(q => q.linha === 1 && q.forma === 'FEMEA_RETA').map(q => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1])),
-    ['HFBJ0404', 'HFBJ0604', 'HFMJ1204', 'item 60', 'HFMJ1604', 'HFMJ1605']);
-  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFMJ1604'))!.vagaDescricao, 'Hylik HFMJ1604 · Fêmea reta JIS M16 × mang. 1/4 — a comprar');
-  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFBJ0604'))!.vagaDescricao, 'Hylik HFBJ0604 · Fêmea reta JIS 3/8 × mang. 1/4 — a comprar');
+  assert.deepStrictEqual(komatsu.roscas.map(r => [r.rosca, r.dash]), [['JIS_METRICA', 114]]);
+  assert.deepStrictEqual([referenciasDaRosca('JIS_BSP').length, referenciasDaRosca('JIS_METRICA').length], [22, 54]);
+  const prateleira = (rosca: string): RegraMovel => ({ tipo: 'PRATELEIRA', rosca, conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null, porTorre: 8 });
+  const metrico = montarPrateleira(prateleira('JIS_METRICA'), [komatsu], [], null, referenciasDaRosca('JIS_METRICA'));
+  assert.deepStrictEqual(metrico.posicoes.filter(q => q.linha === 1 && q.forma === 'FEMEA_RETA').map(q => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1])),
+    ['HFMJ1204', 'item 60', 'HFMJ1604', 'HFMJ1605']);
+  assert.strictEqual(metrico.posicoes.find(q => q.vagaDescricao?.includes('HFMJ1604'))!.vagaDescricao, 'Hylik HFMJ1604 · Fêmea reta JIS métrico M16 × mang. 1/4 — a comprar');
+  const bsp = montarPrateleira(prateleira('JIS_BSP'), [komatsu], [], null, referenciasDaRosca('JIS_BSP'));
+  assert.ok(!bsp.posicoes.some(q => q.idItem === 60), 'o métrico não entra na JIS BSP');
+  assert.strictEqual(bsp.posicoes.find(q => q.vagaDescricao?.includes('HFBJ0604'))!.vagaDescricao, 'Hylik HFBJ0604 · Fêmea reta BSP JIS 3/8 × mang. 1/4 — a comprar');
 });
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>

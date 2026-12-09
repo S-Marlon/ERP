@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, Empty, Flex, Popconfirm, Row, Space, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
 import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { armazenagemApi, DetalheMovel, Gaveta, MovelResumo, Painel, PlanoMontagem, Vaga } from './armazenagemApi';
-import { ARRANJOS, FORMAS, TIPOS } from './armazenagemRegras';
+import { ARRANJOS, FORMAS, rotuloRosca, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
 import { GavetaModal, MovelModal, RecipientesModal } from './ArmazenagemModais';
 
@@ -23,7 +23,7 @@ const CartaoMovel: React.FC<{ m: MovelResumo; ativo: boolean; onClick: () => voi
         <div><Text type="secondary" style={{ fontSize: 12 }}>{TIPOS[m.tipo].rotulo.split(' (')[0]} · {m.conteudo.toLowerCase()}{m.lugar ? ` · ${m.lugar}` : ''}</Text></div>
       </div>
       <Space size={2} direction="vertical" align="end">
-        {m.rosca && <Tag color="geekblue" style={{ margin: 0 }}>{m.rosca}</Tag>}
+        {m.rosca && <Tag color="geekblue" style={{ margin: 0 }}>{rotuloRosca(m.rosca)}</Tag>}
         <Tag color={COR_SITUACAO[m.situacao]} style={{ margin: 0 }}>{TEXTO_SITUACAO[m.situacao]}</Tag>
       </Space>
     </Flex>
@@ -68,7 +68,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
       <Card size="small"
-        title={<Space wrap><span>{m.nome}</span>{m.rosca && <Tag color="geekblue">{m.rosca}{m.exclusivo ? ' · exclusiva' : ''}</Tag>}<Tag color={COR_SITUACAO[m.situacao]}>{TEXTO_SITUACAO[m.situacao]}</Tag>
+        title={<Space wrap><span>{m.nome}</span>{m.rosca && <Tag color="geekblue">{rotuloRosca(m.rosca)}{m.exclusivo ? ' · exclusiva' : ''}</Tag>}<Tag color={COR_SITUACAO[m.situacao]}>{TEXTO_SITUACAO[m.situacao]}</Tag>
           <Text type="secondary" style={{ fontWeight: 400, fontSize: 13 }}>{TIPOS[m.tipo].rotulo} · {m.conteudo.toLowerCase()}{m.lugar ? ` · ${m.lugar}` : ''}</Text></Space>}
         extra={!plano && <Space>
           <Tooltip title={rolamentos ? 'O sistema arruma os códigos das séries deste móvel pela regra (uma caixa por código, níveis pelo arranjo). Mostra a prévia antes de gravar.' : 'O sistema arruma os itens que este móvel aceita pela regra (bitola na linha, formas na ordem). Mostra a prévia antes de gravar.'}>
