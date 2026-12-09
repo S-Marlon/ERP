@@ -121,19 +121,21 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
   // número curto de cada móvel na planta e na lista (1, 2, 3… na ordem dos móveis)
   const numeros = useMemo(() => new Map(ativos.map((m, i) => [m.idMovel, i + 1])), [ativos]);
   // prateleira com mais torres por nível que um módulo comporta ocupa mais módulos (10 torres = 2 módulos)
+  // estante de bins tem uma face só: fica sempre de parede (mesmo se foi marcada antes)
+  const soParede = (bs: BlocoPlanta[]) => bs.map(b => (porId.get(b.idMovel)?.tipo === 'ESTANTE' && b.tipo && b.tipo !== 'PAREDE' ? { ...b, tipo: 'PAREDE' as TipoModulo } : b));
   const modulosDe = (id: number) => (porId.get(id)?.tipo === 'PRATELEIRA' && porId.get(id)?.conteudo !== 'ROLAMENTOS' ? modulosDasTorres(porId.get(id)?.porLinha) : 1);
   const [sala, setSala] = useState<Sala>(() => lerPlanta(localStorage.getItem(CHAVE))?.sala ?? SALA_PADRAO);
-  const [blocos, setBlocos] = useState<BlocoPlanta[]>(() => juntarComMoveis(lerPlanta(localStorage.getItem(CHAVE))?.blocos ?? [], ids, sala, modulosDe));
+  const [blocos, setBlocos] = useState<BlocoPlanta[]>(() => soParede(juntarComMoveis(lerPlanta(localStorage.getItem(CHAVE))?.blocos ?? [], ids, sala, modulosDe)));
   const [selecionado, setSelecionado] = useState<number | null>(null);
   const arrasto = useRef<{ id: number; dx: number; dy: number } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
 
   // móvel criado ou desativado depois: entra (ou sai) sem mexer nos outros
-  useEffect(() => { setBlocos(b => juntarComMoveis(b, ids, sala, modulosDe)); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setBlocos(b => soParede(juntarComMoveis(b, ids, sala, modulosDe))); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { localStorage.setItem(CHAVE, JSON.stringify({ sala, blocos })); }, [sala, blocos]);
   // o tipo (parede, ilha, meia ilha) também muda pelo cartão do móvel: relê o que foi salvo
   useEffect(() => {
-    const reler = () => { const p = lerPlanta(localStorage.getItem(CHAVE)); if (p) { setSala(p.sala); setBlocos(juntarComMoveis(p.blocos, ids, p.sala, modulosDe)); } };
+    const reler = () => { const p = lerPlanta(localStorage.getItem(CHAVE)); if (p) { setSala(p.sala); setBlocos(soParede(juntarComMoveis(p.blocos, ids, p.sala, modulosDe))); } };
     window.addEventListener(EVENTO_PLANTA, reler);
     return () => window.removeEventListener(EVENTO_PLANTA, reler);
   }, [ids]);
@@ -235,7 +237,9 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
                   <CampoNumero min={1} max={20} value={sel.modulos} onChange={v => mudar(sel.idMovel, b => ({ ...b, modulos: Math.max(1, Math.trunc(Number(v) || 1)) }))} style={{ width: '100%' }} /></div>
                 <div><Text type="secondary" style={{ fontSize: 12 }}>Tipo de módulo</Text>
                   <Segmented block size="small" value={sel.tipo ?? 'PAREDE'} onChange={v => mudar(sel.idMovel, b => ({ ...b, tipo: v as TipoModulo }))}
-                    options={(Object.keys(TIPOS_MODULO) as TipoModulo[]).map(t => ({ value: t, label: { PAREDE: 'Parede 30', ILHA: 'Ilha 40', MEIA_ILHA: 'Meia ilha 20' }[t], title: TIPOS_MODULO[t].rotulo }))} />
+                    options={(Object.keys(TIPOS_MODULO) as TipoModulo[]).map(t => ({ value: t, label: { PAREDE: 'Parede 30', ILHA: 'Ilha 40', MEIA_ILHA: 'Meia ilha 20' }[t], title: TIPOS_MODULO[t].rotulo,
+                      disabled: movelSel?.tipo === 'ESTANTE' && t !== 'PAREDE' }))} />
+                  {movelSel?.tipo === 'ESTANTE' && <Text type="secondary" style={{ fontSize: 11 }}>Estante de bins tem uma face só: fica de parede.</Text>}
                   <Alert style={{ marginTop: 6 }} type={sel.tipo === 'MEIA_ILHA' && !parDe(sel.idMovel) ? 'warning' : 'info'} showIcon message={descreverTipo(sel)} /></div>
                 <Button icon={<RedoOutlined />} block onClick={() => mudar(sel.idMovel, b => ({ ...b, rotacao: proximaRotacao(b.rotacao) }))}>Girar 90°</Button>
                 <Text style={{ fontSize: 12 }}>{retanguloDo(sel).x} cm da parede esquerda · {retanguloDo(sel).y} cm da parede de cima</Text>

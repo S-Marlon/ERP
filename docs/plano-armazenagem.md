@@ -66,6 +66,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   (pedido do dono). O mapa avisa o nível que passar; a planta desenha os módulos (`modulosDasTorres`). A montagem
   quebra o nível que passa: **a bitola continua no nível de baixo** ("(cont.)"); bitolas grandes ficou 5 2 5 3.
   Na planta cada móvel tem um número grande (o mesmo da lista "Onde está cada móvel"); clicar na lista destaca o móvel.
+- Frente da loja (2026-12-09): as três estantes de bins 12×9 ficam na frente. A 26 virou **Estante bujões e tampões
+  (12x9)** (pelo nome, `ehMovelDeTampoes`): bujão/tampão até 1" de todas as roscas (52 peças, 56 bins livres); o de
+  1.1/4"+ continua na de bitolas grandes e o DIN (linha nova, só vagas) na prateleira DIN. Os terminais de linha pequena
+  (JIS/Komatsu, DKO pesada, diversos) e o banjo foram para a **Prateleira terminais de linha pequena** (#43, gavetinhas,
+  4 5 2 2 2 1 1 torres). Estante de bins tem uma face só: não vira ilha nem meia ilha (cartão e planta).
 - Especiais (sextavado duplo, 90° longa, inox) não entram na prateleira comum: vão para uma prateleira com "especiais"
   no nome (só eles) ou para os bins.
 - Catálogo de referência (`catalogoReferencia.ts`, JIC da Hylik conferido em 2026-12-08, sem as linhas especiais e

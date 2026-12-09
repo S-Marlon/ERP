@@ -363,6 +363,18 @@ export const ficaNoMovelDoPar = (tipo: TipoMovel, roscasDoPar: string[],
  *  móvel, como a de especiais), que junta as linhas; as prateleiras de cada linha ficam até 1". */
 export const BITOLA_GRANDE = 20;
 export const ehMovelDeBitolasGrandes = (m: { nome?: string }) => /BITOLAS?\s+GRANDES?/.test(semAcento(m.nome || ''));
+/** Móvel de bujões e tampões (pelo nome, 2026-12-09: estante de bins na frente da loja): fica com o bujão/tampão de
+ *  todas as roscas até 1"; do 1.1/4" para cima continua na prateleira de bitolas grandes. */
+export const ehMovelDeTampoes = (m: { nome?: string }) => /BUJ(AO|OES)|TAMP(AO|OES)/.test(semAcento(m.nome || ''));
+export const ehTampao = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma }) => c.tipo === 'ADAPTADOR' && c.forma === 'TAMPAO';
+/** A peça fica neste móvel pela regra dos tampões? No móvel de tampões, só o tampão pequeno; nos outros, o tampão
+ *  pequeno sai quando existe o móvel de tampões. */
+export const ficaPeloTampao = (ehDeTampoes: boolean, existeMovelDeTampoes: boolean,
+  c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) => {
+  const b = bitolaDaPeca(c);
+  const pequeno = ehTampao(c) && !(b !== null && b >= BITOLA_GRANDE);
+  return ehDeTampoes ? pequeno : !(existeMovelDeTampoes && pequeno);
+};
 /** Linha da peça: terminal pela prateleira da rosca dele; adaptador pela rosca principal. */
 export const linhaDaPeca = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string }> }) =>
   (c.tipo === 'TERMINAL' ? linhaDoTerminal(c as unknown as ItemClassificado) : roscaPrincipal(c.roscas)) ?? '';

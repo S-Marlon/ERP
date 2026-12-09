@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins,
+  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -359,6 +359,13 @@ teste('bitolas grandes numa prateleira só e a estante das linhas sem móvel pr�
   // o banjo vai para os bins da estante sem rosca mesmo com prateleira da linha
   const banjo = classificar(terminal(6, 'TERMINAL BANJO BSP', '1/4"', 'BSP', '1/4"'));
   assert.deepStrictEqual([banjo.forma, vaiParaOsBins(banjo), ficaNoMovelSemLinha(['BSP'], banjo), vaiParaOsBins(j1)], ['BANJO', true, true, false]);
+  // bujões e tampões até 1" no móvel deles (pelo nome); o de 1.1/4" fica na de bitolas grandes
+  const tp = classificar(adaptador(7, 'BUJÃO NPT', [['NPT', '1/2"']]));
+  const tpGrande = classificar(adaptador(8, 'BUJÃO NPT', [['NPT', '1.1/4"']]));
+  assert.ok(ehMovelDeTampoes({ nome: 'Estante bujões e tampões (12x9)' }) && !ehMovelDeTampoes({ nome: 'Estante adaptadores NPT' }));
+  assert.deepStrictEqual([tp, tpGrande, niple].map(c => ficaPeloTampao(true, false, c)), [true, false, false]);
+  assert.deepStrictEqual([tp, tpGrande, niple].map(c => ficaPeloTampao(false, true, c)), [false, true, true]);
+  assert.deepStrictEqual([tp, tpGrande, niple].map(c => ficaPeloTampao(false, false, c)), [true, true, true]);   // sem o móvel: fica onde estava
 });
 
 teste('adaptadores nas estantes de bins: rosca principal, estante de várias roscas e sequência de estantes', () => {

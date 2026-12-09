@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../../infra/db';
 import {
-  aceitaItem, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
+  aceitaItem, ehMovelDeTampoes, ficaPeloTampao, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
   montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscaPrincipal, roscasDoMovel, VagaAdaptador, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
@@ -417,20 +417,23 @@ export const montarMovel = async (req: Request, res: Response) => {
       `SELECT * FROM estoque_armazenagem_moveis WHERE tenant_id = ? AND situacao <> 'DESATIVADO' AND id_movel <> ? AND conteudo <> 'ROLAMENTOS'`, [tenant, movel.idMovel]);
     const outros = (outrosBanco as any[]).map(movelDaLinha);
     const grande = ehMovelDeBitolasGrandes(movel);
+    const deTampoes = ehMovelDeTampoes(movel), existeTampoes = outros.some(ehMovelDeTampoes);
     const linhasGrandes = outros.filter(ehMovelDeBitolasGrandes).flatMap(o => roscasDoMovel(o.rosca));
     const semLinha = !roscasMovel.length;
     const linhasComMovel = (tipo: 'TERMINAL' | 'ADAPTADOR') => outros
       .filter(o => o.conteudo === 'MISTO' || o.conteudo === (tipo === 'TERMINAL' ? 'TERMINAIS' : 'ADAPTADORES')).flatMap(o => roscasDoMovel(o.rosca));
     const linhasT = linhasComMovel('TERMINAL'), linhasA = linhasComMovel('ADAPTADOR');
-    // o banjo vai para os bins da estante de terminais sem rosca, se ela existir; senão fica na prateleira da linha
-    const binsSemLinha = outros.some(o => o.tipo === 'ESTANTE' && !roscasDoMovel(o.rosca).length && (o.conteudo === 'TERMINAIS' || o.conteudo === 'MISTO'));
+    // o banjo vai para o móvel de terminais sem rosca (linha pequena), se ele existir; senão fica na prateleira da linha
+    const movelSemLinha = (o: MovelBanco) => !roscasDoMovel(o.rosca).length && !ehMovelDeTampoes(o) && (o.conteudo === 'TERMINAIS' || o.conteudo === 'MISTO');
+    const existeSemLinha = outros.some(movelSemLinha);
     const fica = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) =>
-      ficaNoMovelDoPar(movel.tipo, par, c) && ficaPelaBitola(grande, linhasGrandes, c)
-      && !(movel.tipo === 'PRATELEIRA' && !semLinha && binsSemLinha && vaiParaOsBins(c))
-      && (!semLinha || ficaNoMovelSemLinha(c.tipo === 'TERMINAL' ? linhasT : linhasA, c));
+      deTampoes ? ficaPeloTampao(true, false, c) : (ficaPeloTampao(false, existeTampoes, c)
+      && ficaNoMovelDoPar(movel.tipo, par, c) && ficaPelaBitola(grande, linhasGrandes, c)
+      && !(!semLinha && existeSemLinha && vaiParaOsBins(c))
+      && (!semLinha || ficaNoMovelSemLinha(c.tipo === 'TERMINAL' ? linhasT : linhasA, c)));
     vagas = vagas.filter(v => fica({ tipo: 'ADAPTADOR', forma: v.forma, roscas: v.lados }));
-    // estante de terminais sem rosca: as vagas do catálogo do banjo (de todas as linhas) ficam reservadas nela
-    if (movel.tipo === 'ESTANTE' && semLinha && (movel.conteudo === 'TERMINAIS' || movel.conteudo === 'MISTO')) {
+    // móvel de terminais sem rosca (linha pequena): as vagas do catálogo do banjo (de todas as linhas) ficam reservadas nele
+    if (movelSemLinha(movel)) {
       const temBanjo = new Set(classificados.filter(c => c.tipo === 'TERMINAL' && c.forma === 'BANJO').map(c => `${linhaDoTerminal(c)}|${c.dashMangueira}|${c.roscas[0]?.dash ?? ''}`));
       vagas = [...vagas, ...referenciasDaRosca(ROSCAS.join(',')).filter(r => r.forma === 'BANJO' && !temBanjo.has(`${r.rosca}|${r.dashMangueira}|${r.dashRosca}`))
         .map(r => ({ codigo: r.codigo, descricao: descricaoReferencia(r), familia: 'banjo', forma: r.forma, lados: [{ rosca: r.rosca, valor: '', dash: r.dashMangueira, ordem: 1 }] }))];

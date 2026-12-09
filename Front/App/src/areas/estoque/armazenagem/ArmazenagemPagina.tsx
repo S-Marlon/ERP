@@ -56,7 +56,8 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   const rolamentos = m.conteudo === 'ROLAMENTOS';
   // como o móvel está na aba Planta (salva neste navegador): ilha mostra cada nível dividido em face A e face B
   const planta = lerPlanta(localStorage.getItem(CHAVE_PLANTA));
-  const naPlanta = faceNaPlanta(planta, id);
+  // estante de bins tem uma face só: nunca é ilha
+  const naPlanta = m.tipo === 'ESTANTE' ? null : faceNaPlanta(planta, id);
   const tipoNaSala: TipoModulo = naPlanta?.tipo ?? 'PAREDE';
   const mudarTipo = (tipo: TipoModulo) => {
     const ids = painel.moveis.filter(x => x.situacao !== 'DESATIVADO').map(x => x.idMovel);
@@ -96,7 +97,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
           </Popconfirm>
         </Space>}>
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
-          <Flex align="center" gap={8} wrap>
+          {m.tipo !== 'ESTANTE' && <Flex align="center" gap={8} wrap>
             <Text type="secondary" style={{ fontSize: 12 }}>Na sala:</Text>
             <Segmented size="small" value={tipoNaSala} onChange={v => mudarTipo(v as TipoModulo)} options={[
               { value: 'PAREDE', label: 'Parede (uma frente)' },
@@ -104,7 +105,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
               { value: 'MEIA_ILHA', label: 'Meia ilha (de costas com outro)' },
             ]} />
             <Text type="secondary" style={{ fontSize: 12 }}>o mesmo da aba Planta</Text>
-          </Flex>
+          </Flex>}
           {rolamentos
             ? <Text type="secondary" style={{ fontSize: 12 }}>{ARRANJOS[m.arranjo || 'SERIE'].rotulo} · séries: {m.series || 'todas'}{m.porLinha ? ` · ${m.porLinha} caixas por nível` : ''}{m.porTorre && m.porTorre > 1 ? ` · torres de ${m.porTorre}` : ''} · cada caixa guarda todas as versões do código</Text>
             : <LegendaFormas formas={m.formas} />}
