@@ -118,7 +118,12 @@ export const MovelModal: React.FC<{ aberto: boolean; movel: Movel | null; recipi
       <Campo rotulo="Exclusivo da rosca" ajuda="Ligado: recusa item de outra rosca (prateleira de terminais). Desligado: a estante pode misturar.">
         <Switch checked={!!m.exclusivo} onChange={v => mudar({ exclusivo: v })} />
       </Campo>
-      <Campo rotulo="Ordem das formas" ajuda="A mesma em todos os móveis do mesmo conteúdo ajuda a lembrar. Na prateleira é a ordem dos andares de cada torre; na estante, a das gavetas da linha.">
+      {m.tipo === 'PRATELEIRA' && (
+        <Campo rotulo="Gavetinhas por torre" ajuda="Quantas gavetas cabem empilhadas. A torre que passar disso continua na torre ao lado. Vazio = sem limite.">
+          <CampoNumero min={1} max={20} precision={0} style={{ width: '100%' }} value={m.porTorre ?? undefined} onChange={v => mudar({ porTorre: v === null || v === undefined ? null : Number(v) })} />
+        </Campo>
+      )}
+      <Campo rotulo="Ordem das formas" ajuda="A mesma em todos os móveis do mesmo conteúdo ajuda a lembrar. Na prateleira é a ordem das torres; na estante, a das gavetas da linha.">
         <Select mode="multiple" style={{ width: '100%' }} value={formas} onChange={setFormas}
           options={(Object.keys(FORMAS) as Forma[]).filter(f => f !== 'OUTRO').map(f => ({ value: f, label: FORMAS[f].rotulo }))} />
         {formas.join(',') !== padrao.join(',') && <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setFormas(padrao)}>Voltar à padrão</Button>}

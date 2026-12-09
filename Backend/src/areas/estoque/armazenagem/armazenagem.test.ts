@@ -4,6 +4,7 @@ import {
   montarEstante, montarPrateleira, ordemDasFormas, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
+import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -95,7 +96,7 @@ teste('ordem das formas: padrão, gravada e o resto no fim', () => {
   assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 12);
 });
 
-teste('prateleira: nível por bitola, torre por rosca, andar por forma', () => {
+teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e pela rosca', () => {
   const itens = [
     terminal(10, 'TERMINAL FÊMEA JIC 90°', '3/8"', 'JIC', '9/16"-18', '90°'),
     terminal(11, 'TERMINAL JIC MACHO', '3/8"', 'JIC', '9/16"-18'),
@@ -105,16 +106,48 @@ teste('prateleira: nível por bitola, torre por rosca, andar por forma', () => {
   ].map(classificar);
   const p = montarPrateleira(prateleiraJic, itens, []);
   const lugar = (id: number) => { const x = p.posicoes.find(q => q.idItem === id)!; return `${x.linha}.${x.coluna}.${x.andar}`; };
-  assert.strictEqual(lugar(13), '1.1.1');            // 1/4" em cima
-  assert.strictEqual(lugar(11), '2.1.1');            // 3/8", torre 9/16, macho primeiro
-  assert.strictEqual(lugar(10), '2.1.2');            // fêmea 90° embaixo do macho
-  assert.strictEqual(lugar(12), '2.2.1');            // torre 3/4
+  assert.strictEqual(lugar(13), '1.1.1');            // #01 (1/4") em cima, torre do macho
+  assert.strictEqual(lugar(11), '2.1.1');            // #02 (3/8"): torre do macho
+  assert.strictEqual(lugar(12), '2.2.1');            // torre da fêmea reta
+  assert.strictEqual(lugar(10), '2.3.1');            // torre da fêmea 90° (sem 45° nesta prateleira)
   assert.deepStrictEqual(p.sobras.map(s => s.idItem), [14]);   // BSP não entra na prateleira JIC
   assert.deepStrictEqual(p.linhas.map(l => l.rotulo), ['−4 · 1/4"', '−6 · 3/8"']);
-  // gaveta reservada fica e o item que cairia nela sobe um andar
+  // gaveta reservada à mão fica e o item que cairia nela desce uma gaveta
   const comReserva = montarPrateleira(prateleiraJic, itens, [{ linha: 2, coluna: 1, andar: 1, situacao: 'RESERVADA', idItem: null, idRecipiente: null }]);
   const x = comReserva.posicoes.find(q => q.idItem === 11)!;
   assert.strictEqual(`${x.linha}.${x.coluna}.${x.andar}`, '2.1.2');
+});
+
+teste('prateleira JIC com o catálogo da Hylik: #01 junta 3/16, 1/4 e 5/16; o que falta vira vaga com o código', () => {
+  const refs = referenciasDaRosca('JIC');
+  const tem = terminal(20, 'TERMINAL FÊMEA JIC RETA', '5/16"', 'JIC', '1/2"-20');                 // = HFJ0505
+  const itens = [tem,
+    terminal(21, 'TERMINAL FÊMEA JIC RETA SEXTAVADO DUPLO', '1/4"', 'JIC', '7/16"-20'),
+    terminal(22, 'TERMINAL JIC MACHO', '1.1/4"', 'JIC', '1.5/8"-12'),
+  ].map(classificar);
+  const p = montarPrateleira({ ...prateleiraJic, porTorre: 6 }, itens, [], null, refs);
+  const codigo = (q: { idItem: number | null; vagaDescricao?: string | null }) => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1]);
+  const torre = (linha: number, forma: string) => p.posicoes.filter(q => q.linha === linha && q.forma === forma)
+    .sort((a, b) => a.coluna - b.coluna || a.andar - b.andar);
+  // de cima para baixo: primeiro a mangueira, depois a rosca; o HFJ0505 que a loja tem ocupa o lugar dele
+  assert.deepStrictEqual(torre(1, 'FEMEA_RETA').map(codigo), ['HFJ0403', 'HFJ0404', 'HFJ0504', 'HFJ0604', 'HFJ0804', 'item 20', 'HFJ0605', 'HFJ0805']);
+  assert.deepStrictEqual(torre(1, 'MACHO').map(codigo), ['HMJ0403', 'HMJ0404', 'HMJ0504', 'HMJ0604', 'HMJ0505', 'HMJ0605']);
+  // 6 gavetas por torre: a fêmea reta (8) continua na torre ao lado
+  assert.deepStrictEqual([...new Set(torre(1, 'FEMEA_RETA').map(q => q.coluna))], [2, 3]);
+  assert.strictEqual(torre(1, 'FEMEA_RETA')[6].andar, 1);
+  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFJ0805'))!.vagaDescricao, 'Hylik HFJ0805 · Fêmea reta JIC 3/4 × mang. 5/16 — a comprar');
+  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFJ0805'))!.situacao, 'RESERVADA');
+  // níveis #01 a #06 (1" é a maior); 1.1/4" para cima fica para o anexo
+  assert.deepStrictEqual(p.linhas.map(l => l.dash), [5, 6, 8, 10, 12, 16]);
+  assert.ok(!p.posicoes.some(q => (q.dash || 0) > 16));
+  assert.deepStrictEqual(p.sobras.map(s => [s.idItem, s.motivo]), [
+    [21, 'terminal especial (sextavado duplo): vai para a prateleira de especiais ou para os bins'],
+    [22, 'mangueira de 1.1/4": peça grande, vai para o anexo'],
+  ]);
+  // prateleira de especiais: só os especiais, sem vagas do catálogo
+  const esp = montarPrateleira({ ...prateleiraJic, nome: 'JIC especiais' }, itens, [], null, refs);
+  assert.deepStrictEqual(esp.posicoes.map(q => q.idItem), [21]);
+  assert.ok(ehVagaDoCatalogo('Hylik HFJ0805 · ...') && !ehVagaDoCatalogo('NPT M/M 2 x 1.1/2 - a comprar'));
 });
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>

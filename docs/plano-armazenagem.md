@@ -47,7 +47,16 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   (JIC/ORB UNF, ORFS própria, NPT/BSP nominal). Métrica (DKO, JIS) ainda sem tabela de dash: fica de fora da montagem.
 - Forma pelo nome (MACHO, FÊMEA … RETA/45°/90°, COMPACTO; NIPLE/ADAPTADOR, REDUÇÃO, COTOVELO, TEE, BUJÃO) e pelo
   atributo Ângulo.
-- Prateleira: torre = medida da rosca do terminal (ex.: no nível 1/4", torres 7/16 · 1/2 · 9/16), andar = forma.
+- Prateleira (combinado em 2026-12-08, substitui "torre = rosca, andar = forma"): nível = bitola da mangueira
+  (#01 = 3/16 + 1/4 + 5/16, #02 = 3/8, #03 = 1/2, #04 = 5/8, #05 = 3/4, #06 = 1"; de 1.1/4" para cima, anexo); torre =
+  forma (macho, fêmea reta, 45°, 90°); gavetas de cima para baixo pela mangueira e depois pela rosca (HFJ0403, 0404,
+  0504, 0604, 0804, 0505, 0605, 0805). Torre cheia (gavetas por torre do móvel) continua ao lado.
+- Especiais (sextavado duplo, 90° longa, inox) não entram na prateleira comum: vão para uma prateleira com "especiais"
+  no nome (só eles) ou para os bins.
+- Catálogo de referência (`catalogoReferencia.ts`, JIC da Hylik conferido em 2026-12-08, sem as linhas especiais e
+  interlock): o que a loja não tem vira vaga reservada com o código e o nome ("Hylik HFJ0805 · Fêmea reta JIC 3/4 ×
+  mang. 5/16 — a comprar"), refeita a cada montagem; quando o item é cadastrado, ocupa a vaga pela forma, rosca e
+  mangueira. Simulação com o cadastro: 77 terminais JIC, 68 na prateleira, 9 no anexo e 39 vagas do catálogo.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

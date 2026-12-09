@@ -9,6 +9,7 @@ import {
   montarEstante, montarPrateleira, ordemDasFormas, Plano, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
+import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
 import { responderErro } from '../../../infra/erros';
 
@@ -374,7 +375,9 @@ export const montarMovel = async (req: Request, res: Response) => {
       if (movel.situacao === 'MONTADO' && outro) { foraDaqui.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: `já está em ${outro.texto}` }); return false; }
       return true;
     });
-    const existentes: PosicaoExistente[] = posicoes.map(p => ({
+    // a vaga do catálogo de referência é refeita a cada montagem; a reservada à mão fica onde está
+    const doCatalogo = (p: any) => movel.tipo !== 'ESTANTE' && p.situacao === 'RESERVADA' && ehVagaDoCatalogo(p.vaga_descricao);
+    const existentes: PosicaoExistente[] = posicoes.filter(p => !doCatalogo(p)).map(p => ({
       linha: p.linha, coluna: p.coluna, andar: p.andar, situacao: p.situacao, idItem: p.id_item ? Number(p.id_item) : null, idRecipiente: p.id_recipiente ? Number(p.id_recipiente) : null,
     }));
     const fixas = existentes.filter(p => p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA');
@@ -383,7 +386,8 @@ export const montarMovel = async (req: Request, res: Response) => {
     const contagem = new Map<number, number>();
     for (const p of existentes) if (p.idRecipiente) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);
     const recipientePadrao = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (Number(req.body?.idRecipiente) || null);
-    const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(movel, entram, existentes) : montarPrateleira(movel, entram, fixas, recipientePadrao);
+    const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(movel, entram, existentes) : montarPrateleira(movel, entram, fixas, recipientePadrao,
+        movel.conteudo === 'TERMINAIS' ? referenciasDaRosca(movel.rosca) : []);
     const porId = new Map(classificados.map(c => [c.idItem, c]));
     const antes = new Map(existentes.filter(p => p.idItem).map(p => [p.idItem!, `${p.linha}.${p.coluna}.${p.andar}`]));
     const mudam = plano.posicoes.filter(p => p.idItem && antes.get(p.idItem) !== `${p.linha}.${p.coluna}.${p.andar}`).length;
@@ -400,11 +404,14 @@ export const montarMovel = async (req: Request, res: Response) => {
           }
         } else {
           await conn.execute(`DELETE FROM estoque_armazenagem_posicoes WHERE id_movel = ? AND situacao IN ('ITEM', 'LIVRE')`, [movel.idMovel]);
+          const geradas = posicoes.filter(doCatalogo).map(p => Number(p.id_posicao));
+          if (geradas.length) await conn.query(`DELETE FROM estoque_armazenagem_posicoes WHERE id_movel = ? AND id_posicao IN (?)`, [movel.idMovel, geradas]);
           for (const p of plano.posicoes) {
             await conn.execute(
-              `INSERT INTO estoque_armazenagem_posicoes (tenant_id, id_movel, linha, coluna, andar, dash, forma, id_recipiente, situacao, id_item, capacidade, operador)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ITEM', ?, ?, ?)`,
-              [tenant, movel.idMovel, p.linha, p.coluna, p.andar, p.dash, p.forma, p.idRecipiente, p.idItem, capacidade.get(p.idItem!) ?? null, operador]);
+              `INSERT INTO estoque_armazenagem_posicoes (tenant_id, id_movel, linha, coluna, andar, dash, forma, id_recipiente, situacao, id_item, vaga_descricao, capacidade, operador)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [tenant, movel.idMovel, p.linha, p.coluna, p.andar, p.dash, p.forma, p.idRecipiente, p.situacao, p.idItem, p.vagaDescricao ?? null,
+                p.idItem ? capacidade.get(p.idItem) ?? null : null, operador]);
           }
         }
         await sincronizarEnderecos(conn, tenant, movel);
@@ -414,6 +421,8 @@ export const montarMovel = async (req: Request, res: Response) => {
       aplicado: !!req.body?.aplicar, mudam,
       posicoes: plano.posicoes.map(p => ({ ...p, item: p.idItem ? itemDaPosicao(porId.get(p.idItem), itens.get(p.idItem)?.estoque) : null })),
       fixas, linhas: plano.linhas, sobras: [...plano.sobras, ...foraDaqui],
+      // vagas do catálogo que a montagem refaz (a prévia mostra as novas no lugar delas)
+      refeitas: posicoes.filter(doCatalogo).map(p => Number(p.id_posicao)),
     });
   } catch (e) {
     return responderErro(res, e, 'Erro ao montar o móvel.');

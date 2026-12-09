@@ -1,0 +1,36 @@
+// Armazenagem: catálogo de referência dos terminais (o que o fornecedor oferece). Serve para deixar a vaga reservada,
+// com o código e o nome, do que a loja ainda não tem: quando o item for cadastrado, ele cai nessa vaga pela forma, pela
+// rosca e pela mangueira. Fonte: site da Hylik (Terminais), conferido em 2026-12-08. Ficam de fora as linhas especiais
+// (sextavado duplo, 90° longa, inox) e as interlock, que vão para outro móvel.
+// O código diz as medidas: HFJ0805 = rosca −08 (3/4") e mangueira −05 (5/16").
+import type { Forma } from './armazenagem';
+
+export interface ReferenciaCatalogo {
+  fornecedor: string; codigo: string; forma: Forma; rosca: string;
+  /** dash da rosca (JIC: 9/16" = −6) e da mangueira (3/8" = −6) */
+  dashRosca: number; dashMangueira: number;
+}
+
+/** Linhas do catálogo: forma, prefixo do código e os finais (rosca + mangueira, dois dígitos cada). */
+const HYLIK_JIC: Array<{ forma: Forma; prefixo: string; finais: string }> = [
+  { forma: 'MACHO', prefixo: 'HMJ', finais: '0403 0404 0504 0505 0506 0604 0605 0606 0706 0806 0808 1006 1008 1010 1208 1210 1212 1216 1410 1412 1612 1616 2016 2020 2420 2424 3232' },
+  { forma: 'FEMEA_RETA', prefixo: 'HFJ', finais: '0403 0404 0406 0504 0505 0506 0604 0605 0606 0608 0706 0804 0805 0806 0808 0810 0812 1006 1008 1010 1012 1208 1210 1212 1216 1412 1612 1616 1620 2016 2020 2024 2420 2424 3224 3232' },
+  { forma: 'FEMEA_45', prefixo: 'HFJ45', finais: '0403 0404 0406 0504 0505 0506 0604 0605 0606 0608 0804 0806 0808 0810 1006 1008 1010 1012 1208 1210 1212 1216 1412 1612 1616 2016 2020 2420 2424 3224 3232' },
+  { forma: 'FEMEA_90', prefixo: 'HFJ90', finais: '0403 0404 0406 0504 0505 0506 0604 0605 0606 0608 0706 0804 0805 0806 0808 0810 1006 1008 1010 1012 1208 1210 1212 1216 1412 1612 1616 2016 2020 2420 2424 3224 3232' },
+];
+
+const expandir = (fornecedor: string, rosca: string, linhas: typeof HYLIK_JIC): ReferenciaCatalogo[] =>
+  linhas.flatMap(l => l.finais.split(/\s+/).map(f => ({
+    fornecedor, codigo: `${l.prefixo}${f}`, forma: l.forma, rosca, dashRosca: Number(f.slice(0, 2)), dashMangueira: Number(f.slice(2, 4)),
+  })));
+
+const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC)];
+
+/** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
+export const FORNECEDORES_REFERENCIA = [...new Set(CATALOGO.map(r => r.fornecedor))];
+export const ehVagaDoCatalogo = (descricao: string | null | undefined) =>
+  FORNECEDORES_REFERENCIA.some(f => String(descricao || '').startsWith(`${f} `));
+
+/** As referências de terminais de uma rosca (vazio quando não há catálogo dela). */
+export const referenciasDaRosca = (rosca: string | null | undefined): ReferenciaCatalogo[] =>
+  CATALOGO.filter(r => r.rosca === String(rosca || '').toUpperCase());

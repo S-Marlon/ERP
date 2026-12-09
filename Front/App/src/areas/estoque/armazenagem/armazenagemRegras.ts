@@ -31,7 +31,12 @@ export const CONTEUDOS: Array<{ value: string; label: string }> = [
 ];
 export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS', 'METRICA'];
 export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
-  PRATELEIRA: { rotulo: 'Prateleira (gavetinhas empilháveis)', ajuda: 'Um nível por bitola, uma torre por medida de rosca, um andar por forma. As gavetas nascem ao montar.' },
+  PRATELEIRA: {
+    rotulo: 'Prateleira (gavetinhas empilháveis)',
+    ajuda: 'Um nível por bitola de mangueira (3/16, 1/4 e 5/16 juntas), uma torre por forma e as gavetas de cima para baixo pela mangueira e depois pela rosca. '
+      + 'As gavetas nascem ao montar; o que está no catálogo do fornecedor e a loja não tem vira vaga reservada com o código. '
+      + 'Terminais especiais (sextavado duplo, 90° longa, inox) vão para uma prateleira com "especiais" no nome.',
+  },
   ESTANTE: { rotulo: 'Estante de bins', ajuda: 'Grade fixa de gavetas (ex.: EF82). As bitolas ocupam as linhas de cima para baixo.' },
   ANEXO: { rotulo: 'Anexo', ajuda: 'O que não coube no móvel principal (caixa no chão, na parede), com endereço oficial.' },
 };

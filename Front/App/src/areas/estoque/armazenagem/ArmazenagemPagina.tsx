@@ -42,7 +42,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   useEffect(() => { setD(null); setPlano(null); carregar(); }, [carregar]);
   const resumo = painel.moveis.find(m => m.idMovel === id);
   // na prévia: as gavetas do plano mais as reservadas e bloqueadas, que ficam onde estão
-  const gavetasPrevia = useMemo(() => (plano && d ? [...plano.posicoes, ...d.posicoes.filter(p => p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA')] : []), [plano, d]);
+  const gavetasPrevia = useMemo(() => (plano && d ? [...plano.posicoes, ...d.posicoes.filter(p => (p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA') && !plano.refeitas?.includes(p.idPosicao ?? -1))] : []), [plano, d]);
   const mudaram = useMemo(() => {
     if (!plano || !d) return undefined;
     const antes = new Map(d.posicoes.filter(p => p.item).map(p => [p.item!.idItem, `${p.linha}.${p.coluna}.${p.andar}`]));

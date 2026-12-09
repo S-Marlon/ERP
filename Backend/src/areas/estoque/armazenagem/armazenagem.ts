@@ -1,8 +1,9 @@
 // Armazenagem (Estoque › Armazenagem): regras puras para arrumar terminais e adaptadores hidráulicos nos móveis.
 // Linha = medida dash (−4, −6, −8…; terminal pela mangueira, adaptador pela rosca do móvel), colunas numa ordem fixa de
-// formas. Prateleira (gavetinhas empilháveis): cada nível uma bitola, cada torre uma medida de rosca e cada andar uma
-// forma. Estante de bins: a grade é física (gavetas já existentes) e as bitolas ocupam as linhas de cima para baixo.
-// Ver docs/plano-armazenagem.md.
+// formas. Prateleira (gavetinhas empilháveis): cada nível uma bitola de mangueira (3/16, 1/4 e 5/16 juntas), cada torre
+// uma forma e as gavetas da torre de cima para baixo pela mangueira e depois pela rosca. Estante de bins: a grade é
+// física (gavetas já existentes) e as bitolas ocupam as linhas de cima para baixo. Ver docs/plano-armazenagem.md.
+import type { ReferenciaCatalogo } from './catalogoReferencia';
 
 export class ErroArmazenagem extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -78,7 +79,7 @@ export const polegadas = (valor: string | null | undefined): number | null => {
 };
 
 const DASH_UNF: Record<string, number> = {
-  '5/16': 2, '3/8': 3, '7/16': 4, '1/2': 5, '9/16': 6, '3/4': 8, '7/8': 10, '1.1/16': 12, '1.3/16': 14, '1.5/16': 16,
+  '5/16': 2, '3/8': 3, '7/16': 4, '1/2': 5, '9/16': 6, '5/8': 7, '3/4': 8, '7/8': 10, '1.1/16': 12, '1.3/16': 14, '1.5/16': 16,
   '1.5/8': 20, '1.7/8': 24, '2.1/2': 32,
 };
 const DASH_ORFS: Record<string, number> = {
@@ -102,15 +103,22 @@ export const dashDaRosca = (rosca: string | null | undefined, valor: string | nu
   return null;
 };
 
-/** Rótulo da linha: "−6 · 3/8\"". */
-export const rotuloDash = (dash: number | null) => {
-  if (dash === null) return 'sem medida';
+/** Polegadas de um dash nominal: 6 → "3/8", 20 → "1.1/4". */
+export const polDoDash = (dash: number) => {
   const pol = dash / 16, inteiro = Math.floor(pol), resto = Math.round((pol - inteiro) * 16);
   const mdc = (a: number, b: number): number => (b ? mdc(b, a % b) : a);
   const fr = resto ? `${resto / mdc(resto, 16)}/${16 / mdc(resto, 16)}` : '';
-  const txt = inteiro && fr ? `${inteiro}.${fr}` : inteiro ? `${inteiro}` : fr;
-  return `−${dash} · ${txt}"`;
+  return inteiro && fr ? `${inteiro}.${fr}` : inteiro ? `${inteiro}` : fr;
 };
+/** Polegadas da rosca pelo dash: JIC/ORB pela tabela UNF (−6 → 9/16), ORFS pela dela, NPT/BSP nominal. */
+export const polDaRosca = (rosca: string, dash: number) => {
+  const r = rosca.toUpperCase();
+  const tabela = r === 'JIC' || r === 'ORB' ? DASH_UNF : r === 'ORFS' ? DASH_ORFS : null;
+  return tabela ? Object.keys(tabela).find(k => tabela[k] === dash) ?? `−${dash}` : polDoDash(dash);
+};
+
+/** Rótulo da linha: "−6 · 3/8\"". */
+export const rotuloDash = (dash: number | null) => (dash === null ? 'sem medida' : `−${dash} · ${polDoDash(dash)}"`);
 
 // ---------- o item ----------
 export interface AtributoItem { codigo: string | null; nome: string; valor: string | null }
@@ -177,8 +185,24 @@ export const classificar = (item: ItemArmazenagem): ItemClassificado => {
   return { idItem: item.idItem, sku: item.sku, nome: item.nome, tipo, forma, roscas, dashMangueira: dashNominal(mang), mangueira: mang, rotulo };
 };
 
+/** Terminal especial (sextavado duplo, 90° longa, inox): vai para um móvel de especiais ou para os bins, não para a
+ *  prateleira comum. Devolve o motivo ou null. */
+export const especialDoNome = (nome: string): string | null => {
+  const n = semAcento(nome);
+  if (/SEXTAVADO\s+DUPLO/.test(n)) return 'sextavado duplo';
+  if (/\bLONG[AO]\b/.test(n)) return '90° longa';
+  if (/\bINOX\b/.test(n)) return 'inox';
+  return null;
+};
+
 // ---------- o móvel ----------
-export interface RegraMovel { tipo: TipoMovel; rosca: string | null; conteudo: Conteudo; exclusivo: boolean; ordemFormas: string | null }
+export interface RegraMovel {
+  tipo: TipoMovel; rosca: string | null; conteudo: Conteudo; exclusivo: boolean; ordemFormas: string | null;
+  /** nome do móvel: com "especiais" no nome, a prateleira guarda só os terminais especiais */
+  nome?: string; porTorre?: number | null;
+}
+/** Prateleira dos terminais especiais (pelo nome do móvel: "JIC especiais"). */
+export const ehMovelDeEspeciais = (m: RegraMovel) => /ESPECIA/.test(semAcento(m.nome || ''));
 
 /** O item pode ficar neste móvel? Respeita a rosca (quando exclusivo) e o conteúdo (terminais / adaptadores). */
 export const aceitaItem = (m: RegraMovel, c: ItemClassificado): { ok: boolean; motivo?: string } => {
@@ -214,6 +238,8 @@ export interface PosicaoExistente {
 export interface PosicaoPlano {
   linha: number; coluna: number; andar: number; situacao: SituacaoPosicao; idItem: number | null; idFamilia: number | null; dash: number | null;
   forma: Forma | null; idRecipiente: number | null;
+  /** vaga reservada pela montagem (item do catálogo de referência que a loja ainda não tem) */
+  vagaDescricao?: string | null;
 }
 export interface SobraPlano { idItem: number; nome: string; sku: string; motivo: string }
 export interface LinhaPlano { linha: number; dash: number | null; rotulo: string; capacidade: number | null; usadas: number }
@@ -240,34 +266,87 @@ const agrupar = (m: RegraMovel, itens: ItemClassificado[], sobras: SobraPlano[])
   return { ordem, grupos: [...grupos.entries()].sort((a, b) => a[0] - b[0]) };
 };
 
-/** Prateleira de gavetinhas empilháveis: um nível por bitola (de cima para baixo), uma torre por medida de rosca e um
- *  andar por forma (na ordem do móvel). As gavetas reservadas e bloqueadas ficam onde estão; o que cairia nelas sobe
- *  um andar. */
-export const montarPrateleira = (m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null = null): Plano => {
+/** Nível da prateleira de uma mangueira: 3/16, 1/4 e 5/16 juntas (os terminais pequenos ocupam pouco); as outras, cada
+ *  uma no seu. */
+export const nivelDaMangueira = (dash: number) => (dash <= 5 ? 5 : dash);
+/** Maior mangueira da prateleira: de 1.1/4" para cima as peças vão para o anexo. */
+export const MAIOR_MANGUEIRA_PRATELEIRA = 16;
+
+/** Descrição da vaga reservada do catálogo: "Hylik HFJ0805 · F reta JIC 3/4 × mang. 5/16 — a comprar". */
+export const descricaoReferencia = (r: ReferenciaCatalogo) =>
+  `${r.fornecedor} ${r.codigo} · ${FORMAS[r.forma].rotulo} ${r.rosca} ${polDaRosca(r.rosca, r.dashRosca)} × mang. ${polDoDash(r.dashMangueira)} — a comprar`.slice(0, 120);
+
+const chaveReferencia = (forma: Forma, dashRosca: number | null, dashMangueira: number | null) => `${forma}|${dashRosca}|${dashMangueira}`;
+
+/** Prateleira de gavetinhas empilháveis (combinado com o dono em 2026-12-08): um nível por bitola de mangueira (#01 = 3/16
+ *  + 1/4 + 5/16, #02 = 3/8…), uma torre por forma (na ordem do móvel) e as gavetas da torre de cima para baixo pela
+ *  mangueira e depois pela rosca (HFJ0403, 0404, 0504, 0604, 0804, 0505, 0605, 0805). A torre que passa das gavetas por
+ *  torre continua numa torre ao lado. Com o catálogo de referência, o que a loja não tem vira vaga reservada no lugar
+ *  dele. Especiais (sextavado duplo, 90° longa, inox) só na prateleira de especiais; de 1.1/4" para cima, anexo. As
+ *  gavetas reservadas e bloqueadas à mão ficam onde estão; o que cairia nelas desce uma gaveta. */
+export const montarPrateleira = (
+  m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null = null, referencias: ReferenciaCatalogo[] = [],
+): Plano => {
   const sobras: SobraPlano[] = [];
-  const { ordem, grupos } = agrupar(m, itens, sobras);
+  const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
+  const deEspeciais = ehMovelDeEspeciais(m);
+  type Unidade = { forma: Forma; dashMangueira: number; dashRosca: number; nome: string; idItem: number | null; vaga: string | null };
+  const unidades: Unidade[] = [];
+  const temItem = new Set<string>();
+  for (const c of itens) {
+    const sobra = (motivo: string) => sobras.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo });
+    const aceito = aceitaItem(m, c);
+    if (!aceito.ok) { sobra(aceito.motivo!); continue; }
+    const especial = c.tipo === 'TERMINAL' ? especialDoNome(c.nome) : null;
+    if (especial && !deEspeciais) { sobra(`terminal especial (${especial}): vai para a prateleira de especiais ou para os bins`); continue; }
+    if (!especial && deEspeciais) continue;   // comum: é da prateleira comum
+    const d = dashNoMovel(m, c);
+    if (d === null) { sobra('sem medida (bitola ou rosca) para achar o nível'); continue; }
+    if (d > MAIOR_MANGUEIRA_PRATELEIRA && !deEspeciais) { sobra(`mangueira de ${polDoDash(d)}": peça grande, vai para o anexo`); continue; }
+    const dashRosca = medidaParaOrdem(m, c);
+    unidades.push({ forma: c.forma, dashMangueira: d, dashRosca, nome: c.nome, idItem: c.idItem, vaga: null });
+    temItem.add(chaveReferencia(c.forma, dashRosca, d));
+  }
+  if (!deEspeciais) {
+    for (const r of referencias) {
+      if (r.dashMangueira > MAIOR_MANGUEIRA_PRATELEIRA || !ordem.includes(r.forma)) continue;
+      if (temItem.has(chaveReferencia(r.forma, r.dashRosca, r.dashMangueira))) continue;
+      unidades.push({ forma: r.forma, dashMangueira: r.dashMangueira, dashRosca: r.dashRosca, nome: r.codigo, idItem: null, vaga: descricaoReferencia(r) });
+    }
+  }
+
+  const niveis = new Map<number, Unidade[]>();
+  for (const u of unidades) {
+    const k = nivelDaMangueira(u.dashMangueira);
+    if (!niveis.has(k)) niveis.set(k, []);
+    niveis.get(k)!.push(u);
+  }
   const ocupadas = new Set(fixas.map(chaveLugar));
+  const porTorre = m.porTorre && m.porTorre > 0 ? m.porTorre : Infinity;
   const posicoes: PosicaoPlano[] = [];
   const linhas: LinhaPlano[] = [];
-  grupos.forEach(([dash, lista], i) => {
+  [...niveis.entries()].sort((a, b) => a[0] - b[0]).forEach(([, lista], i) => {
     const linha = i + 1;
-    const torres = new Map<number, ItemClassificado[]>();
-    for (const c of lista) {
-      const k = medidaParaOrdem(m, c);
-      if (!torres.has(k)) torres.set(k, []);
-      torres.get(k)!.push(c);
-    }
     let coluna = 0;
-    for (const [, daTorre] of [...torres.entries()].sort((a, b) => a[0] - b[0])) {
+    for (const forma of ordem) {
+      const daTorre = lista.filter(u => u.forma === forma)
+        .sort((a, b) => a.dashMangueira - b.dashMangueira || a.dashRosca - b.dashRosca || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
+      if (!daTorre.length) continue;
       coluna++;
-      daTorre.sort((a, b) => ordem.indexOf(a.forma) - ordem.indexOf(b.forma) || a.nome.localeCompare(b.nome, 'pt-BR'));
       let andar = 0;
-      for (const c of daTorre) {
-        do { andar++; } while (ocupadas.has(chaveLugar({ linha, coluna, andar })));
-        posicoes.push({ linha, coluna, andar, situacao: 'ITEM', idItem: c.idItem, idFamilia: null, dash, forma: c.forma, idRecipiente });
+      for (const u of daTorre) {
+        do {
+          andar++;
+          if (andar > porTorre) { coluna++; andar = 1; }
+        } while (ocupadas.has(chaveLugar({ linha, coluna, andar })));
+        posicoes.push({
+          linha, coluna, andar, situacao: u.idItem ? 'ITEM' : 'RESERVADA', idItem: u.idItem, idFamilia: null, dash: u.dashMangueira, forma: u.forma,
+          idRecipiente, vagaDescricao: u.vaga,
+        });
       }
     }
-    linhas.push({ linha, dash, rotulo: rotuloDash(dash), capacidade: null, usadas: lista.length });
+    const dashes = [...new Set(lista.map(u => u.dashMangueira))].sort((a, b) => a - b);
+    linhas.push({ linha, dash: dashes[dashes.length - 1], rotulo: dashes.map(rotuloDash).join(' + '), capacidade: null, usadas: lista.filter(u => u.idItem).length });
   });
   return { posicoes, sobras, linhas };
 };
@@ -525,9 +604,10 @@ export const validarMovel = (b: any): MovelEntrada => {
   };
 };
 
-/** Só o móvel de rolamentos guarda arranjo, séries e o tamanho dos níveis/torres; nos outros fica tudo nulo. */
+/** Só o móvel de rolamentos guarda arranjo, séries e o tamanho dos níveis; as gavetas por torre servem também para a
+ *  prateleira de terminais e adaptadores (torre cheia continua ao lado). */
 const validarRolamentos = (conteudo: Conteudo, b: any) => {
-  if (conteudo !== 'ROLAMENTOS') return { arranjo: null, series: null, porLinha: null, porTorre: null };
+  if (conteudo !== 'ROLAMENTOS') return { arranjo: null, series: null, porLinha: null, porTorre: inteiroOuNulo(b?.porTorre, 20, 'Gavetas por torre') };
   const arranjo = b?.arranjo ? String(b.arranjo).toUpperCase() as Arranjo : 'SERIE';
   if (!(arranjo in ARRANJOS)) throw new ErroArmazenagem('Arranjo inválido.');
   const series = lerSeries(b?.series).map(g => g.join('+')).join(', ');
