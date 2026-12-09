@@ -16,6 +16,7 @@ import {
 const { Text } = Typography;
 const CHAVE = CHAVE_PLANTA;
 const COR: Record<string, string> = { TERMINAIS: '#dbeafe', ADAPTADORES: '#ffedd5', MISTO: '#ede9fe', ROLAMENTOS: '#e5e7eb' };
+const COR_BINS = '#0f766e';   // estante de bins (12×9): contorno, grade e número em verde-escuro
 const ROTULO_CONTEUDO: Record<string, string> = { TERMINAIS: 'Terminais', ADAPTADORES: 'Adaptadores', MISTO: 'Misto (terminais + adaptadores)', ROLAMENTOS: 'Rolamentos' };
 
 /** O desenho (também vai para a impressão). */
@@ -31,6 +32,10 @@ const Desenho = React.forwardRef<SVGSVGElement, {
   return (
     <svg ref={ref} viewBox={`-30 -30 ${sala.largura + 60} ${sala.profundidade + 70}`} style={{ width: '100%', maxHeight: '70vh', background: '#fff', touchAction: 'none', userSelect: 'none' }}
       onPointerMove={onMover} onPointerUp={onSoltar} onPointerLeave={onSoltar} fontFamily="Arial, sans-serif">
+      <defs>
+        {/* estante de bins: a grade das caixinhas (9 cm) por cima da cor do conteúdo */}
+        <pattern id="bins" width={9} height={9} patternUnits="userSpaceOnUse"><rect width={9} height={9} fill="none" stroke={COR_BINS} strokeWidth={0.8} /></pattern>
+      </defs>
       <rect x={0} y={0} width={sala.largura} height={sala.profundidade} fill="#fafafa" stroke="#334155" strokeWidth={3} />
       {grade}
       <text x={sala.largura / 2} y={-10} fontSize={12} textAnchor="middle" fill="#475569">{sala.largura} cm</text>
@@ -61,9 +66,11 @@ const Desenho = React.forwardRef<SVGSVGElement, {
         const nomeEm = deitado ? { x: r.x + 2 * raio + 7, y: cy } : { x: cx, y: r.y + 2 * raio + 7 };
         const faceEm = (s: number) => (deitado ? { x: r.x + r.w - 6, y: cy + s * q } : { x: cx + s * q, y: r.y + r.h - 6 });
         const apagado = selecionado !== null && !sel;
+        const bins = m?.tipo === 'ESTANTE';
         return (
           <g key={b.idMovel} onPointerDown={onPegar ? e => onPegar(b.idMovel, e) : undefined} style={{ cursor: onPegar ? 'move' : undefined }} opacity={apagado ? 0.35 : 1}>
-            <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={COR[m?.conteudo ?? ''] ?? '#f1f5f9'} stroke={erro ? '#dc2626' : sel ? '#1677ff' : '#64748b'} strokeWidth={sel || erro ? 2.5 : 1} />
+            <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={COR[m?.conteudo ?? ''] ?? '#f1f5f9'} stroke={erro ? '#dc2626' : sel ? '#1677ff' : bins ? COR_BINS : '#64748b'} strokeWidth={sel || erro || bins ? 2.5 : 1} />
+            {bins && <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="url(#bins)" pointerEvents="none" />}
             {divisoes.map(d => (deitado
               ? <line key={d} x1={r.x + d} y1={r.y} x2={r.x + d} y2={r.y + r.h} stroke="#94a3b8" strokeDasharray="3 2" />
               : <line key={d} x1={r.x} y1={r.y + d} x2={r.x + r.w} y2={r.y + d} stroke="#94a3b8" strokeDasharray="3 2" />))}
@@ -75,11 +82,13 @@ const Desenho = React.forwardRef<SVGSVGElement, {
               {(['A', 'B'] as const).map((f, i) => { const p = faceEm(i ? -sentido : sentido); return (
                 <text key={f} x={p.x} y={p.y} fontSize={9} fontWeight="bold" textAnchor="end" dominantBaseline="middle" fill="#6d28d9" transform={deitado ? undefined : `rotate(-90 ${p.x} ${p.y})`}>{f}</text>); })}
             </>) : null}
-            <circle cx={centro.x} cy={centro.y} r={raio} fill={sel ? '#1677ff' : '#0f172a'} />
+            {bins
+              ? <rect x={centro.x - raio} y={centro.y - raio} width={2 * raio} height={2 * raio} rx={3} fill={sel ? '#1677ff' : COR_BINS} />
+              : <circle cx={centro.x} cy={centro.y} r={raio} fill={sel ? '#1677ff' : '#0f172a'} />}
             <text x={centro.x} y={centro.y} fontSize={raio * 1.1} fontWeight="bold" textAnchor="middle" dominantBaseline="central" fill="#fff">{num}</text>
             {longo > 20 && (
               <text x={nomeEm.x} y={nomeEm.y} fontSize={9} textAnchor="start" dominantBaseline="middle" fill="#0f172a" transform={deitado ? undefined : `rotate(90 ${nomeEm.x} ${nomeEm.y})`}>
-                {curto(nome.replace(/^(Prateleira|Estante)\s+/i, ''), Math.floor(longo / 5) - (ilha ? 2 : 0))}{b.tipo === 'MEIA_ILHA' ? ' · meia' : ''}
+                {curto(`${bins ? 'Bins · ' : ''}${nome.replace(/^(Prateleira|Estante)\s+/i, '')}`, Math.floor(longo / 5) - (ilha ? 2 : 0))}{b.tipo === 'MEIA_ILHA' ? ' · meia' : ''}
               </text>
             )}
           </g>
@@ -185,6 +194,8 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
           <Desenho ref={svg} sala={sala} blocos={blocos} moveis={porId} problemas={problemas} selecionado={selecionado} ilhas={ilhas} numeros={numeros} onPegar={pegar} onMover={mover} onSoltar={soltar} />
           <Flex gap={6} wrap style={{ marginTop: 6 }}>
             {Object.entries(ROTULO_CONTEUDO).map(([k, v]) => <Tag key={k} color={COR[k]} style={{ color: '#0f172a' }}>{v}</Tag>)}
+            <Tag style={{ color: COR_BINS, borderColor: COR_BINS, borderWidth: 2, background: `repeating-linear-gradient(90deg, transparent 0 6px, ${COR_BINS}33 6px 7px)` }}>▦ Estante de bins (12×9) · número no quadrado</Tag>
+            <Tag>● Prateleira de gavetinhas · número no círculo</Tag>
             <Text type="secondary" style={{ fontSize: 12 }}>Linha grossa = frente (lado do corredor). Ilha de 40: face A e face B separadas pelas costas (tracejado). Contorno roxo = duas meias ilhas de costas formando uma ilha. Tracejado = divisão entre os módulos de 92 cm. Grade de 50 cm.</Text>
           </Flex>
         </Card>
@@ -205,9 +216,10 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
               return (
                 <div key={m.idMovel} onClick={() => setSelecionado(ativo ? null : m.idMovel)}
                   style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 6px', borderRadius: 6, cursor: 'pointer', background: ativo ? '#e6f4ff' : undefined }}>
-                  <span style={{ flex: '0 0 22px', height: 22, borderRadius: 11, background: ativo ? '#1677ff' : '#0f172a', color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{numeros.get(m.idMovel)}</span>
+                  <span style={{ flex: '0 0 22px', height: 22, borderRadius: m.tipo === 'ESTANTE' ? 4 : 11, background: ativo ? '#1677ff' : m.tipo === 'ESTANTE' ? COR_BINS : '#0f172a', color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{numeros.get(m.idMovel)}</span>
                   <span style={{ flex: '0 0 10px', height: 10, borderRadius: 2, background: COR[m.conteudo] ?? '#f1f5f9', border: '1px solid #94a3b8' }} />
                   <Text style={{ fontSize: 12 }} ellipsis>{m.nome}</Text>
+                  {m.tipo === 'ESTANTE' && <Tag style={{ margin: 0, marginLeft: 'auto', color: COR_BINS, borderColor: COR_BINS }}>bins</Tag>}
                 </div>
               );
             })}
