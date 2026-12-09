@@ -14,16 +14,18 @@ export type SituacaoMovel = 'PLANEJADO' | 'MONTADO' | 'DESATIVADO';
 export type Conteudo = 'TERMINAIS' | 'ADAPTADORES' | 'MISTO' | 'ROLAMENTOS';
 export type SituacaoPosicao = 'LIVRE' | 'ITEM' | 'RESERVADA' | 'BLOQUEADA';
 export type Forma = 'MACHO' | 'MACHO_90' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90' | 'FEMEA_90_COMPACTA'
+  | 'FLANGE' | 'EMENDA' | 'SALVA_VIDA'
   | 'RETO' | 'REDUCAO' | 'COTOVELO_90' | 'COTOVELO_45' | 'TEE' | 'TAMPAO' | 'OUTRO';
 
 export const TIPOS_MOVEL: TipoMovel[] = ['PRATELEIRA', 'ESTANTE', 'ANEXO'];
 export const SITUACOES_MOVEL: SituacaoMovel[] = ['PLANEJADO', 'MONTADO', 'DESATIVADO'];
 export const CONTEUDOS: Conteudo[] = ['TERMINAIS', 'ADAPTADORES', 'MISTO', 'ROLAMENTOS'];
 export const SITUACOES_POSICAO: SituacaoPosicao[] = ['LIVRE', 'ITEM', 'RESERVADA', 'BLOQUEADA'];
-export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA'] as const;
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA', 'DIVERSOS'] as const;
 /** Como a rosca aparece para o operador (vaga reservada, móvel). */
 export const ROTULO_ROSCA: Record<string, string> = {
   JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'métrica',
+  DIVERSOS: 'Diversos (sem rosca)',
 };
 /** Roscas métricas (o dash é 100 + mm) e a ponta de tubo DIN 2353 sem rosca (200 + diâmetro do tubo). */
 const ROSCAS_METRICAS = ['JIS_METRICA', 'DKO_L', 'DKO_S'];
@@ -38,6 +40,9 @@ export const FORMAS: Record<Forma, { rotulo: string; curto: string }> = {
   FEMEA_45: { rotulo: 'Fêmea 45°', curto: 'F45' },
   FEMEA_90: { rotulo: 'Fêmea 90°', curto: 'F90' },
   FEMEA_90_COMPACTA: { rotulo: 'Fêmea 90° compacta', curto: 'F90C' },
+  FLANGE: { rotulo: 'Flange SAE', curto: 'FL' },
+  EMENDA: { rotulo: 'Emenda dupla', curto: 'EM' },
+  SALVA_VIDA: { rotulo: 'Salva-vida (solda em tubo)', curto: 'SV' },
   RETO: { rotulo: 'Reto (união)', curto: 'R' },
   REDUCAO: { rotulo: 'Redução', curto: 'RED' },
   COTOVELO_90: { rotulo: 'Cotovelo 90°', curto: 'C90' },
@@ -50,7 +55,7 @@ export const FORMAS: Record<Forma, { rotulo: string; curto: string }> = {
 /** Ordem padrão das colunas (combinada com o dono): terminais macho → fêmea reta → 45° → 90° (BSP com a 90° compacta);
  *  adaptadores reto → redução → cotovelo 90° → cotovelo 45° → tee → tampão. */
 export const ORDEM_PADRAO: Record<'TERMINAIS' | 'ADAPTADORES', Forma[]> = {
-  TERMINAIS: ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90', 'FEMEA_90_COMPACTA'],
+  TERMINAIS: ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90', 'FEMEA_90_COMPACTA', 'FLANGE', 'EMENDA', 'SALVA_VIDA'],
   ADAPTADORES: ['RETO', 'REDUCAO', 'COTOVELO_90', 'COTOVELO_45', 'TEE', 'TAMPAO'],
 };
 
@@ -146,6 +151,8 @@ export interface LadoRosca { rosca: Rosca | string; valor: string; dash: number 
 export interface ItemClassificado {
   idItem: number; sku: string; nome: string; tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma;
   roscas: LadoRosca[]; dashMangueira: number | null; mangueira: string | null; rotulo: string;
+  /** terminal sem rosca (prateleira de diversos): ordem dentro da torre (flange: ângulo e tamanho; salva-vida: tubo) */
+  ordemSemRosca?: number;
 }
 
 /** "rosca_jic" → JIC; "rosca_jic_2" → JIC (lado 2); "Rosca métrica" → METRICA. */
@@ -171,8 +178,13 @@ const ehAtributo = (a: AtributoItem, codigo: string, nome: string) =>
 /** A forma pelo nome do item (e pelo atributo Ângulo nos terminais). */
 export const formaDoItem = (nome: string, tipo: 'TERMINAL' | 'ADAPTADOR', angulo: string | null, ladosDiferentes: boolean): Forma => {
   const n = semAcento(nome), a = semAcento(angulo || '');
-  const tem90 = /\b90/.test(a) || /\b90\s*°?/.test(n), tem45 = /\b45/.test(a) || /\b45\s*°?/.test(n);
+  // o atributo Ângulo vale mais que o nome ("UNF 45° fêmea reta": o 45° é o do assento, não o da curva)
+  const tem90 = a ? /\b90/.test(a) : /\b90\s*°?/.test(n), tem45 = a ? /\b45/.test(a) : /\b45\s*°?/.test(n);
   if (tipo === 'TERMINAL') {
+    if (/FLANGE/.test(n)) return 'FLANGE';
+    if (/EMENDA/.test(n)) return 'EMENDA';
+    if (/SALVA.?VIDA/.test(n)) return 'SALVA_VIDA';
+    if (/PONTA\s+(LISA|DE\s+TUBO)/.test(n)) return tem90 ? 'MACHO_90' : 'MACHO';
     if (/FEMEA/.test(n)) {
       if (tem90 && /COMPACT/.test(n)) return 'FEMEA_90_COMPACTA';
       if (tem90) return 'FEMEA_90';
@@ -209,12 +221,40 @@ export const classificar = (item: ItemArmazenagem): ItemClassificado => {
       for (const r of roscas) if (r.rosca === 'METRICA') { r.rosca = pesada ? 'DKO_S' : 'DKO_L'; r.dash = dashDaRosca(r.rosca, r.valor); }
     }
   }
+  // ponta de tubo DIN 2353 lisa (sem porca e anilha): entra na prateleira DKO como macho, pelo tubo (200 + mm), como a
+  // HPL do catálogo; tubo de 6 a 12, 15, 18, 22, 28 e 35 mm na leve (L), os outros na pesada (S)
+  const nomeSa = semAcento(item.nome);
+  const tubo = nomeSa.match(/\bTUBO\s+(\d+)\s*MM/);
+  if (mang && !roscas.length && /PONTA\s+(LISA|DE\s+TUBO)/.test(nomeSa) && tubo) {
+    const mm = Number(tubo[1]);
+    const pesada = /SERIE\s+S\b|PESADA/.test(nomeSa) || (!/SERIE\s+L\b|LEVE/.test(nomeSa) && !TUBOS_DKO_LEVE.includes(mm));
+    roscas.push({ rosca: pesada ? 'DKO_S' : 'DKO_L', valor: `tubo ${mm} mm`, dash: TUBO_BASE + mm, ordem: 1 });
+  }
   const tipo = mang ? 'TERMINAL' : 'ADAPTADOR';
   const ladosDiferentes = roscas.length >= 2 && medidaBase(roscas[0].valor) !== medidaBase(roscas[1].valor);
   const forma = formaDoItem(item.nome, tipo, angulo, ladosDiferentes);
   const medidas = roscas.map(r => medidaBase(r.valor)).filter(Boolean);
   const rotulo = `${FORMAS[forma].curto} ${medidas.length ? [...new Set(medidas)].join('×') : (mang ? medidaBase(mang) : '')}`.trim();
-  return { idItem: item.idItem, sku: item.sku, nome: item.nome, tipo, forma, roscas, dashMangueira: dashNominal(mang), mangueira: mang, rotulo };
+  return {
+    idItem: item.idItem, sku: item.sku, nome: item.nome, tipo, forma, roscas, dashMangueira: dashNominal(mang), mangueira: mang, rotulo,
+    ...(tipo === 'TERMINAL' && !roscas.length ? { ordemSemRosca: ordemSemRosca(nomeSa, angulo) } : {}),
+  };
+};
+
+/** Tubos da ponta de tubo DKO leve (L), pelo catálogo (HPL): os outros são da pesada (S). */
+const TUBOS_DKO_LEVE = [6, 8, 10, 12, 15, 18, 22, 28, 35];
+
+/** Ordem do terminal sem rosca dentro da torre: flange pelo ângulo (reto, 45°, 90°) e depois pelo tamanho do flange
+ *  ("38.1 MM (3/4\")" → −12); salva-vida pelo tubo; o resto 0 (fica pela mangueira e pelo nome). */
+export const ordemSemRosca = (nomeSemAcento: string, angulo: string | null): number => {
+  if (/FLANGE/.test(nomeSemAcento)) {
+    const a = semAcento(angulo || '') + ' ' + nomeSemAcento;
+    const ang = /\b90/.test(a) ? 2 : /\b45/.test(a) ? 1 : 0;
+    const fl = nomeSemAcento.match(/\((\d+(?:[.,]\d+\/\d+|\/\d+)?)\s*"\)/);
+    return ang * 100 + (fl ? dashNominal(fl[1]) ?? 0 : 0);
+  }
+  const tubo = nomeSemAcento.match(/\bTUBO\s+(\d+)\s*MM/);
+  return tubo ? Number(tubo[1]) : 0;
 };
 
 /** Terminal especial (sextavado duplo, 90° longa, inox): vai para um móvel de especiais ou para os bins, não para a
@@ -236,14 +276,25 @@ export interface RegraMovel {
 /** Prateleira dos terminais especiais (pelo nome do móvel: "JIC especiais"). */
 export const ehMovelDeEspeciais = (m: RegraMovel) => /ESPECIA/.test(semAcento(m.nome || ''));
 
+/** Linha (prateleira) do terminal: a rosca dele, quando é uma das roscas com prateleira; sem rosca ou de rosca sem
+ *  prateleira (flange, emenda, salva-vida, UNF 45°…): DIVERSOS. */
+export const linhaDoTerminal = (c: ItemClassificado): string => {
+  const r = c.roscas[0]?.rosca;
+  return r && (ROSCAS as readonly string[]).includes(r) ? r : 'DIVERSOS';
+};
+
+/** Mangueira em rolo e capa de prensagem também têm o atributo Mangueira, mas não são terminais: não vão para o móvel. */
+export const ehMangueiraOuCapa = (nome: string) => /^\s*(MANGUEIRAS?|CAPAS?)\b/.test(semAcento(nome));
+
 /** O item pode ficar neste móvel? Respeita a rosca (quando exclusivo) e o conteúdo (terminais / adaptadores). */
 export const aceitaItem = (m: RegraMovel, c: ItemClassificado): { ok: boolean; motivo?: string } => {
   if (m.conteudo === 'ROLAMENTOS') return { ok: false, motivo: 'o móvel é de rolamentos' };
+  if (c.tipo === 'TERMINAL' && ehMangueiraOuCapa(c.nome)) return { ok: false, motivo: 'mangueira e capa não são terminais' };
   if (m.conteudo === 'TERMINAIS' && c.tipo !== 'TERMINAL') return { ok: false, motivo: 'o móvel é só de terminais' };
   if (m.conteudo === 'ADAPTADORES' && c.tipo !== 'ADAPTADOR') return { ok: false, motivo: 'o móvel é só de adaptadores' };
   if (m.rosca && m.exclusivo) {
     const roscas = c.roscas.map(r => r.rosca);
-    if (c.tipo === 'TERMINAL' ? roscas[0] !== m.rosca : !roscas.includes(m.rosca)) return { ok: false, motivo: `o móvel é exclusivo de ${m.rosca}` };
+    if (c.tipo === 'TERMINAL' ? linhaDoTerminal(c) !== m.rosca : !roscas.includes(m.rosca)) return { ok: false, motivo: `o móvel é exclusivo de ${m.rosca}` };
   }
   return { ok: true };
 };
@@ -259,7 +310,7 @@ export const dashNoMovel = (m: RegraMovel, c: ItemClassificado): number | null =
 /** Medida da rosca para ordenar dentro da linha (e para a torre da prateleira): dash da rosca do móvel, senão a medida. */
 export const medidaParaOrdem = (m: RegraMovel, c: ItemClassificado): number => {
   const lado = c.roscas.find(r => !m.rosca || r.rosca === m.rosca) || c.roscas[0];
-  if (!lado) return 0;
+  if (!lado) return c.ordemSemRosca ?? 0;
   return lado.dash ?? (polegadas(lado.valor) ?? 0) * 16;
 };
 

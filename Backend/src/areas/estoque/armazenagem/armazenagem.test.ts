@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ordemDasFormas, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel,
+  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -93,7 +93,7 @@ teste('móvel exclusivo recusa outra rosca e outro conteúdo', () => {
 teste('ordem das formas: padrão, gravada e o resto no fim', () => {
   assert.deepStrictEqual(ordemDasFormas(null, 'TERMINAIS').slice(0, 5), ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
   assert.deepStrictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').slice(0, 2), ['FEMEA_90', 'MACHO']);
-  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 13);
+  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 16);
 });
 
 teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e pela rosca', () => {
@@ -156,7 +156,7 @@ teste('prateleira BSP com o catálogo da Hylik: rosca nominal, 1/8" na #01 e a t
   assert.strictEqual(refs.length, 95);
   assert.deepStrictEqual(refs.find(r => r.codigo === 'HFB90C0604'), { fornecedor: 'Hylik', codigo: 'HFB90C0604', forma: 'FEMEA_90_COMPACTA', rosca: 'BSP', dashRosca: 6, dashMangueira: 4 });
   const prateleiraBsp: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'BSP', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null };
-  const tem = classificar(terminal(30, 'TERMINAL PRENSÁVEL BSP 60° FÊMEA GIRATÓRIA COMPACTA 90°', '1/4"', 'BSP', '1/4"-19'));   // = HFB90C0404
+  const tem = classificar(terminal(30, 'TERMINAL PRENSÁVEL BSP 60° FÊMEA GIRATÓRIA COMPACTA 90°', '1/4"', 'BSP', '1/4"-19', '90°'));   // = HFB90C0404
   const p = montarPrateleira(prateleiraBsp, [tem], [], null, refs);
   const torre = (forma: string) => p.posicoes.filter(q => q.linha === 1 && q.forma === forma).sort((a, b) => a.coluna - b.coluna || a.andar - b.andar)
     .map(q => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1]));
@@ -226,6 +226,41 @@ teste('DKO: leve (L) e pesada (S) em prateleiras separadas; ponta de tubo HPL co
   assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HPL0804'))!.vagaDescricao, 'Hylik HPL0804 · Macho DKO leve (L) tubo 8 mm × mang. 1/4 — a comprar');
   assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HPAS10M1604'))!.vagaDescricao, 'Hylik HPAS10M1604 · Fêmea reta DKO leve (L) M16 × mang. 1/4 — a comprar');
   assert.deepStrictEqual([referenciasDaRosca('DKO_L').length, referenciasDaRosca('DKO_S').length], [91, 71]);
+});
+
+teste('terminais sem rosca: prateleira de diversos; ponta lisa na DKO; mangueira e capa fora', () => {
+  const semRosca = (id: number, nome: string, mang: string, angulo?: string, extra: Array<[string, string]> = []) => classificar({ idItem: id, sku: `S${id}`, nome, categoria: null, atributos: [
+    { codigo: 'terminal_mangueira', nome: 'Mangueira', valor: mang },
+    ...(angulo ? [{ codigo: 'terminal_angulo', nome: 'Ângulo', valor: angulo }] : []),
+    ...extra.map(([codigo, valor]) => ({ codigo, nome: codigo, valor })),
+  ] });
+  const flReto34 = semRosca(80, 'TERMINAL PRENSÁVEL FLANGE SAE 3000 PSI - RETO - 38.1 MM (3/4") - 1/2" - 08', '1/2"', 'RETO');
+  const flReto12 = semRosca(81, 'TERMINAL PRENSÁVEL FLANGE SAE 3000 PSI - RETO - 30.2 MM (1/2") - 1/2" - 08', '1/2"', 'RETO');
+  const fl90 = semRosca(82, 'TERMINAL PRENSÁVEL FLANGE SAE 3000 PSI - 90° - 30.2 MM (1/2") - 1/2" - 08', '1/2"', '90°');
+  const fl45 = semRosca(83, 'TERMINAL PRENSÁVEL FLANGE SAE 3000 PSI - 45° - 38.1 MM (3/4") - 1/2" - 08', '1/2"', '45°');
+  const emenda = semRosca(84, 'TERMINAL PRENSÁVEL EMENDA DUPLA - 1/2" - 08', '1/2"');
+  const salva = semRosca(85, 'TERMINAL PRENSÁVEL SALVA-VIDA (FÊMEA P/ SOLDA EM TUBO) - TUBO 16 MM - 1/2" - 08', '1/2"');
+  const unf = semRosca(86, 'TERMINAL PRENSÁVEL UNF 45° FÊMEA GIRATÓRIA 90° - 5/8"-18 - 3/8" - 06', '3/8"', '90°', [['rosca_unf_45', '5/8"-18']]);
+  const mang = semRosca(87, 'MANGUEIRA HIDRÁULICA SAE 100 R2AT (2 TRAMAS DE AÇO) - 1/2"', '1/2"');
+  const capa = semRosca(88, 'Capas Prensaveis R2 - 1/2" - (08)', '1/2"');
+  const lisa = semRosca(89, 'TERMINAL PRENSÁVEL MÉTRICO PONTA LISA - TUBO 8 MM - 1/4" - 04', '1/4"');
+  const lisa16 = semRosca(90, 'TERMINAL PRENSÁVEL MÉTRICO PONTA LISA - TUBO 16 MM - 1/2" - 08', '1/2"');
+  assert.deepStrictEqual([flReto34, emenda, salva, unf].map(c => [c.forma, linhaDoTerminal(c)]),
+    [['FLANGE', 'DIVERSOS'], ['EMENDA', 'DIVERSOS'], ['SALVA_VIDA', 'DIVERSOS'], ['FEMEA_90', 'DIVERSOS']]);
+  assert.deepStrictEqual([lisa, lisa16].map(c => [c.forma, linhaDoTerminal(c), c.roscas[0].dash]), [['MACHO', 'DKO_L', 208], ['MACHO', 'DKO_S', 216]]);
+  assert.ok(ehMangueiraOuCapa(mang.nome) && ehMangueiraOuCapa(capa.nome) && !ehMangueiraOuCapa(emenda.nome));
+
+  const diversos: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'DIVERSOS', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: 'FLANGE,EMENDA,SALVA_VIDA,MACHO,FEMEA_RETA,FEMEA_90', porTorre: 8 };
+  const jic = classificar(terminal(91, 'TERMINAL FÊMEA JIC', '1/2"', 'JIC', '3/4"'));
+  const p = montarPrateleira(diversos, [unf, salva, emenda, fl90, fl45, flReto12, flReto34, mang, capa, lisa, jic], []);
+  const lugar = (id: number) => { const q = p.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
+  // #01 = 3/8 (UNF), #02 = 1/2: flange reto 1/2, reto 3/4, 45°, 90° numa torre; emenda e salva-vida ao lado
+  assert.deepStrictEqual([86, 81, 80, 83, 82, 84, 85].map(lugar), ['1.1.1', '2.1.1', '2.1.2', '2.1.3', '2.1.4', '2.2.1', '2.3.1']);
+  assert.ok(![87, 88, 89, 91].some(id => p.posicoes.some(x => x.idItem === id)));
+  assert.ok(p.sobras.some(s => s.idItem === 87 && /não são terminais/.test(s.motivo)));
+  // a ponta lisa ocupa a vaga HPL0804 da DKO leve
+  const dko = montarPrateleira({ ...diversos, rosca: 'DKO_L', ordemFormas: null }, [lisa], [], null, referenciasDaRosca('DKO_L'));
+  assert.ok(dko.posicoes.some(x => x.idItem === 89) && !dko.posicoes.some(x => x.vagaDescricao?.includes('HPL0804 ')));
 });
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>

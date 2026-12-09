@@ -73,7 +73,14 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   Prateleira DKO pesada (`DKO_S`, 7 itens, 69 vagas). Terminal de rosca métrica com DKO/DIN/"SÉRIE L|S" no nome vai para
   a linha pela "SÉRIE" (vale mais que "LINHA LEVE/PESADA", que o cadastro tem trocado nos 100FDS). A ponta de tubo DIN
   2353 da Hylik (HPL/HPL90, sem porca e anilha) entra como macho e macho 90° (forma nova `MACHO_90`), depois dos machos
-  com rosca; tubo de 6 a 12 mm na leve.
+  com rosca; tubo de 6 a 12 mm na leve. O terminal "métrico ponta lisa - tubo X mm" do cadastro é essa peça: entra como
+  macho na DKO leve (tubo 6–12, 15, 18, 22, 28, 35) ou pesada (os outros), no lugar da vaga HPL dele (27 itens na leve).
+- Terminais sem rosca (2026-12-08): Prateleira de terminais diversos (rosca `DIVERSOS`, móvel 16, 32 itens, sem
+  catálogo). Recebe o terminal sem rosca ou de rosca sem prateleira própria. Formas novas e torres nesta ordem:
+  `FLANGE` (flange SAE 3000, uma torre com reto → 45° → 90° e depois o tamanho do flange), `EMENDA` (emenda dupla),
+  `SALVA_VIDA` (fêmea para solda em tubo, pelo tubo) e o UNF 45° em macho / fêmea reta / fêmea 90°. O atributo Ângulo
+  vale mais que o nome (o "45°" do UNF 45° é o do assento). Mangueira em rolo e capa de prensagem têm o atributo
+  Mangueira, mas não são terminais: nenhum móvel de terminais aceita.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

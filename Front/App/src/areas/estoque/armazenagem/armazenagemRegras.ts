@@ -9,6 +9,9 @@ export const FORMAS: Record<Forma, { rotulo: string; curto: string; cor: string 
   FEMEA_45: { rotulo: 'Fêmea 45°', curto: 'F45', cor: '#ca8a04' },
   FEMEA_90: { rotulo: 'Fêmea 90°', curto: 'F90', cor: '#ea580c' },
   FEMEA_90_COMPACTA: { rotulo: 'Fêmea 90° compacta', curto: 'F90C', cor: '#c2410c' },
+  FLANGE: { rotulo: 'Flange SAE', curto: 'FL', cor: '#0f766e' },
+  EMENDA: { rotulo: 'Emenda dupla', curto: 'EM', cor: '#9333ea' },
+  SALVA_VIDA: { rotulo: 'Salva-vida (solda em tubo)', curto: 'SV', cor: '#be123c' },
   RETO: { rotulo: 'Reto (união)', curto: 'R', cor: '#2563eb' },
   REDUCAO: { rotulo: 'Redução', curto: 'RED', cor: '#7c3aed' },
   COTOVELO_90: { rotulo: 'Cotovelo 90°', curto: 'C90', cor: '#ea580c' },
@@ -30,15 +33,16 @@ export const ARRANJOS: Record<Arranjo, { rotulo: string; ajuda: string }> = {
 export const CONTEUDOS: Array<{ value: string; label: string }> = [
   { value: 'TERMINAIS', label: 'Terminais' }, { value: 'ADAPTADORES', label: 'Adaptadores' }, { value: 'MISTO', label: 'Misto' }, { value: 'ROLAMENTOS', label: 'Rolamentos' },
 ];
-export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA'];
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA', 'DIVERSOS'];
 /** Como a rosca aparece (igual ao backend). */
-export const rotuloRosca = (r: string) => ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica' } as Record<string, string>)[r] ?? r;
+export const rotuloRosca = (r: string) => ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica', DIVERSOS: 'Diversos (sem rosca)' } as Record<string, string>)[r] ?? r;
 export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
   PRATELEIRA: {
     rotulo: 'Prateleira (gavetinhas empilháveis)',
     ajuda: 'Um nível por bitola de mangueira (3/16, 1/4 e 5/16 juntas), uma torre por forma e as gavetas de cima para baixo pela mangueira e depois pela rosca. '
       + 'As gavetas nascem ao montar; o que está no catálogo do fornecedor e a loja não tem vira vaga reservada com o código. '
-      + 'Terminais especiais (sextavado duplo, 90° longa, inox) vão para uma prateleira com "especiais" no nome.',
+      + 'Terminais especiais (sextavado duplo, 90° longa, inox) vão para uma prateleira com "especiais" no nome; '
+      + 'os sem rosca (flange, emenda, salva-vida) e de rosca sem prateleira própria, para a de rosca "Diversos".',
   },
   ESTANTE: { rotulo: 'Estante de bins', ajuda: 'Grade fixa de gavetas (ex.: EF82). As bitolas ocupam as linhas de cima para baixo.' },
   ANEXO: { rotulo: 'Anexo', ajuda: 'O que não coube no móvel principal (caixa no chão, na parede), com endereço oficial.' },
