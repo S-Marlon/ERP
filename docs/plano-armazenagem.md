@@ -52,6 +52,9 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   acima de 2", anexo); 8 gavetinhas por torre; torre =
   forma (macho, fêmea reta, 45°, 90°); gavetas de cima para baixo pela mangueira e depois pela rosca (HFJ0403, 0404,
   0504, 0604, 0804, 0505, 0605, 0805). Torre cheia (gavetas por torre do móvel) continua ao lado.
+  Torre compartilhada (pedido do dono em 2026-12-09, "fica muito espaço vazio"): a forma seguinte entra na mesma torre
+  se couber inteira no que sobra dela; se não couber, abre torre nova (forma de 1 ou 2 gavetas não fica numa torre
+  sozinha). As 10 prateleiras planejadas foram remontadas: 355 → 209 torres, mesmas gavetas, nada de fora.
 - Especiais (sextavado duplo, 90° longa, inox) não entram na prateleira comum: vão para uma prateleira com "especiais"
   no nome (só eles) ou para os bins.
 - Catálogo de referência (`catalogoReferencia.ts`, JIC da Hylik conferido em 2026-12-08, sem as linhas especiais e

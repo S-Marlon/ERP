@@ -114,6 +114,13 @@ teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e 
   assert.strictEqual(lugar(10), '2.3.1');            // torre da fêmea 90° (sem 45° nesta prateleira)
   assert.deepStrictEqual(p.sobras.map(s => s.idItem), [14]);   // BSP não entra na prateleira JIC
   assert.deepStrictEqual(p.linhas.map(l => l.rotulo), ['−4 · 1/4"', '−6 · 3/8"']);
+  // com gavetas por torre: a forma pequena entra na torre que sobra se couber inteira; senão abre outra
+  const torreDe3 = montarPrateleira({ ...prateleiraJic, porTorre: 3 }, itens, []);
+  const em3 = (id: number) => { const q = torreDe3.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
+  assert.deepStrictEqual([11, 12, 10].map(em3), ['2.1.1', '2.1.2', '2.1.3']);   // macho, fêmea reta e fêmea 90° numa torre
+  const torreDe2 = montarPrateleira({ ...prateleiraJic, porTorre: 2 }, itens, []);
+  const em2 = (id: number) => { const q = torreDe2.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
+  assert.deepStrictEqual([11, 12, 10].map(em2), ['2.1.1', '2.1.2', '2.2.1']);   // a fêmea 90° não cabe: torre ao lado
   // gaveta reservada à mão fica e o item que cairia nela desce uma gaveta
   const comReserva = montarPrateleira(prateleiraJic, itens, [{ linha: 2, coluna: 1, andar: 1, situacao: 'RESERVADA', idItem: null, idRecipiente: null }]);
   const x = comReserva.posicoes.find(q => q.idItem === 11)!;
@@ -258,8 +265,8 @@ teste('terminais sem rosca: prateleira de diversos; ponta lisa na DKO; mangueira
   const jic = classificar(terminal(91, 'TERMINAL FÊMEA JIC', '1/2"', 'JIC', '3/4"'));
   const p = montarPrateleira(diversos, [unf, salva, emenda, fl90, fl45, flReto12, flReto34, mang, capa, lisa, jic], []);
   const lugar = (id: number) => { const q = p.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
-  // #01 = 3/8 (UNF), #02 = 1/2: emenda e salva-vida; o flange vai para a prateleira de flanges
-  assert.deepStrictEqual([86, 84, 85].map(lugar), ['1.1.1', '2.1.1', '2.2.1']);
+  // #01 = 3/8 (UNF), #02 = 1/2: emenda e salva-vida na mesma torre (cabem nas 8 gavetas); o flange vai para a de flanges
+  assert.deepStrictEqual([86, 84, 85].map(lugar), ['1.1.1', '2.1.1', '2.1.2']);
   assert.ok(![80, 81, 82, 83, 87, 88, 89, 91].some(id => p.posicoes.some(x => x.idItem === id)));
   assert.ok(p.sobras.some(s => s.idItem === 87 && /não são terminais/.test(s.motivo)));
   // a ponta lisa ocupa a vaga HPL0804 da DKO leve
@@ -286,7 +293,8 @@ teste('prateleira de flanges: terminais e adaptadores da linha juntos (misto), c
   const torre = (linha: number, coluna: number) => p.posicoes.filter(x => x.linha === linha && x.coluna === coluna).sort((a, b) => a.andar - b.andar)
     .map(x => x.idItem ?? x.vagaDescricao!.split(' ')[1]);
   assert.deepStrictEqual(torre(1, 1), [1, 'HFL11008', 'HFL11208', 'HFL20808']);
-  assert.deepStrictEqual(torre(3, 1), [2, 'HFL11612', 3, 'HFL21612']);   // o 62 da loja ocupa o lugar do HFL21212
+  // o 62 da loja ocupa o lugar do HFL21212; o flange 45° cabe inteiro embaixo, na mesma torre
+  assert.deepStrictEqual(torre(3, 1), [2, 'HFL11612', 3, 'HFL21612', 'HFL1451212', 'HFL1451612', 'HFL2451212', 'HFL2451612']);
   assert.strictEqual(lugar(3), '3.1.3');
   assert.ok(!p.posicoes.some(x => x.idItem === 4) && p.sobras.some(s => s.idItem === 4));
   // o adaptador JIC × flange fica na torre do cotovelo, no nível do flange (3/4), antes das vagas da família

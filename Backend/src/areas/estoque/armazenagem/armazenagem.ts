@@ -480,9 +480,9 @@ export const descricaoReferencia = (r: ReferenciaCatalogo) =>
 const chaveReferencia = (rosca: string, forma: Forma, dashRosca: number | null, dashMangueira: number | null) => `${rosca}|${forma}|${dashRosca}|${dashMangueira}`;
 
 /** Prateleira de gavetinhas empilháveis (combinado com o dono em 2026-12-08): um nível por bitola de mangueira (#01 = 3/16
- *  + 1/4 + 5/16, #02 = 3/8…), uma torre por forma (na ordem do móvel) e as gavetas da torre de cima para baixo pela
- *  mangueira e depois pela rosca (HFJ0403, 0404, 0504, 0604, 0804, 0505, 0605, 0805). A torre que passa das gavetas por
- *  torre continua numa torre ao lado. Com o catálogo de referência, o que a loja não tem vira vaga reservada no lugar
+ *  + 1/4 + 5/16, #02 = 3/8…), as formas na ordem do móvel e as gavetas de cima para baixo pela mangueira e depois
+ *  pela rosca (HFJ0403, 0404, 0504, 0604, 0804, 0505, 0605, 0805). Cada forma começa uma torre, a não ser que caiba
+ *  inteira no que sobra da torre anterior (até as gavetas por torre); a que passa da torre continua ao lado. Com o catálogo de referência, o que a loja não tem vira vaga reservada no lugar
  *  dele. Especiais (sextavado duplo, 90° longa, inox) só na prateleira de especiais; acima de 2", anexo. As
  *  gavetas reservadas e bloqueadas à mão ficam onde estão; o que cairia nelas desce uma gaveta. */
 export const montarPrateleira = (
@@ -535,14 +535,16 @@ export const montarPrateleira = (
   const linhas: LinhaPlano[] = [];
   [...niveis.entries()].sort((a, b) => a[0] - b[0]).forEach(([, lista], i) => {
     const linha = i + 1;
-    let coluna = 0;
+    // torre com gavetas por torre definidas: a forma seguinte entra na mesma torre se couber inteira no que sobra
+    // (forma de 1 ou 2 gavetas não abre torre sozinha; pedido do dono em 2026-12-09)
+    let coluna = 0, andar = 0;
     for (const forma of ordem) {
       const daTorre = lista.filter(u => u.forma === forma)
         .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
           || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
       if (!daTorre.length) continue;
-      coluna++;
-      let andar = 0;
+      const cabe = coluna > 0 && Number.isFinite(porTorre) && andar + daTorre.length <= porTorre;
+      if (!cabe) { coluna++; andar = 0; }
       for (const u of daTorre) {
         do {
           andar++;
