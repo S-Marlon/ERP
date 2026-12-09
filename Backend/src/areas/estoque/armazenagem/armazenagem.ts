@@ -351,6 +351,33 @@ export const ficaNoMovelDoPar = (tipo: TipoMovel, roscasDoPar: string[],
   return (tipo === 'PRATELEIRA') === ehVolumoso(c.forma, c.roscas);
 };
 
+/** Bitola grande (2026-12-09): de 1.1/4" (−20) para cima as peças vão para a prateleira de bitolas grandes (pelo nome do
+ *  móvel, como a de especiais), que junta as linhas; as prateleiras de cada linha ficam até 1". */
+export const BITOLA_GRANDE = 20;
+export const ehMovelDeBitolasGrandes = (m: { nome?: string }) => /BITOLAS?\s+GRANDES?/.test(semAcento(m.nome || ''));
+/** Linha da peça: terminal pela prateleira da rosca dele; adaptador pela rosca principal. */
+export const linhaDaPeca = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string }> }) =>
+  (c.tipo === 'TERMINAL' ? linhaDoTerminal(c as unknown as ItemClassificado) : roscaPrincipal(c.roscas)) ?? '';
+/** Bitola da peça para a faixa: terminal pela mangueira; adaptador pelo maior dash do lado da rosca principal. */
+export const bitolaDaPeca = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) => {
+  if (c.tipo === 'TERMINAL') return c.dashMangueira ?? null;
+  const p = roscaPrincipal(c.roscas);
+  const d = c.roscas.filter(l => l.rosca === p).map(l => l.dash).filter((x): x is number => x !== null);
+  return d.length ? Math.max(...d) : null;
+};
+/** A peça fica neste móvel pela bitola? Na prateleira de bitolas grandes, só de 1.1/4" para cima; nos outros móveis de
+ *  uma linha que tem prateleira de bitolas grandes (`linhasGrandes`), só até 1". */
+export const ficaPelaBitola = (ehGrande: boolean, linhasGrandes: string[],
+  c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) => {
+  const b = bitolaDaPeca(c);
+  if (ehGrande) return b !== null && b >= BITOLA_GRANDE;
+  return !(b !== null && b >= BITOLA_GRANDE && linhasGrandes.includes(linhaDaPeca(c)));
+};
+/** Móvel sem rosca (terminais ou adaptadores): fica com as peças das linhas que não têm móvel próprio ativo
+ *  (`linhasComMovel`): a estante dos terminais de linha pequena (diversos, JIS, DKO pesada). */
+export const ficaNoMovelSemLinha = (linhasComMovel: string[], c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string }> }) =>
+  !linhasComMovel.includes(linhaDaPeca(c));
+
 /** Linha do item no móvel: terminal pela mangueira; adaptador pelo maior dash do lado da rosca do móvel (redução: o
  *  lado maior). Sem dash: null. */
 export const dashNoMovel = (m: RegraMovel, c: ItemClassificado): number | null => {

@@ -131,6 +131,15 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   livres. No mesmo dia o dono pediu o mesmo no BSP e no ORFS: as Prateleiras BSP (9) e ORFS (10) viraram mistas e o
   par vale pela rosca principal da peça (o ORB e a métrica, sem prateleira mista, ficam inteiros na estante). Ficou:
   BSP 44 itens, ORFS 53 + 41 vagas, estante BSP/ORFS/ORB/métrica 1 com 67 + 9 e 32 livres, a estante 2 toda livre.
+- **Espaço vazio** (2026-12-09, o dono escolheu as sugestões 1 e 3, sem script de banco):
+  - **Estante sem rosca = linhas sem móvel próprio**: o móvel sem rosca (terminais ou adaptadores) fica com as peças das
+    linhas que não têm outro móvel ativo. A Estante 2 (26) virou "Estante terminais de linha pequena (12×9)" e recebeu
+    os 37 terminais de diversos, JIS BSP, JIS métrico e DKO pesada; essas 4 prateleiras (12, 13, 15, 16) foram
+    desativadas e as vagas do catálogo delas saíram (a peça comprada depois ganha uma gaveta livre; sobram 71).
+  - **Prateleira bitolas grandes** (pelo nome, como a de especiais; `BITOLA_GRANDE` = −20): de 1.1/4" para cima as peças
+    das linhas dela vão para ela, e as outras prateleiras dessas linhas ficam até 1". A "Prateleira bitolas grandes
+    (1.1/4" a 2")" (móvel 35, misto, JIC/BSP/ORFS/NPT) ficou com 25 itens e 63 vagas em 3 níveis; as prateleiras JIC,
+    BSP, ORFS, NPT e a de adaptadores JIC passaram a ter 6 níveis. Adaptador vai pela bitola do lado da rosca principal.
 - **Planta** (aba de Armazenagem, 2026-12-09): esquema 2D, vista de cima, para planejar a posição física dos móveis na
   sala. Cada móvel ocupa módulos de estante de aço de 92 cm: parede 30 cm (uma frente), ilha dupla face 40 cm (o
   mesmo móvel nos dois lados) ou meia ilha 20 cm (dois móveis de costas formam a ilha de 40; pedido do dono em
