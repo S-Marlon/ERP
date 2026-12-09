@@ -7,16 +7,25 @@ export const PASSO = 5;               // cm: o arrasto encaixa de 5 em 5
 export const CORREDOR = 80;           // cm: corredor entre as fileiras na arrumação inicial
 
 export type Rotacao = 0 | 90 | 180 | 270;
+/** Parede: módulo de 30 cm, uma frente. Ilha: estante de 40 cm no meio da sala, usada pelos dois lados (o mesmo móvel).
+ *  Meia ilha: um lado de uma ilha de 40 cm (20 cm); outro móvel encosta de costas do outro lado. */
+export type TipoModulo = 'PAREDE' | 'ILHA' | 'MEIA_ILHA';
+export const TIPOS_MODULO: Record<TipoModulo, { profundidade: number; rotulo: string }> = {
+  PAREDE: { profundidade: 30, rotulo: 'Parede (30 cm, uma frente)' },
+  ILHA: { profundidade: 40, rotulo: 'Ilha dupla face (40 cm, os dois lados)' },
+  MEIA_ILHA: { profundidade: 20, rotulo: 'Meia ilha (20 cm, um lado da ilha de 40)' },
+};
 export interface Sala { largura: number; profundidade: number }
-export interface BlocoPlanta { idMovel: number; x: number; y: number; modulos: number; rotacao: Rotacao }
+export interface BlocoPlanta { idMovel: number; x: number; y: number; modulos: number; rotacao: Rotacao; tipo?: TipoModulo }
 export interface Retangulo { x: number; y: number; w: number; h: number }
 
 export const SALA_PADRAO: Sala = { largura: 600, profundidade: 400 };
 
-/** Tamanho do bloco na planta: módulos lado a lado (92 cada) × 30; deitado (0/180) ou em pé (90/270). */
-export const tamanhoDoBloco = (b: Pick<BlocoPlanta, 'modulos' | 'rotacao'>) => {
-  const comprimento = MODULO.largura * Math.max(1, b.modulos);
-  return b.rotacao === 90 || b.rotacao === 270 ? { w: MODULO.profundidade, h: comprimento } : { w: comprimento, h: MODULO.profundidade };
+/** Tamanho do bloco na planta: módulos lado a lado (92 cada) × a profundidade do tipo (30, 40 ou 20); deitado (0/180)
+ *  ou em pé (90/270). */
+export const tamanhoDoBloco = (b: Pick<BlocoPlanta, 'modulos' | 'rotacao' | 'tipo'>) => {
+  const comprimento = MODULO.largura * Math.max(1, b.modulos), prof = TIPOS_MODULO[b.tipo ?? 'PAREDE'].profundidade;
+  return b.rotacao === 90 || b.rotacao === 270 ? { w: prof, h: comprimento } : { w: comprimento, h: prof };
 };
 export const retanguloDo = (b: BlocoPlanta): Retangulo => ({ x: b.x, y: b.y, ...tamanhoDoBloco(b) });
 
@@ -86,6 +95,7 @@ export const lerPlanta = (texto: string | null): { sala: Sala; blocos: BlocoPlan
     const blocos = (j.blocos as any[]).filter(b => Number(b?.idMovel) > 0).map(b => ({
       idMovel: Number(b.idMovel), x: n(b.x, 0), y: n(b.y, 0), modulos: Math.max(1, Math.trunc(n(b.modulos, 1))),
       rotacao: ([0, 90, 180, 270].includes(Number(b.rotacao)) ? Number(b.rotacao) : 0) as Rotacao,
+      tipo: (b.tipo in TIPOS_MODULO ? b.tipo : 'PAREDE') as TipoModulo,
     }));
     return { sala, blocos };
   } catch {

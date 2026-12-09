@@ -7,6 +7,8 @@ teste('planta: tamanho pela rotação e pelos módulos de 92 × 30', () => {
   assert.deepStrictEqual(tamanhoDoBloco({ modulos: 2, rotacao: 0 }), { w: 184, h: 30 });
   assert.deepStrictEqual(tamanhoDoBloco({ modulos: 2, rotacao: 270 }), { w: 30, h: 184 });
   assert.strictEqual(proximaRotacao(270), 0);
+  assert.deepStrictEqual(tamanhoDoBloco({ modulos: 1, rotacao: 0, tipo: 'ILHA' }), { w: 92, h: 40 });
+  assert.deepStrictEqual(tamanhoDoBloco({ modulos: 1, rotacao: 90, tipo: 'MEIA_ILHA' }), { w: 20, h: 92 });
   assert.strictEqual(encaixar(93), 95);
 });
 
@@ -27,5 +29,5 @@ teste('planta: arrumação inicial em fileiras com corredor e móvel novo depois
   const j = juntarComMoveis([{ idMovel: 1, x: 10, y: 20, modulos: 1, rotacao: 90 }], [1, 7], { largura: 600, profundidade: 400 });
   assert.deepStrictEqual(j.map(x => [x.idMovel, x.x, x.y]), [[1, 10, 20], [7, 0, 192]]);   // 20 + 92 + corredor 80
   assert.strictEqual(lerPlanta('lixo'), null);
-  assert.deepStrictEqual(lerPlanta('{"blocos":[{"idMovel":3,"x":"5","rotacao":45}]}')!.blocos, [{ idMovel: 3, x: 5, y: 0, modulos: 1, rotacao: 0 }]);
+  assert.deepStrictEqual(lerPlanta('{"blocos":[{"idMovel":3,"x":"5","rotacao":45}]}')!.blocos, [{ idMovel: 3, x: 5, y: 0, modulos: 1, rotacao: 0, tipo: 'PAREDE' }]);
 });
