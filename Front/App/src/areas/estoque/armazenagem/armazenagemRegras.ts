@@ -4,6 +4,7 @@ import type { Arranjo, Forma, Gaveta, LinhaGrade, Recipiente, TipoMovel } from '
 
 export const FORMAS: Record<Forma, { rotulo: string; curto: string; cor: string }> = {
   MACHO: { rotulo: 'Macho', curto: 'M', cor: '#2563eb' },
+  MACHO_90: { rotulo: 'Macho 90°', curto: 'M90', cor: '#1d4ed8' },
   FEMEA_RETA: { rotulo: 'Fêmea reta', curto: 'F', cor: '#16a34a' },
   FEMEA_45: { rotulo: 'Fêmea 45°', curto: 'F45', cor: '#ca8a04' },
   FEMEA_90: { rotulo: 'Fêmea 90°', curto: 'F90', cor: '#ea580c' },
@@ -17,7 +18,7 @@ export const FORMAS: Record<Forma, { rotulo: string; curto: string; cor: string 
   OUTRO: { rotulo: 'Outro', curto: '?', cor: '#94a3b8' },
 };
 export const ORDEM_PADRAO = {
-  TERMINAIS: ['MACHO', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90'] as Forma[],
+  TERMINAIS: ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90'] as Forma[],
   ADAPTADORES: ['RETO', 'REDUCAO', 'COTOVELO_90', 'COTOVELO_45', 'TEE', 'TAMPAO'] as Forma[],
 };
 /** Rolamentos (caixa por código): como os níveis se dividem (igual ao backend). */
@@ -29,9 +30,9 @@ export const ARRANJOS: Record<Arranjo, { rotulo: string; ajuda: string }> = {
 export const CONTEUDOS: Array<{ value: string; label: string }> = [
   { value: 'TERMINAIS', label: 'Terminais' }, { value: 'ADAPTADORES', label: 'Adaptadores' }, { value: 'MISTO', label: 'Misto' }, { value: 'ROLAMENTOS', label: 'Rolamentos' },
 ];
-export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS_BSP', 'JIS_METRICA', 'METRICA'];
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA'];
 /** Como a rosca aparece (igual ao backend). */
-export const rotuloRosca = (r: string) => ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', METRICA: 'Métrica' } as Record<string, string>)[r] ?? r;
+export const rotuloRosca = (r: string) => ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica' } as Record<string, string>)[r] ?? r;
 export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
   PRATELEIRA: {
     rotulo: 'Prateleira (gavetinhas empilháveis)',

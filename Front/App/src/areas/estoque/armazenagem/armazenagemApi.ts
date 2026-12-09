@@ -10,7 +10,7 @@ export type SituacaoMovel = 'PLANEJADO' | 'MONTADO' | 'DESATIVADO';
 export type Conteudo = 'TERMINAIS' | 'ADAPTADORES' | 'MISTO' | 'ROLAMENTOS';
 export type Arranjo = 'SERIE' | 'FURO' | 'CODIGO';
 export type SituacaoGaveta = 'LIVRE' | 'ITEM' | 'RESERVADA' | 'BLOQUEADA';
-export type Forma = 'MACHO' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90' | 'FEMEA_90_COMPACTA'
+export type Forma = 'MACHO' | 'MACHO_90' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90' | 'FEMEA_90_COMPACTA'
   | 'RETO' | 'REDUCAO' | 'COTOVELO_90' | 'COTOVELO_45' | 'TEE' | 'TAMPAO' | 'OUTRO';
 
 export interface Movel {

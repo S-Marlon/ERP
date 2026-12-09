@@ -56,12 +56,38 @@ const HYLIK_JIS_METRICA: typeof HYLIK_JIC = [
   { forma: 'FEMEA_90', prefixo: 'HFMJ90', metrica: true, finais: '1204 1404 1406 1604 1605 1606 1806 1808 2006 2008 2208 2408 2410 3012 3312 3316 3620 4224' },
 ];
 
+// DKO (métrico DIN 24°, DIN 3865), linhas leve (L) e pesada (S): o código traz tubo, rosca e mangueira (HPAS06M1204 =
+// tubo 6, M12, mangueira 1/4"). O site mistura códigos da L e da S e tem roscas trocadas em algumas linhas; aqui vale a
+// tabela da DIN (na S: tubo 6 = M14, 8 = M16, 10 = M18, 12 = M20, 14 = M22, 16 = M24, 20 = M30, 25 = M36, 30 = M42,
+// 38 = M52) e o código é montado a partir dela. A 90° longa (HPAS90L… leve) é especial e fica de fora. Ponta de tubo
+// DIN 2353 sem porca e anilha (HPL, HPL90) entra como macho: o tubo de 15, 18, 22, 28 e 35 mm e os de 6 a 12 mm na L; o
+// de 16, 20, 25, 30 e 38 mm na S.
+type Tripla = { forma: Forma; rosca: string; codigo: (t: string, r: string, m: string) => string; itens: string; tubo?: boolean };
+const HYLIK_DKO: Tripla[] = [
+  { forma: 'FEMEA_RETA', rosca: 'DKO_L', codigo: (t, r, m) => `HPAS${t}M${r}${m}`, itens: '06 12 04, 08 14 04, 08 14 06, 10 16 04, 10 16 05, 10 16 06, 12 18 05, 12 18 06, 12 18 08, 15 22 05, 15 22 06, 15 22 08, 18 26 10, 18 26 12, 22 30 10, 22 30 12, 28 36 12, 35 45 16, 35 45 20, 42 52 20, 42 52 24, 42 52 32' },
+  { forma: 'FEMEA_45', rosca: 'DKO_L', codigo: (t, r, m) => `HPAS45${t}M${r}${m}`, itens: '08 14 04, 10 16 05, 10 16 06, 12 18 05, 12 18 06, 15 22 05, 15 22 06, 15 22 08, 18 26 08, 18 26 10, 18 26 12, 22 30 10, 22 30 12, 28 36 12, 35 45 20, 42 52 20, 42 52 24' },
+  { forma: 'FEMEA_90', rosca: 'DKO_L', codigo: (t, r, m) => `HPAS90${t}M${r}${m}`, itens: '06 12 03, 06 12 04, 08 14 04, 10 16 04, 10 16 05, 10 16 06, 12 18 05, 12 18 06, 15 22 06, 15 22 08, 18 26 08, 18 26 10, 18 26 12, 22 30 10, 22 30 12, 28 36 12, 35 45 16, 35 45 20, 42 52 20, 42 52 24' },
+  { forma: 'FEMEA_RETA', rosca: 'DKO_S', codigo: (t, r, m) => `HPAS${t}M${r}${m}`, itens: '06 14 04, 08 16 04, 08 16 05, 10 18 04, 10 18 06, 12 20 06, 12 20 08, 14 22 06, 14 22 08, 16 24 06, 16 24 08, 20 30 10, 20 30 12, 25 36 12, 30 42 12, 30 42 16, 38 52 20, 38 52 24' },
+  { forma: 'FEMEA_45', rosca: 'DKO_S', codigo: (t, r, m) => `HPAS45${t}M${r}${m}`, itens: '06 14 04, 08 16 04, 10 18 04, 10 18 06, 12 20 06, 12 20 08, 14 22 06, 14 22 08, 16 24 08, 20 30 10, 20 30 12, 25 36 12, 30 42 16, 38 52 20, 38 52 24' },
+  { forma: 'FEMEA_90', rosca: 'DKO_S', codigo: (t, r, m) => `HPAS90L${t}M${r}${m}`, itens: '06 14 04, 08 16 04, 08 16 05, 10 18 04, 10 18 05, 10 18 06, 12 20 06, 12 20 08, 14 22 06, 14 22 08, 16 24 08, 16 24 10, 20 30 10, 20 30 12, 25 36 12, 30 42 16, 38 52 20, 38 52 24' },
+  { forma: 'MACHO', rosca: 'DKO_L', tubo: true, codigo: (t, _r, m) => `HPL${t}${m}`, itens: '06 - 04, 08 - 04, 08 - 06, 10 - 04, 12 - 04, 12 - 06, 12 - 08, 15 - 06, 15 - 08, 18 - 08, 18 - 10, 22 - 10, 22 - 12, 22 - 16, 28 - 16, 35 - 20' },
+  { forma: 'MACHO_90', rosca: 'DKO_L', tubo: true, codigo: (t, _r, m) => `HPL90${t}${m}`, itens: '06 - 04, 08 - 04, 08 - 06, 10 - 04, 12 - 04, 12 - 06, 12 - 08, 15 - 06, 15 - 08, 18 - 08, 18 - 10, 22 - 10, 22 - 12, 22 - 16, 28 - 16, 35 - 20' },
+  { forma: 'MACHO', rosca: 'DKO_S', tubo: true, codigo: (t, _r, m) => `HPL${t}${m}`, itens: '16 - 08, 16 - 10, 20 - 10, 20 - 12, 25 - 12, 25 - 16, 30 - 16, 30 - 20, 38 - 16, 38 - 20' },
+  { forma: 'MACHO_90', rosca: 'DKO_S', tubo: true, codigo: (t, _r, m) => `HPL90${t}${m}`, itens: '16 - 08, 16 - 10, 20 - 10, 20 - 12, 25 - 12, 25 - 16, 30 - 16, 30 - 20, 38 - 16, 38 - 20' },
+];
+const expandirTriplas = (fornecedor: string, linhas: Tripla[]): ReferenciaCatalogo[] =>
+  linhas.flatMap(l => l.itens.split(',').map(x => x.trim().split(/\s+/)).map(([t, r, m]) => ({
+    fornecedor, codigo: l.codigo(t, r, m), forma: l.forma, rosca: l.rosca,
+    dashRosca: l.tubo ? 200 + Number(t) : 100 + Number(r), dashMangueira: Number(m),
+  })));
+
 const expandir = (fornecedor: string, rosca: string, linhas: typeof HYLIK_JIC): ReferenciaCatalogo[] =>
   linhas.flatMap(l => l.finais.split(/\s+/).map(f => ({
     fornecedor, codigo: `${l.prefixo}${f}`, forma: l.forma, rosca, dashRosca: Number(f.slice(0, 2)) + (l.metrica ? 100 : 0), dashMangueira: Number(f.slice(2, 4)),
   })));
 
-const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS), ...expandir('Hylik', 'NPT', HYLIK_NPT), ...expandir('Hylik', 'JIS_BSP', HYLIK_JIS_BSP), ...expandir('Hylik', 'JIS_METRICA', HYLIK_JIS_METRICA)];
+const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS), ...expandir('Hylik', 'NPT', HYLIK_NPT), ...expandir('Hylik', 'JIS_BSP', HYLIK_JIS_BSP), ...expandir('Hylik', 'JIS_METRICA', HYLIK_JIS_METRICA),
+  ...expandirTriplas('Hylik', HYLIK_DKO)];
 
 /** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
 export const FORNECEDORES_REFERENCIA = [...new Set(CATALOGO.map(r => r.fornecedor))];

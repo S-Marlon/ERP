@@ -67,7 +67,13 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   macho e a fêmea fixa HFF0204 — o HFF0504 ficou de fora porque a página dele está com dados trocados).
 - JIS 30° em duas prateleiras (pedido do dono): Prateleira JIS BSP (rosca `JIS_BSP`: BSP com "JIS" no nome; 4 itens,
   18 vagas) e Prateleira JIS métrico (rosca `JIS_METRICA`: atributo `rosca_metrica_jis`, Komatsu; 11 itens, 46 vagas;
-  a rosca métrica conta como 100 + mm para ordenar). O métrico 60° multiseal (HFMB) e o DKO ficam para outra prateleira.
+  a rosca métrica conta como 100 + mm para ordenar). O métrico 60° multiseal (HFMB) e o métrico plano (HFMP) ainda sem
+  prateleira.
+- DKO (métrico DIN 24°) em duas prateleiras (pedido do dono): Prateleira DKO leve (`DKO_L`, 23 itens, 71 vagas) e
+  Prateleira DKO pesada (`DKO_S`, 7 itens, 69 vagas). Terminal de rosca métrica com DKO/DIN/"SÉRIE L|S" no nome vai para
+  a linha pela "SÉRIE" (vale mais que "LINHA LEVE/PESADA", que o cadastro tem trocado nos 100FDS). A ponta de tubo DIN
+  2353 da Hylik (HPL/HPL90, sem porca e anilha) entra como macho e macho 90° (forma nova `MACHO_90`), depois dos machos
+  com rosca; tubo de 6 a 12 mm na leve.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

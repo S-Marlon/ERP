@@ -30,6 +30,6 @@ teste('EF82: 82 gavetas com os modelos pelo nome', () => {
 });
 
 teste('ordem das formas: gravada ou padrão', () => {
-  assert.deepStrictEqual(formasDoMovel(null, 'TERMINAIS'), ['MACHO', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
+  assert.deepStrictEqual(formasDoMovel(null, 'TERMINAIS'), ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
   assert.deepStrictEqual(formasDoMovel('FEMEA_90,MACHO,xx', 'TERMINAIS'), ['FEMEA_90', 'MACHO']);
 });

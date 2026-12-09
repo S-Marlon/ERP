@@ -91,9 +91,9 @@ teste('móvel exclusivo recusa outra rosca e outro conteúdo', () => {
 });
 
 teste('ordem das formas: padrão, gravada e o resto no fim', () => {
-  assert.deepStrictEqual(ordemDasFormas(null, 'TERMINAIS').slice(0, 4), ['MACHO', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
+  assert.deepStrictEqual(ordemDasFormas(null, 'TERMINAIS').slice(0, 5), ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
   assert.deepStrictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').slice(0, 2), ['FEMEA_90', 'MACHO']);
-  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 12);
+  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 13);
 });
 
 teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e pela rosca', () => {
@@ -206,6 +206,26 @@ teste('JIS 30°: uma prateleira para o BSP JIS e outra para o JIS métrico (Koma
   const bsp = montarPrateleira(prateleira('JIS_BSP'), [komatsu], [], null, referenciasDaRosca('JIS_BSP'));
   assert.ok(!bsp.posicoes.some(q => q.idItem === 60), 'o métrico não entra na JIS BSP');
   assert.strictEqual(bsp.posicoes.find(q => q.vagaDescricao?.includes('HFBJ0604'))!.vagaDescricao, 'Hylik HFBJ0604 · Fêmea reta BSP JIS 3/8 × mang. 1/4 — a comprar');
+});
+
+teste('DKO: leve (L) e pesada (S) em prateleiras separadas; ponta de tubo HPL como macho', () => {
+  const dko = (id: number, nome: string, mang: string, valor: string) => classificar({ idItem: id, sku: `D${id}`, nome, categoria: null, atributos: [
+    { codigo: 'terminal_mangueira', nome: 'Mangueira', valor: mang }, { codigo: 'rosca_metrica', nome: 'Rosca métrica', valor },
+  ] });
+  const leve = dko(70, 'TERMINAL PRENSÁVEL MÉTRICO DKO (DIN 24º) FÊMEA GIRATÓRIA RETA - LINHA LEVE - M12 X 1.5 - SÉRIE L - TUBO 6 MM', '1/4"', 'M12 X 1.5');
+  const pesada = dko(71, 'TERMINAL PRENSÁVEL MÉTRICO DKO (DIN 24º) FÊMEA GIRATÓRIA RETA - LINHA LEVE - M16 X 1.5 - SÉRIE S - TUBO 8 MM', '3/8"', 'M16 X 1.5');
+  const macho = dko(72, 'TERMINAL PRENSÁVEL MÉTRICO MACHO FIXO - M12 X 1.5 - SÉRIE L - TUBO 6 MM', '1/4"', 'M12 X 1.5');
+  assert.deepStrictEqual([leve, pesada, macho].map(c => [c.roscas[0].rosca, c.roscas[0].dash, c.forma]),
+    [['DKO_L', 112, 'FEMEA_RETA'], ['DKO_S', 116, 'FEMEA_RETA'], ['DKO_L', 112, 'MACHO']]);   // "SÉRIE S" vale mais que "LINHA LEVE"
+  const prateleira = (rosca: string): RegraMovel => ({ tipo: 'PRATELEIRA', rosca, conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null, porTorre: 8 });
+  const p = montarPrateleira(prateleira('DKO_L'), [leve, pesada, macho], [], null, referenciasDaRosca('DKO_L'));
+  assert.ok(p.posicoes.some(q => q.idItem === 70) && !p.posicoes.some(q => q.idItem === 71));
+  const codigos = (forma: string) => p.posicoes.filter(q => q.linha === 1 && q.forma === forma).map(q => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1]));
+  assert.deepStrictEqual(codigos('MACHO'), ['item 72', 'HPL0604', 'HPL0804', 'HPL1004', 'HPL1204']);   // rosca antes da ponta de tubo
+  assert.deepStrictEqual(codigos('MACHO_90'), ['HPL900604', 'HPL900804', 'HPL901004', 'HPL901204']);
+  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HPL0804'))!.vagaDescricao, 'Hylik HPL0804 · Macho DKO leve (L) tubo 8 mm × mang. 1/4 — a comprar');
+  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HPAS10M1604'))!.vagaDescricao, 'Hylik HPAS10M1604 · Fêmea reta DKO leve (L) M16 × mang. 1/4 — a comprar');
+  assert.deepStrictEqual([referenciasDaRosca('DKO_L').length, referenciasDaRosca('DKO_S').length], [91, 71]);
 });
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>

@@ -13,21 +13,27 @@ export type TipoMovel = 'PRATELEIRA' | 'ESTANTE' | 'ANEXO';
 export type SituacaoMovel = 'PLANEJADO' | 'MONTADO' | 'DESATIVADO';
 export type Conteudo = 'TERMINAIS' | 'ADAPTADORES' | 'MISTO' | 'ROLAMENTOS';
 export type SituacaoPosicao = 'LIVRE' | 'ITEM' | 'RESERVADA' | 'BLOQUEADA';
-export type Forma = 'MACHO' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90' | 'FEMEA_90_COMPACTA'
+export type Forma = 'MACHO' | 'MACHO_90' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90' | 'FEMEA_90_COMPACTA'
   | 'RETO' | 'REDUCAO' | 'COTOVELO_90' | 'COTOVELO_45' | 'TEE' | 'TAMPAO' | 'OUTRO';
 
 export const TIPOS_MOVEL: TipoMovel[] = ['PRATELEIRA', 'ESTANTE', 'ANEXO'];
 export const SITUACOES_MOVEL: SituacaoMovel[] = ['PLANEJADO', 'MONTADO', 'DESATIVADO'];
 export const CONTEUDOS: Conteudo[] = ['TERMINAIS', 'ADAPTADORES', 'MISTO', 'ROLAMENTOS'];
 export const SITUACOES_POSICAO: SituacaoPosicao[] = ['LIVRE', 'ITEM', 'RESERVADA', 'BLOQUEADA'];
-export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO', 'JIS_BSP', 'JIS_METRICA', 'METRICA'] as const;
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA'] as const;
 /** Como a rosca aparece para o operador (vaga reservada, móvel). */
-export const ROTULO_ROSCA: Record<string, string> = { JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', METRICA: 'métrica' };
+export const ROTULO_ROSCA: Record<string, string> = {
+  JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'métrica',
+};
+/** Roscas métricas (o dash é 100 + mm) e a ponta de tubo DIN 2353 sem rosca (200 + diâmetro do tubo). */
+const ROSCAS_METRICAS = ['JIS_METRICA', 'DKO_L', 'DKO_S'];
+export const TUBO_BASE = 200;
 export const rotuloRosca = (r: string) => ROTULO_ROSCA[r] ?? r;
 export type Rosca = typeof ROSCAS[number];
 
 export const FORMAS: Record<Forma, { rotulo: string; curto: string }> = {
   MACHO: { rotulo: 'Macho', curto: 'M' },
+  MACHO_90: { rotulo: 'Macho 90°', curto: 'M90' },
   FEMEA_RETA: { rotulo: 'Fêmea reta', curto: 'F' },
   FEMEA_45: { rotulo: 'Fêmea 45°', curto: 'F45' },
   FEMEA_90: { rotulo: 'Fêmea 90°', curto: 'F90' },
@@ -44,7 +50,7 @@ export const FORMAS: Record<Forma, { rotulo: string; curto: string }> = {
 /** Ordem padrão das colunas (combinada com o dono): terminais macho → fêmea reta → 45° → 90° (BSP com a 90° compacta);
  *  adaptadores reto → redução → cotovelo 90° → cotovelo 45° → tee → tampão. */
 export const ORDEM_PADRAO: Record<'TERMINAIS' | 'ADAPTADORES', Forma[]> = {
-  TERMINAIS: ['MACHO', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90', 'FEMEA_90_COMPACTA'],
+  TERMINAIS: ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90', 'FEMEA_90_COMPACTA'],
   ADAPTADORES: ['RETO', 'REDUCAO', 'COTOVELO_90', 'COTOVELO_45', 'TEE', 'TAMPAO'],
 };
 
@@ -102,7 +108,7 @@ export const METRICA_BASE = 100;
 
 export const dashDaRosca = (rosca: string | null | undefined, valor: string | null | undefined): number | null => {
   const r = String(rosca || '').toUpperCase();
-  if (r === 'JIS_METRICA') {
+  if (ROSCAS_METRICAS.includes(r)) {
     const mm = String(valor || '').match(/^\s*M\s*(\d+)/i);
     if (mm) return METRICA_BASE + Number(mm[1]);
   }
@@ -124,6 +130,7 @@ export const polDoDash = (dash: number) => {
 /** Polegadas da rosca pelo dash: JIC/ORB pela tabela UNF (−6 → 9/16), ORFS pela dela, NPT/BSP nominal. */
 export const polDaRosca = (rosca: string, dash: number) => {
   const r = rosca.toUpperCase();
+  if (dash > TUBO_BASE) return `tubo ${dash - TUBO_BASE} mm`;
   if (dash > METRICA_BASE) return `M${dash - METRICA_BASE}`;
   const tabela = r === 'JIC' || r === 'ORB' ? DASH_UNF : r === 'ORFS' ? DASH_ORFS : null;
   return tabela ? Object.keys(tabela).find(k => tabela[k] === dash) ?? `−${dash}` : polDoDash(dash);
@@ -172,7 +179,7 @@ export const formaDoItem = (nome: string, tipo: 'TERMINAL' | 'ADAPTADOR', angulo
       if (tem45) return 'FEMEA_45';
       return 'FEMEA_RETA';
     }
-    return /MACHO/.test(n) ? 'MACHO' : 'OUTRO';
+    return /MACHO/.test(n) ? (tem90 ? 'MACHO_90' : 'MACHO') : 'OUTRO';
   }
   if (/TAMPAO|BUJAO|\bCAP\b|\bPLUG\b/.test(n)) return 'TAMPAO';
   if (/\bTEE?\b/.test(n)) return 'TEE';
@@ -194,6 +201,14 @@ export const classificar = (item: ItemArmazenagem): ItemClassificado => {
   roscas.sort((x, y) => x.ordem - y.ordem);
   // BSP JIS (assento 30°): a rosca é BSP, mas é outra peça; vai para a prateleira JIS BSP, não para a BSP 60°
   if (/\bJIS\b/.test(semAcento(item.nome))) for (const r of roscas) if (r.rosca === 'BSP') r.rosca = 'JIS_BSP';
+  // DKO (métrico DIN 24°): terminal de rosca métrica vai para a prateleira da linha leve (L) ou pesada (S)
+  if (mang) {
+    const n = semAcento(item.nome);
+    if (/DKO|DIN|SERIE\s+[LS]\b/.test(n)) {
+      const pesada = /SERIE\s+S\b/.test(n) || (!/SERIE\s+L\b/.test(n) && /PESADA/.test(n));
+      for (const r of roscas) if (r.rosca === 'METRICA') { r.rosca = pesada ? 'DKO_S' : 'DKO_L'; r.dash = dashDaRosca(r.rosca, r.valor); }
+    }
+  }
   const tipo = mang ? 'TERMINAL' : 'ADAPTADOR';
   const ladosDiferentes = roscas.length >= 2 && medidaBase(roscas[0].valor) !== medidaBase(roscas[1].valor);
   const forma = formaDoItem(item.nome, tipo, angulo, ladosDiferentes);
