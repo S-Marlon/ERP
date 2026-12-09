@@ -64,7 +64,8 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   grandes (7 no nível 1). **Torres por nível** fica no móvel (`por_linha`, que na prateleira de terminais e adaptadores
   vale como torres por nível; sem script): 5 em todas e 10 na de adaptadores JIC, que ocupa **2 módulos** de 92 cm
   (pedido do dono). O mapa avisa o nível que passar; a planta desenha os módulos (`modulosDasTorres`). A montagem
-  ainda não quebra o nível que passa (o dono não decidiu o que fazer).
+  quebra o nível que passa: **a bitola continua no nível de baixo** ("(cont.)"); bitolas grandes ficou 5 2 5 3.
+  Na planta cada móvel tem um número grande (o mesmo da lista "Onde está cada móvel"); clicar na lista destaca o móvel.
 - Especiais (sextavado duplo, 90° longa, inox) não entram na prateleira comum: vão para uma prateleira com "especiais"
   no nome (só eles) ou para os bins.
 - Catálogo de referência (`catalogoReferencia.ts`, JIC da Hylik conferido em 2026-12-08, sem as linhas especiais e

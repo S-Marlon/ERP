@@ -304,6 +304,8 @@ export interface RegraMovel {
   tipo: TipoMovel; rosca: string | null; conteudo: Conteudo; exclusivo: boolean; ordemFormas: string | null;
   /** nome do móvel: com "especiais" no nome, a prateleira guarda só os terminais especiais */
   nome?: string; porTorre?: number | null;
+  /** prateleira: torres lado a lado por nível (5 por módulo de 92 cm); o que passar continua no nível de baixo */
+  porLinha?: number | null;
 }
 /** Prateleira dos terminais especiais (pelo nome do móvel: "JIC especiais"). */
 export const ehMovelDeEspeciais = (m: RegraMovel) => /ESPECIA/.test(semAcento(m.nome || ''));
@@ -537,24 +539,29 @@ export const montarPrateleira = (
   }
   const ocupadas = new Set(fixas.map(chaveLugar));
   const porTorre = m.porTorre && m.porTorre > 0 ? m.porTorre : Infinity;
+  const porNivel = m.porLinha && m.porLinha > 0 ? m.porLinha : Infinity;
   const posicoes: PosicaoPlano[] = [];
   const linhas: LinhaPlano[] = [];
-  [...niveis.entries()].sort((a, b) => a[0] - b[0]).forEach(([, lista], i) => {
-    const linha = i + 1;
+  let linha = 0;
+  [...niveis.entries()].sort((a, b) => a[0] - b[0]).forEach(([, lista]) => {
+    linha++;
+    const primeira = linha;
     // torre com gavetas por torre definidas: a forma seguinte entra na mesma torre se couber inteira no que sobra
-    // (forma de 1 ou 2 gavetas não abre torre sozinha; pedido do dono em 2026-12-09)
+    // (forma de 1 ou 2 gavetas não abre torre sozinha; pedido do dono em 2026-12-09). Passou das torres por nível
+    // (largura do móvel): a bitola continua no nível de baixo.
     let coluna = 0, andar = 0;
+    const novaTorre = () => { coluna++; andar = 0; if (coluna > porNivel) { linha++; coluna = 1; } };
     for (const forma of ordem) {
       const daTorre = lista.filter(u => u.forma === forma)
         .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
           || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
       if (!daTorre.length) continue;
       const cabe = coluna > 0 && Number.isFinite(porTorre) && andar + daTorre.length <= porTorre;
-      if (!cabe) { coluna++; andar = 0; }
+      if (!cabe) novaTorre();
       for (const u of daTorre) {
         do {
           andar++;
-          if (andar > porTorre) { coluna++; andar = 1; }
+          if (andar > porTorre) { novaTorre(); andar = 1; }
         } while (ocupadas.has(chaveLugar({ linha, coluna, andar })));
         posicoes.push({
           linha, coluna, andar, situacao: u.idItem ? 'ITEM' : 'RESERVADA', idItem: u.idItem, idFamilia: null, dash: u.dashMangueira, forma: u.forma,
@@ -563,7 +570,11 @@ export const montarPrateleira = (
       }
     }
     const dashes = [...new Set(lista.map(u => u.dashMangueira))].sort((a, b) => a - b);
-    linhas.push({ linha, dash: dashes[dashes.length - 1], rotulo: dashes.map(rotuloDash).join(' + '), capacidade: null, usadas: lista.filter(u => u.idItem).length });
+    const rotulo = dashes.map(rotuloDash).join(' + ');
+    for (let l = primeira; l <= linha; l++) {
+      const usadas = posicoes.filter(p => p.linha === l && p.idItem).length;
+      linhas.push({ linha: l, dash: dashes[dashes.length - 1], rotulo: l === primeira ? rotulo : `${rotulo} (cont.)`, capacidade: null, usadas });
+    }
   });
   return { posicoes, sobras, linhas };
 };

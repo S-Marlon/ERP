@@ -121,6 +121,11 @@ teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e 
   const torreDe2 = montarPrateleira({ ...prateleiraJic, porTorre: 2 }, itens, []);
   const em2 = (id: number) => { const q = torreDe2.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
   assert.deepStrictEqual([11, 12, 10].map(em2), ['2.1.1', '2.1.2', '2.2.1']);   // a fêmea 90° não cabe: torre ao lado
+  // torres por nível (largura do móvel): a terceira torre da bitola 3/8 continua no nível de baixo
+  const estreita = montarPrateleira({ ...prateleiraJic, porLinha: 2 }, itens, []);
+  const emE = (id: number) => { const q = estreita.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
+  assert.deepStrictEqual([13, 11, 12, 10].map(emE), ['1.1.1', '2.1.1', '2.2.1', '3.1.1']);
+  assert.deepStrictEqual(estreita.linhas.map(l => l.rotulo), ['−4 · 1/4"', '−6 · 3/8"', '−6 · 3/8" (cont.)']);
   // gaveta reservada à mão fica e o item que cairia nela desce uma gaveta
   const comReserva = montarPrateleira(prateleiraJic, itens, [{ linha: 2, coluna: 1, andar: 1, situacao: 'RESERVADA', idItem: null, idRecipiente: null }]);
   const x = comReserva.posicoes.find(q => q.idItem === 11)!;

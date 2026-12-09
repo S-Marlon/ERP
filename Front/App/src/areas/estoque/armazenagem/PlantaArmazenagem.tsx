@@ -21,8 +21,10 @@ const ROTULO_CONTEUDO: Record<string, string> = { TERMINAIS: 'Terminais', ADAPTA
 /** O desenho (também vai para a impressão). */
 const Desenho = React.forwardRef<SVGSVGElement, {
   sala: Sala; blocos: BlocoPlanta[]; moveis: Map<number, MovelResumo>; problemas: Map<number, string[]>; selecionado: number | null; ilhas: IlhaDeMeias[];
+  /** número curto de cada móvel (o mesmo da lista ao lado) */
+  numeros: Map<number, number>;
   onPegar?: (id: number, e: React.PointerEvent) => void; onMover?: (e: React.PointerEvent) => void; onSoltar?: () => void;
-}>(({ sala, blocos, moveis, problemas, selecionado, ilhas, onPegar, onMover, onSoltar }, ref) => {
+}>(({ sala, blocos, moveis, problemas, selecionado, ilhas, numeros, onPegar, onMover, onSoltar }, ref) => {
   const grade = [];
   for (let x = 50; x < sala.largura; x += 50) grade.push(<line key={`x${x}`} x1={x} y1={0} x2={x} y2={sala.profundidade} stroke={x % 100 ? '#f1f5f9' : '#e2e8f0'} />);
   for (let y = 50; y < sala.profundidade; y += 50) grade.push(<line key={`y${y}`} x1={0} y1={y} x2={sala.largura} y2={y} stroke={y % 100 ? '#f1f5f9' : '#e2e8f0'} />);
@@ -48,16 +50,19 @@ const Desenho = React.forwardRef<SVGSVGElement, {
         const divisoes = Array.from({ length: b.modulos - 1 }, (_, i) => (i + 1) * MODULO.largura);
         const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
         const nome = m ? m.nome : `Móvel ${b.idMovel}`;
-        const cabe = Math.floor((deitado ? r.w : r.h) / 5.2);
         const ilha = b.tipo === 'ILHA';
         // ilha dupla face: as costas no meio e cada metade com a sua face (A do lado da frente, B do outro)
         const sentido = lado === 'baixo' || lado === 'direita' ? 1 : -1, q = (deitado ? r.h : r.w) / 4;
-        const naFace = (s: number) => (deitado ? { x: cx, y: cy + s * q } : { x: cx + s * q, y: cy });
-        const texto = (p: { x: number; y: number }, t: string, peso?: 'bold') => (
-          <text x={p.x} y={p.y} fontSize={ilha ? 7 : 8} fontWeight={peso} textAnchor="middle" dominantBaseline="middle" fill="#0f172a" transform={deitado ? undefined : `rotate(-90 ${p.x} ${p.y})`}>{t}</text>);
         const curto = (t: string, n: number) => (t.length > n ? `${t.slice(0, Math.max(4, n - 1))}…` : t);
+        // número grande num círculo no começo do móvel e o nome logo depois (deitado) ou embaixo (em pé)
+        const num = numeros.get(b.idMovel) ?? b.idMovel, raio = Math.min(12, Math.min(r.w, r.h) / 2 - 1);
+        const centro = deitado ? { x: r.x + raio + 3, y: cy } : { x: cx, y: r.y + raio + 3 };
+        const longo = (deitado ? r.w : r.h) - 2 * raio - 10;
+        const nomeEm = deitado ? { x: r.x + 2 * raio + 7, y: cy } : { x: cx, y: r.y + 2 * raio + 7 };
+        const faceEm = (s: number) => (deitado ? { x: r.x + r.w - 6, y: cy + s * q } : { x: cx + s * q, y: r.y + r.h - 6 });
+        const apagado = selecionado !== null && !sel;
         return (
-          <g key={b.idMovel} onPointerDown={onPegar ? e => onPegar(b.idMovel, e) : undefined} style={{ cursor: onPegar ? 'move' : undefined }}>
+          <g key={b.idMovel} onPointerDown={onPegar ? e => onPegar(b.idMovel, e) : undefined} style={{ cursor: onPegar ? 'move' : undefined }} opacity={apagado ? 0.35 : 1}>
             <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={COR[m?.conteudo ?? ''] ?? '#f1f5f9'} stroke={erro ? '#dc2626' : sel ? '#1677ff' : '#64748b'} strokeWidth={sel || erro ? 2.5 : 1} />
             {divisoes.map(d => (deitado
               ? <line key={d} x1={r.x + d} y1={r.y} x2={r.x + d} y2={r.y + r.h} stroke="#94a3b8" strokeDasharray="3 2" />
@@ -67,9 +72,16 @@ const Desenho = React.forwardRef<SVGSVGElement, {
               {deitado
                 ? <line x1={r.x} y1={cy} x2={r.x + r.w} y2={cy} stroke="#475569" strokeWidth={1.5} strokeDasharray="6 3" />
                 : <line x1={cx} y1={r.y} x2={cx} y2={r.y + r.h} stroke="#475569" strokeWidth={1.5} strokeDasharray="6 3" />}
-              {texto(naFace(sentido), `A · #${b.idMovel} ${curto(nome, Math.floor((deitado ? r.w : r.h) / 4) - 8)}`, 'bold')}
-              {texto(naFace(-sentido), `B · #${b.idMovel} (outra face)`)}
-            </>) : texto({ x: cx, y: cy }, `#${b.idMovel} ${curto(nome, cabe)}${b.tipo === 'MEIA_ILHA' ? ' · meia ilha' : ''}`)}
+              {(['A', 'B'] as const).map((f, i) => { const p = faceEm(i ? -sentido : sentido); return (
+                <text key={f} x={p.x} y={p.y} fontSize={9} fontWeight="bold" textAnchor="end" dominantBaseline="middle" fill="#6d28d9" transform={deitado ? undefined : `rotate(-90 ${p.x} ${p.y})`}>{f}</text>); })}
+            </>) : null}
+            <circle cx={centro.x} cy={centro.y} r={raio} fill={sel ? '#1677ff' : '#0f172a'} />
+            <text x={centro.x} y={centro.y} fontSize={raio * 1.1} fontWeight="bold" textAnchor="middle" dominantBaseline="central" fill="#fff">{num}</text>
+            {longo > 20 && (
+              <text x={nomeEm.x} y={nomeEm.y} fontSize={9} textAnchor="start" dominantBaseline="middle" fill="#0f172a" transform={deitado ? undefined : `rotate(90 ${nomeEm.x} ${nomeEm.y})`}>
+                {curto(nome.replace(/^(Prateleira|Estante)\s+/i, ''), Math.floor(longo / 5) - (ilha ? 2 : 0))}{b.tipo === 'MEIA_ILHA' ? ' · meia' : ''}
+              </text>
+            )}
           </g>
         );
       })}
@@ -84,7 +96,7 @@ const Desenho = React.forwardRef<SVGSVGElement, {
               ? <line x1={r.x} y1={r.y + r.h / 2} x2={r.x + r.w} y2={r.y + r.h / 2} stroke="#7c3aed" strokeWidth={2} />
               : <line x1={r.x + r.w / 2} y1={r.y} x2={r.x + r.w / 2} y2={r.y + r.h} stroke="#7c3aed" strokeWidth={2} />}
             <text x={lx} y={ly} fontSize={8} fontWeight="bold" textAnchor="middle" fill="#7c3aed" transform={deitada ? undefined : `rotate(-90 ${lx} ${ly})`}>
-              {`ilha 40 cm = junção de #${i.a} + #${i.b} (de costas)`}
+              {`ilha 40 cm = junção de ${numeros.get(i.a) ?? i.a} + ${numeros.get(i.b) ?? i.b} (de costas)`}
             </text>
           </g>
         );
@@ -97,6 +109,8 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
   const ativos = useMemo(() => moveis.filter(m => m.situacao !== 'DESATIVADO'), [moveis]);
   const porId = useMemo(() => new Map(ativos.map(m => [m.idMovel, m])), [ativos]);
   const ids = useMemo(() => ativos.map(m => m.idMovel), [ativos]);
+  // número curto de cada móvel na planta e na lista (1, 2, 3… na ordem dos móveis)
+  const numeros = useMemo(() => new Map(ativos.map((m, i) => [m.idMovel, i + 1])), [ativos]);
   // prateleira com mais torres por nível que um módulo comporta ocupa mais módulos (10 torres = 2 módulos)
   const modulosDe = (id: number) => (porId.get(id)?.tipo === 'PRATELEIRA' && porId.get(id)?.conteudo !== 'ROLAMENTOS' ? modulosDasTorres(porId.get(id)?.porLinha) : 1);
   const [sala, setSala] = useState<Sala>(() => lerPlanta(localStorage.getItem(CHAVE))?.sala ?? SALA_PADRAO);
@@ -154,7 +168,7 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
     const linhas = blocos.map(b => {
       const m = porId.get(b.idMovel), r = retanguloDo(b);
       const frente = `${b.tipo === 'ILHA' ? 'dois lados' : ladoDaFrente(b.rotacao)} · ${esc(descreverTipo(b))}`;
-      return `<tr><td>#${b.idMovel}</td><td>${esc(m?.nome ?? '')}</td><td>${b.modulos} × 92 × ${r.w < r.h ? r.w : r.h} cm</td><td>${r.x} cm</td><td>${r.y} cm</td><td>${frente}</td></tr>`;
+      return `<tr><td>${numeros.get(b.idMovel) ?? ''}</td><td>${esc(m?.nome ?? '')}</td><td>${b.modulos} × 92 × ${r.w < r.h ? r.w : r.h} cm</td><td>${r.x} cm</td><td>${r.y} cm</td><td>${frente}</td></tr>`;
     }).join('');
     void imprimirHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Planta da armazenagem</title><style>
       body{font-family:Arial,sans-serif;margin:10mm} h1{font-size:16px} svg{width:100%;max-height:150mm}
@@ -168,7 +182,7 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
     <Row gutter={12}>
       <Col xs={24} lg={17}>
         <Card size="small" styles={{ body: { padding: 8 } }}>
-          <Desenho ref={svg} sala={sala} blocos={blocos} moveis={porId} problemas={problemas} selecionado={selecionado} ilhas={ilhas} onPegar={pegar} onMover={mover} onSoltar={soltar} />
+          <Desenho ref={svg} sala={sala} blocos={blocos} moveis={porId} problemas={problemas} selecionado={selecionado} ilhas={ilhas} numeros={numeros} onPegar={pegar} onMover={mover} onSoltar={soltar} />
           <Flex gap={6} wrap style={{ marginTop: 6 }}>
             {Object.entries(ROTULO_CONTEUDO).map(([k, v]) => <Tag key={k} color={COR[k]} style={{ color: '#0f172a' }}>{v}</Tag>)}
             <Text type="secondary" style={{ fontSize: 12 }}>Linha grossa = frente (lado do corredor). Ilha de 40: face A e face B separadas pelas costas (tracejado). Contorno roxo = duas meias ilhas de costas formando uma ilha. Tracejado = divisão entre os módulos de 92 cm. Grade de 50 cm.</Text>
@@ -185,7 +199,21 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
                 <CampoNumero min={100} max={5000} value={sala.profundidade} onChange={v => setSala(s => ({ ...s, profundidade: Number(v) || s.profundidade }))} style={{ width: '100%' }} /></div>
             </Flex>
           </Card>
-          <Card size="small" title={sel ? `#${sel.idMovel} ${movelSel?.nome ?? ''}` : 'Móvel'}>
+          <Card size="small" title="Onde está cada móvel" styles={{ body: { padding: 6, maxHeight: 300, overflowY: 'auto' } }}>
+            {ativos.map(m => {
+              const ativo = m.idMovel === selecionado;
+              return (
+                <div key={m.idMovel} onClick={() => setSelecionado(ativo ? null : m.idMovel)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 6px', borderRadius: 6, cursor: 'pointer', background: ativo ? '#e6f4ff' : undefined }}>
+                  <span style={{ flex: '0 0 22px', height: 22, borderRadius: 11, background: ativo ? '#1677ff' : '#0f172a', color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{numeros.get(m.idMovel)}</span>
+                  <span style={{ flex: '0 0 10px', height: 10, borderRadius: 2, background: COR[m.conteudo] ?? '#f1f5f9', border: '1px solid #94a3b8' }} />
+                  <Text style={{ fontSize: 12 }} ellipsis>{m.nome}</Text>
+                </div>
+              );
+            })}
+            <Text type="secondary" style={{ fontSize: 11, display: 'block', padding: '4px 6px 0' }}>Clique para destacar na planta (os outros ficam apagados); clique de novo para ver todos.</Text>
+          </Card>
+          <Card size="small" title={sel ? `${numeros.get(sel.idMovel)} · ${movelSel?.nome ?? ''}` : 'Móvel'}>
             {sel ? (
               <Space direction="vertical" style={{ width: '100%' }}>
                 <Text type="secondary" style={{ fontSize: 12 }}>
