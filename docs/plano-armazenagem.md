@@ -86,10 +86,12 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   na ORFS). A estante e o anexo podem juntar roscas (`rosca` = "ORFS,ORB,METRICA"). Estantes com as mesmas roscas formam
   uma **sequência** pela ordem do móvel: a seguinte continua de onde a anterior parou, e o anexo da mesma rosca fica com
   o que não coube em nenhuma. Rosca métrica do adaptador conta como 100 + mm (M16 depois do −32).
-  Móveis criados (PLANEJADO, EF82 = 3×15 nº 3, 3×10 nº 5, 1×7 nº 7; modelos de gaveta ainda não cadastrados):
-  Estante JIC 1 (76 itens, −4 ao −8), Estante JIC 2 (64, −8 ao −12), Anexo JIC grandes (27, 1" a 2", para não pôr peça
-  grande nas gavetas nº 3 de uma 3ª EF82), Estante NPT (54), Estante BSP (41) e Estante ORFS, ORB e métrica (41).
-  Total: 303 adaptadores, 5 EF82 e um anexo.
+  **Uma gaveta por adaptador** (combinado em 2026-12-09): toda peça entra numa gaveta nº 3 (o dono mediu: cabem 4
+  niples de 1", 2 de 2.1/2" ou um tee de 1"); o que passar da gaveta fica na caixa do fornecedor como reserva e repõe a
+  gaveta quando baixar. O dono tem 3 estantes 12×9 de gavetas nº 3 (12 linhas de 9) e vai comprar EF82.
+  Móveis (PLANEJADO): Estante JIC 1 (12×9, 101 itens, −4 ao −10) e Estante JIC 2 (12×9, 66 itens, sobram 42 gavetas),
+  Estante NPT e BSP (12×9, 93 itens), Estante ORFS, ORB e métrica (EF82 a comprar, 41 itens) e Anexo NPT e BSP grandes
+  (tampões NPT 1.1/2" e 2"). Total: 303 adaptadores, as 3 12×9 e 1 EF82.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
@@ -101,4 +103,4 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
 ## Achados na primeira simulação (banco real, 2026-12-05)
 - Terminais JIC: 77 itens, 9 níveis (1/4" a 2"), cabem todos numa prateleira.
 - Adaptadores com JIC de algum lado: 167 itens; uma EF82 (82 gavetas) guarda só até o −8 (1/2"). Precisa decidir:
-  duas EF82, ou separar (ex.: EF82 só JIC×JIC e ORB×JIC; cotovelos e tees em outro móvel). **Resolvido em 2026-12-08:** duas EF82 em sequência + anexo para 1" a 2" (ver acima).
+  duas EF82, ou separar (ex.: EF82 só JIC×JIC e ORB×JIC; cotovelos e tees em outro móvel). **Resolvido em 2026-12-08:** estantes 12×9 em sequência, uma gaveta por adaptador (ver acima).
