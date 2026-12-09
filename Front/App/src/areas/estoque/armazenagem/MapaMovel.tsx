@@ -92,55 +92,58 @@ export const MapaMovel: React.FC<{
     );
   }
   const ultimaLinha = mapa[mapa.length - 1].linha;
-  // ilha: a face A tem a mesma largura em todos os níveis, para as costas ficarem numa reta e a face B alinhada
-  const torresFaceA = ilha ? Math.max(1, ...mapa.map(l => dividirFaces(l.colunas)[0].length)) : 0;
-  const larguraFaceA = torresFaceA * TORRE + (torresFaceA - 1) * GAP_TORRE;
+  // desenho de estante: colunas de aço nos lados, cada nível uma tábua com as torres em cima. Ilha: duas estantes lado
+  // a lado (face A e face B, de costas), com os níveis na mesma altura.
+  const faces = ilha ? ['A', 'B'] as const : [null];
+  const POSTE = '6px solid #64748b', TABUA = '5px solid #94a3b8';
+  const torres = (l: typeof mapa[number], cols: typeof mapa[number]['colunas'], dashLinha: number | null) => cols.map(c => (
+    <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, width: TORRE, flex: `0 0 ${TORRE}px`, contain: 'inline-size' }}>
+      {c.gavetas.map(g => (
+        <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
+      ))}
+      {empilha && onNova && <Mais titulo="Mais um andar nesta torre" onClick={() => onNova({ linha: l.linha, coluna: c.coluna, andar: Math.max(...c.gavetas.map(g => g.andar)) + 1, dash: dashLinha })} />}
+    </div>
+  ));
   return (
     <div style={{ overflowX: 'auto' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: empilha ? GAP_TORRE : 3, minWidth: 'min-content' }}>
-        {mapa.map(l => {
+      <div style={{ display: 'inline-grid', gridTemplateColumns: `64px ${faces.map(() => 'max-content').join(' ')}`, columnGap: 22, minWidth: 'min-content' }}>
+        {ilha && <>
+          <div />
+          {faces.map(f => (
+            <div key={`t${f}`} style={{ paddingBottom: 4 }}>
+              <Text strong style={{ color: '#6d28d9' }}>Face {f}</Text>{' '}
+              <Text type="secondary" style={{ fontSize: 11 }}>{f === 'A' ? 'um lado do móvel' : 'o outro lado (de costas para a A)'}</Text>
+            </div>
+          ))}
+        </>}
+        {mapa.map((l, i) => {
           const r = resumo.get(l.linha);
           const dashLinha = l.colunas.flatMap(c => c.gavetas).find(g => g.dash !== null)?.dash ?? null;
+          const partes = ilha ? dividirFaces(l.colunas) : [l.colunas];
           return (
-            <div key={l.linha} style={{ display: 'flex', gap: 6, alignItems: empilha ? 'flex-start' : 'center', padding: empilha ? '5px 6px' : 0, background: empilha ? '#f1f5f9' : undefined, borderRadius: 8 }}>
-              <div style={{ width: 64, flexShrink: 0 }}>
+            <React.Fragment key={l.linha}>
+              <div style={{ alignSelf: 'end', paddingBottom: 8 }}>
                 <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
                 <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}</Text>
               </div>
-              {(() => {
-                const torres = (cols: typeof l.colunas) => cols.map(c => (
-                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: empilha ? `0 0 ${TORRE}px` : '1 1 0', width: empilha ? TORRE : undefined, minWidth: empilha ? TORRE : 52, contain: 'inline-size' }}>
-                    {c.gavetas.map(g => (
-                      <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
-                    ))}
-                    {empilha && onNova && <Mais titulo="Mais um andar nesta torre" onClick={() => onNova({ linha: l.linha, coluna: c.coluna, andar: Math.max(...c.gavetas.map(g => g.andar)) + 1, dash: dashLinha })} />}
-                  </div>
-                ));
-                const novaTorre = empilha && onNova && (
-                  <div style={{ flex: '0 0 22px' }}><Mais titulo="Nova torre neste nível" alto={34} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
-                );
-                if (!ilha) return <div style={{ display: 'flex', gap: empilha ? GAP_TORRE : 3, flex: 1, minWidth: 0 }}>{torres(l.colunas)}{novaTorre}</div>;
-                const [a, b] = dividirFaces(l.colunas);
-                const face = (nome: string, cols: typeof l.colunas, largura?: number, fim?: React.ReactNode) => (
-                  <div style={{ flex: largura ? `0 0 ${largura}px` : '1 1 0', minWidth: 0 }}>
-                    <div style={{ fontSize: 10.5, fontWeight: 700, color: '#6d28d9', marginBottom: 2 }}>{nome} · nível {l.linha}</div>
-                    <div style={{ display: 'flex', gap: empilha ? GAP_TORRE : 3 }}>{cols.length ? torres(cols) : <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>vazia</Text>}{fim}</div>
-                  </div>
-                );
+              {partes.map((cols, k) => {
+                const ultimaFace = k === partes.length - 1;
                 return (
-                  <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 0, alignItems: 'stretch' }}>
-                    {face('Face A', a, empilha ? larguraFaceA : undefined)}
-                    <Tooltip title="Costas da ilha: a face A fica de um lado do móvel e a face B do outro.">
-                      <div style={{ flex: 'none', width: 0, borderLeft: '2px dashed #8b5cf6' }} />
-                    </Tooltip>
-                    {face('Face B', b, undefined, novaTorre)}
+                  <div key={k} style={{
+                    display: 'flex', gap: GAP_TORRE, alignItems: 'flex-end', padding: '8px 6px 3px', minHeight: 48,
+                    borderLeft: POSTE, borderRight: POSTE, borderBottom: TABUA, borderTop: i === 0 ? TABUA : undefined, background: '#f8fafc',
+                  }}>
+                    {cols.length ? torres(l, cols, dashLinha) : <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap', width: TORRE }}>vazio</Text>}
+                    {empilha && onNova && ultimaFace && (
+                      <div style={{ flex: '0 0 22px' }}><Mais titulo="Nova torre neste nível" alto={34} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
+                    )}
                   </div>
                 );
-              })()}
-            </div>
+              })}
+            </React.Fragment>
           );
         })}
-        {empilha && onNova && <div style={{ width: 200 }}><Mais titulo="Novo nível embaixo" onClick={() => onNova({ linha: ultimaLinha + 1, coluna: 1, andar: 1, dash: null })} /></div>}
+        {empilha && onNova && <><div /><div style={{ width: 200, paddingTop: 6 }}><Mais titulo="Novo nível embaixo" onClick={() => onNova({ linha: ultimaLinha + 1, coluna: 1, andar: 1, dash: null })} /></div>{ilha && <div />}</>}
       </div>
     </div>
   );
