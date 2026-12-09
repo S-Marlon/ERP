@@ -12,7 +12,7 @@ const { Text } = Typography;
 
 const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: () => void; largura?: number | string }> = ({ g, empilha, mudou, onClick, largura }) => {
   const base: React.CSSProperties = {
-    width: largura, minWidth: 52, height: 34, borderRadius: 5, padding: '1px 4px', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden',
+    width: largura, minWidth: 52, maxWidth: '100%', height: 34, borderRadius: 5, padding: '1px 4px', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden',
     display: 'flex', flexDirection: 'column', justifyContent: 'center', fontSize: 10.5, lineHeight: 1.15, position: 'relative', boxSizing: 'border-box',
   };
   let corpo: React.ReactNode, estilo: React.CSSProperties, dica: React.ReactNode;
@@ -104,7 +104,7 @@ export const MapaMovel: React.FC<{
               </div>
               {(() => {
                 const torres = (cols: typeof l.colunas) => cols.map(c => (
-                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: empilha ? '0 0 64px' : '1 1 0', minWidth: empilha ? 64 : 52 }}>
+                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: empilha ? '0 0 64px' : '1 1 0', width: empilha ? 64 : undefined, minWidth: empilha ? 64 : 52, maxWidth: empilha ? 64 : undefined }}>
                     {c.gavetas.map(g => (
                       <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
                     ))}
