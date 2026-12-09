@@ -6,10 +6,11 @@ import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../../infra/db';
 import {
   aceitaItem, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
-  montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscasDoMovel, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
+  montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscaPrincipal, roscasDoMovel, VagaAdaptador, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
+import { familiaDoItem, vagasDoCatalogo } from './referenciaAdaptadores';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
 import { responderErro } from '../../../infra/erros';
 
@@ -358,6 +359,10 @@ export const excluirMovel = async (req: Request, res: Response) => {
 
 // ---------- montar pela regra ----------
 
+/** Vaga do catálogo (reservada pela montagem, "Hylik …"): é refeita a cada montagem. */
+const doCatalogo = (p: any) => p.situacao === 'RESERVADA' && ehVagaDoCatalogo(p.vaga_descricao);
+/** Gaveta da estante com a vaga do catálogo de volta a livre (a montagem decide de novo onde ela fica). */
+const gradeSemVagas = (p: any): PosicaoExistente => (doCatalogo(p) ? { ...paraExistente(p), situacao: 'LIVRE', idItem: null } : paraExistente(p));
 const paraExistente = (p: any): PosicaoExistente => ({
   linha: p.linha, coluna: p.coluna, andar: p.andar, situacao: p.situacao, idItem: p.id_item ? Number(p.id_item) : null, idRecipiente: p.id_recipiente ? Number(p.id_recipiente) : null,
 });
@@ -383,6 +388,11 @@ export const montarMovel = async (req: Request, res: Response) => {
     if (ehRolamentos(movel)) return res.json(await montarMovelRolamentos(tenant, operador, movel, !!req.body?.aplicar));
     const [posicoes, itens, lugares] = await Promise.all([carregarPosicoes(movel.idMovel), carregarItens(tenant), lugaresDosItens(tenant)]);
     const classificados = [...itens.values()].map(classificar);
+    for (const c of classificados) if (c.tipo === 'ADAPTADOR') c.familia = familiaDoItem(c);
+    // vagas do catálogo de adaptadores (as famílias que a loja já trabalha), na rosca principal do móvel
+    const roscasMovel = roscasDoMovel(movel.rosca);
+    let vagas: VagaAdaptador[] = movel.conteudo === 'ADAPTADORES'
+      ? vagasDoCatalogo(classificados).filter(v => !movel.exclusivo || !roscasMovel.length || roscasMovel.includes(roscaPrincipal(v.lados) ?? '')) : [];
     const foraDaqui: Array<{ idItem: number; nome: string; sku: string; motivo: string }> = [];
     let entram = classificados.filter(c => {
       if (!aceitaItem(movel, c).ok) return false;       // de outra rosca / conteúdo: nem aparece
@@ -399,19 +409,20 @@ export const montarMovel = async (req: Request, res: Response) => {
       const anteriores = sequencia.filter(antes);
       if (movel.tipo === 'ESTANTE') seguinte = sequencia.find(a => a.idMovel !== movel.idMovel && !antes(a))?.nome ?? null;
       const grades = await Promise.all(anteriores.map(a => carregarPosicoes(a.idMovel)));
-      entram = restoDaSequencia(anteriores.map((a, i) => ({ movel: a, grade: grades[i].map(paraExistente) })), entram);
+      const resto = restoDaSequencia(anteriores.map((a, i) => ({ movel: a, grade: grades[i].map(gradeSemVagas) })), entram, vagas);
+      entram = resto.itens; vagas = resto.vagas;
     }
     // a vaga do catálogo de referência é refeita a cada montagem; a reservada à mão fica onde está
-    const doCatalogo = (p: any) => movel.tipo !== 'ESTANTE' && p.situacao === 'RESERVADA' && ehVagaDoCatalogo(p.vaga_descricao);
-    const existentes: PosicaoExistente[] = posicoes.filter(p => !doCatalogo(p)).map(paraExistente);
+    // (na prateleira a gaveta some e nasce de novo; na estante a gaveta é física e volta a ficar livre)
+    const existentes: PosicaoExistente[] = movel.tipo === 'ESTANTE' ? posicoes.map(gradeSemVagas) : posicoes.filter(p => !doCatalogo(p)).map(paraExistente);
     const fixas = existentes.filter(p => p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA');
     if (movel.tipo === 'ESTANTE' && !existentes.length) throw new ErroArmazenagem('A estante ainda não tem gavetas: acrescente as linhas (quantas gavetas e de que modelo) antes de montar.');
     // a prateleira gera as gavetas: usa o modelo mais comum que ela já tem
     const contagem = new Map<number, number>();
     for (const p of existentes) if (p.idRecipiente) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);
     const recipientePadrao = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (Number(req.body?.idRecipiente) || null);
-    const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(movel, entram, existentes) : montarPrateleira(movel, entram, fixas, recipientePadrao,
-        movel.conteudo === 'TERMINAIS' ? referenciasDaRosca(movel.rosca) : []);
+    const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(movel, entram, existentes, vagas) : montarPrateleira(movel, entram, fixas, recipientePadrao,
+        movel.conteudo === 'TERMINAIS' ? referenciasDaRosca(movel.rosca) : [], vagas);
     const porId = new Map(classificados.map(c => [c.idItem, c]));
     const antes = new Map(existentes.filter(p => p.idItem).map(p => [p.idItem!, `${p.linha}.${p.coluna}.${p.andar}`]));
     const mudam = plano.posicoes.filter(p => p.idItem && antes.get(p.idItem) !== `${p.linha}.${p.coluna}.${p.andar}`).length;
@@ -420,11 +431,15 @@ export const montarMovel = async (req: Request, res: Response) => {
       const capacidade = new Map(posicoes.filter(p => p.id_item && p.capacidade !== null).map(p => [Number(p.id_item), Number(p.capacidade)]));
       await emTransacao(async conn => {
         if (movel.tipo === 'ESTANTE') {
+          const geradas = posicoes.filter(doCatalogo).map(p => Number(p.id_posicao));
+          if (geradas.length) {
+            await conn.query(`UPDATE estoque_armazenagem_posicoes SET situacao = 'LIVRE', vaga_descricao = NULL WHERE id_movel = ? AND id_posicao IN (?)`, [movel.idMovel, geradas]);
+          }
           for (const p of plano.posicoes) {
             await conn.execute(
-              `UPDATE estoque_armazenagem_posicoes SET situacao = ?, id_item = ?, dash = ?, forma = ?, vaga_descricao = NULL, operador = ?
+              `UPDATE estoque_armazenagem_posicoes SET situacao = ?, id_item = ?, dash = ?, forma = ?, vaga_descricao = ?, operador = ?
                WHERE id_movel = ? AND linha = ? AND coluna = ? AND andar = ? AND situacao IN ('ITEM', 'LIVRE')`,
-              [p.situacao, p.idItem, p.dash, p.forma, operador, movel.idMovel, p.linha, p.coluna, p.andar]);
+              [p.situacao, p.idItem, p.dash, p.forma, p.vagaDescricao ?? null, operador, movel.idMovel, p.linha, p.coluna, p.andar]);
           }
         } else {
           await conn.execute(`DELETE FROM estoque_armazenagem_posicoes WHERE id_movel = ? AND situacao IN ('ITEM', 'LIVRE')`, [movel.idMovel]);

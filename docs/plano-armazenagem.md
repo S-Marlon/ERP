@@ -89,9 +89,17 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   **Uma gaveta por adaptador** (combinado em 2026-12-09): toda peça entra numa gaveta nº 3 (o dono mediu: cabem 4
   niples de 1", 2 de 2.1/2" ou um tee de 1"); o que passar da gaveta fica na caixa do fornecedor como reserva e repõe a
   gaveta quando baixar. O dono tem 3 estantes 12×9 de gavetas nº 3 (12 linhas de 9) e vai comprar EF82.
-  Móveis (PLANEJADO): Estante JIC 1 (12×9, 101 itens, −4 ao −10) e Estante JIC 2 (12×9, 66 itens, sobram 42 gavetas),
-  Estante NPT e BSP (12×9, 93 itens), Estante ORFS, ORB e métrica (EF82 a comprar, 41 itens) e Anexo NPT e BSP grandes
-  (tampões NPT 1.1/2" e 2"). Total: 303 adaptadores, as 3 12×9 e 1 EF82.
+  **Vagas do catálogo nos adaptadores** (2026-12-09): o catálogo de adaptadores standard da Hylik tem 80 famílias; entram
+  só as 32 que casam com uma família da loja (`catalogoAdaptadores.ts`, 653 códigos lidos das tabelas do site, cada
+  família ligada ao nome do item no cadastro). Filtro (`referenciaAdaptadores.ts`): a família que a loja já tem, a faixa
+  de tamanho dela (da menor à maior peça) e a combinação de roscas e medidas que falta. Deu 169 vagas (JIC 124, NPT 29,
+  ORFS 9, BSP 7). Na gaveta, dentro da bitola: forma → peça de uma rosca antes das mistas → família → medida da outra
+  ponta → item antes da vaga. A estante também recebe vaga do catálogo (a gaveta física volta a ficar livre e a vaga é
+  refeita a cada montagem; na sequência de estantes a vaga segue junto com os itens).
+  Móveis (PLANEJADO; o dono deixou escolher estante ou prateleira caso a caso): **Prateleira adaptadores JIC**
+  (gavetinhas, 8 por torre, 167 itens + 124 vagas, 9 níveis), **Estante adaptadores NPT (12×9)** (54 + 29, sobram 25)
+  e **Estante adaptadores BSP, ORFS, ORB e métrica 1 e 2 (12×9)** em sequência (82 + 16, sobram ~100 na 2ª para
+  crescer). A EF82 não é mais necessária.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
@@ -103,4 +111,4 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
 ## Achados na primeira simulação (banco real, 2026-12-05)
 - Terminais JIC: 77 itens, 9 níveis (1/4" a 2"), cabem todos numa prateleira.
 - Adaptadores com JIC de algum lado: 167 itens; uma EF82 (82 gavetas) guarda só até o −8 (1/2"). Precisa decidir:
-  duas EF82, ou separar (ex.: EF82 só JIC×JIC e ORB×JIC; cotovelos e tees em outro móvel). **Resolvido em 2026-12-08:** estantes 12×9 em sequência, uma gaveta por adaptador (ver acima).
+  duas EF82, ou separar (ex.: EF82 só JIC×JIC e ORB×JIC; cotovelos e tees em outro móvel). **Resolvido em 2026-12-08:** prateleira para a JIC e as 3 estantes 12×9 para as outras roscas, com as vagas do catálogo (ver acima).

@@ -82,7 +82,7 @@ export const ordemDasFormas = (gravada: string | null | undefined, conteudo: Con
 };
 
 // ---------- medidas ----------
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+export const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 
 /** "1.1/16\"-12" → "1.1/16"; "3/4\"" → "3/4"; "2\"" → "2". A parte da medida, sem aspas e sem os fios por polegada. */
 export const medidaBase = (valor: string | null | undefined): string => {
@@ -165,6 +165,8 @@ export interface ItemClassificado {
   roscas: LadoRosca[]; dashMangueira: number | null; mangueira: string | null; rotulo: string;
   /** terminal sem rosca (prateleira de diversos): ordem dentro da torre (flange: ângulo e tamanho; salva-vida: tubo) */
   ordemSemRosca?: number;
+  /** adaptador: família do catálogo de referência (o controller preenche) para ficar junto das vagas da mesma família */
+  familia?: string;
 }
 
 /** "rosca_jic" → JIC; "rosca_jic_2" → JIC (lado 2); "Rosca métrica" → METRICA. */
@@ -348,22 +350,57 @@ export interface Plano { posicoes: PosicaoPlano[]; sobras: SobraPlano[]; linhas:
 
 const chaveLugar = (p: { linha: number; coluna: number; andar: number }) => `${p.linha}|${p.coluna}|${p.andar}`;
 
-/** Grupos de itens por linha (dash), em ordem crescente, cada grupo ordenado por forma, medida e nome. */
-const agrupar = (m: RegraMovel, itens: ItemClassificado[], sobras: SobraPlano[]) => {
+/** Vaga do catálogo de adaptadores, pronta para o móvel (referenciaAdaptadores.ts monta a partir do catálogo). */
+export interface VagaAdaptador { codigo: string; descricao: string; familia: string; forma: Forma; lados: LadoRosca[] }
+
+/** Roscas da peça na ordem de prioridade ("JIC × NPT"): junta na linha os adaptadores da mesma combinação. */
+export const comboDasRoscas = (lados: Array<{ rosca: string }>) =>
+  // o número de roscas na frente: a peça de uma rosca só (JIC × JIC) vem antes das mistas (JIC × NPT)
+  new Set(lados.map(l => l.rosca)).size + ' ' + [...new Set(lados.map(l => l.rosca))].sort((a, b) => (PRIORIDADE_ROSCA.indexOf(a) + 1 || 99) - (PRIORIDADE_ROSCA.indexOf(b) + 1 || 99) || a.localeCompare(b)).join(' × ');
+const dashDoMovel = (m: RegraMovel, lados: LadoRosca[]) => {
+  const doMovel = roscasDoMovel(m.rosca);
+  const d = lados.filter(r => !doMovel.length || doMovel.includes(r.rosca)).map(r => r.dash).filter((x): x is number => x !== null);
+  return d.length ? Math.max(...d) : null;
+};
+/** Medida da outra ponta, para ordenar depois da linha: a ponta de outra rosca (NPT 3/8 × JIC 9/16 no móvel JIC → 3/8),
+ *  senão a menor (redução JIC 9/16 × 7/16 → 7/16). */
+const outraPonta = (m: RegraMovel, lados: LadoRosca[]) => {
+  const doMovel = roscasDoMovel(m.rosca);
+  const outras = lados.filter(l => doMovel.length && !doMovel.includes(l.rosca)).map(l => l.dash ?? 0);
+  return outras.length ? Math.max(...outras) : Math.min(...lados.map(l => l.dash ?? 0));
+};
+
+/** O que vai para uma gaveta, já com a ordem: linha (dash), forma, combinação de roscas e família, a medida da outra ponta. */
+interface Entrada { dash: number; forma: Forma; grupo: string; sec: number; idItem: number | null; nome: string; sku: string; vaga: string | null }
+const ordemEntrada = (ordem: Forma[]) => (a: Entrada, b: Entrada) =>
+  ordem.indexOf(a.forma) - ordem.indexOf(b.forma) || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.sec - b.sec
+  || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR');
+const grupoDoItem = (c: ItemClassificado) => (c.tipo === 'ADAPTADOR' ? `${comboDasRoscas(c.roscas)}|${c.familia ?? ''}` : '');
+const secDoItem = (m: RegraMovel, c: ItemClassificado) => (c.tipo === 'ADAPTADOR' && c.roscas.length ? outraPonta(m, c.roscas) : medidaParaOrdem(m, c));
+
+/** Itens e vagas do móvel, por linha (dash) em ordem crescente, cada linha ordenada pela forma, a combinação de roscas, a
+ *  família e a medida (a vaga logo depois do item da mesma medida). */
+const agrupar = (m: RegraMovel, itens: ItemClassificado[], sobras: SobraPlano[], vagas: VagaAdaptador[] = []) => {
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
-  const grupos = new Map<number, ItemClassificado[]>();
+  const entradas: Entrada[] = [];
   for (const c of itens) {
     const aceito = aceitaItem(m, c);
     if (!aceito.ok) { sobras.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: aceito.motivo! }); continue; }
     const d = dashNoMovel(m, c);
     if (d === null) { sobras.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: 'sem medida (bitola ou rosca) para achar a linha' }); continue; }
-    if (!grupos.has(d)) grupos.set(d, []);
-    grupos.get(d)!.push(c);
+    entradas.push({ dash: d, forma: c.forma, grupo: grupoDoItem(c), sec: secDoItem(m, c), idItem: c.idItem, nome: c.nome, sku: c.sku, vaga: null });
   }
-  const porForma = (c: ItemClassificado) => ordem.indexOf(c.forma);
-  for (const lista of grupos.values()) {
-    lista.sort((a, b) => porForma(a) - porForma(b) || medidaParaOrdem(m, a) - medidaParaOrdem(m, b) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  for (const v of vagas) {
+    const d = dashDoMovel(m, v.lados);
+    if (d === null) continue;
+    entradas.push({ dash: d, forma: v.forma, grupo: `${comboDasRoscas(v.lados)}|${v.familia}`, sec: outraPonta(m, v.lados), idItem: null, nome: v.codigo, sku: v.codigo, vaga: v.descricao });
   }
+  const grupos = new Map<number, Entrada[]>();
+  for (const e of entradas) {
+    if (!grupos.has(e.dash)) grupos.set(e.dash, []);
+    grupos.get(e.dash)!.push(e);
+  }
+  for (const lista of grupos.values()) lista.sort(ordemEntrada(ordem));
   return { ordem, grupos: [...grupos.entries()].sort((a, b) => a[0] - b[0]) };
 };
 
@@ -387,11 +424,12 @@ const chaveReferencia = (forma: Forma, dashRosca: number | null, dashMangueira: 
  *  gavetas reservadas e bloqueadas à mão ficam onde estão; o que cairia nelas desce uma gaveta. */
 export const montarPrateleira = (
   m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null = null, referencias: ReferenciaCatalogo[] = [],
+  vagasAdaptador: VagaAdaptador[] = [],
 ): Plano => {
   const sobras: SobraPlano[] = [];
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
   const deEspeciais = ehMovelDeEspeciais(m);
-  type Unidade = { forma: Forma; dashMangueira: number; dashRosca: number; nome: string; idItem: number | null; vaga: string | null };
+  type Unidade = { forma: Forma; dashMangueira: number; grupo: string; dashRosca: number; nome: string; idItem: number | null; vaga: string | null };
   const unidades: Unidade[] = [];
   const temItem = new Set<string>();
   for (const c of itens) {
@@ -405,14 +443,19 @@ export const montarPrateleira = (
     if (d === null) { sobra('sem medida (bitola ou rosca) para achar o nível'); continue; }
     if (d > MAIOR_MANGUEIRA_PRATELEIRA && !deEspeciais) { sobra(`mangueira de ${polDoDash(d)}": peça grande, vai para o anexo`); continue; }
     const dashRosca = medidaParaOrdem(m, c);
-    unidades.push({ forma: c.forma, dashMangueira: d, dashRosca, nome: c.nome, idItem: c.idItem, vaga: null });
+    unidades.push({ forma: c.forma, dashMangueira: d, grupo: grupoDoItem(c), dashRosca: secDoItem(m, c), nome: c.nome, idItem: c.idItem, vaga: null });
     temItem.add(chaveReferencia(c.forma, dashRosca, d));
   }
   if (!deEspeciais) {
     for (const r of referencias) {
       if (r.dashMangueira > MAIOR_MANGUEIRA_PRATELEIRA || !ordem.includes(r.forma)) continue;
       if (temItem.has(chaveReferencia(r.forma, r.dashRosca, r.dashMangueira))) continue;
-      unidades.push({ forma: r.forma, dashMangueira: r.dashMangueira, dashRosca: r.dashRosca, nome: r.codigo, idItem: null, vaga: descricaoReferencia(r) });
+      unidades.push({ forma: r.forma, dashMangueira: r.dashMangueira, grupo: '', dashRosca: r.dashRosca, nome: r.codigo, idItem: null, vaga: descricaoReferencia(r) });
+    }
+    for (const v of vagasAdaptador) {
+      const d = dashDoMovel(m, v.lados);
+      if (d === null || d > MAIOR_MANGUEIRA_PRATELEIRA || !ordem.includes(v.forma)) continue;
+      unidades.push({ forma: v.forma, dashMangueira: d, grupo: `${comboDasRoscas(v.lados)}|${v.familia}`, dashRosca: outraPonta(m, v.lados), nome: v.codigo, idItem: null, vaga: v.descricao });
     }
   }
 
@@ -431,7 +474,8 @@ export const montarPrateleira = (
     let coluna = 0;
     for (const forma of ordem) {
       const daTorre = lista.filter(u => u.forma === forma)
-        .sort((a, b) => a.dashMangueira - b.dashMangueira || a.dashRosca - b.dashRosca || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
+        .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
+          || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
       if (!daTorre.length) continue;
       coluna++;
       let andar = 0;
@@ -453,31 +497,38 @@ export const montarPrateleira = (
 };
 
 /** O que ocupa uma gaveta: um item (terminal, adaptador) ou uma família inteira (rolamento: caixa por código). */
-export interface UnidadeGrade { idItem: number | null; idFamilia: number | null; forma: Forma | null; nome: string; sku: string; idSobra: number }
+export interface UnidadeGrade {
+  idItem: number | null; idFamilia: number | null; forma: Forma | null; nome: string; sku: string; idSobra: number;
+  /** vaga reservada do catálogo (descrição) */
+  vaga?: string | null;
+}
 export interface GrupoGrade { dash: number | null; rotulo: string; unidades: UnidadeGrade[] }
 
 /** Estante de bins (grade física): as bitolas ocupam as linhas de cima para baixo. Uma bitola começa numa linha nova; se
  *  sobrar espaço numa linha, a próxima bitola só divide a linha quando cabe inteira nela; bitola maior que a linha
  *  continua na linha seguinte. O que não couber vira sobra (vai para um anexo). Gavetas reservadas e bloqueadas ficam. */
-export const montarEstante = (m: RegraMovel, itens: ItemClassificado[], grade: PosicaoExistente[]): Plano => {
+export const montarEstante = (m: RegraMovel, itens: ItemClassificado[], grade: PosicaoExistente[], vagas: VagaAdaptador[] = []): Plano => {
   const sobras: SobraPlano[] = [];
-  const { grupos } = agrupar(m, itens, sobras);
+  const { grupos } = agrupar(m, itens, sobras, vagas);
   const plano = encherGrade(grupos.map(([dash, lista]) => ({
     dash, rotulo: rotuloDash(dash),
-    unidades: lista.map(c => ({ idItem: c.idItem, idFamilia: null, forma: c.forma, nome: c.nome, sku: c.sku, idSobra: c.idItem })),
+    unidades: lista.map(e => ({ idItem: e.idItem, idFamilia: null, forma: e.forma, nome: e.vaga ?? e.nome, sku: e.sku, idSobra: e.idItem ?? 0, vaga: e.vaga })),
   })), grade);
   return { ...plano, sobras: [...sobras, ...plano.sobras] };
 };
 
 /** Estantes em sequência (mesma rosca e conteúdo, pela ordem do móvel): o que coube nas anteriores não entra na
  *  seguinte, que continua de onde a outra parou (a JIC não cabe numa EF82 só). Devolve o que sobra para esta. */
-export const restoDaSequencia = (anteriores: Array<{ movel: RegraMovel; grade: PosicaoExistente[] }>, itens: ItemClassificado[]) => {
-  let resto = itens;
+export const restoDaSequencia = (anteriores: Array<{ movel: RegraMovel; grade: PosicaoExistente[] }>, itens: ItemClassificado[], vagas: VagaAdaptador[] = []) => {
+  let resto = itens, vagasResto = vagas;
   for (const a of anteriores) {
-    const usados = new Set(montarEstante(a.movel, resto, a.grade).posicoes.filter(p => p.idItem).map(p => p.idItem));
+    const pos = montarEstante(a.movel, resto, a.grade, vagasResto).posicoes;
+    const usados = new Set(pos.filter(p => p.idItem).map(p => p.idItem));
+    const vagasUsadas = new Set(pos.filter(p => p.vagaDescricao).map(p => p.vagaDescricao));
     resto = resto.filter(c => !usados.has(c.idItem));
+    vagasResto = vagasResto.filter(v => !vagasUsadas.has(v.descricao));
   }
-  return resto;
+  return { itens: resto, vagas: vagasResto };
 };
 
 /** Enche a grade física com os grupos em ordem (a regra da estante, para qualquer conteúdo). */
@@ -492,7 +543,8 @@ export const encherGrade = (grupos: GrupoGrade[], grade: PosicaoExistente[]): Pl
   const livresDa = (l: number) => (porLinha.get(l) || []).filter(p => p.situacao !== 'RESERVADA' && p.situacao !== 'BLOQUEADA')
     .sort((a, b) => a.coluna - b.coluna || a.andar - b.andar);
   const filas = new Map(numLinhas.map(l => [l, livresDa(l)]));
-  const usadas = new Map<number, number>();
+  const usadas = new Map<number, number>();   // itens na linha (a vaga reservada não conta)
+  const ocupa = new Map<number, number>();    // gavetas da linha já tomadas (itens e vagas)
   const rotulosDaLinha = new Map<number, string[]>();
   const dashDaLinha = new Map<number, number | null>();
   const posicoes: PosicaoPlano[] = [];
@@ -500,20 +552,24 @@ export const encherGrade = (grupos: GrupoGrade[], grade: PosicaoExistente[]): Pl
   for (const { dash, rotulo, unidades } of grupos) {
     const resto = [...unidades];
     // a bitola começa numa linha nova, a não ser que caiba inteira no que sobrou da linha em uso
-    if (atual < numLinhas.length && (usadas.get(numLinhas[atual]) || 0) > 0 && filas.get(numLinhas[atual])!.length < resto.length) atual++;
+    if (atual < numLinhas.length && (ocupa.get(numLinhas[atual]) || 0) > 0 && filas.get(numLinhas[atual])!.length < resto.length) atual++;
     while (resto.length && atual < numLinhas.length) {
       const l = numLinhas[atual], fila = filas.get(l)!;
       if (!fila.length) { atual++; continue; }
       while (resto.length && fila.length) {
         const lugar = fila.shift()!, c = resto.shift()!;
-        posicoes.push({ linha: l, coluna: lugar.coluna, andar: lugar.andar, situacao: 'ITEM', idItem: c.idItem, idFamilia: c.idFamilia, dash, forma: c.forma, idRecipiente: lugar.idRecipiente });
-        usadas.set(l, (usadas.get(l) || 0) + 1);
+        posicoes.push({
+          linha: l, coluna: lugar.coluna, andar: lugar.andar, situacao: c.vaga ? 'RESERVADA' : 'ITEM', idItem: c.idItem, idFamilia: c.idFamilia, dash, forma: c.forma,
+          idRecipiente: lugar.idRecipiente, ...(c.vaga ? { vagaDescricao: c.vaga } : {}),
+        });
+        if (!c.vaga) usadas.set(l, (usadas.get(l) || 0) + 1);
+        ocupa.set(l, (ocupa.get(l) || 0) + 1);
         rotulosDaLinha.set(l, [...new Set([...(rotulosDaLinha.get(l) || []), rotulo])]);
         if (!dashDaLinha.has(l)) dashDaLinha.set(l, dash);
       }
       if (!fila.length) atual++;
     }
-    for (const c of resto) sobras.push({ idItem: c.idSobra, nome: c.nome, sku: c.sku, motivo: `não coube na estante (${rotulo})` });
+    for (const c of resto) sobras.push({ idItem: c.idSobra, nome: c.nome, sku: c.sku, motivo: `${c.vaga ? 'vaga do catálogo ' : ''}não coube na estante (${rotulo})` });
   }
   // as gavetas livres que sobraram continuam na grade como livres
   for (const l of numLinhas) {

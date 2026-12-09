@@ -280,7 +280,7 @@ teste('adaptadores nas estantes de bins: rosca principal, estante de várias ros
   const pequenos = [4, 4, 6, 8].map((d, i) => classificar(adaptador(110 + i, `NIPLE JIC ${i}`, [['JIC', ['7/16"', '7/16"', '9/16"', '3/4"'][i]], ['JIC', ['7/16"', '7/16"', '9/16"', '3/4"'][i]]])));
   const gradeDe = (n: number): PosicaoExistente[] => Array.from({ length: n }, (_, c) => ({ linha: 1, coluna: c + 1, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null }));
   const resto = restoDaSequencia([{ movel: estante('JIC'), grade: gradeDe(2) }], pequenos);
-  assert.deepStrictEqual(resto.map(c => c.idItem), [112, 113]);
+  assert.deepStrictEqual(resto.itens.map(c => c.idItem), [112, 113]);
 });
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>
