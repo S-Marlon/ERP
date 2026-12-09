@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes,
+  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -331,6 +331,10 @@ teste('NPT dividido: volumoso (cotovelo, tee, acima de 1") na prateleira mista, 
   // estante BSP/ORFS/ORB/métrica com par só no BSP e no ORFS: o cotovelo ORB fica inteiro na estante
   const cotOrb = classificar(adaptador(5, 'COTOVELO 90 ORB', [['ORB', '9/16"'], ['ORB', '9/16"']]));
   assert.ok(ficaNoMovelDoPar('ESTANTE', ['BSP', 'ORFS'], cotOrb));
+  // cotovelo até 3/8" cabe no bin nº 3: não é volumoso; o tee continua volumoso em qualquer medida
+  const cotPequeno = classificar(adaptador(6, 'COTOVELO 90 NPT', [['NPT', '3/8"'], ['NPT', '3/8"']]));
+  const teePequeno = classificar(adaptador(7, 'TEE NPT', [['NPT', '1/4"'], ['NPT', '1/4"'], ['NPT', '1/4"']]));
+  assert.deepStrictEqual([cotPequeno, teePequeno].map(c => [c.forma, ehVolumoso(c.forma, c.roscas)]), [['COTOVELO_90', false], ['TEE', true]]);
 });
 
 teste('bitolas grandes numa prateleira só e a estante das linhas sem móvel próprio', () => {
@@ -347,6 +351,9 @@ teste('bitolas grandes numa prateleira só e a estante das linhas sem móvel pr�
   assert.deepStrictEqual(todos.filter(c => ficaPelaBitola(false, [], c)).map(c => c.idItem), [1, 2, 3, 4, 5]);   // sem a prateleira grande: tudo
   // a estante sem rosca fica com o terminal JIS BSP (linha sem móvel próprio), não com o JIC
   assert.deepStrictEqual(todos.filter(c => ficaNoMovelSemLinha(['JIC', 'BSP', 'NPT'], c)).map(c => c.idItem), [5]);
+  // o banjo vai para os bins da estante sem rosca mesmo com prateleira da linha
+  const banjo = classificar(terminal(6, 'TERMINAL BANJO BSP', '1/4"', 'BSP', '1/4"'));
+  assert.deepStrictEqual([banjo.forma, vaiParaOsBins(banjo), ficaNoMovelSemLinha(['BSP'], banjo), vaiParaOsBins(j1)], ['BANJO', true, true, false]);
 });
 
 teste('adaptadores nas estantes de bins: rosca principal, estante de várias roscas e sequência de estantes', () => {

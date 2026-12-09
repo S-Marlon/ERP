@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../../infra/db';
 import {
-  aceitaItem, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
+  aceitaItem, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
   montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscaPrincipal, roscasDoMovel, VagaAdaptador, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
@@ -379,14 +379,15 @@ const estantesDaSequencia = async (tenant: number, movel: MovelBanco) => {
 };
 
 /** Roscas cobertas pelo par do móvel (divisão dos adaptadores, ver ficaNoMovelDoPar): para a estante de adaptadores, as
- *  das prateleiras mistas ativas; para a prateleira mista, as das estantes (e anexos) de adaptadores. Só as em comum. */
+ *  das prateleiras mistas ou de adaptadores ativas; para essas prateleiras, as das estantes (e anexos) de adaptadores.
+ *  Só as em comum. */
 const roscasDoPar = async (tenant: number, movel: MovelBanco): Promise<string[]> => {
   const estante = (movel.tipo === 'ESTANTE' || movel.tipo === 'ANEXO') && movel.conteudo === 'ADAPTADORES';
-  const prateleira = movel.tipo === 'PRATELEIRA' && movel.conteudo === 'MISTO';
+  const prateleira = movel.tipo === 'PRATELEIRA' && (movel.conteudo === 'MISTO' || movel.conteudo === 'ADAPTADORES');
   if (!estante && !prateleira) return [];
   const [linhas]: any = await pool.execute(
     `SELECT * FROM estoque_armazenagem_moveis WHERE tenant_id = ? AND situacao <> 'DESATIVADO' AND id_movel <> ? AND
-       ${estante ? `tipo = 'PRATELEIRA' AND conteudo = 'MISTO'` : `tipo IN ('ESTANTE', 'ANEXO') AND conteudo = 'ADAPTADORES'`}
+       ${estante ? `tipo = 'PRATELEIRA' AND conteudo IN ('MISTO', 'ADAPTADORES')` : `tipo IN ('ESTANTE', 'ANEXO') AND conteudo = 'ADAPTADORES'`}
      ORDER BY ordem, id_movel`, [tenant, movel.idMovel]);
   const minhas = roscasDoMovel(movel.rosca);
   return [...new Set((linhas as any[]).flatMap(l => roscasDoMovel(movelDaLinha(l).rosca)).filter(r => minhas.includes(r)))];
@@ -421,10 +422,19 @@ export const montarMovel = async (req: Request, res: Response) => {
     const linhasComMovel = (tipo: 'TERMINAL' | 'ADAPTADOR') => outros
       .filter(o => o.conteudo === 'MISTO' || o.conteudo === (tipo === 'TERMINAL' ? 'TERMINAIS' : 'ADAPTADORES')).flatMap(o => roscasDoMovel(o.rosca));
     const linhasT = linhasComMovel('TERMINAL'), linhasA = linhasComMovel('ADAPTADOR');
+    // o banjo vai para os bins da estante de terminais sem rosca, se ela existir; senão fica na prateleira da linha
+    const binsSemLinha = outros.some(o => o.tipo === 'ESTANTE' && !roscasDoMovel(o.rosca).length && (o.conteudo === 'TERMINAIS' || o.conteudo === 'MISTO'));
     const fica = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) =>
       ficaNoMovelDoPar(movel.tipo, par, c) && ficaPelaBitola(grande, linhasGrandes, c)
+      && !(movel.tipo === 'PRATELEIRA' && !semLinha && binsSemLinha && vaiParaOsBins(c))
       && (!semLinha || ficaNoMovelSemLinha(c.tipo === 'TERMINAL' ? linhasT : linhasA, c));
     vagas = vagas.filter(v => fica({ tipo: 'ADAPTADOR', forma: v.forma, roscas: v.lados }));
+    // estante de terminais sem rosca: as vagas do catálogo do banjo (de todas as linhas) ficam reservadas nela
+    if (movel.tipo === 'ESTANTE' && semLinha && (movel.conteudo === 'TERMINAIS' || movel.conteudo === 'MISTO')) {
+      const temBanjo = new Set(classificados.filter(c => c.tipo === 'TERMINAL' && c.forma === 'BANJO').map(c => `${linhaDoTerminal(c)}|${c.dashMangueira}|${c.roscas[0]?.dash ?? ''}`));
+      vagas = [...vagas, ...referenciasDaRosca(ROSCAS.join(',')).filter(r => r.forma === 'BANJO' && !temBanjo.has(`${r.rosca}|${r.dashMangueira}|${r.dashRosca}`))
+        .map(r => ({ codigo: r.codigo, descricao: descricaoReferencia(r), familia: 'banjo', forma: r.forma, lados: [{ rosca: r.rosca, valor: '', dash: r.dashMangueira, ordem: 1 }] }))];
+    }
     let entram = classificados.filter(c => {
       if (!aceitaItem(movel, c).ok) return false;       // de outra rosca / conteúdo: nem aparece
       if (!fica(c)) return false;   // é do par, da prateleira de bitolas grandes (ou o contrário) ou de linha com móvel próprio   // é do par (fica na lista dele)

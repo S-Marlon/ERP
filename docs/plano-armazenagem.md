@@ -55,6 +55,13 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   Torre compartilhada (pedido do dono em 2026-12-09, "fica muito espaço vazio"): a forma seguinte entra na mesma torre
   se couber inteira no que sobra dela; se não couber, abre torre nova (forma de 1 ou 2 gavetas não fica numa torre
   sozinha). As 10 prateleiras planejadas foram remontadas: 355 → 209 torres, mesmas gavetas, nada de fora.
+- Largura (2026-12-09): a gavetinha tem ~20 cm, então cabem **5 torres por nível** num módulo de 92 cm. Para caber:
+  a prateleira só de adaptadores também forma par com a estante de bins da mesma rosca (como a mista) — criada a
+  **Estante adaptadores JIC (30x10)** (#41, bins nº 3 de 9 × 14 × 7 cm: 120 itens + 128 vagas, 52 livres) e a
+  prateleira de adaptadores JIC caiu de 10 10 10 7 7 5 para 1 1 3 2 2 1 torres; **cotovelo até 3/8" não é volumoso**
+  (cabe no bin nº 3; o tee continua volumoso); **banjo vai para os bins** da estante de terminais sem rosca (26, com as
+  42 vagas do catálogo HOB/HO) e a BSP caiu de 7 para 5 torres no nível 1. Ainda passa de 5: bitolas grandes (7 no
+  nível 1). O limite de 5 ainda não é uma regra do sistema (só conferido).
 - Especiais (sextavado duplo, 90° longa, inox) não entram na prateleira comum: vão para uma prateleira com "especiais"
   no nome (só eles) ou para os bins.
 - Catálogo de referência (`catalogoReferencia.ts`, JIC da Hylik conferido em 2026-12-08, sem as linhas especiais e

@@ -338,10 +338,16 @@ export const aceitaItem = (m: RegraMovel, c: ItemClassificado): { ok: boolean; m
 /** Adaptador volumoso (combinado em 2026-12-09 para o NPT): cotovelo, tee ou peça acima de 1" (o dono mediu: na gaveta
  *  nº 3 o tee de 1" já ocupa a gaveta e o de 2.1/2" nem entra). Quando a estante de bins da rosca tem uma prateleira
  *  mista da mesma rosca como par, o volumoso vai para a prateleira e o resto fica nos bins. */
+export const COTOVELO_PEQUENO = 6;   // até 3/8" o cotovelo cabe no bin nº 3 (2026-12-09)
 export const ehVolumoso = (forma: Forma, lados: Array<{ dash: number | null }>) => {
   const pol = lados.map(l => l.dash).filter((d): d is number => d !== null && d < METRICA_BASE);
-  return forma === 'COTOVELO_90' || forma === 'COTOVELO_45' || forma === 'TEE' || (pol.length > 0 && Math.max(...pol) > 16);
+  const maior = pol.length ? Math.max(...pol) : null;
+  if (forma === 'COTOVELO_90' || forma === 'COTOVELO_45') return maior === null || maior > COTOVELO_PEQUENO;
+  return forma === 'TEE' || (maior !== null && maior > 16);
 };
+/** Terminal que vai para os bins da estante dos terminais de linha pequena (sem rosca), mesmo com prateleira da linha:
+ *  o banjo (olhal) é pequeno e linha nova (2026-12-09, para a prateleira BSP caber em 5 torres por nível). */
+export const vaiParaOsBins = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma }) => c.tipo === 'TERMINAL' && c.forma === 'BANJO';
 /** Com par (estante de bins + prateleira mista da rosca principal da peça), o adaptador fica num dos dois: o volumoso na
  *  prateleira, o resto na estante. `roscasDoPar` = roscas cobertas pelos móveis par (na estante BSP/ORFS/ORB/métrica, só
  *  BSP e ORFS têm prateleira mista: o ORB e a métrica ficam inteiros na estante). Terminal: sem divisão. */
@@ -374,9 +380,9 @@ export const ficaPelaBitola = (ehGrande: boolean, linhasGrandes: string[],
   return !(b !== null && b >= BITOLA_GRANDE && linhasGrandes.includes(linhaDaPeca(c)));
 };
 /** Móvel sem rosca (terminais ou adaptadores): fica com as peças das linhas que não têm móvel próprio ativo
- *  (`linhasComMovel`): a estante dos terminais de linha pequena (diversos, JIS, DKO pesada). */
-export const ficaNoMovelSemLinha = (linhasComMovel: string[], c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string }> }) =>
-  !linhasComMovel.includes(linhaDaPeca(c));
+ *  (`linhasComMovel`): a estante dos terminais de linha pequena (diversos, JIS, DKO pesada), mais o banjo de qualquer linha. */
+export const ficaNoMovelSemLinha = (linhasComMovel: string[], c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string }> }) =>
+  vaiParaOsBins(c) || !linhasComMovel.includes(linhaDaPeca(c));
 
 /** Linha do item no móvel: terminal pela mangueira; adaptador pelo maior dash do lado da rosca do móvel (redução: o
  *  lado maior). Sem dash: null. */
