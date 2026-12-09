@@ -9,7 +9,9 @@ export const FORMAS: Record<Forma, { rotulo: string; curto: string; cor: string 
   FEMEA_45: { rotulo: 'Fêmea 45°', curto: 'F45', cor: '#ca8a04' },
   FEMEA_90: { rotulo: 'Fêmea 90°', curto: 'F90', cor: '#ea580c' },
   FEMEA_90_COMPACTA: { rotulo: 'Fêmea 90° compacta', curto: 'F90C', cor: '#c2410c' },
-  FLANGE: { rotulo: 'Flange SAE', curto: 'FL', cor: '#0f766e' },
+  FLANGE: { rotulo: 'Flange reto', curto: 'FL', cor: '#0f766e' },
+  FLANGE_45: { rotulo: 'Flange 45°', curto: 'FL45', cor: '#0d9488' },
+  FLANGE_90: { rotulo: 'Flange 90°', curto: 'FL90', cor: '#115e59' },
   EMENDA: { rotulo: 'Emenda dupla', curto: 'EM', cor: '#9333ea' },
   SALVA_VIDA: { rotulo: 'Salva-vida (solda em tubo)', curto: 'SV', cor: '#be123c' },
   RETO: { rotulo: 'Reto (união)', curto: 'R', cor: '#2563eb' },
@@ -33,9 +35,9 @@ export const ARRANJOS: Record<Arranjo, { rotulo: string; ajuda: string }> = {
 export const CONTEUDOS: Array<{ value: string; label: string }> = [
   { value: 'TERMINAIS', label: 'Terminais' }, { value: 'ADAPTADORES', label: 'Adaptadores' }, { value: 'MISTO', label: 'Misto' }, { value: 'ROLAMENTOS', label: 'Rolamentos' },
 ];
-export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA', 'DIVERSOS'];
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA', 'SAE61', 'SAE62', 'DIVERSOS'];
 /** Como a rosca aparece (igual ao backend). */
-export const rotuloRosca = (r: string): string => r.includes(',') ? r.split(',').map(rotuloRosca).join(' + ') : ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica', DIVERSOS: 'Diversos (sem rosca)' } as Record<string, string>)[r] ?? r;
+export const rotuloRosca = (r: string): string => r.includes(',') ? r.split(',').map(rotuloRosca).join(' + ') : ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica', DIVERSOS: 'Diversos (sem rosca)', SAE61: 'Flange SAE 61 (3000)', SAE62: 'Flange SAE 62 (6000)' } as Record<string, string>)[r] ?? r;
 export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
   PRATELEIRA: {
     rotulo: 'Prateleira (gavetinhas empilháveis)',

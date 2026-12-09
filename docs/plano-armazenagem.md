@@ -75,9 +75,9 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   2353 da Hylik (HPL/HPL90, sem porca e anilha) entra como macho e macho 90° (forma nova `MACHO_90`), depois dos machos
   com rosca; tubo de 6 a 12 mm na leve. O terminal "métrico ponta lisa - tubo X mm" do cadastro é essa peça: entra como
   macho na DKO leve (tubo 6–12, 15, 18, 22, 28, 35) ou pesada (os outros), no lugar da vaga HPL dele (27 itens na leve).
-- Terminais sem rosca (2026-12-08): Prateleira de terminais diversos (rosca `DIVERSOS`, móvel 16, 32 itens, sem
+- Terminais sem rosca (2026-12-08): Prateleira de terminais diversos (rosca `DIVERSOS`, móvel 16, 15 itens desde que o flange saiu, sem
   catálogo). Recebe o terminal sem rosca ou de rosca sem prateleira própria. Formas novas e torres nesta ordem:
-  `FLANGE` (flange SAE 3000, uma torre com reto → 45° → 90° e depois o tamanho do flange), `EMENDA` (emenda dupla),
+  (o flange SAE foi para a prateleira de flanges em 2026-12-09), `EMENDA` (emenda dupla),
   `SALVA_VIDA` (fêmea para solda em tubo, pelo tubo) e o UNF 45° em macho / fêmea reta / fêmea 90°. O atributo Ângulo
   vale mais que o nome (o "45°" do UNF 45° é o do assento). Mangueira em rolo e capa de prensagem têm o atributo
   Mangueira, mas não são terminais: nenhum móvel de terminais aceita.
@@ -100,6 +100,16 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   (gavetinhas, 8 por torre, 167 itens + 124 vagas, 9 níveis), **Estante adaptadores NPT (12×9)** (54 + 29, sobram 25)
   e **Estante adaptadores BSP, ORFS, ORB e métrica 1 e 2 (12×9)** em sequência (82 + 16, sobram ~100 na 2ª para
   crescer). A EF82 não é mais necessária.
+- **Móvel misto por linha** (2026-12-09, ideia do dono): o móvel guarda terminais e adaptadores da mesma linha juntos
+  (conteúdo `MISTO`). Na prateleira, o nível é a bitola (terminal pela mangueira, adaptador pelo lado da rosca do
+  móvel: o dash da rosca casa com o da mangueira) e as torres vêm na ordem terminais → adaptadores. A prateleira também
+  pode ter mais de uma linha (`SAE61,SAE62`): na torre, uma linha depois da outra.
+- **Flange SAE** (2026-12-09): o flange deixou de ser "diversos" e virou linha (`SAE61` = cód. 61 / 3000 psi, `SAE62` =
+  cód. 62 / 6000), pelo tamanho entre parênteses no nome ("38.1 MM (3/4\")" → −12). Formas `FLANGE` (reto),
+  `FLANGE_45` e `FLANGE_90`. O 9000 lbs (Super Cat) continua nos diversos. O adaptador de flange vai para o móvel do
+  flange (o flange vem antes do JIC na prioridade). **Prateleira de flanges SAE** (móvel 30, misto, 8 por torre):
+  17 terminais da loja + 69 vagas de terminais Hylik (HFL1/HFL2 reto, 45° e 90°; o 90° longo fica de fora) + 36 vagas
+  de adaptadores JIC/ORFS × flange (família de **linha nova**: entra inteira, sem o filtro da faixa da loja).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

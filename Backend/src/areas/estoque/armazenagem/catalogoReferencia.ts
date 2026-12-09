@@ -75,6 +75,22 @@ const HYLIK_DKO: Tripla[] = [
   { forma: 'MACHO', rosca: 'DKO_S', tubo: true, codigo: (t, _r, m) => `HPL${t}${m}`, itens: '16 - 08, 16 - 10, 20 - 10, 20 - 12, 25 - 12, 25 - 16, 30 - 16, 30 - 20, 38 - 16, 38 - 20' },
   { forma: 'MACHO_90', rosca: 'DKO_S', tubo: true, codigo: (t, _r, m) => `HPL90${t}${m}`, itens: '16 - 08, 16 - 10, 20 - 10, 20 - 12, 25 - 12, 25 - 16, 30 - 16, 30 - 20, 38 - 16, 38 - 20' },
 ];
+// Flange SAE (terminal) cód. 61 (3000 psi, HFL1…) e cód. 62 (6000 psi, HFL2…): código, tamanho do flange e mangueira
+// (dash). Lido do site em 2026-12-09; o 90° longo (HFL190L/HFL290L, várias alturas) é especial e fica de fora, assim
+// como o 9000 lbs (Super Cat) e o interlock. O site traz "HFL29088" (é o 90° 1/2 × 1/2) e repete o HFL1208 (= HFL11208).
+const HYLIK_FLANGE: Array<{ forma: Forma; rosca: string; itens: string }> = [
+  { forma: 'FLANGE', rosca: 'SAE61', itens: 'HFL10808 08 08, HFL11008 10 08, HFL11208 12 08, HFL11210 12 10, HFL11212 12 12, HFL11216 12 16, HFL11612 16 12, HFL11616 16 16, HFL11620 16 20, HFL12016 20 16, HFL12020 20 20, HFL12420 24 20, HFL12424 24 24, HFL13224 32 24, HFL13232 32 32, HFL14032 40 32, HFL14040 40 40' },
+  { forma: 'FLANGE_45', rosca: 'SAE61', itens: 'HFL1450808 08 08, HFL1451008 10 08, HFL1451208 12 08, HFL1451210 12 10, HFL1451212 12 12, HFL1451216 12 16, HFL1451612 16 12, HFL1451616 16 16, HFL1451620 16 20, HFL1452016 20 16, HFL1452020 20 20, HFL1452420 24 20, HFL1452424 24 24, HFL1453224 32 24, HFL1453232 32 32, HFL1454032 40 32, HFL1454040 40 40' },
+  { forma: 'FLANGE_90', rosca: 'SAE61', itens: 'HFL1900808 08 08, HFL1901008 10 08, HFL1901208 12 08, HFL1901210 12 10, HFL1901212 12 12, HFL1901216 12 16, HFL1901612 16 12, HFL1901616 16 16, HFL1901620 16 20, HFL1902016 20 16, HFL1902020 20 20, HFL1902420 24 20, HFL1902424 24 24, HFL1903224 32 24, HFL1903232 32 32, HFL1904032 40 32, HFL1904040 40 40' },
+  { forma: 'FLANGE', rosca: 'SAE62', itens: 'HFL20808 08 08, HFL21212 12 12, HFL21216 12 16, HFL21612 16 12, HFL21616 16 16, HFL22016 20 16, HFL22020 20 20, HFL22024 20 24, HFL22420 24 20, HFL22424 24 24, HFL23224 32 24, HFL23232 32 32' },
+  { forma: 'FLANGE_45', rosca: 'SAE62', itens: 'HFL2450808 08 08, HFL2451208 12 08, HFL2451212 12 12, HFL2451216 12 16, HFL2451612 16 12, HFL2451616 16 16, HFL2452016 20 16, HFL2452020 20 20, HFL2452024 20 24, HFL2452420 24 20, HFL2452424 24 24, HFL2453224 32 24, HFL2453232 32 32' },
+  { forma: 'FLANGE_90', rosca: 'SAE62', itens: 'HFL29088 08 08, HFL290128 12 08, HFL2901212 12 12, HFL2901216 12 16, HFL2901612 16 12, HFL2901616 16 16, HFL2902016 20 16, HFL2902020 20 20, HFL2902024 20 24, HFL2902420 24 20, HFL2902424 24 24, HFL2903224 32 24, HFL2903232 32 32' },
+];
+const expandirFlange = (fornecedor: string): ReferenciaCatalogo[] =>
+  HYLIK_FLANGE.flatMap(l => l.itens.split(',').map(x => x.trim().split(/\s+/)).map(([codigo, f, m]) => ({
+    fornecedor, codigo, forma: l.forma, rosca: l.rosca, dashRosca: Number(f), dashMangueira: Number(m),
+  })));
+
 const expandirTriplas = (fornecedor: string, linhas: Tripla[]): ReferenciaCatalogo[] =>
   linhas.flatMap(l => l.itens.split(',').map(x => x.trim().split(/\s+/)).map(([t, r, m]) => ({
     fornecedor, codigo: l.codigo(t, r, m), forma: l.forma, rosca: l.rosca,
@@ -87,13 +103,15 @@ const expandir = (fornecedor: string, rosca: string, linhas: typeof HYLIK_JIC): 
   })));
 
 const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS), ...expandir('Hylik', 'NPT', HYLIK_NPT), ...expandir('Hylik', 'JIS_BSP', HYLIK_JIS_BSP), ...expandir('Hylik', 'JIS_METRICA', HYLIK_JIS_METRICA),
-  ...expandirTriplas('Hylik', HYLIK_DKO)];
+  ...expandirTriplas('Hylik', HYLIK_DKO), ...expandirFlange('Hylik')];
 
 /** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
 export const FORNECEDORES_REFERENCIA = [...new Set(CATALOGO.map(r => r.fornecedor))];
 export const ehVagaDoCatalogo = (descricao: string | null | undefined) =>
   FORNECEDORES_REFERENCIA.some(f => String(descricao || '').startsWith(`${f} `));
 
-/** As referências de terminais de uma rosca (vazio quando não há catálogo dela). */
-export const referenciasDaRosca = (rosca: string | null | undefined): ReferenciaCatalogo[] =>
-  CATALOGO.filter(r => r.rosca === String(rosca || '').toUpperCase());
+/** As referências de terminais das roscas do móvel ("SAE61,SAE62"; vazio quando não há catálogo delas). */
+export const referenciasDaRosca = (rosca: string | null | undefined): ReferenciaCatalogo[] => {
+  const roscas = String(rosca || '').toUpperCase().split(',').map(r => r.trim()).filter(Boolean);
+  return CATALOGO.filter(r => roscas.includes(r.rosca));
+};

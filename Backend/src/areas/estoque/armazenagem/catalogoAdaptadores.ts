@@ -1,7 +1,15 @@
 // Catálogo de adaptadores standard da Hylik (hylik.com.br/categoria-produto/adaptadores/adaptadores_standard/), lido em
 // 2026-12-09: só as famílias que a loja já trabalha, cada uma ligada ao nome da família no cadastro. As medidas são as
 // colunas de rosca da tabela (o código do site às vezes troca a ordem das pontas). Gerado das tabelas do site; 653 códigos.
-export interface FamiliaHylik { nome: string; roscas: string[]; doItem: RegExp; itens: string }
+import type { Forma } from './armazenagem';
+
+export interface FamiliaHylik {
+  nome: string; roscas: string[]; doItem: RegExp; itens: string;
+  /** forma da peça quando o nome não diz (reto de duas roscas não é redução) */
+  forma?: Forma;
+  /** linha que a loja ainda não trabalha (móvel novo): entram todas as medidas, sem o filtro da faixa da loja */
+  linhaNova?: boolean;
+}
 
 export const ADAPTADORES_HYLIK: FamiliaHylik[] = [
   {
@@ -131,5 +139,35 @@ export const ADAPTADORES_HYLIK: FamiliaHylik[] = [
   {
     nome: 'Tee macho JIC com macho ORB lateral', roscas: ['JIC', 'JIC', 'ORB'], doItem: /TEE MACHO JIC COM MACHO ORB/,
     itens: 'HAMJ04MJ04MO04 7/16 7/16 7/16, HAMJ06MJ06MO06 9/16 9/16 9/16, HAMJ60MJ06MO08 9/16 9/16 3/4, HAMJ08MJ08MO06 3/4 3/4 9/16, HAMJ08MJ08MO08 3/4 3/4 3/4',
+  },
+  // Flange SAE (lido em 2026-12-09): linha nova, vai para a prateleira de flanges junto dos terminais. O lado do flange
+  // vai pelo tamanho nominal (o site mostra o diâmetro do flange: 1.1/2" = cód. 61 de 3/4", 1.5/8" = cód. 62 de 3/4").
+  {
+    nome: 'Cotovelo 90° macho JIC × flange SAE 61', roscas: ['JIC', 'SAE61'], doItem: /90.*JIC.*FLANGE.*(61|3000)/, forma: 'COTOVELO_90', linhaNova: true,
+    itens: 'HA90MJ12FL112 1.1/16 3/4, HA90MJ12FL116 1.1/16 1, HA90MJ16FL112 1.5/16 3/4, HA90MJ16FL116 1.5/16 1, HA90MJ16FL120 1.5/16 1.1/4, HA90MJ20FL120 1.5/8 1.1/4, HA90MJ24FL124 1.7/8 1.1/2, HA90MJ32FL132 2.1/2 2',
+  },
+  {
+    nome: 'Reto macho JIC × flange SAE 61', roscas: ['JIC', 'SAE61'], doItem: /RETO.*JIC.*FLANGE.*(61|3000)/, forma: 'RETO', linhaNova: true,
+    itens: 'HAMJ08FL112 3/4 3/4, HAMJ08FL116 3/4 1, HAMJ12FL112 1.1/16 3/4, HAMJ12FL116 1.1/16 1, HAMJ16FL116 1.5/16 1, HAMJ20FL120 1.5/8 1.1/4',
+  },
+  {
+    nome: 'Cotovelo 90° macho JIC × flange SAE 62', roscas: ['JIC', 'SAE62'], doItem: /90.*JIC.*FLANGE.*(62|6000)/, forma: 'COTOVELO_90', linhaNova: true,
+    itens: 'HA90MJ12FL212 1.1/16 3/4, HA90MJ16FL216 1.5/16 1, HA90MJ16FL220 1.5/16 1.1/4, HA90MJ20FL220 1.5/8 1.1/4',
+  },
+  {
+    nome: 'Cotovelo 90° macho ORFS × flange SAE 61', roscas: ['ORFS', 'SAE61'], doItem: /90.*ORFS.*FLANGE.*(61|3000)/, forma: 'COTOVELO_90', linhaNova: true,
+    itens: 'HA90MP12FL112 1.3/16 3/4, HA90MP12FL116 1.3/16 1, HA90MP16FL112 1.7/16 3/4, HA90MP16FL116 1.7/16 1, HA90MP16FL120 1.7/16 1.1/4',
+  },
+  {
+    nome: 'Reto macho ORFS × flange SAE 61', roscas: ['ORFS', 'SAE61'], doItem: /RETO.*ORFS.*FLANGE.*(61|3000)/, forma: 'RETO', linhaNova: true,
+    itens: 'HAMP12FL112 1.3/16 3/4, HAMP12FL116 1.3/16 1, HAMP16FL116 1.7/16 1, HAMP20FL116 1.11/16 1, HAMP20FL120 1.11/16 1.1/4',
+  },
+  {
+    nome: 'Cotovelo 90° macho ORFS × flange SAE 62', roscas: ['ORFS', 'SAE62'], doItem: /90.*ORFS.*FLANGE.*(62|6000)/, forma: 'COTOVELO_90', linhaNova: true,
+    itens: 'HA90MP12FL212 1.3/16 3/4, HA90MP16FL216 1.7/16 1, HA90MP16FL220 1.7/16 1.1/4, HA90MP20FL220 1.11/16 1.1/4',
+  },
+  {
+    nome: 'Reto macho ORFS × flange SAE 62', roscas: ['ORFS', 'SAE62'], doItem: /RETO.*ORFS.*FLANGE.*(62|6000)/, forma: 'RETO', linhaNova: true,
+    itens: 'HAMP12FL212 1.3/16 3/4, HAMP16FL216 1.7/16 1, HAMP20FL216 1.11/16 1, HAMP20FL220 1.11/16 1.1/4',
   },
 ];

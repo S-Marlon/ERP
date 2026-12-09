@@ -5,6 +5,7 @@ import {
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
+import { vagasDoCatalogo } from './referenciaAdaptadores';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -94,7 +95,7 @@ teste('móvel exclusivo recusa outra rosca e outro conteúdo', () => {
 teste('ordem das formas: padrão, gravada e o resto no fim', () => {
   assert.deepStrictEqual(ordemDasFormas(null, 'TERMINAIS').slice(0, 5), ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
   assert.deepStrictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').slice(0, 2), ['FEMEA_90', 'MACHO']);
-  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 16);
+  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 18);
 });
 
 teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e pela rosca', () => {
@@ -246,8 +247,10 @@ teste('terminais sem rosca: prateleira de diversos; ponta lisa na DKO; mangueira
   const capa = semRosca(88, 'Capas Prensaveis R2 - 1/2" - (08)', '1/2"');
   const lisa = semRosca(89, 'TERMINAL PRENSÁVEL MÉTRICO PONTA LISA - TUBO 8 MM - 1/4" - 04', '1/4"');
   const lisa16 = semRosca(90, 'TERMINAL PRENSÁVEL MÉTRICO PONTA LISA - TUBO 16 MM - 1/2" - 08', '1/2"');
-  assert.deepStrictEqual([flReto34, emenda, salva, unf].map(c => [c.forma, linhaDoTerminal(c)]),
-    [['FLANGE', 'DIVERSOS'], ['EMENDA', 'DIVERSOS'], ['SALVA_VIDA', 'DIVERSOS'], ['FEMEA_90', 'DIVERSOS']]);
+  // o flange tem linha própria (cód. 61, pelo tamanho entre parênteses); o resto fica nos diversos
+  assert.deepStrictEqual([flReto34, fl45, fl90, emenda, salva, unf].map(c => [c.forma, linhaDoTerminal(c)]),
+    [['FLANGE', 'SAE61'], ['FLANGE_45', 'SAE61'], ['FLANGE_90', 'SAE61'], ['EMENDA', 'DIVERSOS'], ['SALVA_VIDA', 'DIVERSOS'], ['FEMEA_90', 'DIVERSOS']]);
+  assert.deepStrictEqual([flReto34.roscas[0].dash, flReto12.roscas[0].dash], [12, 8]);
   assert.deepStrictEqual([lisa, lisa16].map(c => [c.forma, linhaDoTerminal(c), c.roscas[0].dash]), [['MACHO', 'DKO_L', 208], ['MACHO', 'DKO_S', 216]]);
   assert.ok(ehMangueiraOuCapa(mang.nome) && ehMangueiraOuCapa(capa.nome) && !ehMangueiraOuCapa(emenda.nome));
 
@@ -255,13 +258,41 @@ teste('terminais sem rosca: prateleira de diversos; ponta lisa na DKO; mangueira
   const jic = classificar(terminal(91, 'TERMINAL FÊMEA JIC', '1/2"', 'JIC', '3/4"'));
   const p = montarPrateleira(diversos, [unf, salva, emenda, fl90, fl45, flReto12, flReto34, mang, capa, lisa, jic], []);
   const lugar = (id: number) => { const q = p.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
-  // #01 = 3/8 (UNF), #02 = 1/2: flange reto 1/2, reto 3/4, 45°, 90° numa torre; emenda e salva-vida ao lado
-  assert.deepStrictEqual([86, 81, 80, 83, 82, 84, 85].map(lugar), ['1.1.1', '2.1.1', '2.1.2', '2.1.3', '2.1.4', '2.2.1', '2.3.1']);
-  assert.ok(![87, 88, 89, 91].some(id => p.posicoes.some(x => x.idItem === id)));
+  // #01 = 3/8 (UNF), #02 = 1/2: emenda e salva-vida; o flange vai para a prateleira de flanges
+  assert.deepStrictEqual([86, 84, 85].map(lugar), ['1.1.1', '2.1.1', '2.2.1']);
+  assert.ok(![80, 81, 82, 83, 87, 88, 89, 91].some(id => p.posicoes.some(x => x.idItem === id)));
   assert.ok(p.sobras.some(s => s.idItem === 87 && /não são terminais/.test(s.motivo)));
   // a ponta lisa ocupa a vaga HPL0804 da DKO leve
   const dko = montarPrateleira({ ...diversos, rosca: 'DKO_L', ordemFormas: null }, [lisa], [], null, referenciasDaRosca('DKO_L'));
   assert.ok(dko.posicoes.some(x => x.idItem === 89) && !dko.posicoes.some(x => x.vagaDescricao?.includes('HPL0804 ')));
+});
+
+teste('prateleira de flanges: terminais e adaptadores da linha juntos (misto), cód. 61 antes do 62', () => {
+  const fl = (id: number, nome: string, mang: string, angulo: string) => classificar({ idItem: id, sku: `F${id}`, nome, categoria: null, atributos: [
+    { codigo: 'terminal_mangueira', nome: 'Mangueira', valor: mang }, { codigo: 'terminal_angulo', nome: 'Ângulo', valor: angulo }] });
+  const reto12 = fl(1, 'TERMINAL PRENSÁVEL FLANGE SAE 3000 PSI - RETO - 30.2 MM (1/2") - 1/2" - 08', '1/2"', 'RETO');
+  const reto34 = fl(2, 'TERMINAL PRENSÁVEL FLANGE SAE 3000 PSI - RETO - 38.1 MM (3/4") - 3/4" - 12', '3/4"', 'RETO');
+  const r62 = fl(3, 'TERMINAL PRENSÁVEL FLANGE SAE 6000 PSI - RETO - 41.3 MM (3/4") - 3/4" - 12', '3/4"', 'RETO');
+  const super9000 = fl(4, 'TERMINAL FLANGE 9000 LBS SUPER CAT - RETO - (3/4") - 3/4" - 12', '3/4"', 'RETO');
+  const ad = classificar(adaptador(5, 'COTOVELO 90° MACHO JIC X FLANGE SAE 3000', [['JIC', '1.1/16"'], ['SAE61', '3/4"']]));
+  assert.deepStrictEqual([linhaDoTerminal(r62), linhaDoTerminal(super9000), roscaPrincipal(ad.roscas), ad.forma], ['SAE62', 'DIVERSOS', 'SAE61', 'COTOVELO_90']);
+  const movel: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'SAE61,SAE62', conteudo: 'MISTO', exclusivo: true, ordemFormas: null, porTorre: 8 };
+  assert.strictEqual(validarMovel({ nome: 'Prateleira de flanges', tipo: 'PRATELEIRA', rosca: ['SAE61', 'SAE62'], conteudo: 'MISTO' }).rosca, 'SAE61,SAE62');
+  const vagas = vagasDoCatalogo([]).filter(v => ['SAE61', 'SAE62'].includes(roscaPrincipal(v.lados)!));
+  assert.strictEqual(vagas.length, 36);
+  const p = montarPrateleira(movel, [reto12, reto34, r62, super9000, ad], [], null, referenciasDaRosca('SAE61,SAE62'), vagas);
+  const lugar = (id: number) => { const q = p.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
+  // #01 = 1/2 (cód. 61: 1/2, 5/8, 3/4 e o 62 de 1/2); #02 = 5/8; #03 = 3/4: reto 61 de 3/4, depois o 62
+  const torre = (linha: number, coluna: number) => p.posicoes.filter(x => x.linha === linha && x.coluna === coluna).sort((a, b) => a.andar - b.andar)
+    .map(x => x.idItem ?? x.vagaDescricao!.split(' ')[1]);
+  assert.deepStrictEqual(torre(1, 1), [1, 'HFL11008', 'HFL11208', 'HFL20808']);
+  assert.deepStrictEqual(torre(3, 1), [2, 'HFL11612', 3, 'HFL21612']);   // o 62 da loja ocupa o lugar do HFL21212
+  assert.strictEqual(lugar(3), '3.1.3');
+  assert.ok(!p.posicoes.some(x => x.idItem === 4) && p.sobras.some(s => s.idItem === 4));
+  // o adaptador JIC × flange fica na torre do cotovelo, no nível do flange (3/4), antes das vagas da família
+  const cot = p.posicoes.filter(x => x.forma === 'COTOVELO_90' && x.linha === 3).sort((a, b) => a.coluna - b.coluna || a.andar - b.andar);
+  assert.strictEqual(cot[0].idItem, 5);
+  assert.ok(cot.slice(1).every(x => x.situacao === 'RESERVADA'));
 });
 
 teste('adaptadores nas estantes de bins: rosca principal, estante de várias roscas e sequência de estantes', () => {
@@ -274,7 +305,8 @@ teste('adaptadores nas estantes de bins: rosca principal, estante de várias ros
   assert.match(aceitaItem(estante('NPT'), jicNpt).motivo!, /estante de JIC/);
   assert.ok(aceitaItem(estante('ORFS,ORB,METRICA'), orbOrfs).ok && aceitaItem(estante('NPT'), npt).ok);
   assert.strictEqual(validarMovel({ nome: 'E', tipo: 'ESTANTE', conteudo: 'ADAPTADORES', rosca: 'orfs, orb,metrica' }).rosca, 'ORFS,ORB,METRICA');
-  assert.throws(() => validarMovel({ nome: 'P', tipo: 'PRATELEIRA', rosca: 'JIC,NPT' }), /estante e o anexo/);
+  // a prateleira também junta linhas (a de flanges: SAE61,SAE62)
+  assert.strictEqual(validarMovel({ nome: 'P', tipo: 'PRATELEIRA', rosca: 'JIC,NPT' }).rosca, 'JIC,NPT');
   assert.strictEqual(rotuloRosca('ORFS,ORB,METRICA'), 'ORFS + ORB + métrica');
   // sequência: a primeira estante (2 gavetas) fica com os menores; a segunda continua com o resto
   const pequenos = [4, 4, 6, 8].map((d, i) => classificar(adaptador(110 + i, `NIPLE JIC ${i}`, [['JIC', ['7/16"', '7/16"', '9/16"', '3/4"'][i]], ['JIC', ['7/16"', '7/16"', '9/16"', '3/4"'][i]]])));

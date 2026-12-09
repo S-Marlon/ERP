@@ -23,6 +23,7 @@ export const chaveDosLados = (lados: Array<{ rosca: string; dash: number | null 
   [...new Set(lados.map(l => `${l.rosca}:${l.dash}`))].sort().join('|');
 
 const formaDaFamilia = (f: FamiliaHylik, lados: LadoRosca[]): Forma => {
+  if (f.forma) return f.forma;
   const n = semAcento(f.nome);
   if (f.roscas.length === 3) return 'TEE';
   if (/COTOVELO 90/.test(n)) return 'COTOVELO_90';
@@ -38,13 +39,16 @@ export const linhasDaFamilia = (f: FamiliaHylik, fornecedor = 'Hylik'): Referenc
     return { fornecedor, codigo, familia: f.nome, forma: formaDaFamilia(f, lados), lados, tamanho: tamanhoDaPeca(lados) };
   });
 
-/** Referências que viram vaga: das famílias que a loja tem, na faixa de tamanho dela e com a combinação que falta. */
+/** Referências que viram vaga: das famílias que a loja tem, na faixa de tamanho dela e com a combinação que falta (a
+ *  família de linha nova entra inteira). */
 export const referenciasAdaptadores = (itens: ItemClassificado[], familias: FamiliaHylik[] = ADAPTADORES_HYLIK): ReferenciaAdaptador[] => {
   const saida: ReferenciaAdaptador[] = [];
   for (const f of familias) {
     const daLoja = itens.filter(c => c.tipo === 'ADAPTADOR' && f.doItem.test(semAcento(c.nome)));
-    if (!daLoja.length) continue;
-    const tamanhos = daLoja.map(c => tamanhoDaPeca(c.roscas)), menor = Math.min(...tamanhos), maior = Math.max(...tamanhos);
+    if (!daLoja.length && !f.linhaNova) continue;
+    // linha nova sem nada na loja: todas as medidas
+    const tamanhos = daLoja.map(c => tamanhoDaPeca(c.roscas));
+    const menor = tamanhos.length ? Math.min(...tamanhos) : 0, maior = tamanhos.length ? Math.max(...tamanhos) : Infinity;
     const tem = new Set(daLoja.map(c => chaveDosLados(c.roscas)));
     for (const r of linhasDaFamilia(f)) {
       const chave = chaveDosLados(r.lados);

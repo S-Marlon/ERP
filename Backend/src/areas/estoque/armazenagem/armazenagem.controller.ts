@@ -391,7 +391,8 @@ export const montarMovel = async (req: Request, res: Response) => {
     for (const c of classificados) if (c.tipo === 'ADAPTADOR') c.familia = familiaDoItem(c);
     // vagas do catálogo de adaptadores (as famílias que a loja já trabalha), na rosca principal do móvel
     const roscasMovel = roscasDoMovel(movel.rosca);
-    let vagas: VagaAdaptador[] = movel.conteudo === 'ADAPTADORES'
+    // (o móvel misto, como o de flanges, recebe as vagas dos terminais e dos adaptadores da linha)
+    let vagas: VagaAdaptador[] = movel.conteudo === 'ADAPTADORES' || movel.conteudo === 'MISTO'
       ? vagasDoCatalogo(classificados).filter(v => !movel.exclusivo || !roscasMovel.length || roscasMovel.includes(roscaPrincipal(v.lados) ?? '')) : [];
     const foraDaqui: Array<{ idItem: number; nome: string; sku: string; motivo: string }> = [];
     let entram = classificados.filter(c => {
@@ -422,7 +423,7 @@ export const montarMovel = async (req: Request, res: Response) => {
     for (const p of existentes) if (p.idRecipiente) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);
     const recipientePadrao = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (Number(req.body?.idRecipiente) || null);
     const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(movel, entram, existentes, vagas) : montarPrateleira(movel, entram, fixas, recipientePadrao,
-        movel.conteudo === 'TERMINAIS' ? referenciasDaRosca(movel.rosca) : [], vagas);
+        movel.conteudo === 'TERMINAIS' || movel.conteudo === 'MISTO' ? referenciasDaRosca(movel.rosca) : [], vagas);
     const porId = new Map(classificados.map(c => [c.idItem, c]));
     const antes = new Map(existentes.filter(p => p.idItem).map(p => [p.idItem!, `${p.linha}.${p.coluna}.${p.andar}`]));
     const mudam = plano.posicoes.filter(p => p.idItem && antes.get(p.idItem) !== `${p.linha}.${p.coluna}.${p.andar}`).length;
