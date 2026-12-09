@@ -17,7 +17,7 @@ export type Forma = 'MACHO' | 'MACHO_90' | 'FEMEA_RETA' | 'FEMEA_45' | 'FEMEA_90
 export interface Movel {
   idMovel: number; nome: string; tipo: TipoMovel; situacao: SituacaoMovel; rosca: string | null; conteudo: Conteudo; exclusivo: boolean;
   ordemFormas: string | null; lugar: string | null; ordem: number; observacao: string | null;
-  arranjo: Arranjo | null; series: string | null; porLinha: number | null; porTorre: number | null;   // arranjo, séries e porLinha: só rolamentos
+  arranjo: Arranjo | null; series: string | null; porLinha: number | null; porTorre: number | null;   // arranjo e séries: só rolamentos; porLinha: caixas por nível (rolamentos) ou torres por nível (prateleira)
 }
 export interface MovelResumo extends Movel { gavetas: number; comItem: number; reservadas: number; livres: number; linhas: number }
 export interface Recipiente {

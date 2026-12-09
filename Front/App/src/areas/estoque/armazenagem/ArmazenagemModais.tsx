@@ -123,9 +123,14 @@ export const MovelModal: React.FC<{ aberto: boolean; movel: Movel | null; recipi
         <Switch checked={!!m.exclusivo} onChange={v => mudar({ exclusivo: v })} />
       </Campo>
       {m.tipo === 'PRATELEIRA' && (
-        <Campo rotulo="Gavetinhas por torre" ajuda="Quantas gavetas cabem empilhadas. A torre que passar disso continua na torre ao lado. Vazio = sem limite.">
-          <CampoNumero min={1} max={20} precision={0} style={{ width: '100%' }} value={m.porTorre ?? undefined} onChange={v => mudar({ porTorre: v === null || v === undefined ? null : Number(v) })} />
-        </Campo>
+        <Row gutter={12}>
+          <Col span={12}><Campo rotulo="Gavetinhas por torre" ajuda="Quantas gavetas cabem empilhadas. A torre que passar disso continua na torre ao lado. Vazio = sem limite.">
+            <CampoNumero min={1} max={20} precision={0} style={{ width: '100%' }} value={m.porTorre ?? undefined} onChange={v => mudar({ porTorre: v === null || v === undefined ? null : Number(v) })} />
+          </Campo></Col>
+          <Col span={12}><Campo rotulo="Torres por nível" ajuda="Quantas torres cabem lado a lado: 5 por módulo de 92 cm (10 = dois módulos). O mapa avisa o nível que passar; a planta desenha os módulos.">
+            <CampoNumero min={1} max={99} precision={0} style={{ width: '100%' }} value={m.porLinha ?? undefined} onChange={v => mudar({ porLinha: v === null || v === undefined ? null : Number(v) })} />
+          </Campo></Col>
+        </Row>
       )}
       <Campo rotulo="Ordem das formas" ajuda="A mesma em todos os móveis do mesmo conteúdo ajuda a lembrar. Na prateleira é a ordem das torres; na estante, a das gavetas da linha.">
         <Select mode="multiple" style={{ width: '100%' }} value={formas} onChange={setFormas}

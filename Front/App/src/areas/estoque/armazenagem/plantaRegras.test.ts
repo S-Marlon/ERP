@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { arrumacaoInicial, BlocoPlanta, dentroDaSala, dividirFaces, faceNaPlanta, encaixar, ilhasDeMeias, juntarComMoveis, lerPlanta, mudarTipoNaPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
+import { arrumacaoInicial, BlocoPlanta, dentroDaSala, dividirFaces, faceNaPlanta, encaixar, ilhasDeMeias, juntarComMoveis, lerPlanta, modulosDasTorres, mudarTipoNaPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -66,4 +66,10 @@ teste('planta: tipo mudado pelo cartão do móvel (entra na planta se ainda não
   assert.deepStrictEqual(p.blocos.map(b => [b.idMovel, b.tipo ?? 'PAREDE']), [[3, 'PAREDE'], [7, 'ILHA']]);
   const q = mudarTipoNaPlanta({ sala: { largura: 600, profundidade: 400 }, blocos: [{ idMovel: 3, x: 50, y: 60, modulos: 1, rotacao: 90 }] }, 3, 'MEIA_ILHA', [3]);
   assert.deepStrictEqual(q.blocos, [{ idMovel: 3, x: 50, y: 60, modulos: 1, rotacao: 90, tipo: 'MEIA_ILHA' }]);
+});
+
+teste('planta: prateleira de 10 torres por nível ocupa 2 módulos (o salvo com 1 cresce)', () => {
+  assert.deepStrictEqual([null, 5, 6, 10].map(modulosDasTorres), [1, 1, 2, 2]);
+  const j = juntarComMoveis([{ idMovel: 29, x: 0, y: 0, modulos: 1, rotacao: 0 }], [29, 30], { largura: 600, profundidade: 400 }, id => (id === 29 || id === 30 ? 2 : 1));
+  assert.deepStrictEqual(j.map(b => [b.idMovel, b.modulos]), [[29, 2], [30, 2]]);
 });

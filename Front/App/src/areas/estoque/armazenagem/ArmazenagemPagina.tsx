@@ -10,7 +10,7 @@ import { ARRANJOS, FORMAS, rotuloRosca, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
 import { GavetaModal, MovelModal, RecipientesModal } from './ArmazenagemModais';
 import { PlantaArmazenagem } from './PlantaArmazenagem';
-import { CHAVE_PLANTA, EVENTO_PLANTA, faceNaPlanta, lerPlanta, mudarTipoNaPlanta, TipoModulo } from './plantaRegras';
+import { CHAVE_PLANTA, EVENTO_PLANTA, faceNaPlanta, lerPlanta, modulosDasTorres, mudarTipoNaPlanta, TipoModulo } from './plantaRegras';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -60,7 +60,8 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   const tipoNaSala: TipoModulo = naPlanta?.tipo ?? 'PAREDE';
   const mudarTipo = (tipo: TipoModulo) => {
     const ids = painel.moveis.filter(x => x.situacao !== 'DESATIVADO').map(x => x.idMovel);
-    localStorage.setItem(CHAVE_PLANTA, JSON.stringify(mudarTipoNaPlanta(planta, id, tipo, ids)));
+    const modulos = (x: number) => { const r = painel.moveis.find(y => y.idMovel === x); return r?.tipo === 'PRATELEIRA' && r.conteudo !== 'ROLAMENTOS' ? modulosDasTorres(r.porLinha) : 1; };
+    localStorage.setItem(CHAVE_PLANTA, JSON.stringify(mudarTipoNaPlanta(planta, id, tipo, ids, modulos)));
     window.dispatchEvent(new Event(EVENTO_PLANTA));
     setVersaoPlanta(v => v + 1);
   };
@@ -126,7 +127,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
               </Flex>
             </div>
           )}
-          <MapaMovel tipo={m.tipo} ilha={naPlanta?.tipo === 'ILHA'} gavetas={plano ? gavetasPrevia : d.posicoes} linhasPlano={plano?.linhas ?? d.linhas} mudaram={mudaram}
+          <MapaMovel tipo={m.tipo} ilha={naPlanta?.tipo === 'ILHA'} limiteTorres={m.tipo === 'PRATELEIRA' && !rolamentos ? m.porLinha : null} gavetas={plano ? gavetasPrevia : d.posicoes} linhasPlano={plano?.linhas ?? d.linhas} mudaram={mudaram}
             onGaveta={plano ? undefined : setGaveta} onNova={plano ? undefined : g => setGaveta({ ...g, forma: null, situacao: 'LIVRE', idRecipiente: null, item: null })} />
         </Space>
       </Card>

@@ -61,7 +61,10 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   da estante da rosca; o tee continua volumoso) e o **banjo vai para os bins** da estante de terminais sem rosca (26,
   com as 42 vagas do catálogo): a BSP caiu de 7 para 5 torres no nível 1. A prateleira só de adaptadores também forma
   par com uma estante de bins da mesma rosca, se existir. Ainda passam de 5: adaptadores JIC (10 10 10 7 7 5) e bitolas
-  grandes (7 no nível 1). O limite de 5 ainda não é uma regra do sistema (só conferido).
+  grandes (7 no nível 1). **Torres por nível** fica no móvel (`por_linha`, que na prateleira de terminais e adaptadores
+  vale como torres por nível; sem script): 5 em todas e 10 na de adaptadores JIC, que ocupa **2 módulos** de 92 cm
+  (pedido do dono). O mapa avisa o nível que passar; a planta desenha os módulos (`modulosDasTorres`). A montagem
+  ainda não quebra o nível que passa (o dono não decidiu o que fazer).
 - Especiais (sextavado duplo, 90° longa, inox) não entram na prateleira comum: vão para uma prateleira com "especiais"
   no nome (só eles) ou para os bins.
 - Catálogo de referência (`catalogoReferencia.ts`, JIC da Hylik conferido em 2026-12-08, sem as linhas especiais e

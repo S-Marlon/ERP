@@ -849,7 +849,8 @@ export const validarMovel = (b: any): MovelEntrada => {
 /** Só o móvel de rolamentos guarda arranjo, séries e o tamanho dos níveis; as gavetas por torre servem também para a
  *  prateleira de terminais e adaptadores (torre cheia continua ao lado). */
 const validarRolamentos = (conteudo: Conteudo, b: any) => {
-  if (conteudo !== 'ROLAMENTOS') return { arranjo: null, series: null, porLinha: null, porTorre: inteiroOuNulo(b?.porTorre, 20, 'Gavetas por torre') };
+  // prateleira de terminais e adaptadores: por_linha = torres por nível (5 por módulo de 92 cm; gavetinha de ~20 cm)
+  if (conteudo !== 'ROLAMENTOS') return { arranjo: null, series: null, porLinha: String(b?.tipo || 'PRATELEIRA').toUpperCase() === 'PRATELEIRA' ? inteiroOuNulo(b?.porLinha, 99, 'Torres por nível') : null, porTorre: inteiroOuNulo(b?.porTorre, 20, 'Gavetas por torre') };
   const arranjo = b?.arranjo ? String(b.arranjo).toUpperCase() as Arranjo : 'SERIE';
   if (!(arranjo in ARRANJOS)) throw new ErroArmazenagem('Arranjo inválido.');
   const series = lerSeries(b?.series).map(g => g.join('+')).join(', ');

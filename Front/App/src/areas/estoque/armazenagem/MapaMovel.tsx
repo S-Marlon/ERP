@@ -79,7 +79,9 @@ export const MapaMovel: React.FC<{
   onGaveta?: (g: Gaveta) => void; onNova?: (g: { linha: number; coluna: number; andar: number; dash: number | null }) => void;
   /** Ilha dupla face (na planta): cada nível mostra a metade das torres na face A e a outra metade na face B. */
   ilha?: boolean;
-}> = ({ tipo, gavetas, linhasPlano, mudaram, onGaveta, onNova, ilha }) => {
+  /** Prateleira: quantas torres cabem lado a lado em cada face (5 por módulo de 92 cm); o nível que passar é avisado. */
+  limiteTorres?: number | null;
+}> = ({ tipo, gavetas, linhasPlano, mudaram, onGaveta, onNova, ilha, limiteTorres }) => {
   const empilha = tipo !== 'ESTANTE';
   const mapa = montarMapa(gavetas);
   const resumo = new Map((linhasPlano || []).map(l => [l.linha, l]));
@@ -125,6 +127,9 @@ export const MapaMovel: React.FC<{
               <div style={{ alignSelf: 'end', paddingBottom: 8 }}>
                 <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
                 <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}</Text>
+                {limiteTorres && Math.max(...partes.map(p => p.length)) > limiteTorres && (
+                  <div><Text type="danger" style={{ fontSize: 11 }}>{Math.max(...partes.map(p => p.length))} torres: cabem {limiteTorres}</Text></div>
+                )}
               </div>
               {partes.map((cols, k) => {
                 const ultimaFace = k === partes.length - 1;

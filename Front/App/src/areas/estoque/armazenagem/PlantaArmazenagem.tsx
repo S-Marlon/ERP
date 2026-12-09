@@ -9,7 +9,7 @@ import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { esc } from '../../../shared/utils/formatar';
 import type { MovelResumo } from './armazenagemApi';
 import {
-  arrumacaoInicial, BlocoPlanta, CHAVE_PLANTA, dentroDaSala, EVENTO_PLANTA, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
+  arrumacaoInicial, BlocoPlanta, CHAVE_PLANTA, modulosDasTorres, dentroDaSala, EVENTO_PLANTA, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
   retanguloDo, Sala, SALA_PADRAO, TipoModulo, TIPOS_MODULO,
 } from './plantaRegras';
 
@@ -97,18 +97,20 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
   const ativos = useMemo(() => moveis.filter(m => m.situacao !== 'DESATIVADO'), [moveis]);
   const porId = useMemo(() => new Map(ativos.map(m => [m.idMovel, m])), [ativos]);
   const ids = useMemo(() => ativos.map(m => m.idMovel), [ativos]);
+  // prateleira com mais torres por nível que um módulo comporta ocupa mais módulos (10 torres = 2 módulos)
+  const modulosDe = (id: number) => (porId.get(id)?.tipo === 'PRATELEIRA' && porId.get(id)?.conteudo !== 'ROLAMENTOS' ? modulosDasTorres(porId.get(id)?.porLinha) : 1);
   const [sala, setSala] = useState<Sala>(() => lerPlanta(localStorage.getItem(CHAVE))?.sala ?? SALA_PADRAO);
-  const [blocos, setBlocos] = useState<BlocoPlanta[]>(() => juntarComMoveis(lerPlanta(localStorage.getItem(CHAVE))?.blocos ?? [], ids, sala));
+  const [blocos, setBlocos] = useState<BlocoPlanta[]>(() => juntarComMoveis(lerPlanta(localStorage.getItem(CHAVE))?.blocos ?? [], ids, sala, modulosDe));
   const [selecionado, setSelecionado] = useState<number | null>(null);
   const arrasto = useRef<{ id: number; dx: number; dy: number } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
 
   // móvel criado ou desativado depois: entra (ou sai) sem mexer nos outros
-  useEffect(() => { setBlocos(b => juntarComMoveis(b, ids, sala)); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setBlocos(b => juntarComMoveis(b, ids, sala, modulosDe)); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { localStorage.setItem(CHAVE, JSON.stringify({ sala, blocos })); }, [sala, blocos]);
   // o tipo (parede, ilha, meia ilha) também muda pelo cartão do móvel: relê o que foi salvo
   useEffect(() => {
-    const reler = () => { const p = lerPlanta(localStorage.getItem(CHAVE)); if (p) { setSala(p.sala); setBlocos(juntarComMoveis(p.blocos, ids, p.sala)); } };
+    const reler = () => { const p = lerPlanta(localStorage.getItem(CHAVE)); if (p) { setSala(p.sala); setBlocos(juntarComMoveis(p.blocos, ids, p.sala, modulosDe)); } };
     window.addEventListener(EVENTO_PLANTA, reler);
     return () => window.removeEventListener(EVENTO_PLANTA, reler);
   }, [ids]);
@@ -205,7 +207,7 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
           {problemas.size > 0 && <Alert type="warning" showIcon message={`${problemas.size} móvel(is) sobreposto(s) ou fora da sala`} />}
           <Space wrap>
             <Button icon={<PrinterOutlined />} onClick={imprimir}>Imprimir</Button>
-            <Popconfirm title="Arrumar todos de novo em fileiras?" description="As posições, os módulos e as rotações voltam ao começo." onConfirm={() => { setBlocos(arrumacaoInicial(ids, sala)); setSelecionado(null); }}>
+            <Popconfirm title="Arrumar todos de novo em fileiras?" description="As posições, os módulos e as rotações voltam ao começo." onConfirm={() => { setBlocos(arrumacaoInicial(ids, sala, modulosDe)); setSelecionado(null); }}>
               <Button icon={<ReloadOutlined />}>Arrumar de novo</Button>
             </Popconfirm>
           </Space>

@@ -98,13 +98,19 @@ export const arrumacaoInicial = (ids: number[], s: Sala, modulos: (id: number) =
   return blocos;
 };
 
-/** Junta o que estava salvo com os móveis de agora: o salvo fica onde estava, o móvel novo entra depois do último. */
-export const juntarComMoveis = (salvos: BlocoPlanta[], ids: number[], s: Sala): BlocoPlanta[] => {
-  const ficam = salvos.filter(b => ids.includes(b.idMovel));
+/** Torres de gavetinha (~20 cm) lado a lado num módulo de 92 cm. */
+export const TORRES_POR_MODULO = 5;
+/** Módulos que a prateleira precisa pelas torres por nível (10 torres = 2 módulos); sem limite: 1. */
+export const modulosDasTorres = (torresPorNivel: number | null | undefined) => Math.max(1, Math.ceil((torresPorNivel || 0) / TORRES_POR_MODULO));
+
+/** Junta o que estava salvo com os móveis de agora: o salvo fica onde estava, o móvel novo entra depois do último.
+ *  `modulos`: o mínimo de módulos de cada móvel (a prateleira de 10 torres por nível tem 2); o salvo com menos cresce. */
+export const juntarComMoveis = (salvos: BlocoPlanta[], ids: number[], s: Sala, modulos: (id: number) => number = () => 1): BlocoPlanta[] => {
+  const ficam = salvos.filter(b => ids.includes(b.idMovel)).map(b => ({ ...b, modulos: Math.max(b.modulos, modulos(b.idMovel)) }));
   const novos = ids.filter(id => !ficam.some(b => b.idMovel === id));
   if (!novos.length) return ficam;
   const base = ficam.length ? Math.max(...ficam.map(b => retanguloDo(b).y + retanguloDo(b).h)) + CORREDOR : 0;
-  return [...ficam, ...arrumacaoInicial(novos, s).map(b => ({ ...b, y: b.y + base }))];
+  return [...ficam, ...arrumacaoInicial(novos, s, modulos).map(b => ({ ...b, y: b.y + base }))];
 };
 
 /** Lê o que foi salvo (ignora o que não tiver a forma certa). */
@@ -147,9 +153,9 @@ export const dividirFaces = <T,>(colunas: T[]): [T[], T[]] => {
 
 /** Muda o tipo do móvel na planta (pelo cartão do móvel). Se ele ainda não está na planta, entra depois do último,
  *  como na aba Planta; os outros não mudam. */
-export const mudarTipoNaPlanta = (planta: { sala: Sala; blocos: BlocoPlanta[] } | null, idMovel: number, tipo: TipoModulo, ids: number[]) => {
+export const mudarTipoNaPlanta = (planta: { sala: Sala; blocos: BlocoPlanta[] } | null, idMovel: number, tipo: TipoModulo, ids: number[], modulos: (id: number) => number = () => 1) => {
   const sala = planta?.sala ?? SALA_PADRAO;
-  const blocos = juntarComMoveis(planta?.blocos ?? [], ids.includes(idMovel) ? ids : [...ids, idMovel], sala);
+  const blocos = juntarComMoveis(planta?.blocos ?? [], ids.includes(idMovel) ? ids : [...ids, idMovel], sala, modulos);
   return { sala, blocos: blocos.map(b => (b.idMovel === idMovel ? dentroDaSala({ ...b, tipo }, sala) : b)) };
 };
 
