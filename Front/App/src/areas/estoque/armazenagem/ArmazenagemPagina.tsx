@@ -9,6 +9,7 @@ import { armazenagemApi, DetalheMovel, Gaveta, MovelResumo, Painel, PlanoMontage
 import { ARRANJOS, FORMAS, rotuloRosca, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
 import { GavetaModal, MovelModal, RecipientesModal } from './ArmazenagemModais';
+import { PlantaArmazenagem } from './PlantaArmazenagem';
 
 const { Text, Title } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -184,6 +185,7 @@ const ArmazenagemPagina: React.FC = () => {
           ),
         },
         { key: 'VAGAS', label: `Vagas a preencher (${p.vagas.length})`, children: <VagasAPreencher vagas={p.vagas} onAbrir={id => { setAberto(id); setAba('MOVEIS'); }} /> },
+        { key: 'PLANTA', label: 'Planta', children: <PlantaArmazenagem moveis={p.moveis} /> },
       ]} />
       <MovelModal aberto={editando !== null} movel={movelEditado} recipientes={p.recipientes} onFechar={() => setEditando(null)}
         onSalvo={id => { setEditando(null); setAberto(id); setVersao(v => v + 1); carregar(); }} />

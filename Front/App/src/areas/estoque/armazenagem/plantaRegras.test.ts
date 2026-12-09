@@ -1,0 +1,31 @@
+import assert from 'assert';
+import { arrumacaoInicial, BlocoPlanta, dentroDaSala, encaixar, juntarComMoveis, lerPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
+
+const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
+
+teste('planta: tamanho pela rotação e pelos módulos de 92 × 30', () => {
+  assert.deepStrictEqual(tamanhoDoBloco({ modulos: 2, rotacao: 0 }), { w: 184, h: 30 });
+  assert.deepStrictEqual(tamanhoDoBloco({ modulos: 2, rotacao: 270 }), { w: 30, h: 184 });
+  assert.strictEqual(proximaRotacao(270), 0);
+  assert.strictEqual(encaixar(93), 95);
+});
+
+teste('planta: sobreposição, fora da sala e o arrasto preso na sala', () => {
+  const sala = { largura: 300, profundidade: 200 };
+  const a: BlocoPlanta = { idMovel: 1, x: 0, y: 0, modulos: 1, rotacao: 0 };
+  const encostado: BlocoPlanta = { idMovel: 2, x: 92, y: 0, modulos: 1, rotacao: 0 };
+  const emCima: BlocoPlanta = { idMovel: 3, x: 50, y: 10, modulos: 1, rotacao: 0 };
+  const fora: BlocoPlanta = { idMovel: 4, x: 250, y: 100, modulos: 1, rotacao: 0 };
+  const p = problemasDaPlanta([a, encostado, emCima, fora], sala);
+  assert.deepStrictEqual([p.get(1), p.get(2), p.get(3), p.get(4)], [['em cima de #3'], ['em cima de #3'], ['em cima de #1', 'em cima de #2'], ['fora da sala']]);
+  assert.deepStrictEqual(dentroDaSala(fora, sala), { ...fora, x: 208 });
+});
+
+teste('planta: arrumação inicial em fileiras com corredor e móvel novo depois do salvo', () => {
+  const b = arrumacaoInicial([1, 2, 3, 4], { largura: 200, profundidade: 500 });
+  assert.deepStrictEqual(b.map(x => [x.x, x.y]), [[0, 0], [92, 0], [0, 110], [92, 110]]);
+  const j = juntarComMoveis([{ idMovel: 1, x: 10, y: 20, modulos: 1, rotacao: 90 }], [1, 7], { largura: 600, profundidade: 400 });
+  assert.deepStrictEqual(j.map(x => [x.idMovel, x.x, x.y]), [[1, 10, 20], [7, 0, 192]]);   // 20 + 92 + corredor 80
+  assert.strictEqual(lerPlanta('lixo'), null);
+  assert.deepStrictEqual(lerPlanta('{"blocos":[{"idMovel":3,"x":"5","rotacao":45}]}')!.blocos, [{ idMovel: 3, x: 5, y: 0, modulos: 1, rotacao: 0 }]);
+});

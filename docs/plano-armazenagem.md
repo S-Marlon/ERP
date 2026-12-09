@@ -131,6 +131,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   livres. No mesmo dia o dono pediu o mesmo no BSP e no ORFS: as Prateleiras BSP (9) e ORFS (10) viraram mistas e o
   par vale pela rosca principal da peça (o ORB e a métrica, sem prateleira mista, ficam inteiros na estante). Ficou:
   BSP 44 itens, ORFS 53 + 41 vagas, estante BSP/ORFS/ORB/métrica 1 com 67 + 9 e 32 livres, a estante 2 toda livre.
+- **Planta** (aba de Armazenagem, 2026-12-09): esquema 2D, vista de cima, para planejar a posição física dos móveis na
+  sala. Cada móvel ocupa módulos de estante de aço de 92 × 30 cm (a altura de 200 não entra); arrasta (de 5 em 5 cm),
+  gira de 90 em 90°, a linha grossa marca a frente (lado do corredor); sobreposto ou fora da sala fica vermelho; imprime
+  com a tabela das distâncias às paredes. Regras em `plantaRegras.ts`. **Por enquanto salva no navegador**
+  (localStorage); gravar no banco precisa de colunas no móvel (script a combinar).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
