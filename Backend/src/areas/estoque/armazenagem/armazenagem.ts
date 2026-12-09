@@ -94,12 +94,20 @@ export const dashNominal = (valor: string | null | undefined): number | null => 
 
 /** Dash de uma rosca: JIC/ORB pela tabela UNF (9/16" → −6), ORFS pela própria tabela (11/16" → −6), NPT/BSP nominal.
  *  Métrica e sem tabela: null (a ordem usa a medida). */
+/** Rosca métrica dentro de uma família (JIS): 100 + mm (M14 → 114), para vir depois das em polegada e não confundir. */
+export const METRICA_BASE = 100;
+
 export const dashDaRosca = (rosca: string | null | undefined, valor: string | null | undefined): number | null => {
-  const r = String(rosca || '').toUpperCase(), b = medidaBase(valor);
+  const r = String(rosca || '').toUpperCase();
+  if (r === 'JIS') {
+    const mm = String(valor || '').match(/^\s*M\s*(\d+)/i);
+    if (mm) return METRICA_BASE + Number(mm[1]);
+  }
+  const b = medidaBase(valor);
   if (!b) return null;
   if (r === 'JIC' || r === 'ORB') return DASH_UNF[b] ?? null;
   if (r === 'ORFS') return DASH_ORFS[b] ?? null;
-  if (r === 'NPT' || r === 'BSP') return dashNominal(b);
+  if (r === 'NPT' || r === 'BSP' || r === 'JIS') return dashNominal(b);   // JIS em polegada = BSP JIS
   return null;
 };
 
@@ -113,6 +121,7 @@ export const polDoDash = (dash: number) => {
 /** Polegadas da rosca pelo dash: JIC/ORB pela tabela UNF (−6 → 9/16), ORFS pela dela, NPT/BSP nominal. */
 export const polDaRosca = (rosca: string, dash: number) => {
   const r = rosca.toUpperCase();
+  if (dash > METRICA_BASE) return `M${dash - METRICA_BASE}`;
   const tabela = r === 'JIC' || r === 'ORB' ? DASH_UNF : r === 'ORFS' ? DASH_ORFS : null;
   return tabela ? Object.keys(tabela).find(k => tabela[k] === dash) ?? `−${dash}` : polDoDash(dash);
 };
@@ -132,6 +141,9 @@ export interface ItemClassificado {
 /** "rosca_jic" → JIC; "rosca_jic_2" → JIC (lado 2); "Rosca métrica" → METRICA. */
 export const roscaDoAtributo = (a: AtributoItem): { rosca: string; lado: number } | null => {
   const cod = String(a.codigo || '').toLowerCase();
+  // métrica JIS (Komatsu): rosca_metrica_jis
+  const jis = cod.match(/^rosca_metrica_jis(?:_(\d))?$/) || semAcento(a.nome).trim().match(/^ROSCA\s+METRICA\s+JIS(?:\s+(\d))?$/);
+  if (jis) return { rosca: 'JIS', lado: jis[1] ? Number(jis[1]) : 1 };
   let m = cod.match(/^rosca_([a-z]+?)(?:_(\d))?$/);
   if (!m) {
     const nome = semAcento(a.nome).trim();

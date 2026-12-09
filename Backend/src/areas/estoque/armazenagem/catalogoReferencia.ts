@@ -13,7 +13,7 @@ export interface ReferenciaCatalogo {
 }
 
 /** Linhas do catálogo: forma, prefixo do código e os finais (rosca + mangueira, dois dígitos cada). */
-const HYLIK_JIC: Array<{ forma: Forma; prefixo: string; finais: string }> = [
+const HYLIK_JIC: Array<{ forma: Forma; prefixo: string; finais: string; metrica?: boolean }> = [
   { forma: 'MACHO', prefixo: 'HMJ', finais: '0403 0404 0504 0505 0506 0604 0605 0606 0706 0806 0808 1006 1008 1010 1208 1210 1212 1216 1410 1412 1612 1616 2016 2020 2420 2424 3232' },
   { forma: 'FEMEA_RETA', prefixo: 'HFJ', finais: '0403 0404 0406 0504 0505 0506 0604 0605 0606 0608 0706 0804 0805 0806 0808 0810 0812 1006 1008 1010 1012 1208 1210 1212 1216 1412 1612 1616 1620 2016 2020 2024 2420 2424 3224 3232' },
   { forma: 'FEMEA_45', prefixo: 'HFJ45', finais: '0403 0404 0406 0504 0505 0506 0604 0605 0606 0608 0804 0806 0808 0810 1006 1008 1010 1012 1208 1210 1212 1216 1412 1612 1616 2016 2020 2420 2424 3224 3232' },
@@ -43,12 +43,23 @@ const HYLIK_NPT: typeof HYLIK_JIC = [
   { forma: 'FEMEA_RETA', prefixo: 'HFF', finais: '0204' },
 ];
 
+// JIS (assento 30°): BSP JIS em polegada (HFBJ0604 = rosca 3/8" × mangueira 1/4") e métrica JIS, a Komatsu
+// (HFMJ1404 = M14 × mangueira 1/4"; a rosca métrica vira 100 + mm). A página da 45° métrica diz "60° multiseal" no
+// texto, mas está na categoria JIS 30° com o código HFMJ45; o HFMJ45248 do site é o HFMJ452408.
+const HYLIK_JIS: typeof HYLIK_JIC = [
+  { forma: 'FEMEA_RETA', prefixo: 'HFBJ', finais: '0404 0604 0606 0806 0808 1008 1010 1210 1212 1612 1616' },
+  { forma: 'FEMEA_90', prefixo: 'HFBJ90', finais: '0404 0604 0606 0806 0808 1008 1010 1210 1212 1612 1616' },
+  { forma: 'FEMEA_RETA', prefixo: 'HFMJ', metrica: true, finais: '1204 1404 1406 1604 1605 1606 1806 1808 2006 2008 2208 2408 2410 3012 3312 3316 3620 4224' },
+  { forma: 'FEMEA_45', prefixo: 'HFMJ45', metrica: true, finais: '1204 1404 1406 1604 1605 1606 1806 1808 2006 2008 2208 2408 2410 3012 3312 3316 3620 4224' },
+  { forma: 'FEMEA_90', prefixo: 'HFMJ90', metrica: true, finais: '1204 1404 1406 1604 1605 1606 1806 1808 2006 2008 2208 2408 2410 3012 3312 3316 3620 4224' },
+];
+
 const expandir = (fornecedor: string, rosca: string, linhas: typeof HYLIK_JIC): ReferenciaCatalogo[] =>
   linhas.flatMap(l => l.finais.split(/\s+/).map(f => ({
-    fornecedor, codigo: `${l.prefixo}${f}`, forma: l.forma, rosca, dashRosca: Number(f.slice(0, 2)), dashMangueira: Number(f.slice(2, 4)),
+    fornecedor, codigo: `${l.prefixo}${f}`, forma: l.forma, rosca, dashRosca: Number(f.slice(0, 2)) + (l.metrica ? 100 : 0), dashMangueira: Number(f.slice(2, 4)),
   })));
 
-const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS), ...expandir('Hylik', 'NPT', HYLIK_NPT)];
+const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS), ...expandir('Hylik', 'NPT', HYLIK_NPT), ...expandir('Hylik', 'JIS', HYLIK_JIS)];
 
 /** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
 export const FORNECEDORES_REFERENCIA = [...new Set(CATALOGO.map(r => r.fornecedor))];

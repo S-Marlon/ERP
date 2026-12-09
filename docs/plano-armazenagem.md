@@ -65,6 +65,9 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
 - Móveis criados em 2026-12-08 (PLANEJADO, 8 gavetinhas por torre): Prateleira jic (77 itens, 52 vagas), Prateleira
   BSP (38 itens, 58 vagas), Prateleira ORFS (44 itens, 34 vagas) e Prateleira NPT (20 itens, 8 vagas; a Hylik só tem
   macho e a fêmea fixa HFF0204 — o HFF0504 ficou de fora porque a página dele está com dados trocados).
+- JIS 30° (Prateleira JIS, 15 itens, 64 vagas): BSP JIS (HFBJ) e métrica JIS/Komatsu (HFMJ, atributo
+  `rosca_metrica_jis`) na mesma prateleira; na torre, a rosca em polegada vem antes da métrica (a métrica conta como
+  100 + mm). O metric 60° multiseal (HFMB) e o DKO ficam para outra prateleira.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

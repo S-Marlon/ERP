@@ -192,6 +192,21 @@ teste('catálogo NPT da Hylik: rosca nominal, 1/8" na #01', () => {
   assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFF0204'))!.vagaDescricao, 'Hylik HFF0204 · Fêmea reta NPT 1/8 × mang. 1/4 — a comprar');
 });
 
+teste('JIS 30°: BSP JIS e métrica JIS (Komatsu) na mesma prateleira, a polegada antes da métrica', () => {
+  const komatsu = classificar({ idItem: 60, sku: '100FK-14-04', nome: 'TERMINAL PRENSÁVEL KOMATSU (JIS) FÊMEA GIRATÓRIA - M14 X 1.5', categoria: null, atributos: [
+    { codigo: 'terminal_mangueira', nome: 'Mangueira', valor: '1/4"' }, { codigo: 'rosca_metrica_jis', nome: 'Rosca métrica JIS', valor: 'M14 X 1.5' },
+  ] });
+  assert.deepStrictEqual(komatsu.roscas.map(r => [r.rosca, r.dash]), [['JIS', 114]]);
+  const refs = referenciasDaRosca('JIS');
+  assert.strictEqual(refs.length, 76);
+  const prateleiraJis: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'JIS', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null, porTorre: 8 };
+  const p = montarPrateleira(prateleiraJis, [komatsu], [], null, refs);
+  assert.deepStrictEqual(p.posicoes.filter(q => q.linha === 1 && q.forma === 'FEMEA_RETA').map(q => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1])),
+    ['HFBJ0404', 'HFBJ0604', 'HFMJ1204', 'item 60', 'HFMJ1604', 'HFMJ1605']);
+  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFMJ1604'))!.vagaDescricao, 'Hylik HFMJ1604 · Fêmea reta JIS M16 × mang. 1/4 — a comprar');
+  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFBJ0604'))!.vagaDescricao, 'Hylik HFBJ0604 · Fêmea reta JIS 3/8 × mang. 1/4 — a comprar');
+});
+
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>
   Array.from({ length: q }, (_, c) => ({ linha: i + 1, coluna: c + 1, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null })));
 
