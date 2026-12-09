@@ -86,9 +86,25 @@ const HYLIK_FLANGE: Array<{ forma: Forma; rosca: string; itens: string }> = [
   { forma: 'FLANGE_45', rosca: 'SAE62', itens: 'HFL2450808 08 08, HFL2451208 12 08, HFL2451212 12 12, HFL2451216 12 16, HFL2451612 16 12, HFL2451616 16 16, HFL2452016 20 16, HFL2452020 20 20, HFL2452024 20 24, HFL2452420 24 20, HFL2452424 24 24, HFL2453224 32 24, HFL2453232 32 32' },
   { forma: 'FLANGE_90', rosca: 'SAE62', itens: 'HFL29088 08 08, HFL290128 12 08, HFL2901212 12 12, HFL2901216 12 16, HFL2901612 16 12, HFL2901616 16 16, HFL2902016 20 16, HFL2902020 20 20, HFL2902024 20 24, HFL2902420 24 20, HFL2902424 24 24, HFL2903224 32 24, HFL2903232 32 32' },
 ];
-const expandirFlange = (fornecedor: string): ReferenciaCatalogo[] =>
-  HYLIK_FLANGE.flatMap(l => l.itens.split(',').map(x => x.trim().split(/\s+/)).map(([codigo, f, m]) => ({
-    fornecedor, codigo, forma: l.forma, rosca: l.rosca, dashRosca: Number(f), dashMangueira: Number(m),
+// Métrica 60° multiseal (HFMB), métrica plana (HFMP), terminal ORB (HMO, macho) e banjo (olhal) BSP (HOB, pelo furo
+// em BSP) e métrico (HO, furo em mm), lidos em 2026-12-09. Código, rosca (dash; métrica = mm) e mangueira. Os códigos
+// do site são irregulares (HFMP45124 = M12 × 1/4"); a mangueira vem do código quando a tabela repete a linha de cima
+// (HOB23 = 1/8 × 3/16, HO1003 = furo 10 × 3/16).
+const HYLIK_LISTAS: Array<{ forma: Forma; rosca: string; itens: string; metrica?: boolean }> = [
+  ...([['FEMEA_RETA', 'HFMB'], ['FEMEA_45', 'HFMB45'], ['FEMEA_90', 'HFMB90']] as Array<[Forma, string]>).map(([forma, p]) => ({
+    forma, rosca: 'METRICA', metrica: true, itens: '1404 14 04, 1606 16 06, 1806 18 06, 2006 20 06, 2008 20 08, 2208 22 08, 2410 24 10, 2610 26 10, 3012 30 12, 3616 36 16'.replace(/(^|, )(\d)/g, `$1${p}$2`),
+  })),
+  { forma: 'FEMEA_RETA', rosca: 'METPLANA', metrica: true, itens: 'HFMP1204 12 04, HFMP1404 14 04, HFMP1606 16 06, HFMP1806 18 06, HFMP2006 20 06, HFMP2008 20 08, HFMP2408 24 08, HFMP2610 26 10, HFMP2710 27 10, HFMP3010 30 10, HFMP3012 30 12, HFMP3612 36 12, HFMP3616 36 16, HFMP4216 42 16' },
+  { forma: 'FEMEA_45', rosca: 'METPLANA', metrica: true, itens: 'HFMP45124 12 04, HFMP45144 14 04, HFMP45166 16 06, HFMP45186 18 06, HFMP45206 20 06, HFMP45228 22 08, HFMP45248 24 08, HFMP452610 26 10, HFMP453010 30 10, HFMP453012 30 12, HFMP453612 36 12, HFMP453616 36 16, HFMP454216 42 16' },
+  { forma: 'FEMEA_90', rosca: 'METPLANA', metrica: true, itens: 'HFMP901204 12 04, HFMP901404 14 04, HFMP901606 16 06, HFMP901806 18 06, HFMP902006 20 06, HFMP902208 22 08, HFMP902408 24 08, HFMP902610 26 10, HFMP903010 30 10, HFMP903012 30 12, HFMP903612 36 12, HFMP903616 36 16, HFMP904216 42 16' },
+  { forma: 'MACHO', rosca: 'ORB', itens: 'HMO0404 04 04, HMO0604 06 04, HMO0606 06 06, HMO0806 08 06, HMO0808 08 08, HMO1008 10 08, HMO1010 10 10, HMO1210 12 10, HMO1212 12 12, HMO1612 16 12, HMO1616 16 16' },
+  { forma: 'BANJO', rosca: 'BSP', itens: 'HOB23 02 03, HOB24 02 04, HOB43 04 03, HOB44 04 04, HOB45 04 05, HOB46 04 06, HOB64 06 04, HOB65 06 05, HOB66 06 06, HOB68 06 08, HOB85 08 05, HOB86 08 06, HOB88 08 08, HOB810 08 10, HOB1010 10 10, HOB1210 12 10, HOB1212 12 12, HOB168 16 08, HOB1612 16 12, HOB1616 16 16' },
+  { forma: 'BANJO', rosca: 'METRICA', metrica: true, itens: 'HO1003 10 03, HO1004 10 04, HO1204 12 04, HO1205 12 05, HO1206 12 06, HO1404 14 04, HO1405 14 05, HO1406 14 06, HO1604 16 04, HO1605 16 05, HO1606 16 06, HO1804 18 04, HO1805 18 05, HO1806 18 06, HO1808 18 08, HO2006 20 06, HO2206 22 06, HO2208 22 08, HO2210 22 10, HO2612 26 12, HO3016 30 16, HO3020 30 20' },
+];
+/** Lista "código rosca mangueira" (flange: tamanho do flange; métrica: mm, que vira 100 + mm). */
+const expandirLista = (fornecedor: string, linhas: Array<{ forma: Forma; rosca: string; itens: string; metrica?: boolean }>): ReferenciaCatalogo[] =>
+  linhas.flatMap(l => l.itens.split(',').map(x => x.trim().split(/\s+/)).map(([codigo, f, m]) => ({
+    fornecedor, codigo, forma: l.forma, rosca: l.rosca, dashRosca: Number(f) + (l.metrica ? 100 : 0), dashMangueira: Number(m),
   })));
 
 const expandirTriplas = (fornecedor: string, linhas: Tripla[]): ReferenciaCatalogo[] =>
@@ -103,10 +119,11 @@ const expandir = (fornecedor: string, rosca: string, linhas: typeof HYLIK_JIC): 
   })));
 
 const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS), ...expandir('Hylik', 'NPT', HYLIK_NPT), ...expandir('Hylik', 'JIS_BSP', HYLIK_JIS_BSP), ...expandir('Hylik', 'JIS_METRICA', HYLIK_JIS_METRICA),
-  ...expandirTriplas('Hylik', HYLIK_DKO), ...expandirFlange('Hylik')];
+  ...expandirTriplas('Hylik', HYLIK_DKO), ...expandirLista('Hylik', HYLIK_FLANGE), ...expandirLista('Hylik', HYLIK_LISTAS)];
 
 /** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
-export const FORNECEDORES_REFERENCIA = [...new Set(CATALOGO.map(r => r.fornecedor))];
+// "Conversor": vaga de adaptador de outro fornecedor (catalogoAdaptadores.ts), também refeita pela montagem
+export const FORNECEDORES_REFERENCIA = [...new Set([...CATALOGO.map(r => r.fornecedor), 'Conversor'])];
 export const ehVagaDoCatalogo = (descricao: string | null | undefined) =>
   FORNECEDORES_REFERENCIA.some(f => String(descricao || '').startsWith(`${f} `));
 

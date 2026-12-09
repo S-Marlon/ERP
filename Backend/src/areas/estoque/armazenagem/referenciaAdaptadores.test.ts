@@ -1,5 +1,6 @@
 import assert from 'assert';
-import { classificar, ItemArmazenagem, montarEstante, montarPrateleira, PosicaoExistente, RegraMovel, restoDaSequencia } from './armazenagem';
+import { classificar, ItemArmazenagem, montarEstante, montarPrateleira, PosicaoExistente, RegraMovel, restoDaSequencia, roscaPrincipal } from './armazenagem';
+import { ehVagaDoCatalogo } from './catalogoReferencia';
 import { FamiliaHylik } from './catalogoAdaptadores';
 import { chaveDosLados, familiaDoItem, linhasDaFamilia, referenciasAdaptadores, tamanhoDaPeca, vagasDoCatalogo } from './referenciaAdaptadores';
 
@@ -67,4 +68,24 @@ teste('vagas na estante e na prateleira: junto da família, logo depois do item 
   // prateleira: torre por forma, vaga do catálogo como gaveta reservada
   const pr = montarPrateleira({ ...estante, tipo: 'PRATELEIRA', porTorre: 8 }, itens, [], null, [], vagas);
   assert.strictEqual(pr.posicoes.filter(x => x.situacao === 'RESERVADA').length, 3);
+});
+
+teste('linha nova e conversores: entram inteiros, o conversor vai para o JIC e a vaga é refeita pela montagem', () => {
+  const todas = vagasDoCatalogo([]);   // loja sem nenhum item: só as famílias de linha nova
+  const conv = todas.filter(v => v.descricao.startsWith('Conversor '));
+  assert.strictEqual(conv.length, 54);
+  assert.ok(conv.every(v => roscaPrincipal(v.lados) === 'JIC' && v.forma === 'RETO'));
+  const orfs8 = conv.find(v => v.codigo === 'CV-ORFS-1316')!;
+  assert.deepStrictEqual(orfs8.lados.map(l => [l.rosca, l.dash]), [['JIC', 8], ['ORFS', 8]]);
+  assert.strictEqual(orfs8.descricao, 'Conversor CV-ORFS-1316 · Macho JIC × fêmea giratória ORFS 3/4 × 13/16 — a comprar');
+  assert.ok(ehVagaDoCatalogo(orfs8.descricao));
+  const principal = (v: { lados: Array<{ rosca: string }> }) => roscaPrincipal(v.lados)!;
+  assert.strictEqual(todas.filter(v => principal(v).startsWith('SAE')).length, 36);   // os adaptadores de flange
+  const din = todas.filter(v => principal(v).startsWith('DKO'));
+  assert.strictEqual(din.length, 153);
+  // o reto métrico DIN × macho BSP fica na DIN; a prateleira DIN vai pela rosca métrica (sem o limite de 2")
+  assert.strictEqual(principal(din.find(v => v.codigo === 'HAUMA6M12MB004')!), 'DKO_L');
+  const pr = montarPrateleira({ tipo: 'PRATELEIRA', rosca: 'DKO_L,DKO_S', conteudo: 'ADAPTADORES', exclusivo: true, ordemFormas: null, porTorre: 8 }, [], [], null, [], din);
+  assert.strictEqual(pr.posicoes.length, 153);
+  assert.deepStrictEqual(pr.linhas.slice(0, 2).map(l => l.rotulo), ['M12', 'M14']);
 });

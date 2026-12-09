@@ -33,7 +33,7 @@ const formaDaFamilia = (f: FamiliaHylik, lados: LadoRosca[]): Forma => {
 };
 
 /** As linhas de uma família: "HAMJ06MJ04 9/16 7/16" → código e as pontas com o dash de cada rosca. */
-export const linhasDaFamilia = (f: FamiliaHylik, fornecedor = 'Hylik'): ReferenciaAdaptador[] =>
+export const linhasDaFamilia = (f: FamiliaHylik, fornecedor = f.fornecedor ?? 'Hylik'): ReferenciaAdaptador[] =>
   f.itens.split(',').map(s => s.trim().split(/\s+/)).filter(p => p.length === f.roscas.length + 1).map(([codigo, ...medidas]) => {
     const lados: LadoRosca[] = medidas.map((valor, i) => ({ rosca: f.roscas[i], valor, dash: dashDaRosca(f.roscas[i], valor), ordem: i + 1 }));
     return { fornecedor, codigo, familia: f.nome, forma: formaDaFamilia(f, lados), lados, tamanho: tamanhoDaPeca(lados) };
@@ -48,7 +48,7 @@ export const referenciasAdaptadores = (itens: ItemClassificado[], familias: Fami
     if (!daLoja.length && !f.linhaNova) continue;
     // linha nova sem nada na loja: todas as medidas
     const tamanhos = daLoja.map(c => tamanhoDaPeca(c.roscas));
-    const menor = tamanhos.length ? Math.min(...tamanhos) : 0, maior = tamanhos.length ? Math.max(...tamanhos) : Infinity;
+    const menor = tamanhos.length && !f.linhaNova ? Math.min(...tamanhos) : 0, maior = tamanhos.length && !f.linhaNova ? Math.max(...tamanhos) : Infinity;
     const tem = new Set(daLoja.map(c => chaveDosLados(c.roscas)));
     for (const r of linhasDaFamilia(f)) {
       const chave = chaveDosLados(r.lados);

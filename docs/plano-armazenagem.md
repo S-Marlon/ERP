@@ -110,6 +110,19 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   flange (o flange vem antes do JIC na prioridade). **Prateleira de flanges SAE** (móvel 30, misto, 8 por torre):
   17 terminais da loja + 69 vagas de terminais Hylik (HFL1/HFL2 reto, 45° e 90°; o 90° longo fica de fora) + 36 vagas
   de adaptadores JIC/ORFS × flange (família de **linha nova**: entra inteira, sem o filtro da faixa da loja).
+- **Linhas que a loja não tem** (levantamento de 2026-12-09, todas PLANEJADO e só com vagas):
+  - **Prateleira métrica 60°, plana e ORB** (móvel 31, terminais, `METRICA,METPLANA,ORB`): fêmea métrica 60° multiseal
+    (HFMB, 30), métrica plana (HFMP, 40; rosca nova `METPLANA`, o nome com "métrica plana"/"sede plana" troca a
+    métrica por ela), macho ORB (HMO, 11) e banjo métrico (HO, 22): 103 vagas.
+  - **Banjo** (forma nova `BANJO`, "banjo" ou "olhal" no nome): o BSP (HOB, 20) vai como torre nova na Prateleira BSP.
+  - **Prateleira adaptadores DIN (tubo)** (móvel 32, `DKO_L,DKO_S`): só o básico para tubulação (união, redução,
+    joelho, cruzeta, porca, anilha, bujão, reto métrico × macho BSP; séries leve e pesada, sem a super leve): 153
+    vagas, um nível por rosca métrica (M12 … M52; a rosca métrica não tem o limite de 2" da prateleira). A DIN vem antes
+    da NPT e da BSP na prioridade. O resto da linha DIN (~690 códigos) fica de fora até a loja trabalhar com tubo.
+  - **Conversores** macho JIC × fêmea giratória (ORFS 8, BSP 9, DKO L 10, DKO S 10, JIS métrico 11, JIS BSP 6 = 54):
+    a Hylik não vende; vaga "Conversor CV-…" (fornecedor a escolher) na Prateleira adaptadores JIC (o JIC é a rosca
+    principal). O JIC das linhas métricas vai pelo tubo (DKO) ou pela mangueira do catálogo (JIS).
+  - Ficaram de fora: interlock (só com mangueira 4SH/R13), flange 9000 (Super Cat) e o 90° longo.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

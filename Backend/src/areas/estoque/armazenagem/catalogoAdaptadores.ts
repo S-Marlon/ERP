@@ -9,6 +9,8 @@ export interface FamiliaHylik {
   forma?: Forma;
   /** linha que a loja ainda não trabalha (móvel novo): entram todas as medidas, sem o filtro da faixa da loja */
   linhaNova?: boolean;
+  /** quem vende (padrão Hylik); "Conversor" = peça de outro fornecedor, ainda sem código */
+  fornecedor?: string;
 }
 
 export const ADAPTADORES_HYLIK: FamiliaHylik[] = [
@@ -169,5 +171,91 @@ export const ADAPTADORES_HYLIK: FamiliaHylik[] = [
   {
     nome: 'Reto macho ORFS × flange SAE 62', roscas: ['ORFS', 'SAE62'], doItem: /RETO.*ORFS.*FLANGE.*(62|6000)/, forma: 'RETO', linhaNova: true,
     itens: 'HAMP12FL212 1.3/16 3/4, HAMP16FL216 1.7/16 1, HAMP20FL216 1.11/16 1, HAMP20FL220 1.11/16 1.1/4',
+  },
+  // Conversores (2026-12-09, combinado com o dono: o JIC é a linha mais fácil de ter terminal). Macho JIC × fêmea
+  // giratória da linha que a loja não tem: com o terminal JIC, faz a mangueira de qualquer linha. A Hylik não vende;
+  // ficam como vaga "Conversor CV-…" até escolher o fornecedor. JIC pela mangueira da linha (DKO pelo tubo).
+  {
+    nome: 'Macho JIC × fêmea giratória ORFS', roscas: ['JIC', 'ORFS'], doItem: /(CONVERSOR|ADAPTADOR).*MACHO JIC X FEMEA.*(ORFS)/, forma: 'RETO', linhaNova: true, fornecedor: 'Conversor',
+    itens: 'CV-ORFS-916 7/16 9/16, CV-ORFS-1116 9/16 11/16, CV-ORFS-1316 3/4 13/16, CV-ORFS-1 7/8 1, CV-ORFS-1316 1.1/16 1.3/16, CV-ORFS-1716 1.5/16 1.7/16, CV-ORFS-11116 1.5/8 1.11/16, CV-ORFS-2 1.7/8 2',
+  },
+  {
+    nome: 'Macho JIC × fêmea giratória BSP 60°', roscas: ['JIC', 'BSP'], doItem: /(CONVERSOR|ADAPTADOR).*MACHO JIC X FEMEA.*(BSP(?! JIS))/, forma: 'RETO', linhaNova: true, fornecedor: 'Conversor',
+    itens: 'CV-BSP-14 7/16 1/4, CV-BSP-38 9/16 3/8, CV-BSP-12 3/4 1/2, CV-BSP-58 7/8 5/8, CV-BSP-34 1.1/16 3/4, CV-BSP-1 1.5/16 1, CV-BSP-114 1.5/8 1.1/4, CV-BSP-112 1.7/8 1.1/2, CV-BSP-2 2.1/2 2',
+  },
+  {
+    nome: 'Macho JIC × fêmea giratória DKO leve (L)', roscas: ['JIC', 'DKO_L'], doItem: /(CONVERSOR|ADAPTADOR).*MACHO JIC X FEMEA.*(DKO.*(LEVE|SERIE L))/, forma: 'RETO', linhaNova: true, fornecedor: 'Conversor',
+    itens: 'CV-DKOL-M12 7/16 M12, CV-DKOL-M14 1/2 M14, CV-DKOL-M16 9/16 M16, CV-DKOL-M18 3/4 M18, CV-DKOL-M22 7/8 M22, CV-DKOL-M26 1.1/16 M26, CV-DKOL-M30 1.5/16 M30, CV-DKOL-M36 1.5/8 M36, CV-DKOL-M45 1.7/8 M45, CV-DKOL-M52 2.1/2 M52',
+  },
+  {
+    nome: 'Macho JIC × fêmea giratória DKO pesada (S)', roscas: ['JIC', 'DKO_S'], doItem: /(CONVERSOR|ADAPTADOR).*MACHO JIC X FEMEA.*(DKO.*(PESADA|SERIE S))/, forma: 'RETO', linhaNova: true, fornecedor: 'Conversor',
+    itens: 'CV-DKOS-M14 7/16 M14, CV-DKOS-M16 1/2 M16, CV-DKOS-M18 9/16 M18, CV-DKOS-M20 3/4 M20, CV-DKOS-M22 7/8 M22, CV-DKOS-M24 7/8 M24, CV-DKOS-M30 1.1/16 M30, CV-DKOS-M36 1.5/16 M36, CV-DKOS-M42 1.5/8 M42, CV-DKOS-M52 1.7/8 M52',
+  },
+  {
+    nome: 'Macho JIC × fêmea giratória JIS métrico', roscas: ['JIC', 'JIS_METRICA'], doItem: /(CONVERSOR|ADAPTADOR).*MACHO JIC X FEMEA.*(METRIC\w* JIS|JIS METRIC)/, forma: 'RETO', linhaNova: true, fornecedor: 'Conversor',
+    itens: 'CV-JISMETRICA-M12 7/16 M12, CV-JISMETRICA-M14 7/16 M14, CV-JISMETRICA-M16 9/16 M16, CV-JISMETRICA-M18 9/16 M18, CV-JISMETRICA-M20 3/4 M20, CV-JISMETRICA-M22 3/4 M22, CV-JISMETRICA-M24 7/8 M24, CV-JISMETRICA-M30 1.1/16 M30, CV-JISMETRICA-M33 1.5/16 M33, CV-JISMETRICA-M36 1.5/8 M36, CV-JISMETRICA-M42 1.7/8 M42',
+  },
+  {
+    nome: 'Macho JIC × fêmea giratória BSP JIS', roscas: ['JIC', 'JIS_BSP'], doItem: /(CONVERSOR|ADAPTADOR).*MACHO JIC X FEMEA.*(BSP JIS|JIS BSP)/, forma: 'RETO', linhaNova: true, fornecedor: 'Conversor',
+    itens: 'CV-JISBSP-14 7/16 1/4, CV-JISBSP-38 9/16 3/8, CV-JISBSP-12 3/4 1/2, CV-JISBSP-58 7/8 5/8, CV-JISBSP-34 1.1/16 3/4, CV-JISBSP-1 1.5/16 1',
+  },
+  // Linha DIN (tubo rígido DIN 2353, leve L e pesada S; lido em 2026-12-09): só o básico para montar tubulação (união,
+  // redução, joelho, cruzeta, porca, anilha, bujão e o reto macho métrico × macho BSP), sem a série super leve. O resto
+  // do catálogo DIN (~690 códigos) fica de fora até a loja trabalhar com tubo. A anilha vai pela rosca da porca do tubo.
+  {
+    nome: 'Reto macho métrico × macho BSP DIN leve (L)', roscas: ['DKO_L', 'BSP'], doItem: /MACHO METRICO X MACHO BSP|RETA.*X.*BSP.*(LEVE|SERIE L)/, forma: 'RETO', linhaNova: true,
+    itens: 'HAUMA6M12MB002 M12 1/8, HAUMA6M12MB004 M12 1/4, HAUMA6M12MB006 M12 3/8, HAUMA8M14MB002 M14 1/8, HAUMA8M14MB04 M14 1/4, HAUMA8M14MB006 M14 3/8, HAUMA10M16MB004 M16 1/4, HAUMA10M16MB006 M16 3/8, HAUMA10M16MB008 M16 1/2, HAUMA12M18MB004 M18 1/4, HAUMA12M18MB006 M18 3/8, HAUMA12M18MB008 M18 1/2, HAUMA15M22MB004 M22 1/4, HAUMA15M22MB006 M22 3/8, HAUMA15M22MB008 M22 1/2, HAUMA15M22MB12 M22 3/4, HAUMA18M26MB8 M26 1/2, HAUMA18M26MB12 M26 3/4, HAUMA22M30MB12 M30 3/4, HAUMA28M36MB16 M36 1, HAUMA35M45MB20 M45 1.1/4, HAUMA42M52MB24 M52 1.1/2',
+  },
+  {
+    nome: 'Reto macho métrico × macho BSP DIN pesada (S)', roscas: ['DKO_S', 'BSP'], doItem: /MACHO METRICO X MACHO BSP|RETA.*X.*BSP.*(PESADA|SERIE S)/, forma: 'RETO', linhaNova: true,
+    itens: 'HAUMA6M14MB04 M14 1/4, HAUMA8M16MB04 M16 1/4, HAUMA8M16MB06 M16 3/8, HAUMA10M18MB04 M18 1/4, HAUMA10M18MB06 M18 3/8, HAUMA10M18MB08 M18 1/2, HAUMA12M20MB04 M20 1/4, HAUMA12M20MB06 M20 3/8, HAUMA12M20MB08 M20 1/2, HAUMA14M22MB08 M22 1/2, HAUMA16M24MB06 M24 3/8, HAUMA16M24MB08 M24 1/2, HAUMA16M24MB12 M24 3/4, HAUMA20M30MB12 M30 3/4, HAUMA25M36MB08 M36 1/2, HAUMA25M36MB12 M36 3/4, HAUMA25M36MB16 M36 1, HAUMA30M42MB20 M42 1.1/4, HAUMA38M52MB20 M52 1.1/4, HAUMA38M52MB24 M52 1.1/2',
+  },
+  {
+    nome: 'Joelho 90° DIN leve (L)', roscas: ['DKO_L', 'DKO_L'], doItem: /JOELHO 90(?!.*(COMPRIDO|FEMEA)).*(LEVE|SERIE L)/, forma: 'COTOVELO_90', linhaNova: true,
+    itens: 'HA90JIA06M12 M12 M12, HA90JIA08M14 M14 M14, HA90JIA10M16 M16 M16, HA90JIA12M18 M18 M18, HA90JIA15M22 M22 M22, HA90JIA18M26 M26 M26, HA90JIA22M30 M30 M30, HA90JIA28M36 M36 M36, HA90JIA35M45 M45 M45, HA90JIA42M52 M52 M52',
+  },
+  {
+    nome: 'Joelho 90° DIN pesada (S)', roscas: ['DKO_S', 'DKO_S'], doItem: /JOELHO 90(?!.*(COMPRIDO|FEMEA)).*(PESADA|SERIE S)/, forma: 'COTOVELO_90', linhaNova: true,
+    itens: 'HA90JIA6M14 M14 M14, HA90JIA8M16 M16 M16, HA90JIA10M18 M18 M18, HA90JIA12M20 M20 M20, HA90JIA14M22 M22 M22, HA90JIA16M24 M24 M24, HA90JIA20M30 M30 M30, HA90JIA25M36 M36 M36, HA90JIA30M42 M42 M42, HA90JIA38M52 M52 M52',
+  },
+  {
+    nome: 'União dupla redução DIN leve (L)', roscas: ['DKO_L', 'DKO_L'], doItem: /UNIAO DUPLA.*REDU.*(LEVE|SERIE L)/, forma: 'REDUCAO', linhaNova: true,
+    itens: 'HAUDRA08M1406M12 M14 M12, HAUDRA10M1608M14 M16 M14, HAUDRA12M1810M16 M18 M16, HAUDRA15M2212M18 M22 M18, HAUDRA18M2612M18 M26 M18, HAUDRA25M3620M30 M36 M30',
+  },
+  {
+    nome: 'União dupla DIN leve (L)', roscas: ['DKO_L', 'DKO_L'], doItem: /UNIAO DUPLA(?!.*REDU).*(LEVE|SERIE L)/, forma: 'RETO', linhaNova: true,
+    itens: 'HAUDA06M12 M12 M12, HAUDA08M14 M14 M14, HAUDA10M16 M16 M16, HAUDA12M18 M18 M18, HAUDA15M22 M22 M22, HAUDA18M26 M26 M26, HAUDA22M30 M30 M30, HAUDA28M36 M36 M36, HAUDA35M45 M45 M45',
+  },
+  {
+    nome: 'Porca de aperto DIN leve (L)', roscas: ['DKO_L'], doItem: /PORCA.*(APERTO|DIN|TUBO).*(LEVE|SERIE L)/, forma: 'OUTRO', linhaNova: true,
+    itens: 'HP06M12 M12, HP08M14 M14, HP10M16 M16, HP12M18 M18, HP15M22 M22, HP18M26 M26, HP22M30 M30, HP28M36 M36, HP35M45 M45, HP42M52 M52',
+  },
+  {
+    nome: 'Porca de aperto DIN pesada (S)', roscas: ['DKO_S'], doItem: /PORCA.*(APERTO|DIN|TUBO).*(PESADA|SERIE S)/, forma: 'OUTRO', linhaNova: true,
+    itens: 'HP06M14 M14, HP08M16 M16, HP10M18 M18, HP12M20 M20, HP14M22 M22, HP16M24 M24, HP20M30 M30, HP25M36 M36, HP30M42 M42, HP38M52 M52',
+  },
+  {
+    nome: 'Anilha de cravamento DIN leve (L)', roscas: ['DKO_L'], doItem: /ANILHA.*(LEVE|SERIE L)/, forma: 'OUTRO', linhaNova: true,
+    itens: 'HAA15 M22, HAA18 M26, HAA22 M30, HAA28 M36, HAA35 M45, HAA42 M52',
+  },
+  {
+    nome: 'Anilha de cravamento DIN pesada (S)', roscas: ['DKO_S'], doItem: /ANILHA.*(PESADA|SERIE S)/, forma: 'OUTRO', linhaNova: true,
+    itens: 'HAA06 M14, HAA08 M16, HAA10 M18, HAA12 M20, HAA14 M22, HAA16 M24, HAA20 M30, HAA25 M36, HAA30 M42, HAA38 M52',
+  },
+  {
+    nome: 'Bujão (tampão) para tubo DIN leve (L)', roscas: ['DKO_L'], doItem: /(TAMPAO|BUJAO).*TUBO.*(LEVE|SERIE L)/, forma: 'TAMPAO', linhaNova: true,
+    itens: 'HABPTSE06M12 M12, HABPTSE08M14 M14, HABPTSE10M16 M16, HABPTSE12M18 M18, HABPTSE15M22 M22, HABPTSE18M26 M26, HABPTSE22M30 M30, HABPTSE28M36 M36, HABPTSE35M45 M45, HABPTSE42M52 M52',
+  },
+  {
+    nome: 'Bujão (tampão) para tubo DIN pesada (S)', roscas: ['DKO_S'], doItem: /(TAMPAO|BUJAO).*TUBO.*(PESADA|SERIE S)/, forma: 'TAMPAO', linhaNova: true,
+    itens: 'HABPTSE06M14 M14, HABPTSE08M16 M16, HABPTSE10M18 M18, HABPTSE12M20 M20, HABPTSE14M22 M22, HABPTSE16M24 M24, HABPTSE20M30 M30, HABPTSE25M36 M36, HABPTSE30M42 M42, HABPTSE38M52 M52',
+  },
+  {
+    nome: 'Cruzeta DIN leve (L)', roscas: ['DKO_L'], doItem: /CRUZETA.*(LEVE|SERIE L)/, forma: 'TEE', linhaNova: true,
+    itens: 'HACIA06M12 M12, HACIA08M14 M14, HACIA10M16 M16, HACIA12M18 M18, HACIA15M22 M22, HACIA18M26 M26, HACIA22M30 M30, HACIA28M36 M36, HACIA35M45 M45, HACIA42M52 M52',
+  },
+  {
+    nome: 'Cruzeta DIN pesada (S)', roscas: ['DKO_S'], doItem: /CRUZETA.*(PESADA|SERIE S)/, forma: 'TEE', linhaNova: true,
+    itens: 'HACIA06M14 M14, HACIA08M16 M16, HACIA10M18 M18, HACIA12M20 M20, HACIA14M22 M22, HACIA16M24 M24, HACIA20M30 M30, HACIA25M36 M36, HACIA30M42 M42, HACIA38M52 M52',
   },
 ];

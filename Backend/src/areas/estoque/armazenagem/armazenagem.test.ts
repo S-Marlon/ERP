@@ -95,7 +95,7 @@ teste('móvel exclusivo recusa outra rosca e outro conteúdo', () => {
 teste('ordem das formas: padrão, gravada e o resto no fim', () => {
   assert.deepStrictEqual(ordemDasFormas(null, 'TERMINAIS').slice(0, 5), ['MACHO', 'MACHO_90', 'FEMEA_RETA', 'FEMEA_45', 'FEMEA_90']);
   assert.deepStrictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').slice(0, 2), ['FEMEA_90', 'MACHO']);
-  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 18);
+  assert.strictEqual(ordemDasFormas('FEMEA_90,MACHO', 'TERMINAIS').length, 19);
 });
 
 teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e pela rosca', () => {
@@ -155,7 +155,7 @@ teste('prateleira JIC com o catálogo da Hylik: #01 junta 3/16, 1/4 e 5/16; o qu
 
 teste('prateleira BSP com o catálogo da Hylik: rosca nominal, 1/8" na #01 e a torre da 90° compacta', () => {
   const refs = referenciasDaRosca('BSP');
-  assert.strictEqual(refs.length, 95);
+  assert.strictEqual(refs.length, 115);   // 95 + 20 banjos (HOB)
   assert.deepStrictEqual(refs.find(r => r.codigo === 'HFB90C0604'), { fornecedor: 'Hylik', codigo: 'HFB90C0604', forma: 'FEMEA_90_COMPACTA', rosca: 'BSP', dashRosca: 6, dashMangueira: 4 });
   const prateleiraBsp: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'BSP', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null };
   const tem = classificar(terminal(30, 'TERMINAL PRENSÁVEL BSP 60° FÊMEA GIRATÓRIA COMPACTA 90°', '1/4"', 'BSP', '1/4"-19', '90°'));   // = HFB90C0404
@@ -293,6 +293,23 @@ teste('prateleira de flanges: terminais e adaptadores da linha juntos (misto), c
   const cot = p.posicoes.filter(x => x.forma === 'COTOVELO_90' && x.linha === 3).sort((a, b) => a.coluna - b.coluna || a.andar - b.andar);
   assert.strictEqual(cot[0].idItem, 5);
   assert.ok(cot.slice(1).every(x => x.situacao === 'RESERVADA'));
+});
+
+teste('métrica 60°, métrica plana, terminal ORB e banjo: linhas e catálogo', () => {
+  const t = (id: number, nome: string, rosca: string, valor: string, angulo = 'RETO') => classificar(terminal(id, nome, '3/8"', rosca, valor, angulo));
+  const m60 = t(1, 'TERMINAL FÊMEA GIRATÓRIA MÉTRICA 60° - M16X1.5', 'METRICA', 'M16x1.5');
+  const plana = t(2, 'TERMINAL FÊMEA GIRATÓRIA MÉTRICA PLANA 90° - M16X1.5', 'METRICA', 'M16x1.5', '90°');
+  const banjo = t(3, 'TERMINAL BANJO (OLHAL) BSP 3/8', 'BSP', '3/8"');
+  assert.deepStrictEqual([m60, plana, banjo].map(c => [c.forma, linhaDoTerminal(c), c.roscas[0].dash]),
+    [['FEMEA_RETA', 'METRICA', 116], ['FEMEA_90', 'METPLANA', 116], ['BANJO', 'BSP', 6]]);
+  const contar = (rosca: string, forma?: string) => referenciasDaRosca(rosca).filter(r => !forma || r.forma === forma).length;
+  assert.deepStrictEqual([contar('METRICA', 'FEMEA_90'), contar('METRICA', 'BANJO'), contar('METPLANA'), contar('ORB'), contar('BSP', 'BANJO')], [10, 22, 40, 11, 20]);
+  const p = montarPrateleira({ tipo: 'PRATELEIRA', rosca: 'METRICA,METPLANA,ORB', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null, porTorre: 8 },
+    [m60, plana], [], null, referenciasDaRosca('METRICA,METPLANA,ORB'));
+  assert.ok(p.posicoes.some(x => x.idItem === 1) && p.posicoes.some(x => x.idItem === 2));
+  // o item da loja fica no lugar da vaga dele (HFMB1606 e HFMP901606 somem)
+  assert.ok(!p.posicoes.some(x => /HFMB1606 |HFMP901606 /.test(x.vagaDescricao ?? '')));
+  assert.strictEqual(p.posicoes.find(x => x.vagaDescricao?.includes('HO1204'))!.vagaDescricao, 'Hylik HO1204 · Banjo (olhal) métrica M12 × mang. 1/4 — a comprar');
 });
 
 teste('adaptadores nas estantes de bins: rosca principal, estante de várias roscas e sequência de estantes', () => {

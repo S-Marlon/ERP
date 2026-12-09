@@ -14,6 +14,7 @@ export const FORMAS: Record<Forma, { rotulo: string; curto: string; cor: string 
   FLANGE_90: { rotulo: 'Flange 90°', curto: 'FL90', cor: '#115e59' },
   EMENDA: { rotulo: 'Emenda dupla', curto: 'EM', cor: '#9333ea' },
   SALVA_VIDA: { rotulo: 'Salva-vida (solda em tubo)', curto: 'SV', cor: '#be123c' },
+  BANJO: { rotulo: 'Banjo (olhal)', curto: 'BJ', cor: '#a16207' },
   RETO: { rotulo: 'Reto (união)', curto: 'R', cor: '#2563eb' },
   REDUCAO: { rotulo: 'Redução', curto: 'RED', cor: '#7c3aed' },
   COTOVELO_90: { rotulo: 'Cotovelo 90°', curto: 'C90', cor: '#ea580c' },
@@ -35,9 +36,9 @@ export const ARRANJOS: Record<Arranjo, { rotulo: string; ajuda: string }> = {
 export const CONTEUDOS: Array<{ value: string; label: string }> = [
   { value: 'TERMINAIS', label: 'Terminais' }, { value: 'ADAPTADORES', label: 'Adaptadores' }, { value: 'MISTO', label: 'Misto' }, { value: 'ROLAMENTOS', label: 'Rolamentos' },
 ];
-export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA', 'SAE61', 'SAE62', 'DIVERSOS'];
+export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA', 'METPLANA', 'SAE61', 'SAE62', 'DIVERSOS'];
 /** Como a rosca aparece (igual ao backend). */
-export const rotuloRosca = (r: string): string => r.includes(',') ? r.split(',').map(rotuloRosca).join(' + ') : ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica', DIVERSOS: 'Diversos (sem rosca)', SAE61: 'Flange SAE 61 (3000)', SAE62: 'Flange SAE 62 (6000)' } as Record<string, string>)[r] ?? r;
+export const rotuloRosca = (r: string): string => r.includes(',') ? r.split(',').map(rotuloRosca).join(' + ') : ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica', METPLANA: 'Métrica plana', DIVERSOS: 'Diversos (sem rosca)', SAE61: 'Flange SAE 61 (3000)', SAE62: 'Flange SAE 62 (6000)' } as Record<string, string>)[r] ?? r;
 export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
   PRATELEIRA: {
     rotulo: 'Prateleira (gavetinhas empilháveis)',
