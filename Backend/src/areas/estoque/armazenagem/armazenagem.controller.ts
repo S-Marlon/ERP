@@ -6,7 +6,7 @@ import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../../infra/db';
 import {
   aceitaItem, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
-  montarEstante, montarPrateleira, ordemDasFormas, Plano, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
+  montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscasDoMovel, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -358,6 +358,21 @@ export const excluirMovel = async (req: Request, res: Response) => {
 
 // ---------- montar pela regra ----------
 
+const paraExistente = (p: any): PosicaoExistente => ({
+  linha: p.linha, coluna: p.coluna, andar: p.andar, situacao: p.situacao, idItem: p.id_item ? Number(p.id_item) : null, idRecipiente: p.id_recipiente ? Number(p.id_recipiente) : null,
+});
+
+/** Estantes e anexos ativos com as mesmas roscas e o mesmo conteúdo (a sequência): as estantes pela ordem do móvel e
+ *  os anexos no fim. */
+const estantesDaSequencia = async (tenant: number, movel: MovelBanco) => {
+  const [linhas]: any = await pool.execute(
+    `SELECT * FROM estoque_armazenagem_moveis WHERE tenant_id = ? AND tipo IN ('ESTANTE', 'ANEXO') AND situacao <> 'DESATIVADO' AND conteudo = ?
+     ORDER BY tipo = 'ANEXO', ordem, id_movel`,
+    [tenant, movel.conteudo]);
+  const chave = roscasDoMovel(movel.rosca).sort().join(',');
+  return (linhas as any[]).map(movelDaLinha).filter(m => roscasDoMovel(m.rosca).sort().join(',') === chave);
+};
+
 /** POST /api/estoque/armazenagem/moveis/:id/montar { aplicar? } — a prévia da arrumação pela regra; com aplicar, grava.
  *  Gavetas reservadas e bloqueadas ficam onde estão. Em móvel montado, item que já está em outro móvel montado fica de fora. */
 export const montarMovel = async (req: Request, res: Response) => {
@@ -369,17 +384,26 @@ export const montarMovel = async (req: Request, res: Response) => {
     const [posicoes, itens, lugares] = await Promise.all([carregarPosicoes(movel.idMovel), carregarItens(tenant), lugaresDosItens(tenant)]);
     const classificados = [...itens.values()].map(classificar);
     const foraDaqui: Array<{ idItem: number; nome: string; sku: string; motivo: string }> = [];
-    const entram = classificados.filter(c => {
+    let entram = classificados.filter(c => {
       if (!aceitaItem(movel, c).ok) return false;       // de outra rosca / conteúdo: nem aparece
       const outro = (lugares.get(c.idItem) || []).find(l => l.idMovel !== movel.idMovel && l.montado);
       if (movel.situacao === 'MONTADO' && outro) { foraDaqui.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: `já está em ${outro.texto}` }); return false; }
       return true;
     });
+    // estantes da mesma rosca em sequência: o que cabe nas anteriores (pela ordem do móvel) não entra nesta; o anexo
+    // da mesma rosca fica com o que não coube em nenhuma estante
+    let seguinte: string | null = null;
+    if (movel.tipo === 'ESTANTE' || movel.tipo === 'ANEXO') {
+      const sequencia = await estantesDaSequencia(tenant, movel);
+      const antes = (a: MovelBanco) => a.tipo === 'ESTANTE' && (movel.tipo === 'ANEXO' || a.ordem < movel.ordem || (a.ordem === movel.ordem && a.idMovel < movel.idMovel));
+      const anteriores = sequencia.filter(antes);
+      if (movel.tipo === 'ESTANTE') seguinte = sequencia.find(a => a.idMovel !== movel.idMovel && !antes(a))?.nome ?? null;
+      const grades = await Promise.all(anteriores.map(a => carregarPosicoes(a.idMovel)));
+      entram = restoDaSequencia(anteriores.map((a, i) => ({ movel: a, grade: grades[i].map(paraExistente) })), entram);
+    }
     // a vaga do catálogo de referência é refeita a cada montagem; a reservada à mão fica onde está
     const doCatalogo = (p: any) => movel.tipo !== 'ESTANTE' && p.situacao === 'RESERVADA' && ehVagaDoCatalogo(p.vaga_descricao);
-    const existentes: PosicaoExistente[] = posicoes.filter(p => !doCatalogo(p)).map(p => ({
-      linha: p.linha, coluna: p.coluna, andar: p.andar, situacao: p.situacao, idItem: p.id_item ? Number(p.id_item) : null, idRecipiente: p.id_recipiente ? Number(p.id_recipiente) : null,
-    }));
+    const existentes: PosicaoExistente[] = posicoes.filter(p => !doCatalogo(p)).map(paraExistente);
     const fixas = existentes.filter(p => p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA');
     if (movel.tipo === 'ESTANTE' && !existentes.length) throw new ErroArmazenagem('A estante ainda não tem gavetas: acrescente as linhas (quantas gavetas e de que modelo) antes de montar.');
     // a prateleira gera as gavetas: usa o modelo mais comum que ela já tem
@@ -420,7 +444,8 @@ export const montarMovel = async (req: Request, res: Response) => {
     return res.json({
       aplicado: !!req.body?.aplicar, mudam,
       posicoes: plano.posicoes.map(p => ({ ...p, item: p.idItem ? itemDaPosicao(porId.get(p.idItem), itens.get(p.idItem)?.estoque) : null })),
-      fixas, linhas: plano.linhas, sobras: [...plano.sobras, ...foraDaqui],
+      fixas, linhas: plano.linhas,
+      sobras: [...plano.sobras.map(s => (seguinte && /^não coube/.test(s.motivo) ? { ...s, motivo: `${s.motivo}: segue para ${seguinte}` } : s)), ...foraDaqui],
       // vagas do catálogo que a montagem refaz (a prévia mostra as novas no lugar delas)
       refeitas: posicoes.filter(doCatalogo).map(p => Number(p.id_posicao)),
     });
@@ -442,9 +467,7 @@ const montarMovelRolamentos = async (tenant: number, operador: string, movel: Mo
     }
     return true;
   });
-  const existentes: PosicaoExistente[] = posicoes.map(p => ({
-    linha: p.linha, coluna: p.coluna, andar: p.andar, situacao: p.situacao, idItem: p.id_item ? Number(p.id_item) : null, idRecipiente: p.id_recipiente ? Number(p.id_recipiente) : null,
-  }));
+  const existentes: PosicaoExistente[] = posicoes.map(paraExistente);
   if (movel.tipo === 'ESTANTE' && !existentes.length) throw new ErroArmazenagem('A estante ainda não tem gavetas: acrescente as linhas (quantas gavetas e de que modelo) antes de montar.');
   const contagem = new Map<number, number>();
   for (const p of existentes) if (p.idRecipiente) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);

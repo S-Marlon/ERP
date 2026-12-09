@@ -28,9 +28,20 @@ export const ROTULO_ROSCA: Record<string, string> = {
   DIVERSOS: 'Diversos (sem rosca)',
 };
 /** Roscas métricas (o dash é 100 + mm) e a ponta de tubo DIN 2353 sem rosca (200 + diâmetro do tubo). */
-const ROSCAS_METRICAS = ['JIS_METRICA', 'DKO_L', 'DKO_S'];
+const ROSCAS_METRICAS = ['JIS_METRICA', 'DKO_L', 'DKO_S', 'METRICA'];
 export const TUBO_BASE = 200;
-export const rotuloRosca = (r: string) => ROTULO_ROSCA[r] ?? r;
+/** Rótulo da rosca (ou da lista do móvel: "ORFS,ORB" → "ORFS + ORB"). */
+export const rotuloRosca = (r: string) => String(r).split(',').map(x => ROTULO_ROSCA[x.trim()] ?? x.trim()).join(' + ');
+
+/** Roscas do móvel: a estante de adaptadores pode juntar várias ("ORFS,ORB,METRICA"); a prateleira tem uma. */
+export const roscasDoMovel = (rosca: string | null | undefined): string[] =>
+  String(rosca || '').split(',').map(r => r.trim().toUpperCase()).filter(Boolean);
+
+/** Adaptador de duas roscas fica num lugar só: na estante da rosca que vem primeiro nesta lista (JIC × NPT → JIC;
+ *  ORB × ORFS → ORFS). Combinado em 2026-12-08: as estantes de bins são por rosca e a JIC recebe os mistos com JIC. */
+export const PRIORIDADE_ROSCA = ['JIC', 'ORFS', 'ORB', 'NPT', 'BSP', 'JIS_BSP', 'JIS_METRICA', 'DKO_L', 'DKO_S', 'METRICA'];
+export const roscaPrincipal = (roscas: Array<{ rosca: string }>): string | null =>
+  PRIORIDADE_ROSCA.find(p => roscas.some(r => r.rosca === p)) ?? roscas[0]?.rosca ?? null;
 export type Rosca = typeof ROSCAS[number];
 
 export const FORMAS: Record<Forma, { rotulo: string; curto: string }> = {
@@ -142,7 +153,8 @@ export const polDaRosca = (rosca: string, dash: number) => {
 };
 
 /** Rótulo da linha: "−6 · 3/8\"". */
-export const rotuloDash = (dash: number | null) => (dash === null ? 'sem medida' : `−${dash} · ${polDoDash(dash)}"`);
+export const rotuloDash = (dash: number | null) => (dash === null ? 'sem medida'
+  : dash > TUBO_BASE ? `tubo ${dash - TUBO_BASE} mm` : dash > METRICA_BASE ? `M${dash - METRICA_BASE}` : `−${dash} · ${polDoDash(dash)}"`);
 
 // ---------- o item ----------
 export interface AtributoItem { codigo: string | null; nome: string; valor: string | null }
@@ -292,9 +304,13 @@ export const aceitaItem = (m: RegraMovel, c: ItemClassificado): { ok: boolean; m
   if (c.tipo === 'TERMINAL' && ehMangueiraOuCapa(c.nome)) return { ok: false, motivo: 'mangueira e capa não são terminais' };
   if (m.conteudo === 'TERMINAIS' && c.tipo !== 'TERMINAL') return { ok: false, motivo: 'o móvel é só de terminais' };
   if (m.conteudo === 'ADAPTADORES' && c.tipo !== 'ADAPTADOR') return { ok: false, motivo: 'o móvel é só de adaptadores' };
-  if (m.rosca && m.exclusivo) {
-    const roscas = c.roscas.map(r => r.rosca);
-    if (c.tipo === 'TERMINAL' ? linhaDoTerminal(c) !== m.rosca : !roscas.includes(m.rosca)) return { ok: false, motivo: `o móvel é exclusivo de ${m.rosca}` };
+  const doMovel = roscasDoMovel(m.rosca);
+  if (doMovel.length && m.exclusivo) {
+    const daPeca = c.tipo === 'TERMINAL' ? linhaDoTerminal(c) : roscaPrincipal(c.roscas);
+    if (!daPeca || !doMovel.includes(daPeca)) {
+      return { ok: false, motivo: c.tipo === 'ADAPTADOR' && daPeca && c.roscas.some(r => doMovel.includes(r.rosca))
+        ? `adaptador com ${rotuloRosca(daPeca)}: fica na estante de ${rotuloRosca(daPeca)}` : `o móvel é exclusivo de ${rotuloRosca(m.rosca!)}` };
+    }
   }
   return { ok: true };
 };
@@ -303,13 +319,15 @@ export const aceitaItem = (m: RegraMovel, c: ItemClassificado): { ok: boolean; m
  *  lado maior). Sem dash: null. */
 export const dashNoMovel = (m: RegraMovel, c: ItemClassificado): number | null => {
   if (c.tipo === 'TERMINAL') return c.dashMangueira;
-  const lados = c.roscas.filter(r => !m.rosca || r.rosca === m.rosca).map(r => r.dash).filter((d): d is number => d !== null);
+  const doMovel = roscasDoMovel(m.rosca);
+  const lados = c.roscas.filter(r => !doMovel.length || doMovel.includes(r.rosca)).map(r => r.dash).filter((d): d is number => d !== null);
   return lados.length ? Math.max(...lados) : null;
 };
 
 /** Medida da rosca para ordenar dentro da linha (e para a torre da prateleira): dash da rosca do móvel, senão a medida. */
 export const medidaParaOrdem = (m: RegraMovel, c: ItemClassificado): number => {
-  const lado = c.roscas.find(r => !m.rosca || r.rosca === m.rosca) || c.roscas[0];
+  const doMovel = roscasDoMovel(m.rosca);
+  const lado = c.roscas.find(r => !doMovel.length || doMovel.includes(r.rosca)) || c.roscas[0];
   if (!lado) return c.ordemSemRosca ?? 0;
   return lado.dash ?? (polegadas(lado.valor) ?? 0) * 16;
 };
@@ -449,6 +467,17 @@ export const montarEstante = (m: RegraMovel, itens: ItemClassificado[], grade: P
     unidades: lista.map(c => ({ idItem: c.idItem, idFamilia: null, forma: c.forma, nome: c.nome, sku: c.sku, idSobra: c.idItem })),
   })), grade);
   return { ...plano, sobras: [...sobras, ...plano.sobras] };
+};
+
+/** Estantes em sequência (mesma rosca e conteúdo, pela ordem do móvel): o que coube nas anteriores não entra na
+ *  seguinte, que continua de onde a outra parou (a JIC não cabe numa EF82 só). Devolve o que sobra para esta. */
+export const restoDaSequencia = (anteriores: Array<{ movel: RegraMovel; grade: PosicaoExistente[] }>, itens: ItemClassificado[]) => {
+  let resto = itens;
+  for (const a of anteriores) {
+    const usados = new Set(montarEstante(a.movel, resto, a.grade).posicoes.filter(p => p.idItem).map(p => p.idItem));
+    resto = resto.filter(c => !usados.has(c.idItem));
+  }
+  return resto;
 };
 
 /** Enche a grade física com os grupos em ordem (a regra da estante, para qualquer conteúdo). */
@@ -674,8 +703,11 @@ export const validarMovel = (b: any): MovelEntrada => {
   if (!SITUACOES_MOVEL.includes(situacao)) throw new ErroArmazenagem('Situação inválida.');
   const conteudo = String(b?.conteudo || 'TERMINAIS').toUpperCase() as Conteudo;
   if (!CONTEUDOS.includes(conteudo)) throw new ErroArmazenagem('Conteúdo inválido.');
-  const rosca = b?.rosca ? String(b.rosca).toUpperCase().slice(0, 20) : null;
-  if (rosca && !(ROSCAS as readonly string[]).includes(rosca)) throw new ErroArmazenagem('Rosca inválida.');
+  const lista = [...new Set(Array.isArray(b?.rosca) ? (b.rosca as unknown[]).map(r => String(r).trim().toUpperCase()) : roscasDoMovel(b?.rosca))];
+  if (lista.some(r => !(ROSCAS as readonly string[]).includes(r))) throw new ErroArmazenagem('Rosca inválida.');
+  if (lista.length > 1 && (tipo !== 'ESTANTE' && tipo !== 'ANEXO')) throw new ErroArmazenagem('Só a estante e o anexo juntam mais de uma rosca.');
+  const rosca = lista.join(',') || null;
+  if (rosca && rosca.length > 20) throw new ErroArmazenagem('Roscas demais para um móvel (até 20 letras, ex.: BSP,ORFS,ORB,METRICA).');
   const formas = Array.isArray(b?.ordemFormas) ? b.ordemFormas : String(b?.ordemFormas || '').split(',');
   const validas = formas.map((f: unknown) => String(f).trim().toUpperCase()).filter((f: string) => f in FORMAS);
   return {

@@ -35,7 +35,7 @@ export const CONTEUDOS: Array<{ value: string; label: string }> = [
 ];
 export const ROSCAS = ['JIC', 'BSP', 'NPT', 'ORFS', 'ORB', 'DKO_L', 'DKO_S', 'JIS_BSP', 'JIS_METRICA', 'METRICA', 'DIVERSOS'];
 /** Como a rosca aparece (igual ao backend). */
-export const rotuloRosca = (r: string) => ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica', DIVERSOS: 'Diversos (sem rosca)' } as Record<string, string>)[r] ?? r;
+export const rotuloRosca = (r: string): string => r.includes(',') ? r.split(',').map(rotuloRosca).join(' + ') : ({ JIS_BSP: 'BSP JIS', JIS_METRICA: 'JIS métrico', DKO_L: 'DKO leve (L)', DKO_S: 'DKO pesada (S)', METRICA: 'Métrica', DIVERSOS: 'Diversos (sem rosca)' } as Record<string, string>)[r] ?? r;
 export const TIPOS: Record<TipoMovel, { rotulo: string; ajuda: string }> = {
   PRATELEIRA: {
     rotulo: 'Prateleira (gavetinhas empilháveis)',

@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel,
+  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -38,7 +38,8 @@ teste('dash da mangueira e das roscas', () => {
   assert.strictEqual(dashDaRosca('ORFS', '11/16"-16'), 6);
   assert.strictEqual(dashDaRosca('NPT', '1/2"-14'), 8);
   assert.strictEqual(dashDaRosca('BSP', '3/4"-14'), 12);
-  assert.strictEqual(dashDaRosca('METRICA', 'M22x1.5'), null);
+  assert.strictEqual(dashDaRosca('METRICA', 'M22x1.5'), 122);   // métrica: 100 + mm
+  assert.strictEqual(rotuloDash(122), 'M22');
   assert.strictEqual(rotuloDash(6), '−6 · 3/8"');
   assert.strictEqual(rotuloDash(20), '−20 · 1.1/4"');
   assert.strictEqual(rotuloDash(null), 'sem medida');
@@ -261,6 +262,25 @@ teste('terminais sem rosca: prateleira de diversos; ponta lisa na DKO; mangueira
   // a ponta lisa ocupa a vaga HPL0804 da DKO leve
   const dko = montarPrateleira({ ...diversos, rosca: 'DKO_L', ordemFormas: null }, [lisa], [], null, referenciasDaRosca('DKO_L'));
   assert.ok(dko.posicoes.some(x => x.idItem === 89) && !dko.posicoes.some(x => x.vagaDescricao?.includes('HPL0804 ')));
+});
+
+teste('adaptadores nas estantes de bins: rosca principal, estante de várias roscas e sequência de estantes', () => {
+  const jicNpt = classificar(adaptador(100, 'ADAPTADOR JIC X NPT', [['JIC', '9/16"'], ['NPT', '3/8"']]));
+  const orbOrfs = classificar(adaptador(101, 'COTOVELO 90 ORB X ORFS', [['ORB', '9/16"'], ['ORFS', '11/16"']]));
+  const npt = classificar(adaptador(102, 'NIPLE NPT', [['NPT', '1/2"'], ['NPT', '1/2"']]));
+  assert.deepStrictEqual([jicNpt, orbOrfs, npt].map(c => roscaPrincipal(c.roscas)), ['JIC', 'ORFS', 'NPT']);
+  const estante = (rosca: string): RegraMovel => ({ tipo: 'ESTANTE', rosca, conteudo: 'ADAPTADORES', exclusivo: true, ordemFormas: null });
+  assert.ok(aceitaItem(estante('JIC'), jicNpt).ok && !aceitaItem(estante('NPT'), jicNpt).ok);   // o JIC × NPT fica só na JIC
+  assert.match(aceitaItem(estante('NPT'), jicNpt).motivo!, /estante de JIC/);
+  assert.ok(aceitaItem(estante('ORFS,ORB,METRICA'), orbOrfs).ok && aceitaItem(estante('NPT'), npt).ok);
+  assert.strictEqual(validarMovel({ nome: 'E', tipo: 'ESTANTE', conteudo: 'ADAPTADORES', rosca: 'orfs, orb,metrica' }).rosca, 'ORFS,ORB,METRICA');
+  assert.throws(() => validarMovel({ nome: 'P', tipo: 'PRATELEIRA', rosca: 'JIC,NPT' }), /estante e o anexo/);
+  assert.strictEqual(rotuloRosca('ORFS,ORB,METRICA'), 'ORFS + ORB + métrica');
+  // sequência: a primeira estante (2 gavetas) fica com os menores; a segunda continua com o resto
+  const pequenos = [4, 4, 6, 8].map((d, i) => classificar(adaptador(110 + i, `NIPLE JIC ${i}`, [['JIC', ['7/16"', '7/16"', '9/16"', '3/4"'][i]], ['JIC', ['7/16"', '7/16"', '9/16"', '3/4"'][i]]])));
+  const gradeDe = (n: number): PosicaoExistente[] => Array.from({ length: n }, (_, c) => ({ linha: 1, coluna: c + 1, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null }));
+  const resto = restoDaSequencia([{ movel: estante('JIC'), grade: gradeDe(2) }], pequenos);
+  assert.deepStrictEqual(resto.map(c => c.idItem), [112, 113]);
 });
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>

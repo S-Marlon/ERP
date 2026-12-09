@@ -81,8 +81,12 @@ export const MovelModal: React.FC<{ aberto: boolean; movel: Movel | null; recipi
       </Campo>
       <Row gutter={12}>
         {!rolamentos && <Col span={8}>
-          <Campo rotulo="Rosca">
-            <Select allowClear placeholder="Misto" style={{ width: '100%' }} value={m.rosca ?? undefined} onChange={v => mudar({ rosca: v ?? null })} options={ROSCAS.map(r => ({ value: r, label: rotuloRosca(r) }))} />
+          <Campo rotulo={m.tipo === 'PRATELEIRA' ? 'Rosca' : 'Roscas'} ajuda={m.tipo === 'PRATELEIRA' ? undefined
+            : 'A estante pode juntar roscas (ex.: ORFS + ORB). Adaptador de duas roscas fica na estante da principal (JIC × NPT na JIC). Estantes com as mesmas roscas formam uma sequência pela ordem: a seguinte continua de onde a outra parou, e o anexo fica com o que não coube.'}>
+            {m.tipo === 'PRATELEIRA'
+              ? <Select allowClear placeholder="Misto" style={{ width: '100%' }} value={m.rosca ?? undefined} onChange={v => mudar({ rosca: v ?? null })} options={ROSCAS.map(r => ({ value: r, label: rotuloRosca(r) }))} />
+              : <Select mode="multiple" allowClear placeholder="Misto" style={{ width: '100%' }} value={m.rosca ? m.rosca.split(',') : []}
+                  onChange={(v: string[]) => mudar({ rosca: v.length ? v.join(',') : null })} options={ROSCAS.filter(r => r !== 'DIVERSOS').map(r => ({ value: r, label: rotuloRosca(r) }))} />}
           </Campo>
         </Col>}
         <Col span={8}>

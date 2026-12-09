@@ -81,6 +81,15 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   `SALVA_VIDA` (fêmea para solda em tubo, pelo tubo) e o UNF 45° em macho / fêmea reta / fêmea 90°. O atributo Ângulo
   vale mais que o nome (o "45°" do UNF 45° é o do assento). Mangueira em rolo e capa de prensagem têm o atributo
   Mangueira, mas não são terminais: nenhum móvel de terminais aceita.
+- Adaptadores nas estantes de bins (2026-12-08, pedido do dono: priorizar as EF82). Adaptador de duas roscas fica num
+  lugar só, na estante da rosca principal (ordem JIC > ORFS > ORB > NPT > BSP > métrica: JIC × NPT na JIC, ORB × ORFS
+  na ORFS). A estante e o anexo podem juntar roscas (`rosca` = "ORFS,ORB,METRICA"). Estantes com as mesmas roscas formam
+  uma **sequência** pela ordem do móvel: a seguinte continua de onde a anterior parou, e o anexo da mesma rosca fica com
+  o que não coube em nenhuma. Rosca métrica do adaptador conta como 100 + mm (M16 depois do −32).
+  Móveis criados (PLANEJADO, EF82 = 3×15 nº 3, 3×10 nº 5, 1×7 nº 7; modelos de gaveta ainda não cadastrados):
+  Estante JIC 1 (76 itens, −4 ao −8), Estante JIC 2 (64, −8 ao −12), Anexo JIC grandes (27, 1" a 2", para não pôr peça
+  grande nas gavetas nº 3 de uma 3ª EF82), Estante NPT (54), Estante BSP (41) e Estante ORFS, ORB e métrica (41).
+  Total: 303 adaptadores, 5 EF82 e um anexo.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
@@ -92,4 +101,4 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
 ## Achados na primeira simulação (banco real, 2026-12-05)
 - Terminais JIC: 77 itens, 9 níveis (1/4" a 2"), cabem todos numa prateleira.
 - Adaptadores com JIC de algum lado: 167 itens; uma EF82 (82 gavetas) guarda só até o −8 (1/2"). Precisa decidir:
-  duas EF82, ou separar (ex.: EF82 só JIC×JIC e ORB×JIC; cotovelos e tees em outro móvel).
+  duas EF82, ou separar (ex.: EF82 só JIC×JIC e ORB×JIC; cotovelos e tees em outro móvel). **Resolvido em 2026-12-08:** duas EF82 em sequência + anexo para 1" a 2" (ver acima).
