@@ -150,6 +150,20 @@ teste('prateleira JIC com o catálogo da Hylik: #01 junta 3/16, 1/4 e 5/16; o qu
   assert.ok(ehVagaDoCatalogo('Hylik HFJ0805 · ...') && !ehVagaDoCatalogo('NPT M/M 2 x 1.1/2 - a comprar'));
 });
 
+teste('prateleira BSP com o catálogo da Hylik: rosca nominal, 1/8" na #01 e a torre da 90° compacta', () => {
+  const refs = referenciasDaRosca('BSP');
+  assert.strictEqual(refs.length, 95);
+  assert.deepStrictEqual(refs.find(r => r.codigo === 'HFB90C0604'), { fornecedor: 'Hylik', codigo: 'HFB90C0604', forma: 'FEMEA_90_COMPACTA', rosca: 'BSP', dashRosca: 6, dashMangueira: 4 });
+  const prateleiraBsp: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'BSP', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null };
+  const tem = classificar(terminal(30, 'TERMINAL PRENSÁVEL BSP 60° FÊMEA GIRATÓRIA COMPACTA 90°', '1/4"', 'BSP', '1/4"-19'));   // = HFB90C0404
+  const p = montarPrateleira(prateleiraBsp, [tem], [], null, refs);
+  const torre = (forma: string) => p.posicoes.filter(q => q.linha === 1 && q.forma === forma).sort((a, b) => a.coluna - b.coluna || a.andar - b.andar)
+    .map(q => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1]));
+  assert.deepStrictEqual(torre('FEMEA_RETA'), ['HFB0203', 'HFB0403', 'HFB0204', 'HFB0404', 'HFB0604', 'HFB0405', 'HFB0605']);
+  assert.deepStrictEqual(torre('FEMEA_90_COMPACTA'), ['item 30', 'HFB90C0604', 'HFB90C0605']);
+  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFB0604'))!.vagaDescricao, 'Hylik HFB0604 · Fêmea reta BSP 3/8 × mang. 1/4 — a comprar');
+});
+
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>
   Array.from({ length: q }, (_, c) => ({ linha: i + 1, coluna: c + 1, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null })));
 

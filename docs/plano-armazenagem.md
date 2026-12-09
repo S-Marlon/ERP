@@ -57,6 +57,9 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   interlock): o que a loja não tem vira vaga reservada com o código e o nome ("Hylik HFJ0805 · Fêmea reta JIC 3/4 ×
   mang. 5/16 — a comprar"), refeita a cada montagem; quando o item é cadastrado, ocupa a vaga pela forma, rosca e
   mangueira. Simulação com o cadastro: 77 terminais JIC, 68 na prateleira, 9 no anexo e 39 vagas do catálogo.
+- BSP no mesmo formato (Hylik BSPP 60°, 95 referências): rosca nominal (HFB0604 = rosca 3/8" × mangueira 1/4"), 1/8"
+  entra na #01 e a 90° compacta é a 5ª torre. Simulação: 42 terminais BSP, todos na prateleira, e 44 vagas do catálogo.
+  Os "BSP JIC" do cadastro (100FBJ/190FBJ) ficam na gaveta seguinte à do BSP 60° de mesma medida.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

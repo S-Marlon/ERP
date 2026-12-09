@@ -2,7 +2,8 @@
 // com o código e o nome, do que a loja ainda não tem: quando o item for cadastrado, ele cai nessa vaga pela forma, pela
 // rosca e pela mangueira. Fonte: site da Hylik (Terminais), conferido em 2026-12-08. Ficam de fora as linhas especiais
 // (sextavado duplo, 90° longa, inox) e as interlock, que vão para outro móvel.
-// O código diz as medidas: HFJ0805 = rosca −08 (3/4") e mangueira −05 (5/16").
+// O código diz as medidas: HFJ0805 = rosca −08 (3/4") e mangueira −05 (5/16"); na BSP a rosca é nominal (HFB0604 =
+// rosca 3/8" e mangueira 1/4"). No site, o macho BSP 3/4" × 1/2" aparece como "HMB128" (é o HMB1208).
 import type { Forma } from './armazenagem';
 
 export interface ReferenciaCatalogo {
@@ -19,12 +20,20 @@ const HYLIK_JIC: Array<{ forma: Forma; prefixo: string; finais: string }> = [
   { forma: 'FEMEA_90', prefixo: 'HFJ90', finais: '0403 0404 0406 0504 0505 0506 0604 0605 0606 0608 0706 0804 0805 0806 0808 0810 1006 1008 1010 1012 1208 1210 1212 1216 1412 1612 1616 2016 2020 2420 2424 3224 3232' },
 ];
 
+const HYLIK_BSP: typeof HYLIK_JIC = [
+  { forma: 'MACHO', prefixo: 'HMB', finais: '0403 0404 0405 0604 0605 0606 0608 0806 0808 0810 1008 1010 1208 1210 1212 1612 1616 2016 2020 2424 3232' },
+  { forma: 'FEMEA_RETA', prefixo: 'HFB', finais: '0203 0204 0403 0404 0405 0406 0604 0605 0606 0608 0806 0808 1008 1010 1208 1210 1212 1612 1616 2016 2020 2420 2424 3224 3232' },
+  { forma: 'FEMEA_45', prefixo: 'HFB45', finais: '0404 0604 0605 0606 0806 0808 1008 1010 1208 1210 1212 1612 1616 2016 2020 2424 3232' },
+  { forma: 'FEMEA_90', prefixo: 'HFB90', finais: '0203 0204 0403 0404 0405 0406 0604 0605 0606 0806 0808 0810 1008 1010 1208 1210 1212 1612 1616 2016 2020 2424 3232' },
+  { forma: 'FEMEA_90_COMPACTA', prefixo: 'HFB90C', finais: '0404 0604 0605 0606 0806 0808 1010 1212 1616' },
+];
+
 const expandir = (fornecedor: string, rosca: string, linhas: typeof HYLIK_JIC): ReferenciaCatalogo[] =>
   linhas.flatMap(l => l.finais.split(/\s+/).map(f => ({
     fornecedor, codigo: `${l.prefixo}${f}`, forma: l.forma, rosca, dashRosca: Number(f.slice(0, 2)), dashMangueira: Number(f.slice(2, 4)),
   })));
 
-const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC)];
+const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP)];
 
 /** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
 export const FORNECEDORES_REFERENCIA = [...new Set(CATALOGO.map(r => r.fornecedor))];
