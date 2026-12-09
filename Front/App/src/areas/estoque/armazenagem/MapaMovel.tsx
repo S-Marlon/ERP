@@ -104,7 +104,7 @@ export const MapaMovel: React.FC<{
               </div>
               {(() => {
                 const torres = (cols: typeof l.colunas) => cols.map(c => (
-                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: empilha ? '0 0 64px' : '1 1 0', width: empilha ? 64 : undefined, minWidth: empilha ? 64 : 52, maxWidth: empilha ? 64 : undefined }}>
+                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: empilha ? '1 1 64px' : '1 1 0', minWidth: empilha ? 64 : 52, maxWidth: empilha ? 150 : undefined, contain: 'inline-size' }}>
                     {c.gavetas.map(g => (
                       <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
                     ))}
@@ -114,16 +114,16 @@ export const MapaMovel: React.FC<{
                 const novaTorre = empilha && onNova && (
                   <div style={{ flex: '0 0 22px' }}><Mais titulo="Nova torre neste nível" alto={34} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
                 );
-                if (!ilha) return <div style={{ display: 'flex', gap: empilha ? 4 : 3, flex: 1 }}>{torres(l.colunas)}{novaTorre}</div>;
+                if (!ilha) return <div style={{ display: 'flex', gap: empilha ? 4 : 3, flex: 1, minWidth: 0 }}>{torres(l.colunas)}{novaTorre}</div>;
                 const [a, b] = dividirFaces(l.colunas);
                 const face = (nome: string, cols: typeof l.colunas, fim?: React.ReactNode) => (
-                  <div style={{ flex: empilha ? 'none' : '1 1 0', width: empilha ? 'max-content' : undefined, minWidth: 0 }}>
+                  <div style={{ flex: `${Math.max(1, cols.length)} 1 0`, minWidth: 0, maxWidth: empilha ? Math.max(1, cols.length) * 154 + 30 : undefined }}>
                     <div style={{ fontSize: 10.5, fontWeight: 700, color: '#6d28d9', marginBottom: 2 }}>{nome} · nível {l.linha}</div>
                     <div style={{ display: 'flex', gap: empilha ? 4 : 3 }}>{cols.length ? torres(cols) : <Text type="secondary" style={{ fontSize: 11 }}>sem torres</Text>}{fim}</div>
                   </div>
                 );
                 return (
-                  <div style={{ display: 'flex', gap: 6, flex: empilha ? 'none' : 1, width: empilha ? 'max-content' : undefined, justifyContent: 'flex-start', alignItems: 'stretch' }}>
+                  <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 0, alignItems: 'stretch' }}>
                     {face('Face A', a)}
                     <Tooltip title="Costas da ilha: a face A fica de um lado do móvel e a face B do outro.">
                       <div style={{ flex: 'none', width: 0, borderLeft: '2px dashed #8b5cf6' }} />
