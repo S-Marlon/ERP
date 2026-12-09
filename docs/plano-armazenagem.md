@@ -81,7 +81,8 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   `SALVA_VIDA` (fêmea para solda em tubo, pelo tubo) e o UNF 45° em macho / fêmea reta / fêmea 90°. O atributo Ângulo
   vale mais que o nome (o "45°" do UNF 45° é o do assento). Mangueira em rolo e capa de prensagem têm o atributo
   Mangueira, mas não são terminais: nenhum móvel de terminais aceita.
-- Adaptadores nas estantes de bins (2026-12-08, pedido do dono: priorizar as EF82). Adaptador de duas roscas fica num
+
+- Adaptadores nas estantes de bins (2026-12-08, pedido do dono: priorizar as EF82). Adaptador de duas roscas fica num
   lugar só, na estante da rosca principal (ordem JIC > ORFS > ORB > NPT > BSP > métrica: JIC × NPT na JIC, ORB × ORFS
   na ORFS). A estante e o anexo podem juntar roscas (`rosca` = "ORFS,ORB,METRICA"). Estantes com as mesmas roscas formam
   uma **sequência** pela ordem do móvel: a seguinte continua de onde a anterior parou, e o anexo da mesma rosca fica com
@@ -123,6 +124,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
     a Hylik não vende; vaga "Conversor CV-…" (fornecedor a escolher) na Prateleira adaptadores JIC (o JIC é a rosca
     principal). O JIC das linhas métricas vai pelo tubo (DKO) ou pela mangueira do catálogo (JIS).
   - Ficaram de fora: interlock (só com mangueira 4SH/R13), flange 9000 (Super Cat) e o 90° longo.
+- **NPT dividido** (2026-12-09, pedido do dono: "parte das conexões na estante e o resto na prateleira"): a Prateleira
+  NPT (11) virou mista. Quando a estante de adaptadores tem uma prateleira mista da mesma rosca como **par**, o adaptador
+  **volumoso** (cotovelo, tee ou acima de 1") fica na prateleira e o resto nos bins (`ehVolumoso`/`ficaNoMovelDoPar`).
+  Ficou: prateleira com 20 terminais + 19 adaptadores e 25 vagas; estante NPT 12×9 com 35 + 12 vagas e 61 gavetas
+  livres. As outras estantes (BSP/ORFS/ORB/métrica) continuam inteiras até o dono decidir.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

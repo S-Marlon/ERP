@@ -335,6 +335,18 @@ export const aceitaItem = (m: RegraMovel, c: ItemClassificado): { ok: boolean; m
   return { ok: true };
 };
 
+/** Adaptador volumoso (combinado em 2026-12-09 para o NPT): cotovelo, tee ou peça acima de 1" (o dono mediu: na gaveta
+ *  nº 3 o tee de 1" já ocupa a gaveta e o de 2.1/2" nem entra). Quando a estante de bins da rosca tem uma prateleira
+ *  mista da mesma rosca como par, o volumoso vai para a prateleira e o resto fica nos bins. */
+export const ehVolumoso = (forma: Forma, lados: Array<{ dash: number | null }>) => {
+  const pol = lados.map(l => l.dash).filter((d): d is number => d !== null && d < METRICA_BASE);
+  return forma === 'COTOVELO_90' || forma === 'COTOVELO_45' || forma === 'TEE' || (pol.length > 0 && Math.max(...pol) > 16);
+};
+/** Com par (estante de bins + prateleira mista da mesma rosca), o adaptador fica num dos dois: o volumoso na prateleira,
+ *  o resto na estante. Terminal e móvel sem par: sem divisão. */
+export const ficaNoMovelDoPar = (tipo: TipoMovel, temPar: boolean, c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ dash: number | null }> }) =>
+  !temPar || c.tipo === 'TERMINAL' || (tipo === 'PRATELEIRA') === ehVolumoso(c.forma, c.roscas);
+
 /** Linha do item no móvel: terminal pela mangueira; adaptador pelo maior dash do lado da rosca do móvel (redução: o
  *  lado maior). Sem dash: null. */
 export const dashNoMovel = (m: RegraMovel, c: ItemClassificado): number | null => {

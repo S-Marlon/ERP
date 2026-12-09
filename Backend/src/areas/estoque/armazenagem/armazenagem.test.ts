@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel,
+  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -310,6 +310,16 @@ teste('métrica 60°, métrica plana, terminal ORB e banjo: linhas e catálogo',
   // o item da loja fica no lugar da vaga dele (HFMB1606 e HFMP901606 somem)
   assert.ok(!p.posicoes.some(x => /HFMB1606 |HFMP901606 /.test(x.vagaDescricao ?? '')));
   assert.strictEqual(p.posicoes.find(x => x.vagaDescricao?.includes('HO1204'))!.vagaDescricao, 'Hylik HO1204 · Banjo (olhal) métrica M12 × mang. 1/4 — a comprar');
+});
+
+teste('NPT dividido: volumoso (cotovelo, tee, acima de 1") na prateleira mista, o resto nos bins', () => {
+  const cot = classificar(adaptador(1, 'COTOVELO 90 NPT', [['NPT', '1/2"'], ['NPT', '1/2"']]));
+  const niple = classificar(adaptador(2, 'NIPLE NPT', [['NPT', '1/2"'], ['NPT', '1/2"']]));
+  const grande = classificar(adaptador(3, 'NIPLE NPT', [['NPT', '1.1/4"'], ['NPT', '1.1/4"']]));
+  const term = classificar(terminal(4, 'TERMINAL MACHO NPT', '1/2"', 'NPT', '1/2"'));
+  assert.deepStrictEqual([cot, niple, grande].map(c => ehVolumoso(c.forma, c.roscas)), [true, false, true]);
+  const fica = (tipo: 'ESTANTE' | 'PRATELEIRA', temPar: boolean) => [cot, niple, grande, term].filter(c => ficaNoMovelDoPar(tipo, temPar, c)).map(c => c.idItem);
+  assert.deepStrictEqual([fica('ESTANTE', true), fica('PRATELEIRA', true), fica('ESTANTE', false)], [[2, 4], [1, 3, 4], [1, 2, 3, 4]]);
 });
 
 teste('adaptadores nas estantes de bins: rosca principal, estante de várias roscas e sequência de estantes', () => {
