@@ -170,6 +170,17 @@ teste('prateleira BSP com o catálogo da Hylik: rosca nominal, 1/8" na #01 e a t
   assert.ok(aceitaItem({ ...prateleiraBsp, rosca: 'JIS' }, jis).ok);
 });
 
+teste('catálogo ORFS da Hylik: rosca pela tabela da ORFS', () => {
+  const refs = referenciasDaRosca('ORFS');
+  assert.strictEqual(refs.length, 78);
+  const prateleiraOrfs: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'ORFS', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null };
+  const tem = classificar(terminal(40, 'TERMINAL PRENSÁVEL ORFS FÊMEA GIRATÓRIA RETA', '1/4"', 'ORFS', '11/16"-16'));   // = HFP0604
+  const p = montarPrateleira(prateleiraOrfs, [tem], [], null, refs);
+  assert.deepStrictEqual(p.posicoes.filter(q => q.linha === 1 && q.forma === 'FEMEA_RETA').map(q => (q.idItem ? `item ${q.idItem}` : String(q.vagaDescricao).split(' ')[1])),
+    ['HFP0404', 'item 40', 'HFP0405', 'HFP0605', 'HFP0805']);
+  assert.strictEqual(p.posicoes.find(q => q.vagaDescricao?.includes('HFP0805'))!.vagaDescricao, 'Hylik HFP0805 · Fêmea reta ORFS 13/16 × mang. 5/16 — a comprar');
+});
+
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>
   Array.from({ length: q }, (_, c) => ({ linha: i + 1, coluna: c + 1, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null })));
 

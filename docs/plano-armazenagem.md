@@ -60,7 +60,10 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   mangueira. Simulação com o cadastro: 77 terminais JIC, 68 na prateleira, 9 no anexo e 39 vagas do catálogo.
 - BSP no mesmo formato (Hylik BSPP 60°, 95 referências): rosca nominal (HFB0604 = rosca 3/8" × mangueira 1/4"), 1/8"
   entra na #01 e a 90° compacta é a 5ª torre. Simulação: 42 terminais BSP, todos na prateleira, e 44 vagas do catálogo.
-  Os "BSP JIC" do cadastro (100FBJ/190FBJ) ficam na gaveta seguinte à do BSP 60° de mesma medida.
+  Os 4 "BSP JIC" do cadastro eram BSP JIS (assento 30°): nome corrigido e vão para a prateleira JIS.
+- ORFS no mesmo formato (Hylik, 78 referências; rosca pela tabela da ORFS: HFP0604 = 11/16" × mangueira 1/4").
+- Móveis criados em 2026-12-08 (PLANEJADO, 8 gavetinhas por torre): Prateleira jic (77 itens, 52 vagas), Prateleira
+  BSP (38 itens, 58 vagas) e Prateleira ORFS (44 itens, 34 vagas).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
