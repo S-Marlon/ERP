@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { arrumacaoInicial, BlocoPlanta, dentroDaSala, encaixar, juntarComMoveis, lerPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
+import { arrumacaoInicial, BlocoPlanta, dentroDaSala, encaixar, ilhasDeMeias, juntarComMoveis, lerPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -21,6 +21,17 @@ teste('planta: sobreposição, fora da sala e o arrasto preso na sala', () => {
   const p = problemasDaPlanta([a, encostado, emCima, fora], sala);
   assert.deepStrictEqual([p.get(1), p.get(2), p.get(3), p.get(4)], [['em cima de #3'], ['em cima de #3'], ['em cima de #1', 'em cima de #2'], ['fora da sala']]);
   assert.deepStrictEqual(dentroDaSala(fora, sala), { ...fora, x: 208 });
+});
+
+teste('planta: duas meias ilhas de costas formam a ilha de 40', () => {
+  const cima: BlocoPlanta = { idMovel: 1, x: 100, y: 100, modulos: 1, rotacao: 180, tipo: 'MEIA_ILHA' };   // frente para cima
+  const baixo: BlocoPlanta = { idMovel: 2, x: 100, y: 120, modulos: 1, rotacao: 0, tipo: 'MEIA_ILHA' };    // frente para baixo
+  assert.deepStrictEqual(ilhasDeMeias([cima, baixo]), [{ a: 1, b: 2, ret: { x: 100, y: 100, w: 92, h: 40 } }]);
+  assert.deepStrictEqual(ilhasDeMeias([{ ...cima, rotacao: 0 }, baixo]), []);              // as duas frentes para baixo: não é ilha
+  assert.deepStrictEqual(ilhasDeMeias([cima, { ...baixo, y: 125 }]), []);                  // separadas: não é ilha
+  const esq: BlocoPlanta = { idMovel: 3, x: 0, y: 0, modulos: 2, rotacao: 90, tipo: 'MEIA_ILHA' };
+  const dir: BlocoPlanta = { idMovel: 4, x: 20, y: 50, modulos: 1, rotacao: 270, tipo: 'MEIA_ILHA' };
+  assert.deepStrictEqual(ilhasDeMeias([dir, esq]).map(i => [i.a, i.b, i.ret.w, i.ret.h]), [[3, 4, 40, 184]]);
 });
 
 teste('planta: arrumação inicial em fileiras com corredor e móvel novo depois do salvo', () => {

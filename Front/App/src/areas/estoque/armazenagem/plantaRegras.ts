@@ -61,6 +61,28 @@ export const problemasDaPlanta = (blocos: BlocoPlanta[], s: Sala): Map<number, s
   return saida;
 };
 
+/** Ilha montada com duas meias ilhas (20 + 20 cm) encostadas de costas: mesma direção, encostadas pelo lado comprido,
+ *  com o comprimento cruzando e cada frente para um lado (a de cima/esquerda para fora, a de baixo/direita para fora). */
+export interface IlhaDeMeias { a: number; b: number; ret: Retangulo }
+export const ilhasDeMeias = (blocos: BlocoPlanta[]): IlhaDeMeias[] => {
+  const meias = blocos.filter(b => b.tipo === 'MEIA_ILHA');
+  const saida: IlhaDeMeias[] = [];
+  const usados = new Set<number>();
+  for (const a of meias) for (const b of meias) {
+    if (a.idMovel === b.idMovel || usados.has(a.idMovel) || usados.has(b.idMovel)) continue;
+    const ra = retanguloDo(a), rb = retanguloDo(b);
+    const deitadas = ladoDaFrente(a.rotacao) === 'cima' && ladoDaFrente(b.rotacao) === 'baixo'
+      && ra.y + ra.h === rb.y && ra.x < rb.x + rb.w && rb.x < ra.x + ra.w;
+    const emPe = ladoDaFrente(a.rotacao) === 'esquerda' && ladoDaFrente(b.rotacao) === 'direita'
+      && ra.x + ra.w === rb.x && ra.y < rb.y + rb.h && rb.y < ra.y + ra.h;
+    if (!deitadas && !emPe) continue;
+    usados.add(a.idMovel); usados.add(b.idMovel);
+    const x = Math.min(ra.x, rb.x), y = Math.min(ra.y, rb.y);
+    saida.push({ a: a.idMovel, b: b.idMovel, ret: { x, y, w: Math.max(ra.x + ra.w, rb.x + rb.w) - x, h: Math.max(ra.y + ra.h, rb.y + rb.h) - y } });
+  }
+  return saida;
+};
+
 /** Arrumação inicial: fileiras de costas para a parede de cima, uma depois da outra da esquerda para a direita, com um
  *  corredor entre as fileiras; o que não couber na largura desce para a próxima fileira. */
 export const arrumacaoInicial = (ids: number[], s: Sala, modulos: (id: number) => number = () => 1): BlocoPlanta[] => {

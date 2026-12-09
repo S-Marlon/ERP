@@ -143,7 +143,9 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
 - **Planta** (aba de Armazenagem, 2026-12-09): esquema 2D, vista de cima, para planejar a posição física dos móveis na
   sala. Cada móvel ocupa módulos de estante de aço de 92 cm: parede 30 cm (uma frente), ilha dupla face 40 cm (o
   mesmo móvel nos dois lados) ou meia ilha 20 cm (dois móveis de costas formam a ilha de 40; pedido do dono em
-  2026-12-09); a altura de 200 não entra. Arrasta (de 5 em 5 cm),
+  2026-12-09); a altura de 200 não entra. A ilha de 40 aparece com face A e face B separadas pelas costas; duas meias
+  ilhas encostadas de costas (frentes opostas) ganham o contorno "ilha 40 cm = junção de #a + #b"; meia ilha sem par
+  tem aviso. Arrasta (de 5 em 5 cm),
   gira de 90 em 90°, a linha grossa marca a frente (lado do corredor); sobreposto ou fora da sala fica vermelho; imprime
   com a tabela das distâncias às paredes. Regras em `plantaRegras.ts`. **Por enquanto salva no navegador**
   (localStorage); gravar no banco precisa de colunas no móvel (script a combinar).

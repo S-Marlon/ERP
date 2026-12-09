@@ -9,7 +9,7 @@ import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { esc } from '../../../shared/utils/formatar';
 import type { MovelResumo } from './armazenagemApi';
 import {
-  arrumacaoInicial, BlocoPlanta, dentroDaSala, encaixar, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
+  arrumacaoInicial, BlocoPlanta, dentroDaSala, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
   retanguloDo, Sala, SALA_PADRAO, TipoModulo, TIPOS_MODULO,
 } from './plantaRegras';
 
@@ -20,9 +20,9 @@ const ROTULO_CONTEUDO: Record<string, string> = { TERMINAIS: 'Terminais', ADAPTA
 
 /** O desenho (também vai para a impressão). */
 const Desenho = React.forwardRef<SVGSVGElement, {
-  sala: Sala; blocos: BlocoPlanta[]; moveis: Map<number, MovelResumo>; problemas: Map<number, string[]>; selecionado: number | null;
+  sala: Sala; blocos: BlocoPlanta[]; moveis: Map<number, MovelResumo>; problemas: Map<number, string[]>; selecionado: number | null; ilhas: IlhaDeMeias[];
   onPegar?: (id: number, e: React.PointerEvent) => void; onMover?: (e: React.PointerEvent) => void; onSoltar?: () => void;
-}>(({ sala, blocos, moveis, problemas, selecionado, onPegar, onMover, onSoltar }, ref) => {
+}>(({ sala, blocos, moveis, problemas, selecionado, ilhas, onPegar, onMover, onSoltar }, ref) => {
   const grade = [];
   for (let x = 50; x < sala.largura; x += 50) grade.push(<line key={`x${x}`} x1={x} y1={0} x2={x} y2={sala.profundidade} stroke={x % 100 ? '#f1f5f9' : '#e2e8f0'} />);
   for (let y = 50; y < sala.profundidade; y += 50) grade.push(<line key={`y${y}`} x1={0} y1={y} x2={sala.largura} y2={y} stroke={y % 100 ? '#f1f5f9' : '#e2e8f0'} />);
@@ -49,6 +49,13 @@ const Desenho = React.forwardRef<SVGSVGElement, {
         const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
         const nome = m ? m.nome : `Móvel ${b.idMovel}`;
         const cabe = Math.floor((deitado ? r.w : r.h) / 5.2);
+        const ilha = b.tipo === 'ILHA';
+        // ilha dupla face: as costas no meio e cada metade com a sua face (A do lado da frente, B do outro)
+        const sentido = lado === 'baixo' || lado === 'direita' ? 1 : -1, q = (deitado ? r.h : r.w) / 4;
+        const naFace = (s: number) => (deitado ? { x: cx, y: cy + s * q } : { x: cx + s * q, y: cy });
+        const texto = (p: { x: number; y: number }, t: string, peso?: 'bold') => (
+          <text x={p.x} y={p.y} fontSize={ilha ? 7 : 8} fontWeight={peso} textAnchor="middle" dominantBaseline="middle" fill="#0f172a" transform={deitado ? undefined : `rotate(-90 ${p.x} ${p.y})`}>{t}</text>);
+        const curto = (t: string, n: number) => (t.length > n ? `${t.slice(0, Math.max(4, n - 1))}…` : t);
         return (
           <g key={b.idMovel} onPointerDown={onPegar ? e => onPegar(b.idMovel, e) : undefined} style={{ cursor: onPegar ? 'move' : undefined }}>
             <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={COR[m?.conteudo ?? ''] ?? '#f1f5f9'} stroke={erro ? '#dc2626' : sel ? '#1677ff' : '#64748b'} strokeWidth={sel || erro ? 2.5 : 1} />
@@ -56,8 +63,28 @@ const Desenho = React.forwardRef<SVGSVGElement, {
               ? <line key={d} x1={r.x + d} y1={r.y} x2={r.x + d} y2={r.y + r.h} stroke="#94a3b8" strokeDasharray="3 2" />
               : <line key={d} x1={r.x} y1={r.y + d} x2={r.x + r.w} y2={r.y + d} stroke="#94a3b8" strokeDasharray="3 2" />))}
             {frentes.map((f, i) => <line key={i} x1={f[0]} y1={f[1]} x2={f[2]} y2={f[3]} stroke="#0f172a" strokeWidth={4} />)}
-            <text x={cx} y={cy} fontSize={8} textAnchor="middle" dominantBaseline="middle" fill="#0f172a" transform={deitado ? undefined : `rotate(-90 ${cx} ${cy})`}>
-              {`#${b.idMovel} ${nome.length > cabe ? `${nome.slice(0, Math.max(4, cabe - 1))}…` : nome}`}
+            {ilha ? (<>
+              {deitado
+                ? <line x1={r.x} y1={cy} x2={r.x + r.w} y2={cy} stroke="#475569" strokeWidth={1.5} strokeDasharray="6 3" />
+                : <line x1={cx} y1={r.y} x2={cx} y2={r.y + r.h} stroke="#475569" strokeWidth={1.5} strokeDasharray="6 3" />}
+              {texto(naFace(sentido), `A · #${b.idMovel} ${curto(nome, Math.floor((deitado ? r.w : r.h) / 4) - 8)}`, 'bold')}
+              {texto(naFace(-sentido), `B · #${b.idMovel} (outra face)`)}
+            </>) : texto({ x: cx, y: cy }, `#${b.idMovel} ${curto(nome, cabe)}${b.tipo === 'MEIA_ILHA' ? ' · meia ilha' : ''}`)}
+          </g>
+        );
+      })}
+      {/* duas meias ilhas de costas: a ilha de 40 cm que elas formam */}
+      {ilhas.map(i => {
+        const deitada = i.ret.w >= i.ret.h, r = i.ret;
+        const lx = deitada ? r.x + r.w / 2 : r.x - 7, ly = deitada ? r.y - 7 : r.y + r.h / 2;
+        return (
+          <g key={`${i.a}-${i.b}`} pointerEvents="none">
+            <rect x={r.x - 3} y={r.y - 3} width={r.w + 6} height={r.h + 6} fill="none" stroke="#7c3aed" strokeWidth={1.5} strokeDasharray="5 3" rx={3} />
+            {deitada
+              ? <line x1={r.x} y1={r.y + r.h / 2} x2={r.x + r.w} y2={r.y + r.h / 2} stroke="#7c3aed" strokeWidth={2} />
+              : <line x1={r.x + r.w / 2} y1={r.y} x2={r.x + r.w / 2} y2={r.y + r.h} stroke="#7c3aed" strokeWidth={2} />}
+            <text x={lx} y={ly} fontSize={8} fontWeight="bold" textAnchor="middle" fill="#7c3aed" transform={deitada ? undefined : `rotate(-90 ${lx} ${ly})`}>
+              {`ilha 40 cm = junção de #${i.a} + #${i.b} (de costas)`}
             </text>
           </g>
         );
@@ -81,6 +108,15 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
   useEffect(() => { localStorage.setItem(CHAVE, JSON.stringify({ sala, blocos })); }, [sala, blocos]);
 
   const problemas = useMemo(() => problemasDaPlanta(blocos, sala), [blocos, sala]);
+  const ilhas = useMemo(() => ilhasDeMeias(blocos), [blocos]);
+  const parDe = (id: number) => { const i = ilhas.find(x => x.a === id || x.b === id); return i ? (i.a === id ? i.b : i.a) : null; };
+  const meiasSemPar = blocos.filter(b => b.tipo === 'MEIA_ILHA' && parDe(b.idMovel) === null);
+  const oposto = { baixo: 'cima', cima: 'baixo', esquerda: 'direita', direita: 'esquerda' } as const;
+  const descreverTipo = (b: BlocoPlanta) => (b.tipo === 'ILHA'
+    ? `Ilha dupla face: face A para ${ladoDaFrente(b.rotacao)}, face B para ${oposto[ladoDaFrente(b.rotacao)]} (o mesmo móvel nos dois lados)`
+    : b.tipo === 'MEIA_ILHA'
+      ? (parDe(b.idMovel) ? `Meia ilha: junção com #${parDe(b.idMovel)} de costas, formando uma ilha de 40 cm` : 'Meia ilha sem par: encoste outra meia ilha de costas (frente para o outro lado)')
+      : 'Parede: uma frente');
   const ponto = (e: React.PointerEvent) => {
     const ctm = svg.current?.getScreenCTM();
     if (!ctm) return { x: 0, y: 0 };
@@ -109,7 +145,7 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
     const desenho = svg.current?.outerHTML ?? '';
     const linhas = blocos.map(b => {
       const m = porId.get(b.idMovel), r = retanguloDo(b);
-      const frente = b.tipo === 'ILHA' ? 'dois lados' : ladoDaFrente(b.rotacao);
+      const frente = `${b.tipo === 'ILHA' ? 'dois lados' : ladoDaFrente(b.rotacao)} · ${esc(descreverTipo(b))}`;
       return `<tr><td>#${b.idMovel}</td><td>${esc(m?.nome ?? '')}</td><td>${b.modulos} × 92 × ${r.w < r.h ? r.w : r.h} cm</td><td>${r.x} cm</td><td>${r.y} cm</td><td>${frente}</td></tr>`;
     }).join('');
     void imprimirHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Planta da armazenagem</title><style>
@@ -124,10 +160,10 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
     <Row gutter={12}>
       <Col xs={24} lg={17}>
         <Card size="small" styles={{ body: { padding: 8 } }}>
-          <Desenho ref={svg} sala={sala} blocos={blocos} moveis={porId} problemas={problemas} selecionado={selecionado} onPegar={pegar} onMover={mover} onSoltar={soltar} />
+          <Desenho ref={svg} sala={sala} blocos={blocos} moveis={porId} problemas={problemas} selecionado={selecionado} ilhas={ilhas} onPegar={pegar} onMover={mover} onSoltar={soltar} />
           <Flex gap={6} wrap style={{ marginTop: 6 }}>
             {Object.entries(ROTULO_CONTEUDO).map(([k, v]) => <Tag key={k} color={COR[k]} style={{ color: '#0f172a' }}>{v}</Tag>)}
-            <Text type="secondary" style={{ fontSize: 12 }}>Linha grossa = frente (lado do corredor; a ilha de 40 tem frente dos dois lados). Tracejado = divisão entre os módulos de 92 cm. Grade de 50 cm.</Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>Linha grossa = frente (lado do corredor). Ilha de 40: face A e face B separadas pelas costas (tracejado). Contorno roxo = duas meias ilhas de costas formando uma ilha. Tracejado = divisão entre os módulos de 92 cm. Grade de 50 cm.</Text>
           </Flex>
         </Card>
       </Col>
@@ -152,13 +188,14 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
                 <div><Text type="secondary" style={{ fontSize: 12 }}>Tipo de módulo</Text>
                   <Segmented block size="small" value={sel.tipo ?? 'PAREDE'} onChange={v => mudar(sel.idMovel, b => ({ ...b, tipo: v as TipoModulo }))}
                     options={(Object.keys(TIPOS_MODULO) as TipoModulo[]).map(t => ({ value: t, label: { PAREDE: 'Parede 30', ILHA: 'Ilha 40', MEIA_ILHA: 'Meia ilha 20' }[t], title: TIPOS_MODULO[t].rotulo }))} />
-                  <Text type="secondary" style={{ fontSize: 11 }}>{TIPOS_MODULO[sel.tipo ?? 'PAREDE'].rotulo}{sel.tipo === 'MEIA_ILHA' ? ': encoste outro móvel de meia ilha de costas para formar a ilha.' : ''}</Text></div>
+                  <Alert style={{ marginTop: 6 }} type={sel.tipo === 'MEIA_ILHA' && !parDe(sel.idMovel) ? 'warning' : 'info'} showIcon message={descreverTipo(sel)} /></div>
                 <Button icon={<RedoOutlined />} block onClick={() => mudar(sel.idMovel, b => ({ ...b, rotacao: proximaRotacao(b.rotacao) }))}>Girar 90°</Button>
-                <Text style={{ fontSize: 12 }}>{retanguloDo(sel).x} cm da parede esquerda · {retanguloDo(sel).y} cm da parede de cima · {sel.tipo === 'ILHA' ? 'frente dos dois lados' : `frente para ${ladoDaFrente(sel.rotacao)}`}</Text>
+                <Text style={{ fontSize: 12 }}>{retanguloDo(sel).x} cm da parede esquerda · {retanguloDo(sel).y} cm da parede de cima</Text>
                 {problemas.get(sel.idMovel)?.map(p => <Alert key={p} type="error" showIcon message={p} />)}
               </Space>
             ) : <Text type="secondary">Clique num móvel para escolher os módulos e girar; arraste para mudar de lugar.</Text>}
           </Card>
+          {meiasSemPar.length > 0 && <Alert type="warning" showIcon message={`Meia ilha sem par: ${meiasSemPar.map(b => `#${b.idMovel}`).join(', ')}`} description="Encoste outra meia ilha de costas, com a frente para o outro lado, para formar a ilha de 40 cm." />}
           {problemas.size > 0 && <Alert type="warning" showIcon message={`${problemas.size} móvel(is) sobreposto(s) ou fora da sala`} />}
           <Space wrap>
             <Button icon={<PrinterOutlined />} onClick={imprimir}>Imprimir</Button>
