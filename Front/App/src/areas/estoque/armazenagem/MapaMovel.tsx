@@ -9,6 +9,8 @@ import { endereco, FORMAS, montarMapa } from './armazenagemRegras';
 import { dividirFaces } from './plantaRegras';
 
 const { Text } = Typography;
+const TORRE = 100;       // px: largura da torre (mostra o código inteiro da vaga)
+const GAP_TORRE = 4;
 
 const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: () => void; largura?: number | string }> = ({ g, empilha, mudou, onClick, largura }) => {
   const base: React.CSSProperties = {
@@ -90,9 +92,12 @@ export const MapaMovel: React.FC<{
     );
   }
   const ultimaLinha = mapa[mapa.length - 1].linha;
+  // ilha: a face A tem a mesma largura em todos os níveis, para as costas ficarem numa reta e a face B alinhada
+  const torresFaceA = ilha ? Math.max(1, ...mapa.map(l => dividirFaces(l.colunas)[0].length)) : 0;
+  const larguraFaceA = torresFaceA * TORRE + (torresFaceA - 1) * GAP_TORRE;
   return (
     <div style={{ overflowX: 'auto' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: empilha ? 4 : 3, minWidth: 'min-content' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: empilha ? GAP_TORRE : 3, minWidth: 'min-content' }}>
         {mapa.map(l => {
           const r = resumo.get(l.linha);
           const dashLinha = l.colunas.flatMap(c => c.gavetas).find(g => g.dash !== null)?.dash ?? null;
@@ -104,7 +109,7 @@ export const MapaMovel: React.FC<{
               </div>
               {(() => {
                 const torres = (cols: typeof l.colunas) => cols.map(c => (
-                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: empilha ? '1 1 64px' : '1 1 0', minWidth: empilha ? 64 : 52, maxWidth: empilha ? 150 : undefined, contain: 'inline-size' }}>
+                  <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: empilha ? `0 0 ${TORRE}px` : '1 1 0', width: empilha ? TORRE : undefined, minWidth: empilha ? TORRE : 52, contain: 'inline-size' }}>
                     {c.gavetas.map(g => (
                       <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
                     ))}
@@ -114,21 +119,21 @@ export const MapaMovel: React.FC<{
                 const novaTorre = empilha && onNova && (
                   <div style={{ flex: '0 0 22px' }}><Mais titulo="Nova torre neste nível" alto={34} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
                 );
-                if (!ilha) return <div style={{ display: 'flex', gap: empilha ? 4 : 3, flex: 1, minWidth: 0 }}>{torres(l.colunas)}{novaTorre}</div>;
+                if (!ilha) return <div style={{ display: 'flex', gap: empilha ? GAP_TORRE : 3, flex: 1, minWidth: 0 }}>{torres(l.colunas)}{novaTorre}</div>;
                 const [a, b] = dividirFaces(l.colunas);
-                const face = (nome: string, cols: typeof l.colunas, fim?: React.ReactNode) => (
-                  <div style={{ flex: `${Math.max(1, cols.length)} 1 0`, minWidth: 0, maxWidth: empilha ? Math.max(1, cols.length) * 154 + 30 : undefined }}>
+                const face = (nome: string, cols: typeof l.colunas, largura?: number, fim?: React.ReactNode) => (
+                  <div style={{ flex: largura ? `0 0 ${largura}px` : '1 1 0', minWidth: 0 }}>
                     <div style={{ fontSize: 10.5, fontWeight: 700, color: '#6d28d9', marginBottom: 2 }}>{nome} · nível {l.linha}</div>
-                    <div style={{ display: 'flex', gap: empilha ? 4 : 3 }}>{cols.length ? torres(cols) : <Text type="secondary" style={{ fontSize: 11 }}>sem torres</Text>}{fim}</div>
+                    <div style={{ display: 'flex', gap: empilha ? GAP_TORRE : 3 }}>{cols.length ? torres(cols) : <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>vazia</Text>}{fim}</div>
                   </div>
                 );
                 return (
                   <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 0, alignItems: 'stretch' }}>
-                    {face('Face A', a)}
+                    {face('Face A', a, empilha ? larguraFaceA : undefined)}
                     <Tooltip title="Costas da ilha: a face A fica de um lado do móvel e a face B do outro.">
                       <div style={{ flex: 'none', width: 0, borderLeft: '2px dashed #8b5cf6' }} />
                     </Tooltip>
-                    {face('Face B', b, novaTorre)}
+                    {face('Face B', b, undefined, novaTorre)}
                   </div>
                 );
               })()}
