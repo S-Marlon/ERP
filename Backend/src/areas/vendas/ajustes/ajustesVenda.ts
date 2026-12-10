@@ -91,19 +91,20 @@ const ordem = (a: TituloDaVenda, b: TituloDaVenda) =>
 /**
  * Leva a diferença do ajuste às parcelas em aberto. Acréscimo: espalhado igual, todo na última ou numa parcela nova.
  * Redução: tirada das parcelas abertas (igual ou a partir da última), sem passar do que falta receber de cada uma.
- * Parcela paga não muda; redução maior que o saldo em aberto é recusada (use a devolução, que devolve o dinheiro).
+ * Parcela paga não muda; a redução maior que o saldo em aberto zera as abertas e a sobra (o cliente já pagou a mais)
+ * volta como `credito` do cliente na loja (depois o operador decide: usar numa compra, abater outra dívida ou devolver).
  */
 export const distribuirDiferenca = (titulos: TituloDaVenda[], diferenca: number, destino: Destino, vencimentoNova?: string | null) => {
   if (!DESTINOS.includes(destino)) throw new ErroAjuste('Destino da diferença inválido.');
   const abertos = titulos.filter(t => t.status === 'ABERTO' && c(t.valor) > c(t.valorPago)).sort(ordem);
   const dif = c(diferenca);
   const alteracoes: AlteracaoTitulo[] = [];
-  if (dif === 0) return { alteracoes, nova: null as null | { valor: number; vencimento: string | null } };
+  if (dif === 0) return { alteracoes, nova: null as null | { valor: number; vencimento: string | null }, credito: 0 };
   if (dif > 0) {
     if (destino === 'NOVA' || !abertos.length) {
       if (destino !== 'NOVA') throw new ErroAjuste('Não há parcela em aberto: escolha "parcela nova" com o vencimento.');
       if (vencimentoNova && !/^\d{4}-\d{2}-\d{2}$/.test(vencimentoNova)) throw new ErroAjuste('Vencimento da parcela nova inválido.');
-      return { alteracoes, nova: { valor: r(dif), vencimento: vencimentoNova || null } };
+      return { alteracoes, nova: { valor: r(dif), vencimento: vencimentoNova || null }, credito: 0 };
     }
     const alvo = destino === 'ULTIMA' ? [abertos[abertos.length - 1]] : abertos;
     const parte = Math.floor(dif / alvo.length);
@@ -111,14 +112,12 @@ export const distribuirDiferenca = (titulos: TituloDaVenda[], diferenca: number,
       const soma = i === alvo.length - 1 ? dif - parte * (alvo.length - 1) : parte;
       alteracoes.push({ idTitulo: t.idTitulo, novoValor: r(c(t.valor) + soma), status: 'ABERTO' });
     });
-    return { alteracoes, nova: null };
+    return { alteracoes, nova: null, credito: 0 };
   }
   if (destino === 'NOVA') throw new ErroAjuste('Redução não vira parcela nova: escolha espalhar ou a última parcela.');
-  let falta = -dif;
   const saldoAberto = abertos.reduce((s, t) => s + c(t.valor) - c(t.valorPago), 0);
-  if (falta > saldoAberto) {
-    throw new ErroAjuste(`A redução (R$ ${r(falta).toFixed(2)}) passa do que falta receber desta venda (R$ ${r(saldoAberto).toFixed(2)}): use a devolução para devolver o restante ao cliente.`, 409);
-  }
+  const credito = Math.max(0, -dif - saldoAberto);
+  let falta = -dif - credito;
   const tira = new Map<number, number>();
   if (destino === 'ULTIMA') {
     for (const t of [...abertos].reverse()) {
@@ -149,7 +148,7 @@ export const distribuirDiferenca = (titulos: TituloDaVenda[], diferenca: number,
     const novo = c(t.valor) - x;
     alteracoes.push({ idTitulo: t.idTitulo, novoValor: r(novo), status: novo <= c(t.valorPago) ? (c(t.valorPago) > 0 ? 'PAGO' : 'CANCELADO') : 'ABERTO' });
   }
-  return { alteracoes, nova: null };
+  return { alteracoes, nova: null, credito: r(credito) };
 };
 
 /** Totais da venda depois do ajuste, pelas linhas (o frete fica como está). */

@@ -12,6 +12,7 @@ import { carregarCredito, saldoDevedor } from '../../financeiro/receber/receber.
 import { ErroReceber, validarCredito } from '../../financeiro/receber/receber';
 import { Destino, DESTINOS, distribuirDiferenca, ErroAjuste, LinhaAtual, LinhaNova, planejarAjuste, totaisDaVenda } from './ajustesVenda';
 import { tenantDe } from '../../../infra/requisicao';
+import { registrarCreditoLoja } from '../adiantamentos/adiantamentos.controller';
 import { f4 } from '../../../infra/numeros';
 import { responderErro } from '../../../infra/erros';
 
@@ -191,6 +192,10 @@ export const ajustarVenda = async (req: Request, res: Response) => {
        FROM financeiro_contas_receber WHERE id_venda = ? AND tenant_id = ? FOR UPDATE`, [idVenda, tenant]);
     const dist = distribuirDiferenca(titulos.map((t: any) => ({ idTitulo: Number(t.id_titulo), parcela: Number(t.parcela), vencimento: t.venc || null, valor: n(t.valor), valorPago: n(t.valor_pago), status: t.status })),
       plano.diferenca, destino, req.body?.vencimentoNova ? String(req.body.vencimentoNova).slice(0, 10) : null);
+    // redução maior que o que falta receber: o cliente já pagou a mais e a sobra fica de crédito na loja
+    if (dist.credito > 0 && !venda.id_cliente) {
+      throw new ErroAjuste(`A redução passa do que falta receber em R$ ${dist.credito.toFixed(2).replace('.', ',')} e a venda não tem cliente para ficar com o crédito: use a devolução.`, 409);
+    }
 
     // histórico (o total depois é acertado no fim), linhas e estoque
     const operador = operadorDe(req);
@@ -257,8 +262,16 @@ export const ajustarVenda = async (req: Request, res: Response) => {
       await conn.execute(`UPDATE financeiro_contas_receber SET total_parcelas = ? WHERE id_venda = ? AND tenant_id = ?`, [total, idVenda, tenant]);
     }
 
+    let idCredito: number | null = null;
+    if (dist.credito > 0) {
+      idCredito = await registrarCreditoLoja(conn, tenant, {
+        idCliente: Number(venda.id_cliente), clienteNome: venda.cliente_nome, valor: dist.credito, origem: 'AJUSTE', idOrigem: idVenda,
+        observacao: `Ajuste Nº ${idAjuste} da venda ${idVenda}: ${motivo}`, operador,
+      });
+    }
+
     await conn.commit();
-    return res.status(201).json({ idAjuste, totalAntes, totalDepois: tot.totalLiquido, diferenca: plano.diferenca, parcelaNova: !!dist.nova });
+    return res.status(201).json({ idAjuste, totalAntes, totalDepois: tot.totalLiquido, diferenca: plano.diferenca, parcelaNova: !!dist.nova, credito: dist.credito, idCredito });
   } catch (e) {
     await conn.rollback().catch(() => undefined);
     return responderErro(res, e, 'Erro ao ajustar a venda.');

@@ -118,7 +118,8 @@ testes → telas → commit.
 - O estoque acompanha (sai o que aumentou, volta o que diminuiu com o custo da venda), origem `AJUSTE_VENDA` com
   `id_origem` = ajuste e `id_origem_item` = linha do histórico. Os totais da venda e o pagamento PRAZO são refeitos.
 - A diferença vai para as parcelas em aberto: espalhada, na última ou (acréscimo) numa parcela nova com vencimento.
-  Parcela paga não muda; redução maior que o saldo em aberto é recusada (devolução devolve o dinheiro). Acréscimo
+  Parcela paga não muda; redução maior que o saldo em aberto zera as abertas e a sobra vira crédito do cliente na loja
+  (origem `AJUSTE`, desde 2026-12-10; antes era recusada). O operador decide depois: usar, abater outra dívida ou devolver. Acréscimo
   respeita o limite de crédito. Histórico em `vendas_pedidos_ajustes(_itens)`; regras em `ajustes/ajustesVenda.ts`.
 - Nota na fila lê os itens na emissão (linha com 0 fica fora); impressão também não mostra a linha tirada.
 

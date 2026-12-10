@@ -62,6 +62,9 @@ export const VendaCompletaDrawer: React.FC<{ idVenda: number | null; onFechar: (
   const linha = (i: ItemVenda) => editadas[i.idVendaItem] || { quantidade: i.quantidade, precoUnitario: i.precoUnitario };
   const mudar = (i: ItemVenda, x: Partial<{ quantidade: number; precoUnitario: number }>) => setEditadas(a => ({ ...a, [i.idVendaItem]: { ...linha(i), ...x } }));
   const abertas = v ? v.parcelas.filter(p => p.status === 'ABERTO' && p.valor > p.valorPago) : [];
+  // redução maior que o que falta receber: a sobra (já paga pelo cliente) fica de crédito na loja
+  const faltaReceber = Math.round(abertas.reduce((a, p) => a + Math.round((p.valor - p.valorPago) * 100), 0)) / 100;
+  const sobraCredito = previa && previa.diferenca < 0 ? Math.max(0, Math.round((-previa.diferenca - faltaReceber) * 100) / 100) : 0;
 
   const salvar = async () => {
     if (!v || !previa) return;
@@ -73,7 +76,8 @@ export const VendaCompletaDrawer: React.FC<{ idVenda: number | null; onFechar: (
         linhas: previa.mudadas, novos: novos.map(n => ({ idItem: n.idItem, idUnidade: n.idUnidade, quantidade: n.quantidade, precoUnitario: n.precoUnitario })),
         destino, vencimentoNova, motivo: motivo.trim(),
       });
-      message.success(`Venda ajustada: ${brl(r.totalAntes)} → ${brl(r.totalDepois)}${r.parcelaNova ? ' (parcela nova criada)' : ''}.`);
+      message.success(`Venda ajustada: ${brl(r.totalAntes)} → ${brl(r.totalDepois)}${r.parcelaNova ? ' (parcela nova criada)' : ''}`
+        + `${r.credito > 0 ? ` · ${brl(r.credito)} ficou de crédito do cliente na loja` : ''}.`, r.credito > 0 ? 8 : undefined);
       limparEdicao(); carregar(); onAlterada?.();
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao ajustar.'); } finally { setSalvando(false); }
   };
@@ -170,7 +174,11 @@ export const VendaCompletaDrawer: React.FC<{ idVenda: number | null; onFechar: (
                         <Alert type={previa.diferenca > 0 ? 'warning' : previa.diferenca < 0 ? 'success' : 'info'} showIcon
                           message={<span>Itens: {brl(previa.totalItensAntes)} → <b>{brl(previa.totalItensDepois)}</b> · diferença <b>{previa.diferenca > 0 ? '+' : ''}{brl(previa.diferenca)}</b></span>}
                           description={previa.diferenca > 0 ? 'O acréscimo entra nas parcelas e respeita o limite de crédito do cliente.'
-                            : previa.diferenca < 0 ? 'A redução sai das parcelas em aberto (parcela paga não muda).' : 'Sem diferença de valor (só estoque).'} />
+                            : previa.diferenca < 0
+                              ? (sobraCredito > 0
+                                ? `Falta receber só ${brl(faltaReceber)} desta venda: as parcelas em aberto zeram e ${brl(sobraCredito)} (que o cliente já pagou) fica de crédito na loja. Depois você decide: usar numa compra, abater outra dívida ou devolver.`
+                                : 'A redução sai das parcelas em aberto (parcela paga não muda).')
+                              : 'Sem diferença de valor (só estoque).'} />
                       )}
                       {previa && previa.diferenca !== 0 && (
                         <Flex gap={8} wrap align="center">

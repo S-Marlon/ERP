@@ -39,16 +39,19 @@ teste('ajuste de venda: diferença nas parcelas', () => {
   assert.deepStrictEqual(distribuirDiferenca(titulos, 25.01, 'ESPALHAR').alteracoes, [
     { idTitulo: 2, novoValor: 112.5, status: 'ABERTO' }, { idTitulo: 3, novoValor: 112.51, status: 'ABERTO' }]);
   assert.deepStrictEqual(distribuirDiferenca(titulos, 25, 'ULTIMA').alteracoes, [{ idTitulo: 3, novoValor: 125, status: 'ABERTO' }]);
-  assert.deepStrictEqual(distribuirDiferenca(titulos, 40, 'NOVA', '2027-02-10'), { alteracoes: [], nova: { valor: 40, vencimento: '2027-02-10' } });
+  assert.deepStrictEqual(distribuirDiferenca(titulos, 40, 'NOVA', '2027-02-10'), { alteracoes: [], nova: { valor: 40, vencimento: '2027-02-10' }, credito: 0 });
   // redução: a 2 só tem 70 em aberto; a 3 leva o resto
   assert.deepStrictEqual(distribuirDiferenca(titulos, -150, 'ESPALHAR').alteracoes, [
     { idTitulo: 2, novoValor: 30, status: 'PAGO' }, { idTitulo: 3, novoValor: 20, status: 'ABERTO' }]);
   assert.deepStrictEqual(distribuirDiferenca(titulos, -120, 'ULTIMA').alteracoes, [
     { idTitulo: 2, novoValor: 80, status: 'ABERTO' }, { idTitulo: 3, novoValor: 0, status: 'CANCELADO' }]);
-  erro(() => distribuirDiferenca(titulos, -171, 'ESPALHAR'), /use a devolução/);
+  // redução maior que o que falta receber: zera as abertas e a sobra vira crédito do cliente
+  assert.deepStrictEqual(distribuirDiferenca(titulos, -171, 'ESPALHAR'), {
+    alteracoes: [{ idTitulo: 2, novoValor: 30, status: 'PAGO' }, { idTitulo: 3, novoValor: 0, status: 'CANCELADO' }], nova: null, credito: 1 });
+  assert.deepStrictEqual(distribuirDiferenca([titulos[0]], -53, 'ULTIMA'), { alteracoes: [], nova: null, credito: 53 });
   erro(() => distribuirDiferenca(titulos, -10, 'NOVA'), /não vira parcela nova/);
   erro(() => distribuirDiferenca([titulos[0]], 10, 'ESPALHAR'), /Não há parcela em aberto/);
-  assert.deepStrictEqual(distribuirDiferenca(titulos, 0, 'ESPALHAR'), { alteracoes: [], nova: null });
+  assert.deepStrictEqual(distribuirDiferenca(titulos, 0, 'ESPALHAR'), { alteracoes: [], nova: null, credito: 0 });
 });
 
 teste('ajuste de venda: totais', () => {

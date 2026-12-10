@@ -35,7 +35,7 @@ export interface ItemNovo { idItem: number; nome: string; sku: string; idUnidade
 export const vendaApi = {
   completa: (idVenda: number) => pedir<VendaCompleta>(`${API}/${idVenda}/completa?tenant_id=1`, undefined, 'Erro ao abrir a venda.'),
   ajustar: (idVenda: number, d: { linhas: LinhaEditada[]; novos: Omit<ItemNovo, 'nome' | 'sku' | 'unidade'>[]; destino: DestinoAjuste; vencimentoNova?: string | null; motivo: string }) =>
-    pedir<{ idAjuste: number; totalAntes: number; totalDepois: number; diferenca: number; parcelaNova: boolean }>(`${API}/${idVenda}/ajustes?tenant_id=1`,
+    pedir<{ idAjuste: number; totalAntes: number; totalDepois: number; diferenca: number; parcelaNova: boolean; credito: number; idCredito: number | null }>(`${API}/${idVenda}/ajustes?tenant_id=1`,
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }, 'Erro ao ajustar a venda.'),
 };
 
