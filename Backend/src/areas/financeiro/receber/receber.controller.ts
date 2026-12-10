@@ -6,8 +6,9 @@ import { carregarCaixaAberto } from '../../vendas/caixa/caixa.controller';
 import { operadorDe } from '../../../infra/requisicao';
 import {
   aplicarBaixa, CreditoCliente, diasDeAtraso, distribuirRecebimento, ErroReceber, estornarBaixa, FORMA_CREDITO_CLIENTE, gerarParcelas, ParcelaPlanejada,
-  parcelaSemPrazo, situacaoTitulo, validarCredito,
+  faixasDeAtraso, parcelaSemPrazo, pontualidade, situacaoDoCliente, situacaoTitulo, validarCredito,
 } from './receber';
+import { lerLinhaDigitavel } from '../../vendas/pedidos/pedidosFaturados';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
 import { responderErro } from '../../../infra/erros';
@@ -124,6 +125,8 @@ const formatarTitulo = (t: any, hoje: Date) => ({
   valorPago: Number(t.valor_pago),
   saldo: Number((Number(t.valor) - Number(t.valor_pago)).toFixed(2)),
   status: t.status,
+  forma: t.forma || null,
+  codigoBarras: t.codigo_barras || null,
   situacao: situacaoTitulo(t.status, t.vencimento_txt || null, hoje),
   diasAtraso: t.status === 'ABERTO' ? diasDeAtraso(t.vencimento_txt || null, hoje) : 0,
   criadoEm: t.created_at,
@@ -391,7 +394,17 @@ export const contaDoCliente = async (req: Request, res: Response) => {
               t.id_titulo, t.id_venda, t.descricao
        FROM financeiro_contas_receber_baixas b JOIN financeiro_contas_receber t ON t.id_titulo = b.id_titulo
        WHERE b.tenant_id = ? AND t.id_cliente = ? ORDER BY b.id_baixa DESC LIMIT 50`, [tenant, idCliente]);
+    // pontualidade: parcelas pagas nos últimos 12 meses, data do último recebimento contra o vencimento
+    const [pagas]: any = await pool.execute(
+      `SELECT DATE_FORMAT(t.vencimento, '%Y-%m-%d') AS vencimento,
+              (SELECT DATE_FORMAT(MAX(b.created_at), '%Y-%m-%d') FROM financeiro_contas_receber_baixas b WHERE b.id_titulo = t.id_titulo AND b.estornado_em IS NULL) AS pago_em
+       FROM financeiro_contas_receber t
+       WHERE t.tenant_id = ? AND t.id_cliente = ? AND t.status = 'PAGO' AND t.vencimento >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)`, [tenant, idCliente]);
+    const [[fone]]: any = await pool.execute(
+      `SELECT telefone FROM pessoas_contatos WHERE id_cliente = ? AND deleted_at IS NULL AND COALESCE(telefone, '') <> '' ORDER BY principal DESC, id_contato LIMIT 1`, [idCliente]);
     const hoje = new Date();
+    const titulosFmt = abertos.map((t: any) => formatarTitulo(t, hoje));
+    const faixas = faixasDeAtraso(titulosFmt, hoje);
     const totalCredito = creditos.reduce((a: number, c: any) => a + c.saldo, 0);
     return res.json({
       idCliente, cliente: cli.nome,
@@ -399,7 +412,10 @@ export const contaDoCliente = async (req: Request, res: Response) => {
       emAberto: saldo.aberto, vencido: saldo.vencido, qtdVencidas: saldo.qtdVencidas,
       disponivel: credito?.limite === null || credito?.limite === undefined ? null : Number(Math.max(0, credito.limite - saldo.aberto).toFixed(2)),
       credito: Number(totalCredito.toFixed(2)),
-      titulos: abertos.map((t: any) => formatarTitulo(t, hoje)),
+      titulos: titulosFmt,
+      telefone: fone?.telefone || null,
+      inadimplencia: { ...faixas, situacao: situacaoDoCliente(faixas.maiorAtraso) },
+      pontualidade: pontualidade(pagas.map((p: any) => ({ vencimento: p.vencimento, pagoEm: p.pago_em }))),
       creditos,
       pedidos: pedidos.map((p: any) => ({
         id: Number(p.id_venda), status: p.status, origem: p.origem, total: Number(p.total_liquido), data: p.data,
@@ -412,6 +428,22 @@ export const contaDoCliente = async (req: Request, res: Response) => {
     });
   } catch (error) {
     return responderErro(res, error, 'Erro ao carregar a conta do cliente.');
+  }
+};
+
+/** PUT /api/financeiro/receber/:idTitulo/boleto { codigoBarras } — cola (ou tira, vazio) a linha digitável do boleto da parcela em aberto. */
+export const salvarBoleto = async (req: Request, res: Response) => {
+  try {
+    const tenant = tenantDe(req);
+    const [[t]]: any = await pool.execute(`SELECT status, forma FROM financeiro_contas_receber WHERE id_titulo = ? AND tenant_id = ?`, [Number(req.params.idTitulo), tenant]);
+    if (!t) throw new ErroReceber('Parcela não encontrada.', 404);
+    if (t.status !== 'ABERTO') throw new ErroReceber('Só dá para mudar o boleto de parcela em aberto.', 409);
+    const codigo = lerLinhaDigitavel(req.body?.codigoBarras);
+    await pool.execute(`UPDATE financeiro_contas_receber SET codigo_barras = ?, forma = ? WHERE id_titulo = ? AND tenant_id = ?`,
+      [codigo, codigo ? 'BOLETO' : t.forma, Number(req.params.idTitulo), tenant]);
+    return res.json({ success: true, codigoBarras: codigo });
+  } catch (error) {
+    return responderErro(res, error, 'Erro ao salvar o boleto.');
   }
 };
 

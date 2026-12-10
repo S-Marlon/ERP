@@ -1,6 +1,31 @@
 // Conta do cliente (regras puras): prévia de como um recebimento solto abate as parcelas (mesma ordem do servidor,
 // em Backend/src/areas/financeiro/receber/receber.ts) e o recibo para imprimir.
-import { brl, dataBr, esc } from '../../../shared/utils/formatar';
+import { brl, brlTexto, dataBr, esc } from '../../../shared/utils/formatar';
+import { formatarLinhaDigitavel } from '../../../shared/utils/boleto';
+
+export interface ParcelaCobranca { descricao: string | null; parcela: number; totalParcelas: number; vencimento: string | null; saldo: number; diasAtraso: number; codigoBarras?: string | null }
+
+/**
+ * Mensagem de cobrança para o WhatsApp: as parcelas vencidas (e as que vencem hoje), o total e a linha digitável
+ * de cada boleto. Sem vencidas, vira lembrete das que vencem nos próximos dias.
+ */
+export const mensagemCobranca = (d: { empresa: string; cliente: string; parcelas: ParcelaCobranca[]; hoje: string }) => {
+  const vencidas = d.parcelas.filter(p => p.vencimento && p.vencimento <= d.hoje && p.saldo > 0);
+  const lista = vencidas.length ? vencidas : d.parcelas.filter(p => p.vencimento && p.saldo > 0);
+  const nome = d.cliente.split(' ')[0] || d.cliente;
+  const linhas = lista.map(p => {
+    const quando = p.vencimento! < d.hoje ? `venceu em ${dataBr(p.vencimento!)} (${p.diasAtraso} dia${p.diasAtraso === 1 ? '' : 's'})`
+      : p.vencimento === d.hoje ? 'vence hoje' : `vence em ${dataBr(p.vencimento!)}`;
+    const boleto = p.codigoBarras ? `\n  Boleto: ${formatarLinhaDigitavel(p.codigoBarras)}` : '';
+    return `• ${p.descricao || `Parcela ${p.parcela}/${p.totalParcelas}`}: ${brlTexto(p.saldo)}, ${quando}${boleto}`;
+  });
+  const total = lista.reduce((a, p) => a + Math.round(p.saldo * 100), 0) / 100;
+  const abertura = vencidas.length
+    ? `Olá, ${nome}! Aqui é da ${d.empresa}. Consta em aberto conosco:`
+    : `Olá, ${nome}! Aqui é da ${d.empresa}. Passando para lembrar das parcelas:`;
+  return [abertura, '', ...linhas, '', `Total: ${brlTexto(total)}`, '',
+    vencidas.length ? 'Se já pagou, por favor desconsidere e nos envie o comprovante. Obrigado!' : 'Qualquer dúvida, estamos à disposição. Obrigado!'].join('\n');
+};
 
 export interface ParcelaAberta { idTitulo: number; vencimento: string | null; saldo: number }
 export interface AbatimentoPrevia { idTitulo: number; valor: number; quita: boolean }

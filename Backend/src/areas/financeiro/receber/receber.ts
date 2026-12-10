@@ -166,3 +166,50 @@ export const distribuirRecebimento = (titulos: TituloEmAberto[], valor: number):
   }
   return abatimentos;
 };
+
+// ---------------------------------------------------------------------------------------------
+// Inadimplência: faixas de atraso do que está em aberto e pontualidade do que já foi pago
+// ---------------------------------------------------------------------------------------------
+
+export interface FaixasAtraso {
+  semPrazo: number; aVencer: number; ate30: number; ate60: number; ate90: number; mais90: number;
+  vencido: number; maiorAtraso: number;
+}
+
+/** Soma o saldo em aberto por faixa de atraso (vence hoje conta como a vencer). */
+export const faixasDeAtraso = (titulos: Array<{ vencimento: string | null; saldo: number }>, hoje: Date): FaixasAtraso => {
+  const f = { semPrazo: 0, aVencer: 0, ate30: 0, ate60: 0, ate90: 0, mais90: 0, maiorAtraso: 0 };
+  for (const t of titulos) {
+    const s = c(t.saldo);
+    if (s <= 0) continue;
+    if (!t.vencimento) { f.semPrazo += s; continue; }
+    const dias = diasDeAtraso(t.vencimento, hoje);
+    f.maiorAtraso = Math.max(f.maiorAtraso, dias);
+    if (dias <= 0) f.aVencer += s; else if (dias <= 30) f.ate30 += s; else if (dias <= 60) f.ate60 += s; else if (dias <= 90) f.ate90 += s; else f.mais90 += s;
+  }
+  return {
+    semPrazo: r(f.semPrazo), aVencer: r(f.aVencer), ate30: r(f.ate30), ate60: r(f.ate60), ate90: r(f.ate90), mais90: r(f.mais90),
+    vencido: r(f.ate30 + f.ate60 + f.ate90 + f.mais90), maiorAtraso: f.maiorAtraso,
+  };
+};
+
+export type SituacaoCliente = 'EM_DIA' | 'ATRASADO' | 'INADIMPLENTE';
+/** Até 30 dias de atraso é atraso; mais que isso, inadimplente. */
+export const DIAS_INADIMPLENTE = 30;
+export const situacaoDoCliente = (maiorAtraso: number): SituacaoCliente =>
+  (maiorAtraso <= 0 ? 'EM_DIA' : maiorAtraso <= DIAS_INADIMPLENTE ? 'ATRASADO' : 'INADIMPLENTE');
+
+export interface Pontualidade { parcelas: number; emDia: number; atrasadas: number; mediaAtraso: number; maiorAtraso: number }
+
+/** Parcelas pagas (com vencimento): em dia = pagas até o vencimento; média de atraso só das atrasadas. */
+export const pontualidade = (pagas: Array<{ vencimento: string | null; pagoEm: string | null }>): Pontualidade => {
+  let emDia = 0; let atrasadas = 0; let soma = 0; let maior = 0;
+  for (const p of pagas) {
+    if (!p.vencimento || !p.pagoEm) continue;
+    const pago = lerData(p.pagoEm.slice(0, 10));
+    if (!pago) continue;
+    const dias = diasDeAtraso(p.vencimento, pago);
+    if (dias > 0) { atrasadas += 1; soma += dias; maior = Math.max(maior, dias); } else emDia += 1;
+  }
+  return { parcelas: emDia + atrasadas, emDia, atrasadas, mediaAtraso: atrasadas ? Math.round(soma / atrasadas) : 0, maiorAtraso: maior };
+};

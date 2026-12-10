@@ -22,6 +22,9 @@ export interface Titulo {
   valorPago: number;
   saldo: number;
   status: 'ABERTO' | 'PAGO' | 'CANCELADO';
+  /** Como vai ser pago (BOLETO, PIX…) e a linha digitável do boleto, quando houver. */
+  forma?: string | null;
+  codigoBarras?: string | null;
   situacao: SituacaoTitulo;
   diasAtraso: number;
   criadoEm: string;
@@ -61,6 +64,15 @@ export interface ContaCliente {
   idCliente: number; cliente: string; limite: number | null; bloqueado: boolean;
   emAberto: number; vencido: number; qtdVencidas: number; disponivel: number | null; credito: number;
   titulos: Titulo[]; creditos: CreditoDoCliente[];
+  /** Telefone principal do cadastro (cobrança pelo WhatsApp). */
+  telefone: string | null;
+  /** Saldo em aberto por faixa de atraso; inadimplente = mais de 30 dias de atraso. */
+  inadimplencia: {
+    semPrazo: number; aVencer: number; ate30: number; ate60: number; ate90: number; mais90: number; vencido: number; maiorAtraso: number;
+    situacao: 'EM_DIA' | 'ATRASADO' | 'INADIMPLENTE';
+  };
+  /** Parcelas pagas nos últimos 12 meses: em dia ou com atraso. */
+  pontualidade: { parcelas: number; emDia: number; atrasadas: number; mediaAtraso: number; maiorAtraso: number };
   pedidos: Array<{ id: number; status: string; origem: string; total: number; data: string; validade: string | null; valido: boolean; recebido: number }>;
   pagamentos: Array<{ idBaixa: number; forma: string; valor: number; observacao: string | null; operador: string; estornado: boolean; quando: string; idTitulo: number; idVenda: number | null; descricao: string | null }>;
 }
@@ -86,6 +98,9 @@ export const receberApi = {
   baixas: (idTitulo: number) => pedir<Baixa[]>(`${API}/${idTitulo}/baixas`, undefined, 'Erro ao listar os recebimentos.'),
   receber: (idTitulo: number, forma: string, valor: number, observacao?: string) =>
     pedir<{ success: boolean; status: string }>(`${API}/${idTitulo}/baixas`, enviar('POST', { forma, valor, observacao }), 'Erro ao registrar o recebimento.'),
+  /** Cola (ou tira, com vazio) a linha digitável do boleto da parcela em aberto. */
+  salvarBoleto: (idTitulo: number, codigoBarras: string | null) =>
+    pedir<{ success: boolean; codigoBarras: string | null }>(`${API}/${idTitulo}/boleto`, enviar('PUT', { codigoBarras }), 'Erro ao salvar o boleto.'),
   estornar: (idBaixa: number, motivo: string) =>
     pedir<{ success: boolean }>(`${API}/baixas/${idBaixa}/estornar`, enviar('POST', { motivo }), 'Erro ao estornar o recebimento.'),
 };

@@ -3,16 +3,19 @@
 // Usada no cadastro do cliente (Parceiros › Clientes) e no PDV (selo "Deve R$").
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Col, Empty, Input, Modal, Row, Select, Space, Spin, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
-import { DollarOutlined, ReloadOutlined } from '@ant-design/icons';
+import { CopyOutlined, DollarOutlined, EditOutlined, ReloadOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import { ContaCliente as Conta, CreditoDoCliente, receberApi, ROTULO_SITUACAO, ReciboConta, Titulo } from './receberApi';
-import { previaAbatimento, htmlRecibo } from './contaClienteRegras';
+import { previaAbatimento, htmlRecibo, mensagemCobranca } from './contaClienteRegras';
+import { formatarLinhaDigitavel } from '../../../shared/utils/boleto';
+import { linkWhatsapp } from '../../../shared/utils/whatsapp';
+import { CampoTelefone } from '../../../shared/formularios/Campos';
 import { operadorAtual, ROTULO_FORMA } from '../../vendas/caixa/caixaApi';
 import { caixaStore, useCaixa } from '../../vendas/caixa/caixaStore';
 import { CampoDinheiro } from '../../../shared/formularios/CamposNumero';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
-import { brl, dataBr } from '../../../shared/utils/formatar';
+import { brl, dataBr, hojeIso } from '../../../shared/utils/formatar';
 import { VendaCompletaDrawer } from '../../vendas/ajustes/VendaCompletaDrawer';
 
 const { Text } = Typography;
@@ -132,7 +135,82 @@ const ModalReceberConta: React.FC<{ conta: Conta | null; onFechar: () => void; o
 // ---------------------------------------------------------------------------------------------
 // Conta
 // ---------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------------
+// Boleto da parcela: colar, trocar ou tirar a linha digitável
+// ---------------------------------------------------------------------------------------------
+const ModalBoleto: React.FC<{ titulo: Titulo | null; onFechar: () => void; onSalvo: () => void }> = ({ titulo, onFechar, onSalvo }) => {
+  const [codigo, setCodigo] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => { setCodigo(titulo?.codigoBarras || ''); }, [titulo]);
+  const digitos = codigo.replace(/\D/g, '');
+  const salvar = async (valor: string | null) => {
+    if (!titulo) return;
+    setSalvando(true);
+    try {
+      await receberApi.salvarBoleto(titulo.idTitulo, valor);
+      message.success(valor ? 'Boleto salvo na parcela.' : 'Boleto tirado da parcela.');
+      onSalvo(); onFechar();
+    } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao salvar o boleto.'); } finally { setSalvando(false); }
+  };
+  return (
+    <Modal open={!!titulo} title={titulo ? `Boleto · ${titulo.descricao || `parcela ${titulo.parcela}/${titulo.totalParcelas}`}` : ''} destroyOnHidden onCancel={onFechar}
+      footer={[
+        titulo?.codigoBarras ? <Button key="t" danger loading={salvando} onClick={() => salvar(null)}>Tirar o boleto</Button> : null,
+        <Button key="v" onClick={onFechar}>Voltar</Button>,
+        <Button key="s" type="primary" loading={salvando} disabled={digitos.length !== 47 && digitos.length !== 48} onClick={() => salvar(digitos)}>Salvar</Button>,
+      ]}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Text type="secondary">Gere o boleto no banco e cole aqui a linha digitável (47 dígitos; 48 em boleto de convênio).</Text>
+        <Input size="large" autoFocus placeholder="Linha digitável" value={codigo} onChange={e => setCodigo(e.target.value)} />
+        {digitos.length > 0 && <Text type={digitos.length === 47 || digitos.length === 48 ? 'secondary' : 'danger'} style={{ fontSize: 12 }}>{digitos.length} dígitos · {formatarLinhaDigitavel(digitos)}</Text>}
+      </Space>
+    </Modal>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
+// Cobrança pelo WhatsApp (texto editável antes de abrir)
+// ---------------------------------------------------------------------------------------------
+const ModalCobranca: React.FC<{ conta: Conta | null; onFechar: () => void }> = ({ conta, onFechar }) => {
+  const [telefone, setTelefone] = useState('');
+  const [texto, setTexto] = useState('');
+  useEffect(() => {
+    if (!conta) return;
+    const cfg = lerConfiguracoes().empresa;
+    setTelefone(String(conta.telefone || '').replace(/\D/g, '').slice(-11));
+    setTexto(mensagemCobranca({ empresa: cfg.nomeFantasia || cfg.razaoSocial || 'loja', cliente: conta.cliente, parcelas: conta.titulos, hoje: hojeIso() }));
+  }, [conta]);
+  const digitos = telefone.replace(/\D/g, '');
+  return (
+    <Modal open={!!conta} title={conta ? `Cobrar ${conta.cliente}` : ''} destroyOnHidden onCancel={onFechar} width={560}
+      footer={[
+        <Button key="c" icon={<CopyOutlined />} onClick={() => navigator.clipboard.writeText(texto).then(() => message.success('Mensagem copiada.')).catch(() => undefined)}>Copiar</Button>,
+        <Button key="w" type="primary" icon={<WhatsAppOutlined />} disabled={digitos.length < 10}
+          onClick={() => { window.open(linkWhatsapp(digitos, texto), '_blank'); onFechar(); }}>Abrir no WhatsApp</Button>,
+      ]}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <CampoTelefone prefix={<WhatsAppOutlined />} value={telefone} onChange={v => setTelefone(v)}
+          status={digitos.length > 0 && digitos.length < 10 ? 'error' : undefined} />
+        {!conta?.telefone && <Text type="secondary" style={{ fontSize: 12 }}>O cadastro não tem telefone: digite o número (e cadastre em Contatos).</Text>}
+        <Input.TextArea autoSize={{ minRows: 8, maxRows: 16 }} value={texto} onChange={e => setTexto(e.target.value)} />
+      </Space>
+    </Modal>
+  );
+};
+
+const SITUACAO_CLIENTE = {
+  EM_DIA: { texto: 'Em dia', cor: 'green' }, ATRASADO: { texto: 'Com atraso', cor: 'orange' }, INADIMPLENTE: { texto: 'Inadimplente', cor: 'red' },
+} as const;
+
+const FaixaAtraso: React.FC<{ titulo: string; valor: number; cor?: string }> = ({ titulo, valor, cor }) => (
+  <Col xs={8} md={4}>
+    <Statistic title={titulo} value={valor} formatter={v => brl(Number(v))} valueStyle={{ fontSize: 16, color: valor > 0 ? cor : '#bfbfbf' }} />
+  </Col>
+);
+
 export const ContaClientePainel: React.FC<{ idCliente: number }> = ({ idCliente }) => {
+  const [boleto, setBoleto] = useState<Titulo | null>(null);
+  const [cobrando, setCobrando] = useState<Conta | null>(null);
   const [vendaAberta, setVendaAberta] = useState<number | null>(null);
   const [conta, setConta] = useState<Conta | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -193,6 +271,31 @@ export const ContaClientePainel: React.FC<{ idCliente: number }> = ({ idCliente 
           title={`O orçamento Nº ${p.id} tem ${brl(p.recebido)} pagos e ainda não virou venda: venda o orçamento no PDV (o pagamento entra como "Sinal") ou registre o motivo se mudou.`} />
       ))}
 
+      {(conta.emAberto > 0 || conta.pontualidade.parcelas > 0) && (
+        <Card size="small" title={<Space>Inadimplência
+          <Tag color={SITUACAO_CLIENTE[conta.inadimplencia.situacao].cor} style={{ margin: 0 }}>
+            {SITUACAO_CLIENTE[conta.inadimplencia.situacao].texto}{conta.inadimplencia.maiorAtraso > 0 ? ` · ${conta.inadimplencia.maiorAtraso} dias` : ''}
+          </Tag></Space>}
+          extra={<Tooltip title="Mensagem com as parcelas vencidas (ou lembrete das próximas) e a linha digitável dos boletos">
+            <Button size="small" icon={<WhatsAppOutlined />} disabled={!conta.titulos.some(t => t.vencimento)} onClick={() => setCobrando(conta)}>Cobrar</Button>
+          </Tooltip>}>
+          <Row gutter={[12, 8]}>
+            <FaixaAtraso titulo="A vencer" valor={conta.inadimplencia.aVencer} cor="#1677ff" />
+            <FaixaAtraso titulo="1 a 30 dias" valor={conta.inadimplencia.ate30} cor="#d48806" />
+            <FaixaAtraso titulo="31 a 60 dias" valor={conta.inadimplencia.ate60} cor="#cf1322" />
+            <FaixaAtraso titulo="61 a 90 dias" valor={conta.inadimplencia.ate90} cor="#cf1322" />
+            <FaixaAtraso titulo="Mais de 90" valor={conta.inadimplencia.mais90} cor="#a8071a" />
+            <FaixaAtraso titulo="Sem prazo" valor={conta.inadimplencia.semPrazo} />
+          </Row>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {conta.pontualidade.parcelas === 0 ? 'Nenhuma parcela paga nos últimos 12 meses.'
+              : `Últimos 12 meses: ${conta.pontualidade.emDia} de ${conta.pontualidade.parcelas} parcela(s) pagas em dia`
+                + (conta.pontualidade.atrasadas ? ` · ${conta.pontualidade.atrasadas} com atraso (média ${conta.pontualidade.mediaAtraso} dias, maior ${conta.pontualidade.maiorAtraso})` : '') + '.'}
+            {conta.inadimplencia.situacao === 'INADIMPLENTE' && !conta.bloqueado ? ' Mais de 30 dias de atraso: avalie bloquear as compras a prazo no limite de crédito do cliente.' : ''}
+          </Text>
+        </Card>
+      )}
+
       <Card size="small" title={`Parcelas em aberto (${conta.titulos.length})`}>
         <Table<Titulo> size={tamanho} rowKey="idTitulo" dataSource={conta.titulos} pagination={paginacao}
           locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Não deve nada" /> }}
@@ -210,6 +313,22 @@ export const ContaClientePainel: React.FC<{ idCliente: number }> = ({ idCliente 
             { title: 'Valor', dataIndex: 'valor', width: 110, align: 'right' as const, render: (v: number) => brl(v) },
             { title: 'Pago', dataIndex: 'valorPago', width: 110, align: 'right' as const, render: (v: number) => (v > 0 ? brl(v) : '—') },
             { title: 'Saldo', dataIndex: 'saldo', width: 110, align: 'right' as const, render: (v: number) => <b>{brl(v)}</b> },
+            {
+              title: 'Boleto', key: 'b', width: 150, render: (_, t) => (t.codigoBarras ? (
+                <Space size={0}>
+                  <Tooltip title={`${formatarLinhaDigitavel(t.codigoBarras)} · clique para copiar`}>
+                    <Button size="small" type="link" icon={<CopyOutlined />} style={{ padding: '0 4px' }}
+                      onClick={() => navigator.clipboard.writeText(t.codigoBarras!).then(() => message.success('Linha digitável copiada.')).catch(() => undefined)}>Copiar</Button>
+                  </Tooltip>
+                  <Tooltip title="Trocar ou tirar o boleto"><Button size="small" type="text" icon={<EditOutlined />} onClick={() => setBoleto(t)} /></Tooltip>
+                </Space>
+              ) : (
+                <Space size={4}>
+                  {t.forma === 'BOLETO' && <Tag color="orange" style={{ margin: 0 }}>falta</Tag>}
+                  <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setBoleto(t)}>Colar boleto</Button>
+                </Space>
+              )),
+            },
           ]} />
       </Card>
 
@@ -255,6 +374,8 @@ export const ContaClientePainel: React.FC<{ idCliente: number }> = ({ idCliente 
       </Card>
 
       <VendaCompletaDrawer idVenda={vendaAberta} onFechar={() => setVendaAberta(null)} onAlterada={carregar} />
+      <ModalBoleto titulo={boleto} onFechar={() => setBoleto(null)} onSalvo={carregar} />
+      <ModalCobranca conta={cobrando} onFechar={() => setCobrando(null)} />
       <ModalReceberConta conta={recebendo} onFechar={() => setRecebendo(null)} onRecebido={recebido} />
     </Space>
   );

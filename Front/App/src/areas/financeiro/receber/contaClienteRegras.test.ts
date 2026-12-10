@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { htmlRecibo, ordemDeQuitacao, previaAbatimento } from './contaClienteRegras';
+import { htmlRecibo, mensagemCobranca, ordemDeQuitacao, previaAbatimento } from './contaClienteRegras';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 
@@ -25,4 +25,18 @@ teste('recibo escapa o nome e mostra o crédito usado', () => {
     recebido: 10, usadoCredito: 5, devidoAntes: 20, devidoDepois: 5 });
   assert.ok(h.includes('Zé &lt;b&gt;'));
   assert.ok(h.includes('do crédito que tinha na loja'));
+});
+
+teste('mensagem de cobrança', () => {
+  const parcelas = [
+    { descricao: 'Venda 10 - parcela 1/2', parcela: 1, totalParcelas: 2, vencimento: '2026-11-30', saldo: 100, diasAtraso: 10, codigoBarras: '23790123016000000005325000456704189280000010000' },
+    { descricao: null, parcela: 2, totalParcelas: 2, vencimento: '2026-12-30', saldo: 50.5, diasAtraso: 0 },
+  ];
+  const m = mensagemCobranca({ empresa: 'Loja', cliente: 'Roger Silva', parcelas, hoje: '2026-12-10' });
+  assert.ok(m.startsWith('Olá, Roger! Aqui é da Loja. Consta em aberto'));
+  assert.ok(m.includes('venceu em 30/11/2026 (10 dias)'));
+  assert.ok(m.includes('Boleto: 23790.12301 60000.000053 25000.456704 1 89280000010000'));
+  assert.ok(m.includes('Total: R$ 100,00') && !m.includes('Parcela 2/2'));
+  const lembrete = mensagemCobranca({ empresa: 'Loja', cliente: 'Roger', parcelas: [parcelas[1]], hoje: '2026-12-10' });
+  assert.ok(lembrete.includes('lembrar') && lembrete.includes('Parcela 2/2: R$ 50,50, vence em 30/12/2026'));
 });

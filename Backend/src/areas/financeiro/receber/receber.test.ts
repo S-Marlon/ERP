@@ -1,4 +1,4 @@
-import { aplicarBaixa, diasDeAtraso, distribuirRecebimento, estornarBaixa, gerarParcelas, ordemDeQuitacao, situacaoTitulo, validarCredito } from './receber';
+import { aplicarBaixa, diasDeAtraso, distribuirRecebimento, estornarBaixa, faixasDeAtraso, pontualidade, situacaoDoCliente, gerarParcelas, ordemDeQuitacao, situacaoTitulo, validarCredito } from './receber';
 
 const assert = (condition: boolean, message: string): void => {
   if (!condition) throw new Error(message);
@@ -68,3 +68,21 @@ assert(aplicarBaixa(100, 0, 10, 'SINAL', 'ABERTO', true).forma === 'SINAL', 'cr�
 falha(() => aplicarBaixa(100, 0, 10, 'SINAL', 'ABERTO'), 'crédito só pela conta');
 
 console.log('receber: ok');
+
+// Inadimplência
+{
+  const hoje = new Date(2026, 11, 10);
+  const f = faixasDeAtraso([
+    { vencimento: null, saldo: 5 }, { vencimento: '2026-12-10', saldo: 10 }, { vencimento: '2026-12-01', saldo: 20 },
+    { vencimento: '2026-10-20', saldo: 30 }, { vencimento: '2026-09-20', saldo: 40 }, { vencimento: '2026-01-01', saldo: 50.5 },
+    { vencimento: '2026-01-01', saldo: 0 },
+  ], hoje);
+  assert(JSON.stringify(f) === JSON.stringify({ semPrazo: 5, aVencer: 10, ate30: 20, ate60: 30, ate90: 40, mais90: 50.5, vencido: 140.5, maiorAtraso: 343 }), 'faixas de atraso');
+  assert(situacaoDoCliente(0) === 'EM_DIA' && situacaoDoCliente(30) === 'ATRASADO' && situacaoDoCliente(31) === 'INADIMPLENTE', 'situação do cliente');
+  const p = pontualidade([
+    { vencimento: '2026-11-10', pagoEm: '2026-11-10' }, { vencimento: '2026-11-10', pagoEm: '2026-11-15' },
+    { vencimento: '2026-10-10', pagoEm: '2026-10-25 10:00' }, { vencimento: null, pagoEm: '2026-10-01' }, { vencimento: '2026-10-01', pagoEm: null },
+  ]);
+  assert(JSON.stringify(p) === JSON.stringify({ parcelas: 3, emDia: 1, atrasadas: 2, mediaAtraso: 10, maiorAtraso: 15 }), 'pontualidade');
+  console.log('inadimplência: ok');
+}

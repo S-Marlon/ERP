@@ -207,6 +207,16 @@ o selo "Deve R$" do PDV abre a mesma conta (`financeiro/receber/ContaCliente.tsx
 - `GET /api/financeiro/receber/clientes/:id/conta` monta tudo; boletos e inadimplência por cliente aparecem aqui (parcelas com
   forma e vencimento); cobrança automática ainda não existe.
 
+## Conta do cliente: boletos e inadimplência (2026-12-10)
+- **Boletos:** cada parcela em aberto mostra a linha digitável (copiar) ou "Colar boleto"; parcela em boleto sem linha fica
+  com o selo "falta". Rota `PUT /api/financeiro/receber/:idTitulo/boleto` (só parcela em aberto; vazio tira o boleto).
+- **Inadimplência:** saldo por faixa (a vencer, 1–30, 31–60, 61–90, +90, sem prazo) e situação do cliente: em dia,
+  com atraso (até 30 dias) ou inadimplente (mais de 30, `DIAS_INADIMPLENTE`). Pontualidade das parcelas pagas nos últimos
+  12 meses (último recebimento contra o vencimento). Regras puras em `receber.ts` (`faixasDeAtraso`, `situacaoDoCliente`,
+  `pontualidade`), com teste. Inadimplente não bloqueia sozinho: a tela sugere o bloqueio no limite de crédito.
+- **Cobrar:** mensagem para o WhatsApp com as vencidas (ou lembrete das próximas), o total e a linha digitável de cada
+  boleto, editável antes de abrir (`mensagemCobranca`, com teste); telefone principal do cadastro.
+
 ## Pagamento parcial: "fica devendo" no PDV e entrada no pedido faturado (2026-12-10)
 - **PDV:** com algum pagamento lançado e faltando valor, o botão **"Fica devendo o resto"** lança o que falta como
   "a prazo sem data" (precisa do cliente). A dívida aparece na conta do cliente e é recebida por lá (abate das mais antigas).
