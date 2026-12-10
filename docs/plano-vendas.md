@@ -207,6 +207,17 @@ o selo "Deve R$" do PDV abre a mesma conta (`financeiro/receber/ContaCliente.tsx
 - `GET /api/financeiro/receber/clientes/:id/conta` monta tudo; boletos e inadimplência por cliente aparecem aqui (parcelas com
   forma e vencimento); cobrança automática ainda não existe.
 
+## Pagamento parcial: "fica devendo" no PDV e entrada no pedido faturado (2026-12-10)
+- **PDV:** com algum pagamento lançado e faltando valor, o botão **"Fica devendo o resto"** lança o que falta como
+  "a prazo sem data" (precisa do cliente). A dívida aparece na conta do cliente e é recebida por lá (abate das mais antigas).
+- **Pedido faturado:** o sinal pago no orçamento e a **entrada recebida no pedido** (sinal com origem `PEDIDO`, entra no caixa
+  do dia) aparecem em "Já pago pelo cliente". Ao faturar, o já pago vira a **parcela 1 quitada** (forma `SINAL`, sem passar
+  pelo caixa de novo; uma baixa por sinal usado) e as parcelas informadas fecham só o resto (`total − já pago`).
+  Se o cliente já pagou tudo, fatura sem parcelas. Sinal maior que o pedido: usa só o total, a sobra fica de crédito.
+- **Cancelar o pedido** devolve o que foi pago com sinal/entrada como crédito do cliente (estorna as baixas `SINAL`);
+  recebimento em dinheiro de parcela continua exigindo estorno em Contas a receber.
+- Regra pura: `parcelasSugeridasComPago` (pedidosFaturados.ts), com teste.
+
 ## Critérios de pronto
 
 - **Fase 1:** abrir com R$ 100, vender R$ 50 em dinheiro, sangria de R$ 30 → fechamento espera R$ 120 em dinheiro e mostra a diferença contada.

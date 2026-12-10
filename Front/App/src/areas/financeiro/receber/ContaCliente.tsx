@@ -24,6 +24,7 @@ export const origemDoCredito = (c: CreditoDoCliente) => {
   if (!c.origem) return c.forma === 'CREDITO_LOJA' ? 'Crédito na loja' : 'Sinal recebido no caixa';
   if (c.origem === 'ORCAMENTO') return `Pago no orçamento Nº ${c.idOrigem}${c.statusOrigem === 'ORCAMENTO' ? ' (orçamento ainda aberto)' : ''}`;
   if (c.origem === 'DEVOLUCAO') return `Crédito da devolução Nº ${c.idOrigem}`;
+  if (c.origem === 'PEDIDO') return `Entrada do pedido faturado Nº ${c.idOrigem}`;
   if (c.origem === 'HIDRAULICA_MONTAGENS_OS') return `Sinal da OS Nº ${c.idOrigem}`;
   return `${c.origem} Nº ${c.idOrigem ?? ''}`;
 };

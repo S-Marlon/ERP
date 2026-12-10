@@ -89,8 +89,24 @@ export const parcelasSugeridas = (
   return lista.map((p, i) => ({ ...p, parcela: i + 1, totalParcelas: lista.length, codigoBarras: null }));
 };
 
+/**
+ * Parcelas sugeridas descontando o que o cliente já pagou (sinal do orçamento ou entrada recebida no pedido): o pago abate
+ * primeiro a entrada combinada e o resto segue a condição. Tudo pago = nenhuma parcela a lançar.
+ */
+export const parcelasSugeridasComPago = (
+  total: number, condicao: Parameters<typeof parcelasSugeridas>[1], faturamento: string, jaPago: number,
+): ParcelaPedido[] => {
+  const pago = Math.round(Math.min(Math.max(0, Number(jaPago) || 0), total) * 100) / 100;
+  const resto = Math.round((total - pago) * 100) / 100;
+  if (resto <= 0.009) return [];
+  const cond = condicao ? { ...condicao, entrada: Math.max(0, Math.round((condicao.entrada - pago) * 100) / 100) } : null;
+  return parcelasSugeridas(resto, cond, faturamento);
+};
+
 /** Confere as parcelas que o operador ajustou: datas, valores, formas, boleto; a soma tem que fechar o total. */
 export const validarParcelas = (parcelas: any[], total: number): ParcelaPedido[] => {
+  // já pago todo (sinal/entrada): nada a lançar
+  if (Math.round(total * 100) <= 0 && (!Array.isArray(parcelas) || parcelas.length === 0)) return [];
   if (!Array.isArray(parcelas) || parcelas.length === 0) throw new ErroPedido('Informe as parcelas do pedido.');
   if (parcelas.length > 36) throw new ErroPedido('No máximo 36 parcelas.');
   const lista = parcelas.map((p, i) => {
@@ -105,7 +121,7 @@ export const validarParcelas = (parcelas: any[], total: number): ParcelaPedido[]
   }).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const soma = Math.round(lista.reduce((a, p) => a + p.valor, 0) * 100) / 100;
   if (Math.abs(soma - Math.round(total * 100) / 100) > 0.009) {
-    throw new ErroPedido(`As parcelas somam R$ ${soma.toFixed(2).replace('.', ',')} e o pedido é R$ ${total.toFixed(2).replace('.', ',')}.`);
+    throw new ErroPedido(`As parcelas somam R$ ${soma.toFixed(2).replace('.', ',')} e falta receber R$ ${total.toFixed(2).replace('.', ',')}.`);
   }
   return lista.map((p, i) => ({ ...p, parcela: i + 1, totalParcelas: lista.length }));
 };

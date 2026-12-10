@@ -47,8 +47,8 @@ export const registrarAdiantamento = async (conn: any, tenant: number, dados: {
      VALUES (?, ?, 'ADIANTAMENTO', ?, ?, ?, ?, ?)`,
     [tenant, caixa.id_caixa, forma, f4(valor), id, `Adiantamento ${id}${dados.clienteNome ? ` · ${dados.clienteNome}` : ''}`.slice(0, 255), dados.operador]
   );
-  // Pagamento de orçamento: entra na linha do tempo dele
-  if (dados.origem === 'ORCAMENTO' && dados.idOrigem) {
+  // Pagamento de orçamento ou entrada de pedido faturado: entra na linha do tempo dele
+  if ((dados.origem === 'ORCAMENTO' || dados.origem === 'PEDIDO') && dados.idOrigem) {
     await registrarHistorico(conn, tenant, Number(dados.idOrigem), {
       evento: 'PAGAMENTO_RECEBIDO',
       descricao: `Pagamento recebido: R$ ${valor.toFixed(2).replace('.', ',')} em ${forma} (sinal Nº ${id})${dados.observacao ? ` · ${String(dados.observacao).trim()}` : ''}`,
@@ -92,7 +92,7 @@ export const devolverAdiantamento = async (conn: any, tenant: number, idAdiantam
      VALUES (?, ?, 'DEVOLUCAO_SINAL', ?, ?, ?, ?, ?)`,
     [tenant, caixa.id_caixa, a.forma, f4(saldo), idAdiantamento, `Devolução do adiantamento ${idAdiantamento}: ${motivo}`.slice(0, 255), operador]
   );
-  if (a.origem === 'ORCAMENTO' && a.id_origem) {
+  if ((a.origem === 'ORCAMENTO' || a.origem === 'PEDIDO') && a.id_origem) {
     await registrarHistorico(conn, tenant, Number(a.id_origem), {
       evento: 'PAGAMENTO_DEVOLVIDO', descricao: `Pagamento devolvido ao cliente: R$ ${saldo.toFixed(2).replace('.', ',')} (sinal Nº ${idAdiantamento})`,
       motivo, idReferencia: idAdiantamento, operador,

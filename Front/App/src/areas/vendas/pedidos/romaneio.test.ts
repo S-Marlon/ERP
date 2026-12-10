@@ -13,7 +13,7 @@ const pedido = (itens: PedidoFaturadoDetalhe['itens']): PedidoFaturadoDetalhe =>
   id: 122, etapa: 'CONFIRMADO', status: 'PEDIDO', idCliente: 5, cliente: 'Fazenda <Boa Vista>', contato: 'Maria', idOrcamento: 96,
   pedidoCliente: 'PC-77', previsaoEntrega: '2026-11-30', enderecoEntrega: null, observacao: null, total: 586.95, totalCusto: 300,
   condicaoPagamento: 'Boleto 30 dias', condicao: null, operador: 'ADM', criadoEm: '2026-11-23 10:00', faturadoEm: null, entregueEm: null,
-  recebidoPor: null, canceladoEm: null, motivoCancelamento: null, itens, estoque: [], faltas: [], nota: null, parcelas: [], parcelasSugeridas: [], formasParcela: [],
+  recebidoPor: null, canceladoEm: null, motivoCancelamento: null, itens, estoque: [], faltas: [], nota: null, parcelas: [], parcelasSugeridas: [], formasParcela: [], pagamentos: [], jaPago: 0,
   clienteDados: { documento: '10573521000191', telefone: '11988887777', endereco: 'Estrada X, 4 · Zona Rural · Itu/SP' },
 });
 

@@ -1,10 +1,11 @@
 // Vendas › Pedidos faturados: venda para empresa com entrega depois. O orçamento vira pedido (reserva o material), é
 // faturado com a NF-e emitida no emissor da loja (número/chave) e as parcelas no contas a receber (boleto gerado no banco:
-// cola a linha digitável), e é entregue de uma vez (baixa do estoque). Não passa pelo caixa.
+// cola a linha digitável), e é entregue de uma vez (baixa do estoque). Só a entrada recebida no pedido passa pelo caixa
+// (vira sinal); o que já foi pago (sinal do orçamento, entrada) vira a parcela 1 quitada ao faturar.
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Checkbox, Col, DatePicker, Descriptions, Drawer, Empty, Flex, Input, Modal, Row, Segmented, Select, Space, Steps, Table, Tag, Tooltip, Typography, message } from 'antd';
-import { CarOutlined, CopyOutlined, DeleteOutlined, FileDoneOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SaveOutlined, StopOutlined } from '@ant-design/icons';
+import { CarOutlined, CopyOutlined, DeleteOutlined, DollarOutlined, FileDoneOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SaveOutlined, StopOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
   ErroPedido, ETAPAS, formatarLinhaDigitavel, ParcelaPedido, PedidoFaturadoDetalhe, PedidoFaturadoResumo, pedidosFaturadosApi,
@@ -15,12 +16,52 @@ import { htmlRomaneio } from './romaneio';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import { brl, hojeIso as hoje } from '../../../shared/utils/formatar';
+import { adiantamentosApi } from '../pdv/services/adiantamentosApi';
+import { caixaStore } from '../caixa/caixaStore';
 
 const { Text, Title } = Typography;
 const dataBr = (s?: string | null) => (s ? `${s.slice(0, 10).split('-').reverse().join('/')}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : '—');
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
-const ROTULO_FORMA: Record<string, string> = { BOLETO: 'Boleto', PIX: 'PIX', DEPOSITO: 'Depósito', DINHEIRO: 'Dinheiro', CHEQUE: 'Cheque' };
+const ROTULO_FORMA: Record<string, string> = { BOLETO: 'Boleto', PIX: 'PIX', DEPOSITO: 'Depósito', DINHEIRO: 'Dinheiro', CHEQUE: 'Cheque', SINAL: 'Já pago' };
+const FORMAS_ENTRADA = [
+  { value: 'PIX', label: 'PIX' }, { value: 'DINHEIRO', label: 'Dinheiro' }, { value: 'TRANSFERENCIA', label: 'Transferência' },
+  { value: 'DEBITO', label: 'Débito' }, { value: 'CREDITO', label: 'Crédito' },
+];
+
+// Entrada recebida no pedido antes de faturar: vira sinal (entra no caixa do dia) e abate das parcelas ao faturar
+const ReceberEntrada: React.FC<{ d: PedidoFaturadoDetalhe; falta: number; onRecebido: () => void }> = ({ d, falta, onRecebido }) => {
+  const [aberto, setAberto] = useState(false);
+  const [valor, setValor] = useState<number | null>(null);
+  const [forma, setForma] = useState('PIX');
+  const [salvando, setSalvando] = useState(false);
+  const receber = async () => {
+    const v = Number(valor) || 0;
+    if (!(v > 0)) { message.warning('Informe o valor recebido.'); return; }
+    if (v > falta + 0.004) { message.warning(`Passa do que falta pagar (${brl(falta)}).`); return; }
+    setSalvando(true);
+    try {
+      await adiantamentosApi.criar({ idCliente: d.idCliente, clienteNome: d.cliente, valor: v, forma, origem: 'PEDIDO', idOrigem: d.id, observacao: `Entrada do pedido Nº ${d.id}` });
+      message.success(`${brl(v)} recebido: abate das parcelas ao faturar.`);
+      caixaStore.recarregar();
+      setAberto(false); setValor(null); onRecebido();
+    } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao receber a entrada.'); } finally { setSalvando(false); }
+  };
+  return (
+    <>
+      <Button size="small" icon={<DollarOutlined />} disabled={!(falta > 0)} onClick={() => { setValor(falta); setAberto(true); }}>Receber entrada</Button>
+      <Modal open={aberto} title={`Entrada do pedido Nº ${d.id}`} okText="Receber" cancelText="Voltar" onOk={receber} confirmLoading={salvando} onCancel={() => setAberto(false)} destroyOnHidden>
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Text type="secondary">Entra no caixa aberto do dia. Ao faturar, vira a parcela de entrada já paga e o resto fica nas parcelas.</Text>
+          <Flex gap={8}>
+            <CampoDinheiro style={{ flex: 1 }} size="large" min={0.01} max={falta} value={valor} onChange={setValor} />
+            <Select size="large" style={{ width: 160 }} value={forma} onChange={setForma} options={FORMAS_ENTRADA} />
+          </Flex>
+        </Space>
+      </Modal>
+    </>
+  );
+};
 
 // ------------------------------------------------------------------ ficha do pedido
 
@@ -64,6 +105,8 @@ const FichaPedido: React.FC<{ id: number | null; onFechar: () => void; onMudou: 
   const faturado = !!d && ['FATURADO', 'CONCLUIDO'].includes(d.etapa);
   const entregue = !!d?.entregueEm;
   const somaParcelas = r2(parcelas.reduce((a, p) => a + (Number(p.valor) || 0), 0));
+  // o que já foi pago (sinal do orçamento, entrada no pedido) vira a entrada quitada; as parcelas fecham o resto
+  const aReceber = d ? r2(d.total - (d.jaPago || 0)) : 0;
   const passo = !d ? 0 : d.etapa === 'CONCLUIDO' ? 3 : faturado || entregue ? 2 : 1;
   const mudarParcela = (i: number, x: Partial<ParcelaPedido>) => setParcelas(ps => ps.map((p, k) => (k === i ? { ...p, ...x } : p)));
 
@@ -180,7 +223,22 @@ const FichaPedido: React.FC<{ id: number | null; onFechar: () => void; onMudou: 
                         onChange={v => setNota({ ...nota, emitidaEm: v ? v.format('YYYY-MM-DD') : hoje() })} />
                       <Input placeholder="Chave de acesso (44 dígitos, opcional)" style={{ flex: '1 1 260px' }} value={nota.chave} onChange={e => setNota({ ...nota, chave: e.target.value })} />
                     </Flex>
+                    <Flex justify="space-between" align="center" wrap gap={6}>
+                      <Text strong style={{ fontSize: 13 }}>Já pago pelo cliente: {brl(d.jaPago || 0)}</Text>
+                      <ReceberEntrada d={d} falta={aReceber} onRecebido={carregar} />
+                    </Flex>
+                    {d.pagamentos.length > 0 && (
+                      <Table size="small" pagination={false} rowKey="idAdiantamento" dataSource={d.pagamentos} columns={[
+                        { title: 'Quando', dataIndex: 'quando', width: 130, render: (v: string) => dataBr(v) },
+                        { title: 'De onde', key: 'o', render: (_, a) => (a.origem === 'ORCAMENTO' ? `Pago no orçamento Nº ${a.idOrigem}` : 'Entrada no pedido') },
+                        { title: 'Forma', dataIndex: 'forma', width: 110, render: (f: string) => FORMAS_ENTRADA.find(x => x.value === f)?.label || f },
+                        { title: 'Valor', dataIndex: 'valor', width: 110, align: 'right' as const, render: (v: number) => brl(v) },
+                        { title: 'A abater', dataIndex: 'saldo', width: 110, align: 'right' as const, render: (v: number, a) => (a.status === 'ABERTO' ? <b>{brl(v)}</b> : <Tag>usado</Tag>) },
+                      ]} />
+                    )}
+                    {(d.jaPago || 0) > 0 && <Text type="secondary" style={{ fontSize: 12 }}>Ao faturar, {brl(d.jaPago)} viram a parcela 1 (entrada já paga, sem passar pelo caixa de novo).</Text>}
                     <Text strong style={{ fontSize: 13 }}>Parcelas no contas a receber</Text>
+                    {aReceber <= 0.009 && <Alert type="success" showIcon title="O cliente já pagou tudo: não há parcelas a lançar." />}
                     {parcelas.map((p, i) => (
                       <Flex key={i} gap={6} align="center" wrap>
                         <Tag style={{ margin: 0, width: 34, textAlign: 'center' }}>{i + 1}</Tag>
@@ -191,18 +249,18 @@ const FichaPedido: React.FC<{ id: number | null; onFechar: () => void; onMudou: 
                         {p.forma === 'BOLETO' && (
                           <Input style={{ flex: '1 1 200px' }} placeholder="Linha digitável (pode colar depois)" value={p.codigoBarras || ''} onChange={e => mudarParcela(i, { codigoBarras: e.target.value })} />
                         )}
-                        <Button size="small" type="text" danger icon={<DeleteOutlined />} disabled={parcelas.length === 1} onClick={() => setParcelas(ps => ps.filter((_, k) => k !== i))} />
+                        <Tooltip title="Tirar a parcela"><Button size="small" type="text" danger icon={<DeleteOutlined />} disabled={parcelas.length === 1 && aReceber > 0.009} onClick={() => setParcelas(ps => ps.filter((_, k) => k !== i))} /></Tooltip>
                       </Flex>
                     ))}
                     <Flex justify="space-between" align="center" wrap gap={6}>
                       <Button size="small" icon={<PlusOutlined />} onClick={() => {
                         const ultima = parcelas[parcelas.length - 1];
                         setParcelas([...parcelas, { parcela: parcelas.length + 1, totalParcelas: parcelas.length + 1, vencimento: dayjs(ultima?.vencimento || hoje()).add(30, 'day').format('YYYY-MM-DD'),
-                          valor: r2(Math.max(0, d.total - somaParcelas)), forma: 'BOLETO', codigoBarras: null }]);
+                          valor: r2(Math.max(0, aReceber - somaParcelas)), forma: 'BOLETO', codigoBarras: null }]);
                       }}>Parcela</Button>
-                      <Text type={Math.abs(somaParcelas - d.total) > 0.009 ? 'danger' : 'secondary'}>Parcelas somam {brl(somaParcelas)} de {brl(d.total)}</Text>
+                      <Text type={Math.abs(somaParcelas - aReceber) > 0.009 ? 'danger' : 'secondary'}>Parcelas somam {brl(somaParcelas)} de {brl(aReceber)}{(d.jaPago || 0) > 0 ? ` (total ${brl(d.total)} − já pago ${brl(d.jaPago)})` : ''}</Text>
                     </Flex>
-                    <Button type="primary" icon={<FileDoneOutlined />} loading={salvando} disabled={!nota.numero || Math.abs(somaParcelas - d.total) > 0.009}
+                    <Button type="primary" icon={<FileDoneOutlined />} loading={salvando} disabled={!nota.numero || Math.abs(somaParcelas - aReceber) > 0.009}
                       onClick={() => fazer(() => pedidosFaturadosApi.faturar(d.id, {
                         nota: { numero: nota.numero!, serie: nota.serie, chave: nota.chave || undefined, emitidaEm: nota.emitidaEm },
                         parcelas: parcelas.map(p => ({ ...p, codigoBarras: p.forma === 'BOLETO' ? p.codigoBarras || null : null })),

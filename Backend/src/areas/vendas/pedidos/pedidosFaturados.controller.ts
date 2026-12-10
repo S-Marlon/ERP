@@ -8,11 +8,11 @@ import { lancarMovimentoEstoque } from '../../estoque/depositos';
 import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
 import { carregarConsignacaoDaVenda, dividirSaida, gravarParteVenda } from '../consignacao/consignacaoVendaBanco';
 import { parteDoParceiro, ratear, valorDosComponentes } from '../consignacao/consignacaoVenda';
-import { cancelarTitulosDaVenda } from '../../financeiro/receber/receber.controller';
+import { cancelarTitulosDaVenda, devolverCreditosDaVenda } from '../../financeiro/receber/receber.controller';
 import { ErroReceber } from '../../financeiro/receber/receber';
 import { condicaoDaLinha } from '../negociacao/condicaoPagamento';
 import {
-  ErroPedido, etapaDoPedido, faltasNaEntrega, lerLinhaDigitavel, parcelasSugeridas, saidasDaEntrega, statusDoPedido,
+  ErroPedido, etapaDoPedido, faltasNaEntrega, lerLinhaDigitavel, parcelasSugeridas, parcelasSugeridasComPago, saidasDaEntrega, statusDoPedido,
   validarNotaExterna, validarParcelas, FORMAS_PARCELA,
 } from './pedidosFaturados';
 import { tenantDe } from '../../../infra/requisicao';
@@ -119,6 +119,26 @@ const saldosDe = async (conn: any, tenant: number, ids: number[], trava = false)
   return new Map<number, { saldo: number; custo: number }>(rows.map((r: any) => [Number(r.id_item), { saldo: n(r.quantidade_atual), custo: n(r.custo_medio) }]));
 };
 
+/**
+ * O que o cliente já pagou do pedido: sinais do orçamento de origem e entradas recebidas no próprio pedido (origem PEDIDO).
+ * `disponivel` = o que ainda não abateu nada (vira a parcela de entrada já paga ao faturar).
+ */
+const pagamentosDoPedido = async (conn: any, tenant: number, p: any, trava = false) => {
+  const [rows]: any = await conn.execute(
+    `SELECT id_adiantamento, valor, valor_usado, status, forma, origem, id_origem, observacao, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS quando
+     FROM vendas_adiantamentos
+     WHERE tenant_id = ? AND status <> 'DEVOLVIDO'
+       AND ((origem = 'PEDIDO' AND id_origem = ?) OR (origem = 'ORCAMENTO' AND id_origem = ?))
+     ORDER BY id_adiantamento ${trava ? 'FOR UPDATE' : ''}`, [tenant, Number(p.id_venda), Number(p.id_orcamento) || 0]);
+  const lista = rows.map((a: any) => ({
+    idAdiantamento: Number(a.id_adiantamento), valor: n(a.valor), usado: n(a.valor_usado), status: a.status, forma: a.forma,
+    origem: a.origem, idOrigem: Number(a.id_origem), observacao: a.observacao || null, quando: a.quando,
+    saldo: Math.round((n(a.valor) - n(a.valor_usado)) * 100) / 100,
+  }));
+  const disponivel = Math.round(lista.filter((a: any) => a.status === 'ABERTO').reduce((s: number, a: any) => s + Math.max(0, a.saldo), 0) * 100) / 100;
+  return { lista, disponivel };
+};
+
 const notaDoPedido = async (conn: any, tenant: number, id: number) => {
   const [[d]]: any = await conn.execute(
     `SELECT id_documento, status, serie, numero, chave, emissor, DATE_FORMAT(emitido_em, '%Y-%m-%d') AS emitida_txt, motivo_cancelamento
@@ -187,8 +207,9 @@ export const detalhePedidoFaturado = async (req: Request, res: Response) => {
     const p = await carregarPedido(pool, tenant, id);
     const itens = await itensDoPedido(pool, tenant, id);
     const { saidas, info } = saidasDoPedido(itens);
-    const [saldos, reservasOutros, nota, parcelas] = await Promise.all([
+    const [saldos, reservasOutros, nota, parcelas, pagamentos] = await Promise.all([
       saldosDe(pool, tenant, [...saidas.keys()]), reservasPorItem(pool, tenant, id), notaDoPedido(pool, tenant, id), parcelasDoPedido(pool, tenant, id),
+      pagamentosDoPedido(pool, tenant, p),
     ]);
     const faltas = p.entregue_em ? [] : faltasNaEntrega(saidas, new Map([...saldos].map(([k, v]) => [k, v.saldo])), reservasOutros, new Map([...info].map(([k, v]) => [k, v.podeSem])));
     const resumo = resumoDoPedido(p);
@@ -225,7 +246,9 @@ export const detalhePedidoFaturado = async (req: Request, res: Response) => {
       })),
       faltas: faltas.map(f => ({ ...f, nome: info.get(f.idItem)?.nome })),
       nota, parcelas,
-      parcelasSugeridas: p.status === 'PEDIDO' ? parcelasSugeridas(n(p.total_liquido), resumo.condicao, hojeIso()) : [],
+      // pago antes de faturar (sinal do orçamento, entrada no pedido): abate das parcelas sugeridas e vira a entrada já paga
+      pagamentos: pagamentos.lista, jaPago: Math.round(Math.min(pagamentos.disponivel, n(p.total_liquido)) * 100) / 100,
+      parcelasSugeridas: p.status === 'PEDIDO' ? parcelasSugeridasComPago(n(p.total_liquido), resumo.condicao, hojeIso(), pagamentos.disponivel) : [],
       formasParcela: FORMAS_PARCELA,
     });
   } catch (error) {
@@ -348,7 +371,10 @@ export const faturarPedido = async (req: Request, res: Response) => {
     const p = await carregarPedido(conn, tenant, id, true);
     if (p.status !== 'PEDIDO') throw new ErroPedido(p.status === 'CANCELADA' ? 'Pedido cancelado.' : 'Este pedido já foi faturado.', 409);
     const nota = validarNotaExterna(req.body?.nota, hojeIso());
-    const parcelas = validarParcelas(req.body?.parcelas, n(p.total_liquido));
+    // o que o cliente já pagou (sinal/entrada) vira a parcela de entrada quitada; as parcelas informadas fecham o resto
+    const pagos = await pagamentosDoPedido(conn, tenant, p, true);
+    const jaPago = Math.round(Math.min(pagos.disponivel, n(p.total_liquido)) * 100) / 100;
+    const parcelas = validarParcelas(req.body?.parcelas, Math.round((n(p.total_liquido) - jaPago) * 100) / 100);
     const [[dup]]: any = await conn.execute(
       `SELECT id_venda FROM fiscal_documentos WHERE tenant_id = ? AND modelo = '55' AND serie = ? AND numero = ? AND status = 'AUTORIZADA' LIMIT 1`,
       [tenant, nota.serie, nota.numero]
@@ -362,12 +388,35 @@ export const faturarPedido = async (req: Request, res: Response) => {
       [tenant, id, nota.serie, nota.numero, nota.chave, f4(n(p.total_liquido)), String(p.cliente_nome || '').slice(0, 120) || null,
         operadorDe(req), `${nota.emitidaEm} 12:00:00`]
     );
+    const comEntrada = jaPago > 0 ? 1 : 0;
+    const totalParcelas = parcelas.length + comEntrada;
+    if (comEntrada) {
+      // entrada já paga: título quitado com uma baixa por sinal usado (forma SINAL, sem caixa: o dinheiro entrou no sinal)
+      const [ent]: any = await conn.execute(
+        `INSERT INTO financeiro_contas_receber
+           (tenant_id, id_cliente, id_venda, parcela, total_parcelas, descricao, vencimento, valor, valor_pago, forma, status, operador)
+         VALUES (?, ?, ?, 1, ?, ?, CURDATE(), ?, ?, 'SINAL', 'PAGO', ?)`,
+        [tenant, p.id_cliente, id, totalParcelas, `Pedido ${id} · NF ${nota.numero} - entrada já paga`.slice(0, 150), f4(jaPago), f4(jaPago), operadorDe(req)]);
+      let resta = jaPago;
+      for (const a of pagos.lista.filter((x: any) => x.status === 'ABERTO' && x.saldo > 0)) {
+        const usar = Math.round(Math.min(a.saldo, resta) * 100) / 100;
+        if (!(usar > 0)) break;
+        await conn.execute(
+          `INSERT INTO financeiro_contas_receber_baixas (tenant_id, id_titulo, forma, valor, id_caixa, observacao, operador) VALUES (?, ?, 'SINAL', ?, NULL, ?, ?)`,
+          [tenant, Number(ent.insertId), f4(usar), `Pago com o crédito Nº ${a.idAdiantamento}`, operadorDe(req)]);
+        await conn.execute(
+          `UPDATE vendas_adiantamentos SET valor_usado = valor_usado + ?, status = CASE WHEN valor_usado + ? >= valor - 0.004 THEN 'USADO' ELSE 'ABERTO' END
+           WHERE id_adiantamento = ?`, [f4(usar), f4(usar), a.idAdiantamento]);
+        resta = Math.round((resta - usar) * 100) / 100;
+      }
+    }
     for (const t of parcelas) {
+      const numero = t.parcela + comEntrada;
       await conn.execute(
         `INSERT INTO financeiro_contas_receber
            (tenant_id, id_cliente, id_venda, parcela, total_parcelas, descricao, vencimento, valor, forma, codigo_barras, operador)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [tenant, p.id_cliente, id, t.parcela, t.totalParcelas, `Pedido ${id} · NF ${nota.numero} - parcela ${t.parcela}/${t.totalParcelas}`.slice(0, 150),
+        [tenant, p.id_cliente, id, numero, totalParcelas, `Pedido ${id} · NF ${nota.numero} - parcela ${numero}/${totalParcelas}`.slice(0, 150),
           t.vencimento, f4(t.valor), t.forma, t.codigoBarras, operadorDe(req)]
       );
     }
@@ -515,6 +564,8 @@ export const cancelarPedidoFaturado = async (req: Request, res: Response) => {
       await conn.execute(`UPDATE fiscal_documentos SET status = 'CANCELADA', cancelado_em = NOW(), motivo_cancelamento = ? WHERE id_documento = ?`,
         [`Cancelada no emissor externo: ${motivo}`.slice(0, 255), nota.idDocumento]);
     }
+    // a entrada já paga (sinal do orçamento / entrada do pedido) volta a ser crédito do cliente
+    await devolverCreditosDaVenda(conn, tenant, id);
     await cancelarTitulosDaVenda(conn, tenant, id);
     await conn.execute(`UPDATE vendas_pedidos SET status = 'CANCELADA', cancelado_em = NOW(), motivo_cancelamento = ? WHERE id_venda = ?`, [motivo, id]);
     await conn.commit();

@@ -412,6 +412,18 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
         escolherMetodo(null);
     };
 
+    // Pagamento parcial: o que falta vira a prazo sem data no nome do cliente (paga quando puder; aparece na conta do cliente)
+    const ficaDevendo = () => {
+        if (!clienteId) { message.warning('Para deixar o resto a pagar, identifique o cliente (F4: dá para cadastrar só com nome e telefone).'); return; }
+        if (!(saldoRestante > 0)) return;
+        setPagamentos(atual => [...atual, {
+            id: crypto.randomUUID(), metodo: 'store_credit' as PaymentMethodType, valor: saldoRestante, parcelas: 1, semPrazo: true,
+            status: statusInicial('store_credit'), createdAt: new Date(),
+        }]);
+        escolherMetodo(null);
+        message.info(`${brl(saldoRestante)} ficam na conta do cliente (a prazo, sem data).`);
+    };
+
     const alterarStatus = (id: string, status: PaymentStatus) =>
         setPagamentos(atual => atual.map(p => (p.id === id ? { ...p, status } : p)));
     const removerPagamento = (id: string) => setPagamentos(atual => atual.filter(p => p.id !== id));
@@ -687,9 +699,16 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                             <Typography.Text strong style={{ fontSize: 20, color: token.colorPrimary, cursor: 'help' }}>Troco {brl(troco)}</Typography.Text>
                         </Popover>
                     ) : (
-                        <Typography.Text strong style={{ fontSize: 20, color: saldoRestante > 0 ? token.colorError : token.colorSuccess }}>
-                            {saldoRestante > 0 ? `Faltam ${brl(saldoRestante)}` : 'Pago'}
-                        </Typography.Text>
+                        <Flex align="center" gap={8} wrap>
+                            <Typography.Text strong style={{ fontSize: 20, color: saldoRestante > 0 ? token.colorError : token.colorSuccess }}>
+                                {saldoRestante > 0 ? `Faltam ${brl(saldoRestante)}` : 'Pago'}
+                            </Typography.Text>
+                            {saldoRestante > 0 && pagamentos.length > 0 && (
+                                <Tooltip title={clienteId ? 'O que falta vai para a conta do cliente (a prazo, sem data: paga quando puder)' : 'Identifique o cliente (F4) para deixar o resto a pagar'}>
+                                    <Button size="small" onClick={ficaDevendo}>Fica devendo o resto</Button>
+                                </Tooltip>
+                            )}
+                        </Flex>
                     )}
                     <Button type="primary" size="large" icon={<CheckOutlined />} disabled={!podeConcluir} loading={isEnviando}
                         onClick={() => handleFinalizarVenda()} style={{ minWidth: 180, background: podeConcluir ? token.colorSuccess : undefined }}>

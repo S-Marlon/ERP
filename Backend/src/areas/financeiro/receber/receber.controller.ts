@@ -68,6 +68,30 @@ export const gravarTitulosDaVenda = async (
 };
 
 /** Cancelamento da venda: parcelas sem recebimento são canceladas; com recebimento, pede o estorno antes. */
+/** Ao cancelar a venda/pedido: o que foi pago com crédito do cliente (sinal, entrada) volta a ser crédito dele. */
+export const devolverCreditosDaVenda = async (conn: Conn, tenant: number, idVenda: number) => {
+  const [baixas]: any = await conn.execute(
+    `SELECT b.id_baixa, b.valor, b.observacao, t.id_titulo, t.valor AS valor_titulo, t.valor_pago
+     FROM financeiro_contas_receber_baixas b
+     INNER JOIN financeiro_contas_receber t ON t.id_titulo = b.id_titulo
+     WHERE t.tenant_id = ? AND t.id_venda = ? AND b.forma = ? AND b.estornado_em IS NULL AND t.status <> 'CANCELADO'
+     ORDER BY b.id_baixa FOR UPDATE`, [tenant, idVenda, FORMA_CREDITO_CLIENTE]);
+  const pagoPorTitulo = new Map<number, number>();
+  for (const b of baixas) {
+    const idCredito = idCreditoDaBaixa(b.observacao);
+    if (!idCredito) throw new ErroReceber('Não achei o crédito usado num recebimento desta venda.', 409);
+    const pagoAntes = pagoPorTitulo.get(Number(b.id_titulo)) ?? Number(b.valor_pago);
+    const novo = estornarBaixa(Number(b.valor_titulo), pagoAntes, Number(b.valor));
+    pagoPorTitulo.set(Number(b.id_titulo), novo.valorPago);
+    await conn.execute(`UPDATE financeiro_contas_receber_baixas SET estornado_em = NOW() WHERE id_baixa = ?`, [b.id_baixa]);
+    await conn.execute(`UPDATE financeiro_contas_receber SET valor_pago = ?, status = ? WHERE id_titulo = ?`, [f4(novo.valorPago), novo.status, b.id_titulo]);
+    await conn.execute(
+      `UPDATE vendas_adiantamentos SET valor_usado = GREATEST(0, valor_usado - ?), status = 'ABERTO' WHERE id_adiantamento = ? AND tenant_id = ?`,
+      [f4(Number(b.valor)), idCredito, tenant]);
+  }
+  return baixas.length;
+};
+
 export const cancelarTitulosDaVenda = async (conn: Conn, tenant: number, idVenda: number) => {
   const [[pago]]: any = await conn.execute(
     `SELECT COUNT(*) AS n FROM financeiro_contas_receber_baixas b
@@ -355,9 +379,10 @@ export const contaDoCliente = async (req: Request, res: Response) => {
       `${SELECT_TITULO} WHERE t.tenant_id = ? AND t.id_cliente = ? AND t.status = 'ABERTO' ORDER BY t.vencimento IS NULL, t.vencimento, t.id_titulo LIMIT 200`, [tenant, idCliente]);
     const creditos = await creditosDoCliente(pool as any, tenant, idCliente);
     const [pedidos]: any = await pool.execute(
-      `SELECT p.id_venda, p.status, p.origem, p.total_liquido, DATE_FORMAT(p.validade, '%Y-%m-%d') AS validade, p.validade >= CURDATE() AS valido,
+      `SELECT p.id_venda, p.status, p.origem, p.id_orcamento, p.total_liquido, DATE_FORMAT(p.validade, '%Y-%m-%d') AS validade, p.validade >= CURDATE() AS valido,
               DATE_FORMAT(p.created_at, '%Y-%m-%d') AS data,
-              (SELECT COALESCE(SUM(a.valor), 0) FROM vendas_adiantamentos a WHERE a.tenant_id = p.tenant_id AND a.origem = 'ORCAMENTO' AND a.id_origem = p.id_venda AND a.status <> 'DEVOLVIDO') AS recebido
+              (SELECT COALESCE(SUM(a.valor), 0) FROM vendas_adiantamentos a WHERE a.tenant_id = p.tenant_id AND a.status <> 'DEVOLVIDO'
+                 AND ((a.origem IN ('ORCAMENTO', 'PEDIDO') AND a.id_origem = p.id_venda) OR (p.origem = 'ERP' AND a.origem = 'ORCAMENTO' AND a.id_origem = p.id_orcamento))) AS recebido
        FROM vendas_pedidos p
        WHERE p.tenant_id = ? AND p.id_cliente = ? AND p.status IN ('ORCAMENTO', 'SUSPENSA', 'PEDIDO', 'FATURADO')
        ORDER BY p.id_venda DESC LIMIT 50`, [tenant, idCliente]);

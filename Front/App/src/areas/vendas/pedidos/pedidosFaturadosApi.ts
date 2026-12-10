@@ -42,6 +42,10 @@ export interface PedidoFaturadoDetalhe extends PedidoFaturadoResumo {
   parcelas: ParcelaPedido[];
   parcelasSugeridas: ParcelaPedido[];
   formasParcela: string[];
+  /** Já pago antes de faturar: sinais do orçamento e entradas recebidas no pedido (cada um é um sinal/adiantamento). */
+  pagamentos: Array<{ idAdiantamento: number; valor: number; usado: number; saldo: number; status: string; forma: string; origem: string; idOrigem: number; observacao: string | null; quando: string }>;
+  /** O que ainda não abateu: vira a parcela de entrada quitada ao faturar. */
+  jaPago: number;
 }
 
 export class ErroPedido extends Error {

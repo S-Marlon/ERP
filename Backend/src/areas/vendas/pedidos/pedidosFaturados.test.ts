@@ -1,6 +1,6 @@
 import assert from 'assert';
 import {
-  etapaDoPedido, faltasNaEntrega, lerLinhaDigitavel, parcelasSugeridas, saidasDaEntrega, statusDoPedido, validarNotaExterna, validarParcelas,
+  etapaDoPedido, faltasNaEntrega, lerLinhaDigitavel, parcelasSugeridas, parcelasSugeridasComPago, saidasDaEntrega, statusDoPedido, validarNotaExterna, validarParcelas,
 } from './pedidosFaturados';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -57,4 +57,17 @@ teste('pedido: entrega (kit, reserva de outros pedidos)', () => {
   const faltas = faltasNaEntrega(saidas, new Map([[1, 20], [2, 6]]), new Map([[1, 10]]), new Map([[1, false], [2, false]]));
   assert.deepStrictEqual(faltas, [{ idItem: 1, sai: 12, disponivel: 10 }]);
   assert.deepStrictEqual(faltasNaEntrega(saidas, new Map([[1, 20], [2, 6]]), new Map([[1, 10]]), new Map([[1, true], [2, false]])), []);
+});
+
+teste('parcelas descontando o que já foi pago', () => {
+  // entrada combinada de 100 já paga pelo sinal: só as parcelas do prazo
+  const p = parcelasSugeridasComPago(1000, { forma: 'PRAZO', parcelas: 2, intervaloDias: 28, entrada: 100 }, '2026-11-18', 100);
+  assert.deepStrictEqual(p.map(x => x.valor), [450, 450]);
+  // sinal maior que a entrada: a sobra abate do prazo
+  assert.deepStrictEqual(parcelasSugeridasComPago(1000, { forma: 'PRAZO', parcelas: 2, intervaloDias: 28, entrada: 100 }, '2026-11-18', 300).map(x => x.valor), [350, 350]);
+  // sinal menor que a entrada: o que falta da entrada continua no dia
+  assert.deepStrictEqual(parcelasSugeridasComPago(1000, { forma: 'PRAZO', parcelas: 1, intervaloDias: 30, entrada: 100 }, '2026-11-18', 40).map(x => [x.vencimento, x.valor]),
+    [['2026-11-18', 60], ['2026-12-18', 900]]);
+  assert.deepStrictEqual(parcelasSugeridasComPago(500, null, '2026-11-18', 500), []);
+  assert.deepStrictEqual(validarParcelas([], 0), []);
 });
