@@ -48,6 +48,21 @@ export interface PedidoFaturadoDetalhe extends PedidoFaturadoResumo {
   jaPago: number;
 }
 
+export type TipoAnexo = 'NFE_PDF' | 'NFE_XML' | 'PEDIDO_CLIENTE' | 'COMPROVANTE' | 'CANHOTO' | 'OUTRO';
+export const TIPOS_ANEXO: Record<TipoAnexo, string> = {
+  NFE_PDF: 'NF-e (PDF/DANFE)', NFE_XML: 'XML da NF-e', PEDIDO_CLIENTE: 'Pedido de compra do cliente',
+  COMPROVANTE: 'Comprovante de pagamento', CANHOTO: 'Canhoto / entrega assinada', OUTRO: 'Outro',
+};
+/** NF-e lida do XML anexado (para preencher e conferir o faturamento). */
+export interface NfeDoXml {
+  numero: number; serie: number; chave: string | null; emitidaEm: string | null; valor: number | null;
+  destinatarioDocumento: string | null; destinatarioNome: string | null; modelo: string | null;
+}
+export interface AnexoPedido {
+  idAnexo: number; tipo: TipoAnexo; nome: string; url: string; mime: string; bytes: number; observacao: string | null;
+  operador: string; quando: string; nfe: NfeDoXml | null; avisos: string[];
+}
+
 export class ErroPedido extends Error {
   constructor(message: string, public detalhes?: any) { super(message); }
 }
@@ -70,6 +85,11 @@ export const pedidosFaturadosApi = {
   parcela: (id: number, idTitulo: number, d: { codigoBarras?: string | null; forma?: string; vencimento?: string }) =>
     pedir<{ success: true }>(`${API}/${id}/parcelas/${idTitulo}`, enviar('PUT', d), 'Erro ao salvar a parcela.'),
   entregar: (id: number, recebidoPor: string) => pedir<{ success: true; concluido: boolean }>(`${API}/${id}/entregar`, enviar('POST', { recebidoPor }), 'Erro ao registrar a entrega.'),
+  anexos: (id: number) => pedir<AnexoPedido[]>(`${API}/${id}/anexos`, undefined, 'Erro ao listar os documentos.'),
+  anexar: (id: number, d: { tipo: TipoAnexo; arquivo: { nome: string; conteudo: string }; observacao?: string }) =>
+    pedir<AnexoPedido>(`${API}/${id}/anexos`, enviar('POST', d), 'Erro ao anexar o documento.'),
+  apagarAnexo: (id: number, idAnexo: number) =>
+    pedir<{ success: true }>(`${API}/${id}/anexos/${idAnexo}`, { method: 'DELETE' }, 'Erro ao apagar o documento.'),
   cancelar: (id: number, motivo: string, notaCanceladaNoEmissor = false) =>
     pedir<{ success: true }>(`${API}/${id}/cancelar`, enviar('POST', { motivo, notaCanceladaNoEmissor }), 'Erro ao cancelar.'),
 };

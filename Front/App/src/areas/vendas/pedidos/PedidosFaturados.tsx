@@ -13,6 +13,7 @@ import {
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 import { htmlRomaneio } from './romaneio';
+import { AnexosPedido } from './AnexosPedido';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import { brl, hojeIso as hoje } from '../../../shared/utils/formatar';
@@ -313,6 +314,7 @@ const FichaPedido: React.FC<{ id: number | null; onFechar: () => void; onMudou: 
               </Card>
             </Col>
           </Row>
+          <AnexosPedido idPedido={d.id} onUsarNfe={!faturado && aberto ? nfe => setNota({ numero: nfe.numero, serie: nfe.serie, chave: nfe.chave || '', emitidaEm: nfe.emitidaEm || hoje() }) : undefined} />
         </Space>
       )}
 

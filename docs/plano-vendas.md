@@ -218,6 +218,14 @@ o selo "Deve R$" do PDV abre a mesma conta (`financeiro/receber/ContaCliente.tsx
   recebimento em dinheiro de parcela continua exigindo estorno em Contas a receber.
 - Regra pura: `parcelasSugeridasComPago` (pedidosFaturados.ts), com teste.
 
+## Documentos do pedido (2026-12-10)
+- Tabela `vendas_pedidos_anexos` (qualquer linha de `vendas_pedidos`); arquivos em `/uploads/vendas/pedidos/<id>` (PDF, foto ou XML, até 10 MB).
+  Tipos: NF-e (PDF/DANFE), XML da NF-e, pedido de compra do cliente, comprovante, canhoto, outro.
+- O XML da NF-e é lido no servidor (`anexosPedido.ts`, com teste): número, série, chave, emissão, valor e destinatário.
+  Antes de faturar, anexar o XML já preenche o faturamento ("Usar no faturamento"); valor diferente do pedido ou destinatário
+  que não é o cliente viram aviso (não impedem).
+- Tela: cartão "Documentos" na ficha do pedido faturado (arrastar e soltar). Os uploads ainda não têm backup (fora do git).
+
 ## Critérios de pronto
 
 - **Fase 1:** abrir com R$ 100, vender R$ 50 em dinheiro, sangria de R$ 30 → fechamento espera R$ 120 em dinheiro e mostra a diferença contada.
