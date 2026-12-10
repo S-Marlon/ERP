@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, DatePicker, Dropdown, Empty, Input, Modal, Popconfirm, Segmented, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
-import { CarOutlined, DeleteOutlined, FilePdfOutlined, FileTextOutlined, PrinterOutlined, ReloadOutlined, ShoppingCartOutlined, SlidersOutlined, UserAddOutlined, WhatsAppOutlined, RiseOutlined } from '@ant-design/icons';
+import { CarOutlined, DeleteOutlined, HistoryOutlined, FilePdfOutlined, FileTextOutlined, PrinterOutlined, ReloadOutlined, ShoppingCartOutlined, SlidersOutlined, UserAddOutlined, WhatsAppOutlined, RiseOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { pedidosFaturadosApi } from '../pedidos/pedidosFaturadosApi';
 import { imprimirOrcamento, PedidoAbertoDetalhe, PedidoAbertoResumo, pedidosAbertosApi } from '../pdv/services/pedidosAbertosApi';
@@ -16,6 +16,7 @@ import { AberturaNegociacao, NegociacaoDrawer } from '../negociacao/NegociacaoDr
 import { aberturaDoOrcamento } from '../negociacao/negociacaoApi';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 import { brl, dataBr } from '../../../shared/utils/formatar';
+import { HistoricoOrcamento } from './HistoricoOrcamento';
 
 const { Text, Title } = Typography;
 
@@ -41,6 +42,7 @@ const Orcamentos: React.FC = () => {
   const navigate = useNavigate();
   const [situacao, setSituacao] = useState('ABERTOS');
   const [resultado, setResultado] = useState<number | null>(null);
+  const [historico, setHistorico] = useState<number | null>(null);
   const [busca, setBusca] = useState('');
   const [lista, setLista] = useState<PedidoAbertoResumo[]>([]);
   const [carregando, setCarregando] = useState(false);
@@ -147,6 +149,12 @@ const Orcamentos: React.FC = () => {
                       )}
                     </Space>
                     <Text type="secondary" style={{ fontSize: 11 }}>{[o.contato, `${o.qtdItens} item(ns)`, o.operador].filter(Boolean).join(' · ')}</Text>
+                    {((o.recebido || 0) > 0 || (o.suspensas || 0) > 0) && (
+                      <div>
+                        {(o.recebido || 0) > 0 && <Tag color="gold" style={{ fontSize: 10 }}>cliente já pagou {brl(o.recebido || 0)}</Tag>}
+                        {(o.suspensas || 0) > 0 && <Tag color="orange" style={{ fontSize: 10 }}>venda suspensa no PDV</Tag>}
+                      </div>
+                    )}
                   </div>
                 ),
               },
@@ -166,7 +174,7 @@ const Orcamentos: React.FC = () => {
                 ),
               },
               {
-                title: '', key: 'a', width: 350,
+                title: '', key: 'a', width: 385,
                 render: (_, o) => (
                   <Space size={4}>
                     {o.situacao === 'CONVERTIDO'
@@ -184,6 +192,7 @@ const Orcamentos: React.FC = () => {
                         <Button size="small" icon={<SlidersOutlined />} onClick={() => negociar(o.id)} />
                       </Tooltip>
                     )}
+                    <Tooltip title="Histórico: alterações (o que mudou), pagamentos e venda"><Button size="small" icon={<HistoryOutlined />} onClick={() => setHistorico(o.id)} /></Tooltip>
                     <Tooltip title="Imprimir"><Button size="small" icon={<PrinterOutlined />} onClick={() => imprimir(o.id)} /></Tooltip>
                     <Tooltip title="Baixar PDF"><Button size="small" icon={<FilePdfOutlined />} onClick={() => baixarPdfOrcamento(o.id)} /></Tooltip>
                     <Tooltip title="Resultado: quanto o pedido deixa de lucro e se está bom"><Button size="small" icon={<RiseOutlined />} onClick={() => setResultado(o.id)} /></Tooltip>
@@ -239,6 +248,7 @@ const Orcamentos: React.FC = () => {
         onFechar={() => setSemCliente(null)}
       />
       <ResultadoPedidoModal idVenda={resultado} onFechar={() => setResultado(null)} />
+      <HistoricoOrcamento id={historico} onFechar={() => setHistorico(null)} />
     </div>
   );
 };

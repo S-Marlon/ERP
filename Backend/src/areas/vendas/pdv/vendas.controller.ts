@@ -29,6 +29,8 @@ import { moverParteParceiro } from '../../estoque/consignacao/consignacaoBanco';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
 import { responderErro } from '../../../infra/erros';
+import { compararItens, resumoDiferenca, semDiferenca } from './historicoPedido';
+import { itensParaHistorico, registrarHistorico } from './historicoPedidoBanco';
 
 const ORIGEM_VENDA = 'VENDA_PDV';
 const ORIGEM_CANCELAMENTO = 'CANCELAMENTO_VENDA';
@@ -450,6 +452,21 @@ export const registrarVenda = async (req: Request, res: Response) => {
 
     if (parcelasPrazo.length > 0) {
       await gravarTitulosDaVenda(connection as any, tenant, idVenda, Number(idCliente), parcelasPrazo, operadorDe(req));
+    }
+
+    // Linha do tempo do orçamento: virou a venda (com o que mudou entre o orçado e o vendido)
+    if (idOrcamento) {
+      const [[orcTotal]]: any = await connection.execute(`SELECT total_liquido FROM vendas_pedidos WHERE id_venda = ?`, [idOrcamento]);
+      const diferenca = compararItens(await itensParaHistorico(connection, tenant, idOrcamento), await itensParaHistorico(connection, tenant, idVenda));
+      const usouSinal = usosAdiantamento.reduce((a, u) => a + u.valor, 0);
+      await registrarHistorico(connection, tenant, idOrcamento, {
+        evento: 'VENDIDO',
+        descricao: [`Virou a venda Nº ${idVenda} no PDV`, req.body?.manterPrecoOrcamento ? 'preços do orçamento' : 'preços atuais',
+          semDiferenca(diferenca) ? 'itens iguais ao orçado' : resumoDiferenca(diferenca),
+          usouSinal > 0 ? `sinal usado R$ ${usouSinal.toFixed(2).replace('.', ',')}` : ''].filter(Boolean).join(' · '),
+        totalAntes: Number(orcTotal?.total_liquido) || 0, totalDepois: totalComFrete,
+        detalhe: semDiferenca(diferenca) ? null : diferenca, idReferencia: idVenda, operador: operadorDe(req),
+      });
     }
 
     await connection.commit();

@@ -120,7 +120,31 @@ export const NegociacaoDrawer: React.FC<{
   };
   const margemSecao = (indices: number[]) => resumoNegociacao(indices.map(i => linhas[i]).map(l => ({ quantidade: l.quantidade, preco: l.preco, custoUnitario: l.custoUnitario }))).margem;
 
-  const salvar = async (autorizacao?: typeof aut) => {
+  // Orçamento que o cliente já pagou (todo ou parte): pede o motivo da alteração e salva de novo com ele
+  const [motivoAlt, setMotivoAlt] = useState('');
+  const pedirMotivoAlteracao = (texto: string, autorizacao?: typeof aut) => {
+    let motivo = '';
+    Modal.confirm({
+      title: 'Motivo da alteração',
+      content: (
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Text>{texto}</Text>
+          <Input.TextArea autoFocus rows={2} maxLength={255} placeholder="Ex.: cliente devolveu 2 unidades do item X"
+            onChange={e => { motivo = e.target.value; }} />
+          <Text type="secondary" style={{ fontSize: 12 }}>Fica no histórico do orçamento, com o que mudou nos itens.</Text>
+        </Space>
+      ),
+      okText: 'Salvar com o motivo', cancelText: 'Voltar',
+      onOk: () => {
+        if (!motivo.trim()) { message.warning('Escreva o motivo.'); return Promise.reject(); }
+        setMotivoAlt(motivo.trim());
+        salvar(autorizacao, motivo.trim());
+        return undefined;
+      },
+    });
+  };
+
+  const salvar = async (autorizacao?: typeof aut, motivoAlteracao = motivoAlt) => {
     setSalvando(true);
     try {
       const r = await negociacaoApi.salvar({
@@ -128,15 +152,19 @@ export const NegociacaoDrawer: React.FC<{
         prazoEntrega, descricoesSecoes: Object.fromEntries(secoes.map(s => [s.chave, descricoes[s.chave] || ''])),
         margemAlvo: alvo, condicaoPagamento: condicao, condicao: condicaoAtual,
         itens: linhas.map(l => ({ idItem: l.idItem, quantidade: l.quantidade, idUnidade: l.idUnidade, componentes: l.componentes, precoUnitario: l.preco, travado: l.travado, faixas: l.faixas })),
-        autorizacao,
+        autorizacao, motivoAlteracao: motivoAlteracao || undefined,
       });
       setAutorizar(null);
+      setMotivoAlt('');
       onSalvo(r.id, r.totalLiquido);
     } catch (e) {
       if (e instanceof ErroNegociacao && e.detalhes?.codigo === 'AUTORIZACAO_NECESSARIA') {
         if (!e.detalhes.temSenha) { message.error(e.message); return; }
         if (e.detalhes.senhaIncorreta) message.error('Senha de autorização incorreta.');
         setAutorizar({ motivos: e.detalhes.motivos || [] });
+      } else if (e instanceof ErroNegociacao && e.detalhes?.codigo === 'MOTIVO_NECESSARIO') {
+        // Orçamento já pago (todo ou parte): a alteração fica no histórico com o motivo
+        pedirMotivoAlteracao(e.message, autorizacao);
       } else message.error(e instanceof Error ? e.message : 'Erro ao salvar.');
     } finally { setSalvando(false); }
   };

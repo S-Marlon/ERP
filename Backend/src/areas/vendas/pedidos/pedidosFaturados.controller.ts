@@ -18,6 +18,7 @@ import {
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
 import { responderErro } from '../../../infra/erros';
+import { recebidoAbertoDoOrcamento, registrarHistorico } from '../pdv/historicoPedidoBanco';
 
 const n = (v: unknown) => Number(v) || 0;
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -289,6 +290,15 @@ export const criarPedidoFaturado = async (req: Request, res: Response) => {
       );
     }
     await conn.execute(`UPDATE vendas_pedidos SET status = 'CONVERTIDO' WHERE id_venda = ? AND tenant_id = ?`, [idOrcamento, tenant]);
+    // Linha do tempo: o orçamento virou o pedido; o pedido nasce com o "criado a partir do orçamento"
+    const recebido = await recebidoAbertoDoOrcamento(conn, tenant, idOrcamento);
+    await registrarHistorico(conn, tenant, idOrcamento, {
+      evento: 'VIROU_PEDIDO', descricao: `Virou o pedido faturado Nº ${id}${recebido > 0 ? ` · cliente já tinha pago R$ ${recebido.toFixed(2).replace('.', ',')} (sinal do orçamento)` : ''}`,
+      totalAntes: Number(o.total_liquido), totalDepois: Number(o.total_liquido), idReferencia: id, operador: operadorDe(req),
+    });
+    await registrarHistorico(conn, tenant, id, {
+      evento: 'CRIADO', descricao: `Pedido criado do orçamento Nº ${idOrcamento}`, totalDepois: Number(o.total_liquido), idReferencia: idOrcamento, operador: operadorDe(req),
+    });
 
     // Aviso (não bloqueia): o que ainda não tem saldo livre para este pedido (vai chegar do fornecedor)
     const { saidas, info } = saidasDoPedido(await itensDoPedido(conn, tenant, id));

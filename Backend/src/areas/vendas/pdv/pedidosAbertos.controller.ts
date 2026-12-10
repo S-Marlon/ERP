@@ -18,6 +18,8 @@ import { descricoesDoBanco, lerDescricoesSecoes, lerPrazoEntrega } from './texto
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
 import { responderErro } from '../../../infra/erros';
+import { compararItens, descricaoAlteracao, exigeMotivo, semDiferenca, type DiferencaItens, type LinhaHistorico } from './historicoPedido';
+import { carregarHistorico, itensParaHistorico, recebidoAbertoDoOrcamento, registrarHistorico } from './historicoPedidoBanco';
 
 const TIPOS = ['ORCAMENTO', 'SUSPENSA'] as const;
 type TipoAberto = typeof TIPOS[number];
@@ -124,11 +126,28 @@ export const salvarPedidoAberto = async (req: Request, res: Response) => {
       condicao?.descontoPct ? Number(condicao.descontoPct).toFixed(4) : null,
       autorizadoPor, motivoAutorizacao,
     ];
+    // Linhas novas no formato do histórico (o que mudou em relação ao orçamento salvo)
+    const linhasHistorico: LinhaHistorico[] = venda.linhas.map(l => {
+      const item = itensBanco.get(l.idItem);
+      return { idItem: l.idItem, idUnidade: l.idUnidade ?? null, nome: nomeComTrocas(item.nome_comercial || item.nome_item, l.kit), unidade: l.sigla || null,
+        quantidade: Number(l.quantidade), preco: Number(l.precoUnitarioFinal), total: Number(l.totalItem) };
+    });
+    const motivoAlteracao = String(req.body?.motivoAlteracao || '').trim().slice(0, 255) || null;
+    let alteracao: { diferenca: DiferencaItens; totalAntes: number; validadeAntes: string | null } | null = null;
     let id: number;
     if (idExistente) {
       const [[atual]]: any = await connection.execute(
-        `SELECT status FROM vendas_pedidos WHERE id_venda = ? AND tenant_id = ? FOR UPDATE`, [idExistente, tenant]);
+        `SELECT status, total_liquido, DATE_FORMAT(validade, '%d/%m/%Y') AS validade_txt FROM vendas_pedidos WHERE id_venda = ? AND tenant_id = ? FOR UPDATE`, [idExistente, tenant]);
       if (!atual || atual.status !== 'ORCAMENTO') throw new ErroVenda('Orçamento não encontrado ou já convertido em venda.', 409);
+      // Rastreabilidade: o que mudou; orçamento que o cliente já pagou (todo ou parte) só muda com o motivo
+      const diferenca = compararItens(await itensParaHistorico(connection, tenant, idExistente), linhasHistorico);
+      const totalAntes = Number(atual.total_liquido) || 0;
+      const recebido = await recebidoAbertoDoOrcamento(connection, tenant, idExistente);
+      if (exigeMotivo(recebido, diferenca, totalAntes, venda.totalLiquido) && !motivoAlteracao) {
+        throw new ErroVenda(`O cliente já pagou R$ ${recebido.toFixed(2).replace('.', ',')} neste orçamento: informe o motivo da alteração (ex.: devolveu parte dos itens).`, 409,
+          { codigo: 'MOTIVO_NECESSARIO', recebido });
+      }
+      alteracao = { diferenca, totalAntes, validadeAntes: atual.validade_txt || null };
       await connection.execute(
         `UPDATE vendas_pedidos SET operador = ?, id_cliente = ?, cliente_nome = ?, contato = ?, total_bruto = ?, total_desconto = ?, total_liquido = ?,
            total_custo = ?, observacao = ?, margem_alvo = ?, condicao_pagamento = ?,
@@ -179,6 +198,32 @@ export const salvarPedidoAberto = async (req: Request, res: Response) => {
           `INSERT INTO vendas_pedidos_itens_faixas (tenant_id, id_venda_item, quantidade_minima, preco_unitario) VALUES (?, ?, ?, ?)`,
           [tenant, Number(insItem.insertId), f4(f.quantidadeMinima), f4(f.precoUnitario)]);
       }
+    }
+    // Linha do tempo: orçamento criado / alterado (com o que mudou); suspensa entra no orçamento de onde veio
+    const operador = operadorDe(req);
+    if (tipo === 'ORCAMENTO') {
+      const [[v]]: any = await connection.execute(`SELECT DATE_FORMAT(validade, '%d/%m/%Y') AS validade_txt FROM vendas_pedidos WHERE id_venda = ?`, [id]);
+      if (alteracao) {
+        const soValidade = semDiferenca(alteracao.diferenca) && Math.abs(alteracao.totalAntes - venda.totalLiquido) < 0.005;
+        const rotulo = neg ? 'Renegociado' : 'Alterado';
+        await registrarHistorico(connection, tenant, id, {
+          evento: soValidade && v?.validade_txt !== alteracao.validadeAntes ? 'VALIDADE_RENOVADA' : neg ? 'RENEGOCIADO' : 'ALTERADO',
+          descricao: soValidade
+            ? `${rotulo} sem mudar os itens · validade ${alteracao.validadeAntes || '—'} → ${v?.validade_txt || '—'}`
+            : `${descricaoAlteracao(rotulo, alteracao.diferenca, alteracao.totalAntes, venda.totalLiquido)} · válido até ${v?.validade_txt || '—'}`,
+          motivo: motivoAlteracao, totalAntes: alteracao.totalAntes, totalDepois: venda.totalLiquido,
+          detalhe: semDiferenca(alteracao.diferenca) ? null : alteracao.diferenca, operador,
+        });
+      } else {
+        await registrarHistorico(connection, tenant, id, {
+          evento: 'CRIADO', descricao: `${neg ? 'Proposta negociada criada' : 'Orçamento criado'} com ${linhasHistorico.length} ${linhasHistorico.length === 1 ? 'item' : 'itens'} · válido até ${v?.validade_txt || '—'}`,
+          totalDepois: venda.totalLiquido, operador,
+        });
+      }
+    } else if (idOrcamentoOrigem) {
+      await registrarHistorico(connection, tenant, idOrcamentoOrigem, {
+        evento: 'SUSPENSO', descricao: `Venda suspensa no PDV (Nº ${id}), aguardando o cliente`, totalDepois: venda.totalLiquido, idReferencia: id, operador,
+      });
     }
     await connection.commit();
     return res.status(idExistente ? 200 : 201).json({ success: true, id, tipo, totalLiquido: venda.totalLiquido });
@@ -307,6 +352,15 @@ export const detalhePedidoAberto = async (req: Request, res: Response) => {
     return res.json({ ...d, telefoneCliente });
   } catch (error) {
     return responderErro(res, error, 'Erro ao carregar.');
+  }
+};
+
+/** GET /api/vendas/pdv/pedidos-abertos/:id/historico — linha do tempo do orçamento (também serve para o que já virou venda/pedido) */
+export const historicoPedidoAberto = async (req: Request, res: Response) => {
+  try {
+    return res.json(await carregarHistorico(pool, tenantDe(req), Number(req.params.id)));
+  } catch (error) {
+    return responderErro(res, error, 'Erro ao carregar o histórico.');
   }
 };
 

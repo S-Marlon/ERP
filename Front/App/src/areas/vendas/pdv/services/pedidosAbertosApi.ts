@@ -61,7 +61,23 @@ export interface NovoPedidoAberto {
 }
 
 
+/** Evento da linha do tempo do orçamento/pedido (vendas_pedidos_historico). */
+export type EventoHistorico = 'CRIADO' | 'ALTERADO' | 'RENEGOCIADO' | 'VALIDADE_RENOVADA' | 'PAGAMENTO_RECEBIDO' | 'PAGAMENTO_DEVOLVIDO'
+  | 'SUSPENSO' | 'VENDIDO' | 'VIROU_PEDIDO' | 'DEVOLUCAO';
+export interface LinhaHistorico { idItem: number; nome: string; unidade?: string | null; quantidade: number; preco: number; total: number }
+export interface ItemAlteradoHistorico {
+  idItem: number; nome: string; unidade?: string | null;
+  quantidadeAntes: number; quantidadeDepois: number; precoAntes: number; precoDepois: number; totalAntes: number; totalDepois: number;
+}
+export interface EventoPedido {
+  id: number; evento: EventoHistorico; descricao: string; motivo: string | null; totalAntes: number | null; totalDepois: number | null;
+  detalhe: { incluidos: LinhaHistorico[]; removidos: LinhaHistorico[]; alterados: ItemAlteradoHistorico[] } | null;
+  idReferencia: number | null; operador: string; quando: string;
+}
+
 export const pedidosAbertosApi = {
+  /** Linha do tempo do orçamento (criado, alterações com o que mudou, pagamentos, suspensão, venda/pedido). */
+  historico: (id: number) => pedir<EventoPedido[]>(`${API}/${id}/historico`, undefined, 'Erro ao carregar o histórico.'),
   salvar: (dados: NovoPedidoAberto) => pedir<{ id: number; tipo: TipoPedidoAberto; totalLiquido: number }>(API, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...dados, operador: operadorAtual() }),
   }, 'Erro ao salvar.'),

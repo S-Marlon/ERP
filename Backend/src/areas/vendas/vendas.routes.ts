@@ -12,7 +12,7 @@ import { prepararNegociacao } from './negociacao/negociacao.controller';
 import { resultadoPedido } from './resultado/resultadoPedido.controller';
 import pedidosFaturadosRoutes from './pedidos/pedidosFaturados.routes';
 import gruposPrecoRoutes from './gruposPreco/gruposPreco.routes';
-import { definirClientePedidoAberto, detalhePedidoAberto, excluirPedidoAberto, listarPedidosAbertos, retomarPedidoAberto, salvarPedidoAberto } from './pdv/pedidosAbertos.controller';
+import { definirClientePedidoAberto, detalhePedidoAberto, historicoPedidoAberto, excluirPedidoAberto, listarPedidosAbertos, retomarPedidoAberto, salvarPedidoAberto } from './pdv/pedidosAbertos.controller';
 
 // Vendas no modelo novo (itens_core). Montado em /api/vendas
 const router = Router();
@@ -43,6 +43,7 @@ router.post('/pdv/pedidos-abertos', salvarPedidoAberto);
 router.post('/negociacao/preparar', prepararNegociacao);
 router.get('/pdv/pedidos-abertos', listarPedidosAbertos);
 router.get('/pdv/pedidos-abertos/:id', detalhePedidoAberto);
+router.get('/pdv/pedidos-abertos/:id/historico', historicoPedidoAberto);
 router.get('/pedidos/:idVenda/resultado', resultadoPedido);   // fechamento: lucro, margem e avaliação (só leitura)
 router.post('/pdv/pedidos-abertos/:id/retomar', retomarPedidoAberto);
 router.delete('/pdv/pedidos-abertos/:id', excluirPedidoAberto);

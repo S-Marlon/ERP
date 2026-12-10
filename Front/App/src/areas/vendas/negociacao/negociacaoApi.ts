@@ -27,6 +27,8 @@ export interface SalvarNegociacao {
   condicao?: CondicaoPagamento | null;
   itens: Array<ItemNegociacao & { precoUnitario: number; travado: boolean; faixas: FaixaQuantidade[] }>;
   autorizacao?: { senha: string; nome: string; motivo: string };
+  /** Por que mudou (obrigatório quando o cliente já pagou parte do orçamento). */
+  motivoAlteracao?: string;
 }
 
 /** Erro com os detalhes do servidor (ex.: codigo AUTORIZACAO_NECESSARIA, motivos, temSenha). */
@@ -43,6 +45,7 @@ export const negociacaoApi = {
   salvar: (d: SalvarNegociacao) => pedir<{ id: number; totalLiquido: number }>(`${API_URL}/api/vendas/pdv/pedidos-abertos`, {
     tipo: 'ORCAMENTO', idPedido: d.idPedido || undefined, idCliente: d.idCliente, clienteNome: d.clienteNome, contato: d.contato,
     observacao: d.observacao, validadeDias: d.validadeDias, prazoEntrega: d.prazoEntrega ?? '', descricoesSecoes: d.descricoesSecoes ?? {}, itens: d.itens, autorizacao: d.autorizacao, operador: operadorAtual(),
+    motivoAlteracao: d.motivoAlteracao || undefined,
     negociacao: { margemAlvo: d.margemAlvo, condicaoPagamento: d.condicaoPagamento, condicao: d.condicao ?? null },
   }, 'Erro ao salvar a negociação.'),
 };

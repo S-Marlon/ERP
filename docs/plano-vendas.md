@@ -181,6 +181,13 @@ Etapa 1 do acerto de vendas (conta do cliente, recebimento solto e pagamento par
   autorização** ao concluir (motivo "Orçamento N venceu em dd/mm/aaaa: vendido pelos preços dele"), em vez de recusar.
 - Orçamento com pagamento recebido (sinal em aberto) **não pode ser excluído**.
 - Listas do PDV: a suspensa mostra "do orçamento Nº X"; o orçamento mostra "cliente já pagou R$" e "venda suspensa em andamento".
+- **Histórico do orçamento** (`vendas_pedidos_historico`, desde 2026-12-10): CRIADO, ALTERADO/RENEGOCIADO (itens incluídos,
+  removidos e alterados com quantidade e preço antes → depois, totais), VALIDADE_RENOVADA, PAGAMENTO_RECEBIDO/DEVOLVIDO (sinal
+  com origem ORCAMENTO), SUSPENSO (suspensa no PDV), VENDIDO (o que mudou entre o orçado e o vendido, sinal usado) e VIROU_PEDIDO
+  (o pedido faturado ganha o seu CRIADO). Regras em `pdv/historicoPedido.ts` (com teste), gravação em `historicoPedidoBanco.ts`,
+  `GET /api/vendas/pdv/pedidos-abertos/:id/historico`; tela: botão Histórico em Vendas › Orçamentos.
+- **Orçamento já pago (sinal em aberto) só muda com motivo**: o salvar responde `409 MOTIVO_NECESSARIO` e a negociação pede o
+  motivo (ex.: "cliente devolveu 2 do item X"), que fica no histórico.
 
 ## Critérios de pronto
 
