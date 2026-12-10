@@ -27,6 +27,7 @@ import { AvisoCaixaFechado } from '../caixa/CaixaPainel';
 import { caixaStore, useCaixa } from '../caixa/caixaStore';
 import { useSituacaoCliente } from '../../financeiro/receber/receberApi';
 import { imprimirOrcamento, pedidosAbertosApi, type PedidoAbertoDetalhe } from './services/pedidosAbertosApi';
+import { ContaClientePainel } from '../../financeiro/receber/ContaCliente';
 import { DadosOrcamento, DrawerPedidosAbertos, ModalSalvarOrcamento } from './components/PedidosAbertosPDV';
 import { AberturaNegociacao, NegociacaoDrawer } from '../negociacao/NegociacaoDrawer';
 import type { CondicaoPagamento } from '../negociacao/condicaoPagamento';
@@ -109,6 +110,8 @@ const PDVContent: React.FC = () => {
   // negociacao: proposta negociada (preços fechados com o cliente; sem desconto/acréscimo automático da forma)
   const [orcamentoAtual, setOrcamentoAtual] = useState<{ id: number; manterPreco: boolean; negociacao?: { texto: string | null; condicao: CondicaoPagamento | null } } | null>(null);
   const [drawerPedidos, setDrawerPedidos] = useState<null | 'SUSPENSA' | 'ORCAMENTO'>(null);
+  // Conta do cliente (o que deve, crédito, receber): aberta pelo selo "Deve R$"
+  const [contaAberta, setContaAberta] = useState<number | null>(null);
   const [modalOrcamento, setModalOrcamento] = useState(false);
   const [negociando, setNegociando] = useState<AberturaNegociacao | null>(null);
   const [salvandoPedido, setSalvandoPedido] = useState(false);
@@ -483,8 +486,9 @@ const PDVContent: React.FC = () => {
                 )}
               </Button>
               {situacaoCliente && (situacaoCliente.emAberto > 0 || situacaoCliente.bloqueado) && (
-                <Tooltip title={`${situacaoCliente.titulos.length} parcela(s) em aberto${situacaoCliente.limite !== null ? ` · limite R$ ${situacaoCliente.limite.toFixed(2)}, disponível R$ ${(situacaoCliente.disponivel ?? 0).toFixed(2)}` : ''}`}>
-                  <Tag color={situacaoCliente.bloqueado || situacaoCliente.qtdVencidas > 0 ? 'red' : 'gold'} style={{ margin: 0 }}>
+                <Tooltip title={`${situacaoCliente.titulos.length} parcela(s) em aberto${situacaoCliente.limite !== null ? ` · limite R$ ${situacaoCliente.limite.toFixed(2)}, disponível R$ ${(situacaoCliente.disponivel ?? 0).toFixed(2)}` : ''} · clique para ver a conta e receber`}>
+                  <Tag color={situacaoCliente.bloqueado || situacaoCliente.qtdVencidas > 0 ? 'red' : 'gold'} style={{ margin: 0, cursor: 'pointer' }}
+                    onClick={() => clienteId && setContaAberta(Number(clienteId))}>
                     {situacaoCliente.bloqueado ? 'Bloqueado a prazo · ' : ''}Deve R$ {situacaoCliente.emAberto.toFixed(2)}
                     {situacaoCliente.qtdVencidas > 0 ? ` · ${situacaoCliente.qtdVencidas} vencida(s)` : ''}
                   </Tag>
@@ -648,6 +652,10 @@ const PDVContent: React.FC = () => {
             onOk: async () => imprimirOrcamento(await pedidosAbertosApi.detalhe(id)),
           });
         }} />
+      <Drawer open={contaAberta !== null} onClose={() => setContaAberta(null)} width={980} destroyOnHidden
+        title={`Conta do cliente · ${cliente || ''}`}>
+        {contaAberta !== null && <ContaClientePainel idCliente={contaAberta} />}
+      </Drawer>
       <DrawerPedidosAbertos aberto={drawerPedidos !== null} abaInicial={drawerPedidos || 'SUSPENSA'} carrinhoComItens={cart.length > 0}
         onFechar={() => setDrawerPedidos(null)} onAbrir={abrirPedido} onAlterado={atualizarSuspensas} />
 

@@ -82,10 +82,10 @@ export const validarCredito = (credito: CreditoCliente | null, saldoDevedor: num
 export const FORMAS_RECEBIMENTO = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'] as const;
 
 /** Baixa (parcial ou total): valor > 0 e até o saldo da parcela. Devolve o novo pago e o status. */
-export const aplicarBaixa = (valorTitulo: number, valorPago: number, valorBaixa: number, forma: string, status: string) => {
+export const aplicarBaixa = (valorTitulo: number, valorPago: number, valorBaixa: number, forma: string, status: string, aceitaCredito = false) => {
   if (status !== 'ABERTO') throw new ErroReceber(`Parcela ${status === 'PAGO' ? 'já paga' : 'cancelada'}.`, 409);
   const f = String(forma || '').toUpperCase();
-  if (!(FORMAS_RECEBIMENTO as readonly string[]).includes(f)) throw new ErroReceber(`Forma de recebimento inválida: ${forma}.`);
+  if (!(FORMAS_RECEBIMENTO as readonly string[]).includes(f) && !(aceitaCredito && f === 'SINAL')) throw new ErroReceber(`Forma de recebimento inválida: ${forma}.`);
   const saldoC = c(valorTitulo) - c(valorPago);
   const baixaC = c(valorBaixa);
   if (!Number.isFinite(baixaC) || baixaC <= 0) throw new ErroReceber('Informe um valor maior que zero.');
@@ -124,4 +124,45 @@ export const diasDeAtraso = (vencimento: string | null, hoje: Date) => {
   if (!v) return 0;
   const h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   return Math.max(0, Math.round((h.getTime() - v.getTime()) / 86400000));
+};
+
+// ---------------------------------------------------------------------------------------------
+// Conta do cliente: recebimento solto ("pagou R$ X") abatendo das parcelas mais antigas
+// ---------------------------------------------------------------------------------------------
+
+/** Forma da baixa paga com crédito/sinal do cliente (não passa pelo caixa: o dinheiro entrou quando o sinal foi recebido). */
+export const FORMA_CREDITO_CLIENTE = 'SINAL';
+
+export interface TituloEmAberto { idTitulo: number; vencimento: string | null; saldo: number }
+export interface Abatimento { idTitulo: number; valor: number; quita: boolean }
+
+/** Ordem de quitação: vencimento mais antigo primeiro (vencidas primeiro, naturalmente); sem prazo por último. */
+export const ordemDeQuitacao = <T extends TituloEmAberto>(titulos: T[]): T[] => [...titulos].sort((a, b) => {
+  if (!a.vencimento !== !b.vencimento) return a.vencimento ? -1 : 1;
+  if (a.vencimento && b.vencimento && a.vencimento !== b.vencimento) return a.vencimento < b.vencimento ? -1 : 1;
+  return a.idTitulo - b.idTitulo;
+});
+
+/**
+ * Espalha um valor pelas parcelas em aberto (mais antigas primeiro). Valor maior que a dívida é recusado
+ * (crédito sobrando é "Receber sinal", não recebimento de conta). Devolve o abatimento de cada parcela.
+ */
+export const distribuirRecebimento = (titulos: TituloEmAberto[], valor: number): Abatimento[] => {
+  let restoC = c(valor);
+  if (!Number.isFinite(restoC) || restoC <= 0) throw new ErroReceber('Informe um valor maior que zero.');
+  const ordem = ordemDeQuitacao(titulos.filter(t => c(t.saldo) > 0));
+  const devidoC = ordem.reduce((a, t) => a + c(t.saldo), 0);
+  if (restoC > devidoC) {
+    throw new ErroReceber(`O valor (R$ ${r(restoC).toFixed(2)}) passa do que o cliente deve (R$ ${r(devidoC).toFixed(2)}). ` +
+      'Para deixar o resto como crédito, use "Receber sinal" no caixa.', 409, { codigo: 'ACIMA_DA_DIVIDA', devido: r(devidoC) });
+  }
+  const abatimentos: Abatimento[] = [];
+  for (const t of ordem) {
+    if (restoC <= 0) break;
+    const saldoC = c(t.saldo);
+    const usaC = Math.min(saldoC, restoC);
+    abatimentos.push({ idTitulo: t.idTitulo, valor: r(usaC), quita: usaC >= saldoC });
+    restoC -= usaC;
+  }
+  return abatimentos;
 };

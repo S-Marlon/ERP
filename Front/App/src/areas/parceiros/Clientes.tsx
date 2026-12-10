@@ -56,6 +56,7 @@ import {
   EditOutlined,
 } from '@ant-design/icons';
 import { brl as brlCliente } from '../../shared/utils/formatar';
+import { ContaClientePainel } from '../financeiro/receber/ContaCliente';
 
 const { Sider, Content } = Layout;
 const { Title, Text } = Typography;
@@ -505,10 +506,9 @@ export default function Clientes() {
                 },
                 {
                   key: 'financeiro',
-                  label: (<span><BankOutlined /> Financeiro & Faturas (Futuro)</span>),
-                  children: (
-                    <Empty description="Módulo Financeiro em integração (Contas a Receber, Boletos e Inadimplência)." />
-                  ),
+                  label: (<span><BankOutlined /> Conta do cliente</span>),
+                  // o que deve, o crédito na loja, orçamentos/pedidos em aberto e pagamentos (receber abate das parcelas mais antigas)
+                  children: <ContaClientePainel idCliente={clienteAtivo.id_pessoa} />,
                 },
                 {
                   key: 'documentos',

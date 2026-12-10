@@ -50,7 +50,32 @@ const enviar = (metodo: 'POST' | 'PUT', corpo: unknown): RequestInit => ({
   method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(corpo as object), operador: operadorAtual() }),
 });
 
+/** Crédito do cliente na loja (sinal, crédito de devolução) ainda não usado. */
+export interface CreditoDoCliente {
+  idCredito: number; valor: number; usado: number; saldo: number; forma: string;
+  /** De onde veio: ORCAMENTO, DEVOLUCAO, HIDRAULICA_MONTAGENS_OS... (null = sinal avulso no caixa) */
+  origem: string | null; idOrigem: number | null; statusOrigem: string | null; observacao: string | null; data: string;
+}
+
+export interface ContaCliente {
+  idCliente: number; cliente: string; limite: number | null; bloqueado: boolean;
+  emAberto: number; vencido: number; qtdVencidas: number; disponivel: number | null; credito: number;
+  titulos: Titulo[]; creditos: CreditoDoCliente[];
+  pedidos: Array<{ id: number; status: string; origem: string; total: number; data: string; validade: string | null; valido: boolean; recebido: number }>;
+  pagamentos: Array<{ idBaixa: number; forma: string; valor: number; observacao: string | null; operador: string; estornado: boolean; quando: string; idTitulo: number; idVenda: number | null; descricao: string | null }>;
+}
+
+export interface ReciboConta {
+  recibo: Array<{ idTitulo: number; idVenda: number | null; descricao: string; vencimento: string | null; forma: string; valor: number; quitou: boolean }>;
+  recebido: number; usadoCredito: number; devidoAntes: number; devidoDepois: number;
+}
+
 export const receberApi = {
+  /** Conta do cliente: o que deve, o crédito, orçamentos/pedidos em aberto e os pagamentos. */
+  conta: (idCliente: number) => pedir<ContaCliente>(`${API}/clientes/${idCliente}/conta`, undefined, 'Erro ao carregar a conta do cliente.'),
+  /** "Pagou R$ X": usa os créditos escolhidos e o valor, abatendo das parcelas mais antigas. */
+  receberDaConta: (idCliente: number, dados: { valor: number; forma: string; creditos: number[]; observacao?: string }) =>
+    pedir<ReciboConta>(`${API}/clientes/${idCliente}/receber`, enviar('POST', dados), 'Erro ao receber pela conta do cliente.'),
   listar: (filtros: { situacao?: string; busca?: string; idCliente?: number }) =>
     pedir<Titulo[]>(`${API}?${new URLSearchParams(Object.entries(filtros).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))}`,
       undefined, 'Erro ao listar as contas a receber.'),

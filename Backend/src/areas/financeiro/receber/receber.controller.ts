@@ -5,7 +5,8 @@ import pool from '../../../infra/db';
 import { carregarCaixaAberto } from '../../vendas/caixa/caixa.controller';
 import { operadorDe } from '../../../infra/requisicao';
 import {
-  aplicarBaixa, CreditoCliente, diasDeAtraso, ErroReceber, estornarBaixa, gerarParcelas, ParcelaPlanejada, parcelaSemPrazo, situacaoTitulo, validarCredito,
+  aplicarBaixa, CreditoCliente, diasDeAtraso, distribuirRecebimento, ErroReceber, estornarBaixa, FORMA_CREDITO_CLIENTE, gerarParcelas, ParcelaPlanejada,
+  parcelaSemPrazo, situacaoTitulo, validarCredito,
 } from './receber';
 import { tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
@@ -153,7 +154,7 @@ export const resumoReceber = async (req: Request, res: Response) => {
     );
     const [[m]]: any = await pool.execute(
       `SELECT COALESCE(SUM(valor), 0) AS recebido FROM financeiro_contas_receber_baixas
-       WHERE tenant_id = ? AND estornado_em IS NULL AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')`,
+       WHERE tenant_id = ? AND estornado_em IS NULL AND forma <> 'SINAL' AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')`,
       [tenant]
     );
     return res.json({
@@ -278,29 +279,198 @@ export const estornarRecebimento = async (req: Request, res: Response) => {
   const connection: any = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const caixa = await carregarCaixaAberto(connection, tenant, 'LOCK IN SHARE MODE');
-    if (!caixa) throw new ErroReceber('Abra o caixa para estornar (o valor sai do caixa do dia).', 409, { codigo: 'CAIXA_FECHADO' });
     const [[b]]: any = await connection.execute(
       `SELECT * FROM financeiro_contas_receber_baixas WHERE id_baixa = ? AND tenant_id = ? FOR UPDATE`, [Number(req.params.idBaixa), tenant]
     );
     if (!b) throw new ErroReceber('Recebimento não encontrado.', 404);
     if (b.estornado_em) throw new ErroReceber('Recebimento já estornado.', 409);
+    // Pago com o crédito do cliente: o valor volta para o crédito (não sai do caixa)
+    const comCredito = b.forma === FORMA_CREDITO_CLIENTE;
+    const caixa = comCredito ? null : await carregarCaixaAberto(connection, tenant, 'LOCK IN SHARE MODE');
+    if (!comCredito && !caixa) throw new ErroReceber('Abra o caixa para estornar (o valor sai do caixa do dia).', 409, { codigo: 'CAIXA_FECHADO' });
     const [[t]]: any = await connection.execute(`SELECT * FROM financeiro_contas_receber WHERE id_titulo = ? FOR UPDATE`, [b.id_titulo]);
     if (t.status === 'CANCELADO') throw new ErroReceber('A parcela está cancelada.', 409);
     const novo = estornarBaixa(Number(t.valor), Number(t.valor_pago), Number(b.valor));
     const operador = operadorDe(req);
     await connection.execute(`UPDATE financeiro_contas_receber_baixas SET estornado_em = NOW() WHERE id_baixa = ?`, [b.id_baixa]);
     await connection.execute(`UPDATE financeiro_contas_receber SET valor_pago = ?, status = ? WHERE id_titulo = ?`, [f4(novo.valorPago), novo.status, t.id_titulo]);
-    await connection.execute(
-      `INSERT INTO vendas_caixas_movimentos (tenant_id, id_caixa, tipo, forma, valor, id_origem, motivo, operador)
-       VALUES (?, ?, 'ESTORNO_RECEBIMENTO', ?, ?, ?, ?, ?)`,
-      [tenant, caixa.id_caixa, b.forma, f4(Number(b.valor)), t.id_titulo, `Estorno: ${motivo}`.slice(0, 255), operador]
-    );
+    if (comCredito) {
+      const idCredito = idCreditoDaBaixa(b.observacao);
+      if (!idCredito) throw new ErroReceber('Não achei o crédito usado neste recebimento.', 409);
+      await connection.execute(
+        `UPDATE vendas_adiantamentos SET valor_usado = GREATEST(0, valor_usado - ?), status = 'ABERTO' WHERE id_adiantamento = ? AND tenant_id = ?`,
+        [f4(Number(b.valor)), idCredito, tenant]);
+    } else {
+      await connection.execute(
+        `INSERT INTO vendas_caixas_movimentos (tenant_id, id_caixa, tipo, forma, valor, id_origem, motivo, operador)
+         VALUES (?, ?, 'ESTORNO_RECEBIMENTO', ?, ?, ?, ?, ?)`,
+        [tenant, caixa.id_caixa, b.forma, f4(Number(b.valor)), t.id_titulo, `Estorno: ${motivo}`.slice(0, 255), operador]
+      );
+    }
     await connection.commit();
     return res.json({ success: true, status: novo.status, valorPago: novo.valorPago });
   } catch (error) {
     await connection.rollback().catch(() => undefined);
     return responderErro(res, error, 'Erro ao estornar o recebimento.');
+  } finally {
+    connection.release();
+  }
+};
+
+// ---------------------------------------------------------------------------------------------
+// Conta do cliente (cadastro do cliente e PDV): o que deve, o crédito que tem, orçamentos/suspensas e pagamentos
+// ---------------------------------------------------------------------------------------------
+
+/** A baixa paga com crédito guarda o nº do crédito na observação ("Pago com o crédito Nº 12"). */
+const textoBaixaCredito = (idCredito: number) => `Pago com o crédito Nº ${idCredito}`;
+const idCreditoDaBaixa = (obs: string | null) => Number(/crédito Nº (\d+)/.exec(String(obs || ''))?.[1]) || null;
+
+const creditosDoCliente = async (conn: Conn, tenant: number, idCliente: number, trava = false) => {
+  const [rows]: any = await conn.execute(
+    `SELECT a.id_adiantamento, a.valor, a.valor_usado, a.forma, a.origem, a.id_origem, a.observacao, DATE_FORMAT(a.created_at, '%Y-%m-%d') AS data,
+            o.status AS status_origem
+     FROM vendas_adiantamentos a
+     LEFT JOIN vendas_pedidos o ON a.origem = 'ORCAMENTO' AND o.id_venda = a.id_origem
+     WHERE a.tenant_id = ? AND a.id_cliente = ? AND a.status = 'ABERTO' AND a.valor - a.valor_usado > 0.004
+     ORDER BY a.id_adiantamento ${trava ? 'FOR UPDATE' : ''}`, [tenant, idCliente]);
+  return rows.map((a: any) => ({
+    idCredito: Number(a.id_adiantamento), valor: Number(a.valor), usado: Number(a.valor_usado),
+    saldo: Number((Number(a.valor) - Number(a.valor_usado)).toFixed(2)), forma: a.forma, origem: a.origem || null,
+    idOrigem: a.id_origem ? Number(a.id_origem) : null, statusOrigem: a.status_origem || null, observacao: a.observacao || null, data: a.data,
+  }));
+};
+
+/** GET /api/financeiro/receber/clientes/:idCliente/conta */
+export const contaDoCliente = async (req: Request, res: Response) => {
+  try {
+    const tenant = tenantDe(req);
+    const idCliente = Number(req.params.idCliente);
+    const [[cli]]: any = await pool.execute(
+      `SELECT ${NOME_CLIENTE} AS nome FROM pessoas_core c LEFT JOIN pessoas_pf pf ON pf.id_cliente = c.id_pessoa
+       LEFT JOIN pessoas_pj pj ON pj.id_cliente = c.id_pessoa WHERE c.id_pessoa = ? AND c.tenant_id = ?`, [idCliente, tenant]);
+    if (!cli) throw new ErroReceber('Cliente não encontrado.', 404);
+    const credito = await carregarCredito(pool as any, tenant, idCliente);
+    const saldo = await saldoDevedor(pool as any, tenant, idCliente);
+    const [abertos]: any = await pool.execute(
+      `${SELECT_TITULO} WHERE t.tenant_id = ? AND t.id_cliente = ? AND t.status = 'ABERTO' ORDER BY t.vencimento IS NULL, t.vencimento, t.id_titulo LIMIT 200`, [tenant, idCliente]);
+    const creditos = await creditosDoCliente(pool as any, tenant, idCliente);
+    const [pedidos]: any = await pool.execute(
+      `SELECT p.id_venda, p.status, p.origem, p.total_liquido, DATE_FORMAT(p.validade, '%Y-%m-%d') AS validade, p.validade >= CURDATE() AS valido,
+              DATE_FORMAT(p.created_at, '%Y-%m-%d') AS data,
+              (SELECT COALESCE(SUM(a.valor), 0) FROM vendas_adiantamentos a WHERE a.tenant_id = p.tenant_id AND a.origem = 'ORCAMENTO' AND a.id_origem = p.id_venda AND a.status <> 'DEVOLVIDO') AS recebido
+       FROM vendas_pedidos p
+       WHERE p.tenant_id = ? AND p.id_cliente = ? AND p.status IN ('ORCAMENTO', 'SUSPENSA', 'PEDIDO', 'FATURADO')
+       ORDER BY p.id_venda DESC LIMIT 50`, [tenant, idCliente]);
+    const [pagamentos]: any = await pool.execute(
+      `SELECT b.id_baixa, b.forma, b.valor, b.observacao, b.operador, b.estornado_em, DATE_FORMAT(b.created_at, '%Y-%m-%d %H:%i') AS quando,
+              t.id_titulo, t.id_venda, t.descricao
+       FROM financeiro_contas_receber_baixas b JOIN financeiro_contas_receber t ON t.id_titulo = b.id_titulo
+       WHERE b.tenant_id = ? AND t.id_cliente = ? ORDER BY b.id_baixa DESC LIMIT 50`, [tenant, idCliente]);
+    const hoje = new Date();
+    const totalCredito = creditos.reduce((a: number, c: any) => a + c.saldo, 0);
+    return res.json({
+      idCliente, cliente: cli.nome,
+      limite: credito?.limite ?? null, bloqueado: credito?.bloqueado ?? false,
+      emAberto: saldo.aberto, vencido: saldo.vencido, qtdVencidas: saldo.qtdVencidas,
+      disponivel: credito?.limite === null || credito?.limite === undefined ? null : Number(Math.max(0, credito.limite - saldo.aberto).toFixed(2)),
+      credito: Number(totalCredito.toFixed(2)),
+      titulos: abertos.map((t: any) => formatarTitulo(t, hoje)),
+      creditos,
+      pedidos: pedidos.map((p: any) => ({
+        id: Number(p.id_venda), status: p.status, origem: p.origem, total: Number(p.total_liquido), data: p.data,
+        validade: p.validade, valido: Boolean(Number(p.valido)), recebido: Number(p.recebido) || 0,
+      })),
+      pagamentos: pagamentos.map((b: any) => ({
+        idBaixa: Number(b.id_baixa), forma: b.forma, valor: Number(b.valor), observacao: b.observacao, operador: b.operador,
+        estornado: Boolean(b.estornado_em), quando: b.quando, idTitulo: Number(b.id_titulo), idVenda: b.id_venda ? Number(b.id_venda) : null, descricao: b.descricao,
+      })),
+    });
+  } catch (error) {
+    return responderErro(res, error, 'Erro ao carregar a conta do cliente.');
+  }
+};
+
+/**
+ * POST /api/financeiro/receber/clientes/:idCliente/receber { valor?, forma?, creditos?: [idCredito], observacao? }
+ * Primeiro usa os créditos escolhidos (sinal/crédito na loja, sem passar pelo caixa); depois o valor recebido agora (entra no
+ * caixa). Os dois abatem das parcelas mais antigas. Devolve o recibo (o que abateu de cada parcela e o que ficou devendo).
+ */
+export const receberDaConta = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  const idCliente = Number(req.params.idCliente);
+  const connection: any = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const operador = operadorDe(req);
+    const observacao = String(req.body?.observacao || '').trim().slice(0, 200);
+    const valor = Math.round((Number(req.body?.valor) || 0) * 100) / 100;
+    const idsCredito: number[] = Array.isArray(req.body?.creditos) ? [...new Set<number>(req.body.creditos.map(Number).filter((n: number) => n > 0))] : [];
+    if (!(valor > 0) && !idsCredito.length) throw new ErroReceber('Informe o valor recebido ou escolha um crédito para usar.');
+    const [titulos]: any = await connection.execute(
+      `SELECT t.*, DATE_FORMAT(t.vencimento, '%Y-%m-%d') AS vencimento_txt FROM financeiro_contas_receber t
+       WHERE t.tenant_id = ? AND t.id_cliente = ? AND t.status = 'ABERTO' ORDER BY t.id_titulo FOR UPDATE`, [tenant, idCliente]);
+    if (!titulos.length) throw new ErroReceber('O cliente não tem parcelas em aberto.', 409);
+    const porId = new Map<number, any>(titulos.map((t: any) => [Number(t.id_titulo), t]));
+    const emAberto = () => [...porId.values()].map(t => ({
+      idTitulo: Number(t.id_titulo), vencimento: t.vencimento_txt || null, saldo: Number((Number(t.valor) - Number(t.valor_pago)).toFixed(2)),
+    }));
+    const devidoAntes = emAberto().reduce((a, t) => a + t.saldo, 0);
+    const recibo: Array<{ idTitulo: number; idVenda: number | null; descricao: string; vencimento: string | null; forma: string; valor: number; quitou: boolean }> = [];
+
+    const baixar = async (ab: { idTitulo: number; valor: number }, forma: string, idCaixa: number | null, obs: string | null) => {
+      const t = porId.get(ab.idTitulo);
+      const baixa = aplicarBaixa(Number(t.valor), Number(t.valor_pago), ab.valor, forma, t.status, true);
+      await connection.execute(
+        `INSERT INTO financeiro_contas_receber_baixas (tenant_id, id_titulo, forma, valor, id_caixa, observacao, operador) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [tenant, t.id_titulo, baixa.forma, f4(baixa.valor), idCaixa, obs ? obs.slice(0, 255) : null, operador]);
+      await connection.execute(`UPDATE financeiro_contas_receber SET valor_pago = ?, status = ? WHERE id_titulo = ?`, [f4(baixa.valorPago), baixa.status, t.id_titulo]);
+      t.valor_pago = baixa.valorPago; t.status = baixa.status;
+      recibo.push({ idTitulo: Number(t.id_titulo), idVenda: t.id_venda ? Number(t.id_venda) : null, descricao: t.descricao || `Parcela ${t.id_titulo}`,
+        vencimento: t.vencimento_txt || null, forma: baixa.forma, valor: baixa.valor, quitou: baixa.status === 'PAGO' });
+      if (baixa.status === 'PAGO') porId.delete(Number(t.id_titulo));
+      return baixa;
+    };
+
+    // 1) créditos do cliente (sinal, crédito na loja): usam o saldo até a dívida acabar
+    let usadoCredito = 0;
+    if (idsCredito.length) {
+      const creditos = await creditosDoCliente(connection, tenant, idCliente, true);
+      for (const id of idsCredito) {
+        const cr = creditos.find((c: any) => c.idCredito === id);
+        if (!cr) throw new ErroReceber(`O crédito Nº ${id} não é deste cliente ou já foi usado.`, 409);
+        const devido = emAberto().reduce((a, t) => a + t.saldo, 0);
+        const usar = Math.round(Math.min(cr.saldo, devido) * 100) / 100;
+        if (!(usar > 0)) break;
+        for (const ab of distribuirRecebimento(emAberto(), usar)) await baixar(ab, FORMA_CREDITO_CLIENTE, null, textoBaixaCredito(id));
+        await connection.execute(
+          `UPDATE vendas_adiantamentos SET valor_usado = valor_usado + ?, status = CASE WHEN valor_usado + ? >= valor - 0.004 THEN 'USADO' ELSE 'ABERTO' END
+           WHERE id_adiantamento = ?`, [f4(usar), f4(usar), id]);
+        usadoCredito += usar;
+      }
+    }
+
+    // 2) o que o cliente pagou agora: entra no caixa aberto
+    if (valor > 0) {
+      const forma = String(req.body?.forma || 'DINHEIRO').toUpperCase();
+      if (forma === FORMA_CREDITO_CLIENTE) throw new ErroReceber('Para usar o crédito do cliente, marque o crédito na lista.');
+      const caixa = await carregarCaixaAberto(connection, tenant, 'LOCK IN SHARE MODE');
+      if (!caixa) throw new ErroReceber('Abra o caixa para receber (o valor entra no caixa do dia).', 409, { codigo: 'CAIXA_FECHADO' });
+      for (const ab of distribuirRecebimento(emAberto(), valor)) {
+        const baixa = await baixar(ab, forma, caixa.id_caixa, observacao || 'Recebido pela conta do cliente');
+        const t = titulos.find((x: any) => Number(x.id_titulo) === ab.idTitulo);
+        await connection.execute(
+          `INSERT INTO vendas_caixas_movimentos (tenant_id, id_caixa, tipo, forma, valor, id_origem, motivo, operador)
+           VALUES (?, ?, 'RECEBIMENTO', ?, ?, ?, ?, ?)`,
+          [tenant, caixa.id_caixa, baixa.forma, f4(baixa.valor), ab.idTitulo, `${t?.descricao || `Parcela ${ab.idTitulo}`}`.slice(0, 255), operador]);
+      }
+    }
+    await connection.commit();
+    const devidoDepois = Math.max(0, Math.round((devidoAntes - usadoCredito - valor) * 100) / 100);
+    return res.status(201).json({ success: true, recibo, recebido: valor, usadoCredito: Math.round(usadoCredito * 100) / 100,
+      devidoAntes: Math.round(devidoAntes * 100) / 100, devidoDepois });
+  } catch (error) {
+    await connection.rollback().catch(() => undefined);
+    return responderErro(res, error, 'Erro ao receber pela conta do cliente.');
   } finally {
     connection.release();
   }

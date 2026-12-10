@@ -79,7 +79,7 @@ export const painelFinanceiro = async (req: Request, res: Response) => {
     );
     const [recebimentos]: any = await pool.execute(
       `SELECT DATE_FORMAT(created_at, '%Y-%m') AS mes, COALESCE(SUM(valor), 0) AS total FROM financeiro_contas_receber_baixas
-       WHERE tenant_id = ? AND estornado_em IS NULL AND created_at >= ? GROUP BY mes`,
+       WHERE tenant_id = ? AND estornado_em IS NULL AND forma <> 'SINAL' AND created_at >= ? GROUP BY mes`,
       [tenant, desde]
     );
     // sinal recebido (o crédito de devolução não é dinheiro novo)

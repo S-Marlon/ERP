@@ -1,4 +1,4 @@
-import { aplicarBaixa, diasDeAtraso, estornarBaixa, gerarParcelas, situacaoTitulo, validarCredito } from './receber';
+import { aplicarBaixa, diasDeAtraso, distribuirRecebimento, estornarBaixa, gerarParcelas, ordemDeQuitacao, situacaoTitulo, validarCredito } from './receber';
 
 const assert = (condition: boolean, message: string): void => {
   if (!condition) throw new Error(message);
@@ -49,5 +49,22 @@ assert(situacaoTitulo('ABERTO', '2026-10-03', hoje) === 'VENCE_HOJE', 'vence hoj
 assert(situacaoTitulo('ABERTO', '2026-10-04', hoje) === 'A_VENCER', 'a vencer');
 assert(situacaoTitulo('PAGO', '2026-01-01', hoje) === 'PAGO', 'pago');
 assert(diasDeAtraso('2026-09-23', hoje) === 10 && diasDeAtraso('2026-10-10', hoje) === 0, 'dias de atraso');
+
+// Conta do cliente: recebimento solto, mais antigas primeiro, sem prazo por último
+const tits = [
+  { idTitulo: 3, vencimento: null, saldo: 50 },
+  { idTitulo: 2, vencimento: '2026-11-10', saldo: 30 },
+  { idTitulo: 1, vencimento: '2026-10-01', saldo: 20 },
+  { idTitulo: 4, vencimento: '2026-11-10', saldo: 0 },
+];
+assert(ordemDeQuitacao(tits).map(t => t.idTitulo).join() === '1,2,4,3', 'ordem de quitação');
+let ab = distribuirRecebimento(tits, 35);
+assert(JSON.stringify(ab) === JSON.stringify([{ idTitulo: 1, valor: 20, quita: true }, { idTitulo: 2, valor: 15, quita: false }]), 'abate as mais antigas');
+ab = distribuirRecebimento(tits, 100);
+assert(ab.length === 3 && ab.every(a => a.quita), 'quita tudo');
+falha(() => distribuirRecebimento(tits, 100.01), 'acima da dívida', 'passa do que o cliente deve');
+falha(() => distribuirRecebimento(tits, 0), 'zero', 'maior que zero');
+assert(aplicarBaixa(100, 0, 10, 'SINAL', 'ABERTO', true).forma === 'SINAL', 'crédito do cliente na baixa');
+falha(() => aplicarBaixa(100, 0, 10, 'SINAL', 'ABERTO'), 'crédito só pela conta');
 
 console.log('receber: ok');

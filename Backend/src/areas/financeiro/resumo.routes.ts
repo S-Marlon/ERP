@@ -20,7 +20,7 @@ router.get('/summary', async (req: Request, res: Response) => {
     );
     const [[recebido]]: any = await pool.execute(
       `SELECT COALESCE(SUM(valor), 0) AS total FROM financeiro_contas_receber_baixas
-       WHERE tenant_id = ? AND estornado_em IS NULL AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')`,
+       WHERE tenant_id = ? AND estornado_em IS NULL AND forma <> 'SINAL' AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')`,
       [tenant]
     );
     const [[pagar]]: any = await pool.execute(

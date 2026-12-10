@@ -189,6 +189,24 @@ Etapa 1 do acerto de vendas (conta do cliente, recebimento solto e pagamento par
 - **Orçamento já pago (sinal em aberto) só muda com motivo**: o salvar responde `409 MOTIVO_NECESSARIO` e a negociação pede o
   motivo (ex.: "cliente devolveu 2 do item X"), que fica no histórico.
 
+## Conta do cliente (2026-12-10)
+
+Etapas 2 e 3 do acerto de vendas. Aba **Conta do cliente** em Parceiros › Clientes (era "Financeiro & Faturas (Futuro)") e
+o selo "Deve R$" do PDV abre a mesma conta (`financeiro/receber/ContaCliente.tsx`).
+
+- **Mostra:** deve, vencido, crédito na loja (sinais e créditos de devolução em aberto, com a origem), limite a prazo; parcelas
+  em aberto (abre a venda); orçamentos, suspensas e pedidos faturados em aberto com o que já foi pago; pagamentos recebidos.
+  Aviso quando um orçamento tem pagamento e não virou venda.
+- **Receber (valor solto):** `POST /api/financeiro/receber/clientes/:id/receber { valor, forma, creditos[] }`. Primeiro os
+  créditos escolhidos, depois o valor (entra no caixa); os dois abatem das parcelas mais antigas (vencidas primeiro, sem prazo por
+  último; regra `distribuirRecebimento` em `receber.ts`, cópia da prévia no front em `contaClienteRegras.ts`). Valor acima da dívida é
+  recusado (crédito sobrando é "Receber sinal"). Recibo para imprimir.
+- **Pago com crédito:** baixa com forma `SINAL`, sem caixa (o dinheiro entrou quando o sinal foi recebido); a observação guarda
+  "Pago com o crédito Nº X". O estorno devolve o valor ao crédito (não mexe no caixa). "Recebido no mês" (Contas a Receber,
+  painel financeiro, resumo) não conta `SINAL`, para não contar o mesmo dinheiro duas vezes.
+- `GET /api/financeiro/receber/clientes/:id/conta` monta tudo; boletos e inadimplência por cliente aparecem aqui (parcelas com
+  forma e vencimento); cobrança automática ainda não existe.
+
 ## Critérios de pronto
 
 - **Fase 1:** abrir com R$ 100, vender R$ 50 em dinheiro, sangria de R$ 30 → fechamento espera R$ 120 em dinheiro e mostra a diferença contada.
