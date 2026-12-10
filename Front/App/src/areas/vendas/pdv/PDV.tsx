@@ -26,7 +26,7 @@ import { linhasSemEstoque } from './utils/estoqueCarrinho';
 import { AvisoCaixaFechado } from '../caixa/CaixaPainel';
 import { caixaStore, useCaixa } from '../caixa/caixaStore';
 import { useSituacaoCliente } from '../../financeiro/receber/receberApi';
-import { imprimirOrcamento, pedidosAbertosApi } from './services/pedidosAbertosApi';
+import { imprimirOrcamento, pedidosAbertosApi, type PedidoAbertoDetalhe } from './services/pedidosAbertosApi';
 import { DadosOrcamento, DrawerPedidosAbertos, ModalSalvarOrcamento } from './components/PedidosAbertosPDV';
 import { AberturaNegociacao, NegociacaoDrawer } from '../negociacao/NegociacaoDrawer';
 import type { CondicaoPagamento } from '../negociacao/condicaoPagamento';
@@ -47,6 +47,28 @@ const bip = () => {
     osc.start();
     osc.stop(ctx.currentTime + 0.03);
   } catch { /* sem áudio */ }
+};
+
+// Preço da venda de um orçamento: válido mantém sempre o preço combinado (sem pergunta, para o operador não trocar
+// por engano); vencido pergunta, e manter o preço do vencido pede a senha de autorização ao concluir
+const decidirPrecoOrcamento = (orc: PedidoAbertoDetalhe, negociado: boolean) => {
+  if (orc.situacao === 'VALIDO') return Promise.resolve(true);
+  const validade = String(orc.validade).split('-').reverse().join('/');
+  return new Promise<boolean>(resolve => Modal.confirm({
+    title: `${negociado ? 'Proposta negociada' : 'Orçamento'} Nº ${orc.id} vencido (valia até ${validade})`,
+    content: (
+      <div>
+        <p style={{ margin: '0 0 6px' }}>Com que preços vender?</p>
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
+          <li><b>Preços atuais</b> do catálogo{negociado ? ' (desfaz a negociação)' : ''}.</li>
+          <li><b>Preços do orçamento</b>: pede a senha de autorização ao concluir a venda.</li>
+        </ul>
+        {negociado && <p style={{ margin: '6px 0 0' }}>Para renovar a proposta com o cliente: Vendas › Orçamentos › Negociar.</p>}
+      </div>
+    ),
+    okText: 'Preços atuais', cancelText: 'Preços do orçamento (com senha)', closable: false,
+    onOk: () => resolve(false), onCancel: () => resolve(true),
+  }));
 };
 
 const PDVContent: React.FC = () => {
@@ -141,8 +163,9 @@ const PDVContent: React.FC = () => {
     if (itens.length === 0) return;
     setSalvandoPedido(true);
     try {
-      const r = await pedidosAbertosApi.salvar({ tipo: 'SUSPENSA', itens, clienteNome: cliente, idCliente: clienteId });
-      message.success(`Venda suspensa (Nº ${r.id}). Retome em "Suspensas".`);
+      // Venda de um orçamento: a suspensa guarda de qual orçamento veio (ao retomar, volta com os preços dele)
+      const r = await pedidosAbertosApi.salvar({ tipo: 'SUSPENSA', itens, clienteNome: cliente, idCliente: clienteId, idOrcamento: orcamentoAtual?.id ?? null });
+      message.success(`Venda suspensa (Nº ${r.id})${orcamentoAtual ? `, ligada ao orçamento ${orcamentoAtual.id}` : ''}. Retome em "Suspensas".`);
       novaVenda();
       atualizarSuspensas();
     } catch (e) {
@@ -179,44 +202,42 @@ const PDVContent: React.FC = () => {
     try {
       const d = tipo === 'SUSPENSA' ? await pedidosAbertosApi.retomar(idPedido) : await pedidosAbertosApi.detalhe(idPedido);
       if (d.situacao === 'CONVERTIDO') { message.info(`O orçamento ${d.id} já virou venda.`); return; }
-      let manterPreco = false;
-      const negociado = tipo === 'ORCAMENTO' && d.margemAlvo !== null && d.margemAlvo !== undefined;
-      const validade = String(d.validade).split('-').reverse().join('/');
-      if (negociado && d.situacao === 'VALIDO') {
-        // Proposta negociada: o preço é o combinado com o cliente, sem pergunta (trocar pelos atuais desfaria a negociação)
-        manterPreco = true;
-      } else if (negociado) {
-        Modal.warning({
-          title: `Proposta negociada Nº ${d.id} vencida (valia até ${validade})`,
-          content: 'Os itens entram com os preços atuais do catálogo. Para vender pelos preços negociados, renove a validade: Vendas › Orçamentos › Negociar.',
-        });
-      } else if (tipo === 'ORCAMENTO' && d.situacao === 'VALIDO') {
-        manterPreco = await new Promise<boolean>(resolve => Modal.confirm({
-          title: `Orçamento Nº ${d.id} (válido até ${validade})`,
-          content: 'O orçamento ainda vale: o normal é vender pelos preços que o cliente recebeu. Use os preços atuais só se combinou isso com ele.',
-          okText: 'Manter preços do orçamento', cancelText: 'Usar preços atuais', closable: false,
-          onOk: () => resolve(true), onCancel: () => resolve(false),
-        }));
-      } else if (tipo === 'ORCAMENTO') {
-        message.info(`Orçamento ${d.id} vencido: os itens entram com os preços atuais.`);
+      // Orçamento da venda: o próprio, ou aquele de onde veio a venda suspensa
+      let orc: PedidoAbertoDetalhe | null = tipo === 'ORCAMENTO' ? d : null;
+      if (tipo === 'SUSPENSA' && d.idOrcamento) {
+        orc = await pedidosAbertosApi.detalhe(d.idOrcamento).catch(() => null);
+        if (!orc || orc.situacao === 'CONVERTIDO') {
+          Modal.warning({
+            title: `Orçamento ${d.idOrcamento} ${orc ? 'já virou venda' : 'não existe mais'}`,
+            content: 'A venda suspensa volta sem ligação com ele, com os preços atuais do catálogo.',
+          });
+          orc = null;
+        }
       }
-      const falhas = await carregarItens(d.itens.map(i => ({
-        idItem: i.idItem, nome: i.nome, quantidade: i.quantidade, idUnidade: i.idUnidade, componentes: i.componentes, precoTabelaAnterior: i.precoTabela,
-        // Orçamento mantido: preço congelado; suspensa: mantém só o desconto manual que havia
-        ...(manterPreco
-          ? { precoFixo: i.precoUnitario, precoTabelaFixa: i.precoTabela }
-          : tipo === 'SUSPENSA' && i.precoUnitario < i.precoTabela - 0.004 ? { precoFixo: i.precoUnitario } : {}),
-      })));
+      const negociado = Boolean(orc && orc.margemAlvo !== null && orc.margemAlvo !== undefined);
+      const manterPreco = orc ? await decidirPrecoOrcamento(orc, negociado) : false;
+      // Preço de cada linha: o do orçamento (mantido) ou o atual; na suspensa avulsa, só o desconto manual que havia
+      const chave = (i: { idItem: number; idUnidade: number | null }) => `${i.idItem}|${i.idUnidade ?? ''}`;
+      const doOrcamento = new Map((orc?.itens || []).map(i => [chave(i), i]));
+      const falhas = await carregarItens(d.itens.map(i => {
+        const o = tipo === 'ORCAMENTO' ? i : doOrcamento.get(chave(i));
+        return {
+          idItem: i.idItem, nome: i.nome, quantidade: i.quantidade, idUnidade: i.idUnidade, componentes: i.componentes, precoTabelaAnterior: i.precoTabela,
+          ...(manterPreco && o
+            ? { precoFixo: tipo === 'ORCAMENTO' ? o.precoUnitario : Math.min(i.precoUnitario, o.precoUnitario), precoTabelaFixa: o.precoTabela }
+            : tipo === 'SUSPENSA' && !o && i.precoUnitario < i.precoTabela - 0.004 ? { precoFixo: i.precoUnitario } : {}),
+        };
+      }));
       if (d.idCliente) selecionarCliente({ id: d.idCliente, nome: d.cliente });
       else { selecionarCliente(null); if (d.cliente && d.cliente !== 'CONSUMIDOR') setCliente(d.cliente); }
-      setOrcamentoAtual(tipo === 'ORCAMENTO'
-        ? { id: d.id, manterPreco, ...(negociado && manterPreco ? { negociacao: { texto: d.condicaoPagamento ?? null, condicao: d.condicao ?? null } } : {}) }
+      setOrcamentoAtual(orc
+        ? { id: orc.id, manterPreco, ...(negociado && manterPreco ? { negociacao: { texto: orc.condicaoPagamento ?? null, condicao: orc.condicao ?? null } } : {}) }
         : null);
       setEstagio('SELECAO');
       setDrawerPedidos(null);
       setMostrarModalCliente(false);
       if (falhas.length) message.warning(`Não foi possível carregar: ${falhas.join(', ')}.`);
-      else message.success(tipo === 'SUSPENSA' ? `Venda ${d.id} retomada.` : `Orçamento ${d.id} no carrinho.`);
+      else message.success(tipo === 'SUSPENSA' ? `Venda ${d.id} retomada${orc ? ` (orçamento ${orc.id})` : ''}.` : `Orçamento ${d.id} no carrinho.`);
       atualizarSuspensas();
     } catch (e) {
       message.error(e instanceof Error ? e.message : 'Erro ao abrir.');

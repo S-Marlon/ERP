@@ -162,16 +162,18 @@ export const registrarVenda = async (req: Request, res: Response) => {
     // Orçamento de origem: precisa estar em aberto; com "manter o preço" e dentro da validade, congela os preços
     let congelados: PrecosCongelados | undefined;
     let condicaoCombinada: ReturnType<typeof lerCondicao> = null;
+    // Orçamento vencido vendido pelos preços dele: vale, mas com a senha de autorização (o preço pode ter subido)
+    let motivoOrcamentoVencido: string | null = null;
     if (idOrcamento) {
       const [[orc]]: any = await connection.execute(
         `SELECT id_venda, status, margem_alvo, condicao_forma, condicao_parcelas, condicao_intervalo_dias, condicao_entrada, condicao_desconto_pct,
-                validade >= CURDATE() AS valido
+                validade >= CURDATE() AS valido, DATE_FORMAT(validade, '%d/%m/%Y') AS validade_txt
          FROM vendas_pedidos WHERE id_venda = ? AND tenant_id = ? FOR UPDATE`,
         [idOrcamento, tenant]
       );
       if (!orc || orc.status !== 'ORCAMENTO') throw new ErroVenda('Orçamento não encontrado ou já convertido.', 409);
       if (req.body?.manterPrecoOrcamento) {
-        if (!Number(orc.valido)) throw new ErroVenda('Orçamento vencido: atualize os preços para vender.', 409, { codigo: 'ORCAMENTO_VENCIDO' });
+        if (!Number(orc.valido)) motivoOrcamentoVencido = `Orçamento ${idOrcamento} venceu em ${orc.validade_txt}: vendido pelos preços dele.`;
         const [linhasOrc]: any = await connection.execute(
           `SELECT id_venda_item, id_item, id_unidade, preco_tabela, preco_unitario FROM vendas_pedidos_itens WHERE id_venda = ? AND tenant_id = ?`,
           [idOrcamento, tenant]
@@ -319,6 +321,7 @@ export const registrarVenda = async (req: Request, res: Response) => {
       })))
       : null;
     if (motivoCondicao) { avaliacao.motivos.push(motivoCondicao); avaliacao.exigeAutorizacao = true; }
+    if (motivoOrcamentoVencido) { avaliacao.motivos.push(motivoOrcamentoVencido); avaliacao.exigeAutorizacao = true; }
     // Consignação: abaixo do preço mínimo do parceiro (custo dele com a margem mínima) também pede a senha
     for (const plano of planoSaidas) for (const s of plano) for (const p of s.partesParceiro) {
       const minimo = precoMinimoParceiro(p.custoUnitario, p.margemMinima);

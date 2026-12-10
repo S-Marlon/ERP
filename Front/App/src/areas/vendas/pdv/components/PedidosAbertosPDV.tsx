@@ -184,6 +184,9 @@ export const DrawerPedidosAbertos: React.FC<{
               <div style={{ lineHeight: 1.2 }}>
                 <div>{p.cliente}</div>
                 <Text type="secondary" style={{ fontSize: 11 }}>{[p.contato, `${p.qtdItens} item(ns)`, p.operador].filter(Boolean).join(' · ')}</Text>
+                {p.idOrcamento && <div><Tag color="blue" style={{ margin: 0, fontSize: 10 }}>do orçamento Nº {p.idOrcamento}</Tag></div>}
+                {aba === 'ORCAMENTO' && (p.recebido || 0) > 0 && <div><Tag color="gold" style={{ margin: 0, fontSize: 10 }}>cliente já pagou {brl(p.recebido || 0)}</Tag></div>}
+                {aba === 'ORCAMENTO' && (p.suspensas || 0) > 0 && <div><Tag color="orange" style={{ margin: 0, fontSize: 10 }}>venda suspensa em andamento</Tag></div>}
               </div>
             ),
           },

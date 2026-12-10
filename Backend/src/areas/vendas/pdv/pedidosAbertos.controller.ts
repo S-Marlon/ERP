@@ -1,5 +1,7 @@
 // Orçamentos e vendas suspensas: ficam em vendas_pedidos com status ORCAMENTO / SUSPENSA (itens em vendas_pedidos_itens).
 // Não mexem em estoque, caixa nem contas a receber. Orçamento convertido vira CONVERTIDO e a venda guarda id_orcamento.
+// Venda suspensa que veio de um orçamento também guarda id_orcamento (ao retomar, volta ligada a ele, com os preços dele);
+// por isso "venda gerada pelo orçamento" é sempre uma linha com id_orcamento que não esteja SUSPENSA.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularItensDoPedido } from './vendas.controller';
@@ -61,10 +63,16 @@ export const salvarPedidoAberto = async (req: Request, res: Response) => {
   if (neg && !(Number.isFinite(margemAlvo) && margemAlvo! >= 0 && margemAlvo! <= 0.9)) return res.status(400).json({ error: 'Margem alvo inválida (0 a 90%).' });
   // Orçamento já salvo sendo renegociado: mesmo número, itens trocados
   const idExistente = tipo === 'ORCAMENTO' && Number(req.body?.idPedido) > 0 ? Number(req.body.idPedido) : null;
+  // Venda suspensa no meio da venda de um orçamento: guarda de qual orçamento veio
+  const idOrcamentoOrigem = tipo === 'SUSPENSA' && Number(req.body?.idOrcamento) > 0 ? Number(req.body.idOrcamento) : null;
 
   const connection: any = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    if (idOrcamentoOrigem) {
+      const [[orc]]: any = await connection.execute(`SELECT status FROM vendas_pedidos WHERE id_venda = ? AND tenant_id = ?`, [idOrcamentoOrigem, tenant]);
+      if (!orc || orc.status !== 'ORCAMENTO') throw new ErroVenda(`O orçamento ${idOrcamentoOrigem} não está mais em aberto: desvincule-o antes de suspender.`, 409);
+    }
     const { ids, itensBanco, linhas } = await calcularItensDoPedido(connection, tenant, itens, undefined, { idCliente: Number(req.body?.idCliente) || null });
     // Na negociação o preço combinado é o "de tabela" do orçamento (não conta como desconto ao vender)
     if (neg) for (const l of linhas) l.precoTabela = l.precoPraticado;
@@ -139,6 +147,7 @@ export const salvarPedidoAberto = async (req: Request, res: Response) => {
         [tenant, tipo, operadorDe(req), ...valoresCab, ...(tipo === 'ORCAMENTO' ? [validadeDias] : [])]
       );
       id = Number(cab.insertId);
+      if (idOrcamentoOrigem) await connection.execute(`UPDATE vendas_pedidos SET id_orcamento = ? WHERE id_venda = ?`, [idOrcamentoOrigem, id]);
     }
     // Textos do documento (orçamento): só quando vierem no pedido, para quem salva sem eles (PDV) não apagar o que existe
     if (tipo === 'ORCAMENTO' && req.body?.prazoEntrega !== undefined) {
@@ -201,11 +210,13 @@ export const listarPedidosAbertos = async (req: Request, res: Response) => {
       params.push(`%${busca}%`, `%${busca}%`, Number(busca) || 0, `%${busca}%`, `%${busca}%`);
     }
     const [rows]: any = await pool.execute(
-      `SELECT p.id_venda, p.status, p.cliente_nome, p.id_cliente, p.contato, p.operador, p.total_liquido, p.total_custo, p.observacao,
+      `SELECT p.id_venda, p.status, p.id_orcamento, p.cliente_nome, p.id_cliente, p.contato, p.operador, p.total_liquido, p.total_custo, p.observacao,
               p.created_at, DATE_FORMAT(p.validade, '%Y-%m-%d') AS validade, p.validade >= CURDATE() AS valido,
               (SELECT COUNT(*) FROM vendas_pedidos_itens i WHERE i.id_venda = p.id_venda) AS qtd_itens,
-              (SELECT v.id_venda FROM vendas_pedidos v WHERE v.id_orcamento = p.id_venda LIMIT 1) AS id_venda_gerada,
-              (SELECT v.origem = 'ERP' FROM vendas_pedidos v WHERE v.id_orcamento = p.id_venda LIMIT 1) AS virou_pedido
+              (SELECT v.id_venda FROM vendas_pedidos v WHERE v.id_orcamento = p.id_venda AND v.status <> 'SUSPENSA' LIMIT 1) AS id_venda_gerada,
+              (SELECT v.origem = 'ERP' FROM vendas_pedidos v WHERE v.id_orcamento = p.id_venda AND v.status <> 'SUSPENSA' LIMIT 1) AS virou_pedido,
+              (SELECT COUNT(*) FROM vendas_pedidos s WHERE s.id_orcamento = p.id_venda AND s.status = 'SUSPENSA') AS suspensas,
+              (SELECT COALESCE(SUM(a.valor), 0) FROM vendas_adiantamentos a WHERE a.tenant_id = p.tenant_id AND a.origem = 'ORCAMENTO' AND a.id_origem = p.id_venda AND a.status <> 'DEVOLVIDO') AS recebido
        FROM vendas_pedidos p WHERE ${filtros.join(' AND ')} ORDER BY p.id_venda DESC LIMIT 200`,
       params
     );
@@ -214,6 +225,8 @@ export const listarPedidosAbertos = async (req: Request, res: Response) => {
       cliente: r.cliente_nome, idCliente: r.id_cliente ? Number(r.id_cliente) : null, contato: r.contato, operador: r.operador,
       total: Number(r.total_liquido), custo: Number(r.total_custo), observacao: r.observacao, criadoEm: r.created_at,
       validade: r.validade, qtdItens: Number(r.qtd_itens), idVendaGerada: r.id_venda_gerada ? Number(r.id_venda_gerada) : null, virouPedido: Boolean(Number(r.virou_pedido)),
+      idOrcamento: r.status === 'SUSPENSA' && r.id_orcamento ? Number(r.id_orcamento) : null,
+      suspensas: Number(r.suspensas) || 0, recebido: Number(r.recebido) || 0,
     })));
   } catch (error) {
     return responderErro(res, error, 'Erro ao listar.');
@@ -255,6 +268,8 @@ const carregarDetalhe = async (conn: any, tenant: number, id: number, trava = fa
     id: Number(p.id_venda), tipo: p.status === 'SUSPENSA' ? 'SUSPENSA' : 'ORCAMENTO', situacao: situacao(p.status, p.valido),
     cliente: p.cliente_nome, idCliente: p.id_cliente ? Number(p.id_cliente) : null, contato: p.contato, operador: p.operador,
     observacao: p.observacao, validade: p.validade_txt, criadoEm: p.created_at,
+    // venda suspensa: de qual orçamento veio (null = venda avulsa)
+    idOrcamento: p.status === 'SUSPENSA' && p.id_orcamento ? Number(p.id_orcamento) : null,
     prazoEntrega: p.prazo_entrega || null, descricoesSecoes: descricoesDoBanco(p.descricoes_secoes), recebido: Number(rec?.total) || 0,
     // negociação (null = orçamento comum)
     margemAlvo: p.margem_alvo === null || p.margem_alvo === undefined ? null : Number(p.margem_alvo), condicaoPagamento: p.condicao_pagamento || null,
@@ -315,9 +330,15 @@ export const retomarPedidoAberto = async (req: Request, res: Response) => {
   }
 };
 
-/** DELETE /api/vendas/pdv/pedidos-abertos/:id — só orçamento em aberto ou venda suspensa */
+/** DELETE /api/vendas/pdv/pedidos-abertos/:id — só orçamento em aberto ou venda suspensa; orçamento com pagamento recebido não sai */
 export const excluirPedidoAberto = async (req: Request, res: Response) => {
   try {
+    const [[rec]]: any = await pool.execute(
+      `SELECT COALESCE(SUM(valor - valor_usado), 0) AS aberto FROM vendas_adiantamentos
+       WHERE tenant_id = ? AND origem = 'ORCAMENTO' AND id_origem = ? AND status = 'ABERTO'`, [tenantDe(req), Number(req.params.id)]);
+    if (Number(rec?.aberto) > 0.004) {
+      throw new ErroVenda(`Este orçamento tem R$ ${Number(rec.aberto).toFixed(2).replace('.', ',')} recebidos do cliente: venda o orçamento ou devolva o pagamento antes de excluir.`, 409);
+    }
     const [r]: any = await pool.execute(
       `DELETE FROM vendas_pedidos WHERE id_venda = ? AND tenant_id = ? AND status IN ('ORCAMENTO', 'SUSPENSA')`,
       [Number(req.params.id), tenantDe(req)]

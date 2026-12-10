@@ -19,6 +19,10 @@ export interface PedidoAbertoResumo {
   qtdItens: number; idVendaGerada: number | null;
   /** O orçamento virou pedido faturado (Vendas › Pedidos faturados), não venda de balcão. */
   virouPedido?: boolean;
+  /** Venda suspensa: orçamento de onde veio (null = venda avulsa). */
+  idOrcamento?: number | null;
+  /** Orçamento: vendas suspensas ligadas a ele e o que o cliente já pagou (sinais). */
+  suspensas?: number; recebido?: number;
 }
 
 export interface ItemPedidoAberto {
@@ -33,6 +37,8 @@ export interface ItemPedidoAberto {
 export interface PedidoAbertoDetalhe {
   id: number; tipo: TipoPedidoAberto; situacao: SituacaoPedido; cliente: string; idCliente: number | null; contato: string | null;
   operador: string | null; observacao: string | null; validade: string | null; criadoEm: string;
+  /** Venda suspensa: orçamento de onde veio (null = venda avulsa). */
+  idOrcamento?: number | null;
   /** Prazo de entrega (texto livre) e a descrição de cada seção do documento, pelo título da seção. */
   prazoEntrega?: string | null; descricoesSecoes?: Record<string, string>;
   /** Já pago pelo cliente neste orçamento (sinais registrados), em R$. */
@@ -50,6 +56,8 @@ export interface NovoPedidoAberto {
   tipo: TipoPedidoAberto;
   itens: Array<{ idItem: number; quantidade: number; idUnidade?: number | null; precoUnitario?: number; componentes?: Array<{ slot: number; idItem: number; quantidade: number }> }>;
   clienteNome?: string; idCliente?: number | null; contato?: string; observacao?: string; validadeDias?: number;
+  /** Suspensa: orçamento que estava sendo vendido. */
+  idOrcamento?: number | null;
 }
 
 

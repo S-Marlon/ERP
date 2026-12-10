@@ -169,6 +169,19 @@ emitida **fora** do ERP (o emissor do ERP ainda é simulado), boleto gerado **no
   precisa ser cancelada no emissor (o operador confirma). "Vendas do dia" e o cancelamento do PDV não mexem em pedido.
 - Pendente: impressão do pedido/romaneio de entrega; entrega parcial; emissor fiscal real e boleto registrado pelo banco.
 
+## Orçamento → PDV sem perder o preço combinado (2026-12-10)
+
+Etapa 1 do acerto de vendas (conta do cliente, recebimento solto e pagamento parcial vêm depois).
+
+- **Suspender a venda de um orçamento** guarda o orçamento em `id_orcamento` da suspensa. Ao retomar, a venda volta ligada a
+  ele, com os preços e a condição combinada; se o orçamento já virou venda ou foi excluído, volta avulsa com aviso.
+  Por isso "venda gerada pelo orçamento" é a linha com `id_orcamento` que **não** está `SUSPENSA`.
+- **Orçamento válido** (comum ou negociado) entra sempre pelos preços dele, sem a pergunta "manter / usar atuais".
+- **Orçamento vencido**: o PDV pergunta. Preços atuais seguem normais; preços do orçamento vencido pedem a **senha de
+  autorização** ao concluir (motivo "Orçamento N venceu em dd/mm/aaaa: vendido pelos preços dele"), em vez de recusar.
+- Orçamento com pagamento recebido (sinal em aberto) **não pode ser excluído**.
+- Listas do PDV: a suspensa mostra "do orçamento Nº X"; o orçamento mostra "cliente já pagou R$" e "venda suspensa em andamento".
+
 ## Critérios de pronto
 
 - **Fase 1:** abrir com R$ 100, vender R$ 50 em dinheiro, sangria de R$ 30 → fechamento espera R$ 120 em dinheiro e mostra a diferença contada.
