@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { CAMADAS_PADRAO, CENTRO_PADRAO, conferirArea, filtrarCidades, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, preencherVazios, referenciaSeca, textoGps, textoRaio, textoVazao } from './mapaRegional';
+import { CAMADAS_PADRAO, CENTRO_PADRAO, conferirArea, filtrarCidades, localDoEndereco, textoRelatorioRegiao, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, preencherVazios, referenciaSeca, textoGps, textoRaio, textoVazao } from './mapaRegional';
 import { foneBr } from './obrasApi';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -65,4 +65,35 @@ teste('mapa de poços: busca de cidade', () => {
   assert.deepStrictEqual(filtrarCidades(l, 'luminarias').map(c => c.nome), ['Luminárias']);
   assert.deepStrictEqual(filtrarCidades(l, 'l'), []);
   assert.strictEqual(filtrarCidades(l, 'lavras', 2).length, 2);
+});
+
+teste('mapa de poços: relatório da região para o WhatsApp', () => {
+  const a = { latitude: -21.2425512, longitude: -44.9991978, raioM: 2000, quantidade: 12, nossos: 1, secos: 2, profundidadeMedia: 88.4, profundidadeMediana: 84,
+    profundidadeMin: 60, profundidadeMax: 152, vazaoMediaM3h: 3.7, nivelEstaticoMedio: 9.9, nivelDinamicoMedio: 42.4, metrosSugeridos: 90 };
+  assert.strictEqual(textoRelatorioRegiao({ analise: a, local: 'Centro · Lavras/MG', empresa: 'JS Poços' }), [
+    '*Estudo da região para poço artesiano*',
+    'Local: Centro · Lavras/MG (-21.24255, -44.99920)',
+    'https://maps.google.com/?q=-21.242551,-44.999198',
+    'Raio analisado: 2 km',
+    '',
+    '*Poços na região:* 12 (2 secos, fora das médias)',
+    '*Profundidade:* em geral 84 m (média 88,4 m; de 60 a 152 m)',
+    '*Vazão média:* 3,7 m³/h (3.700 L/h)',
+    '*Nível da água:* parado 9,9 m · bombeando 42,4 m de profundidade',
+    '',
+    '*Previsão de perfuração:* cerca de 90 m',
+    '',
+    '_Estimativa com base nos poços cadastrados na região (SIAGAS / Serviço Geológico do Brasil e poços que já perfuramos). A profundidade e a vazão reais só se confirmam na perfuração._',
+    '',
+    'JS Poços',
+  ].join('\n'));
+  // poucos poços: avisa; sem vazão/níveis: as linhas somem; sem poço nosso: só o SIAGAS na fonte
+  const poucos = textoRelatorioRegiao({ analise: { ...a, quantidade: 2, nossos: 0, secos: 0, vazaoMediaM3h: null, nivelEstaticoMedio: null, nivelDinamicoMedio: null, profundidadeMin: 80, profundidadeMax: 80 }, local: null, empresa: null });
+  assert.ok(poucos.includes('Local: -21.24255, -44.99920\n') &&poucos.includes('poucos poços') && !poucos.includes('Vazão') && !poucos.includes('Nível'));
+  assert.ok(poucos.includes('(média 88,4 m)') && poucos.includes('(SIAGAS / Serviço Geológico do Brasil)'));
+  const nada = textoRelatorioRegiao({ analise: { ...a, quantidade: 0, secos: 0, metrosSugeridos: null }, local: null, empresa: null });
+  assert.ok(nada.includes('Não há poços cadastrados neste raio') && !nada.includes('Previsão'));
+  assert.strictEqual(localDoEndereco({ bairro: 'Centro', cidade: 'Lavras', uf: 'MG' }), 'Centro · Lavras/MG');
+  assert.strictEqual(localDoEndereco({ bairro: null, cidade: null, uf: 'MG' }), null);
+  assert.strictEqual(localDoEndereco(null), null);
 });

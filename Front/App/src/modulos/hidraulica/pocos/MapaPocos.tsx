@@ -7,17 +7,18 @@
 // de referência abre a ficha completa dele no SIAGAS (camadas do terreno, revestimento, teste de bombeamento).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Checkbox, Col, Descriptions, Empty, List, Modal, Row, Select, Space, Tag, Tooltip, Typography, message } from 'antd';
-import { CloseOutlined, CloudDownloadOutlined, EnvironmentOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, ReloadOutlined, UserOutlined } from '@ant-design/icons';
+import { CloseOutlined, CloudDownloadOutlined, EnvironmentOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, ReloadOutlined, UserOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import { Circle, CircleMarker, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { AnaliseRegiao, CelulaPotencial, foneBr, LocalMunicipio, obrasApi, PocoNoMapa, ReferenciaNoMapa, RegiaoBaixada, ResumoMapa, SERVICOS, SITUACOES_OBRA } from './obrasApi';
 import {
-  AreaMapa, Camadas, COR_REFERENCIA_SECA, corDoPoco, corPotencial, enquadramento, FAIXAS_POTENCIAL, LEGENDA_POCOS, lerCamadas, referenciaSeca,
+  AreaMapa, Camadas, COR_REFERENCIA_SECA, corDoPoco, corPotencial, enquadramento, FAIXAS_POTENCIAL, LEGENDA_POCOS, lerCamadas, POCOS_MINIMOS_ANALISE, referenciaSeca,
   textoRaio, textoVazao,
 } from './mapaRegional';
 import RegioesSiagas from './RegioesSiagas';
 import FichaSiagasModal from './FichaSiagasModal';
 import BuscaCidade from './BuscaCidade';
+import RelatorioRegiaoModal from './RelatorioRegiaoModal';
 import { dataBr } from '../../../shared/utils/formatar';
 import { abrirFichaCliente, abrirFichaPoco, abrirObra, useNavPocos } from './navPocos';
 import { CaixaAvisos, Nota } from './uiPocos';
@@ -70,18 +71,30 @@ const CliqueNoMapa: React.FC<{ onClique: (lat: number, lon: number) => void }> =
   return null;
 };
 
+const m1 = (v: number | null) => (v === null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
 const Analise: React.FC<{ a: AnaliseRegiao }> = ({ a }) => (
-  <Descriptions size="small" column={1} items={[
-    { key: 'q', label: 'Poços no raio', children: <>{a.quantidade}{a.nossos ? <Text type="secondary"> ({a.nossos} nosso{a.nossos > 1 ? 's' : ''})</Text> : null}
-      {a.secos ? <div><Text type="danger" style={{ fontSize: 12 }}>{a.secos} seco{a.secos > 1 ? 's' : ''} (fora das médias)</Text></div> : null}</> },
-    { key: 'm', label: 'Profundidade', children: a.profundidadeMedia === null ? '—' : <>média {a.profundidadeMedia} m · mediana {a.profundidadeMediana} m</> },
-    { key: 'f', label: 'Faixa', children: a.profundidadeMin === null ? '—' : `${a.profundidadeMin} a ${a.profundidadeMax} m` },
-    { key: 'v', label: 'Vazão média', children: textoVazao(a.vazaoMediaM3h) },
-    { key: 'n', label: 'Níveis médios', children: a.nivelEstaticoMedio === null && a.nivelDinamicoMedio === null ? '—'
-      : <>estático {a.nivelEstaticoMedio ?? '—'} m · dinâmico {a.nivelDinamicoMedio ?? '—'} m</> },
-    { key: 'p', label: 'Potencial', children: a.potencial === null ? '—' : <><span style={{ display: 'inline-block', width: 12, height: 12, background: corPotencial(a.potencial), border: '1px solid #999', marginRight: 6, verticalAlign: 'middle' }} />{a.potencial.toFixed(1)}</> },
-    { key: 's', label: 'Para o orçamento', children: a.metrosSugeridos === null ? '—' : <Text strong>{a.metrosSugeridos} m</Text> },
-  ]} />
+  <>
+    {/* o número que interessa ao orçar, em destaque */}
+    <div style={{ display: 'flex', gap: 12, alignItems: 'center', background: '#f0f7ff', border: '1px solid #d6e8ff', borderRadius: 8, padding: '8px 12px', marginBottom: 8 }}>
+      <div style={{ textAlign: 'center', minWidth: 86 }}>
+        <div style={{ fontSize: 24, fontWeight: 600, lineHeight: 1.1, color: '#0958d9' }}>{a.metrosSugeridos === null ? '—' : `${a.metrosSugeridos} m`}</div>
+        <Text type="secondary" style={{ fontSize: 11 }}>previsão de perfuração</Text>
+      </div>
+      <div style={{ fontSize: 12, lineHeight: 1.6 }}>
+        <div><Text strong>{a.quantidade}</Text> poço{a.quantidade === 1 ? '' : 's'} no raio{a.nossos ? <Text type="secondary"> ({a.nossos} nosso{a.nossos > 1 ? 's' : ''})</Text> : null}</div>
+        {a.secos ? <div><Text type="danger">{a.secos} seco{a.secos > 1 ? 's' : ''} (fora das médias)</Text></div> : null}
+        {a.quantidade - a.secos < POCOS_MINIMOS_ANALISE && <div><Text type="warning">Poucos poços: previsão menos segura</Text></div>}
+      </div>
+    </div>
+    <Descriptions size="small" column={1} items={[
+      { key: 'm', label: 'Profundidade', children: a.profundidadeMedia === null ? '—' : <>mediana {m1(a.profundidadeMediana)} m · média {m1(a.profundidadeMedia)} m</> },
+      { key: 'f', label: 'Faixa', children: a.profundidadeMin === null ? '—' : `${m1(a.profundidadeMin)} a ${m1(a.profundidadeMax)} m` },
+      { key: 'v', label: 'Vazão média', children: textoVazao(a.vazaoMediaM3h) },
+      { key: 'n', label: 'Níveis médios', children: a.nivelEstaticoMedio === null && a.nivelDinamicoMedio === null ? '—'
+        : <>estático {m1(a.nivelEstaticoMedio)} m · dinâmico {m1(a.nivelDinamicoMedio)} m</> },
+      ...(a.potencial === null ? [] : [{ key: 'p', label: 'Potencial', children: <><span style={{ display: 'inline-block', width: 12, height: 12, background: corPotencial(a.potencial), border: '1px solid #999', marginRight: 6, verticalAlign: 'middle' }} />{m1(a.potencial)}</> }]),
+    ]} />
+  </>
 );
 
 /** Os arquivos do maperf que o servidor leu (para trocar uma região, é só trocar o arquivo na pasta). */
@@ -138,6 +151,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
   const [verRegioes, setVerRegioes] = useState(false);
   const [area, setArea] = useState<AreaMapa | null>(null);
   const [fichaPonto, setFichaPonto] = useState<string | null>(null);
+  const [verRelatorio, setVerRelatorio] = useState(false);
   const [focoLocal, setFocoLocal] = useState<{ pedido: number; alvo: { centro: [number, number]; zoom: number } | null; limites: [number, number][] | null }>({ pedido: 0, alvo: null, limites: null });
 
   const carregar = useCallback(async () => {
@@ -386,7 +400,8 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
                 <Button size="small" type="primary" icon={<FileTextOutlined />} style={{ marginTop: 6 }} disabled={!referencia[6]} onClick={() => setFichaPonto(referencia[6])}>Ficha completa (camadas, teste)</Button>
               </Card>
             )}
-            <Card size="small" loading={analisando} title={`Região (raio de ${textoRaio(raio)})`}>
+            <Card size="small" loading={analisando} title={`Região (raio de ${textoRaio(raio)})`}
+              extra={analise && <Tooltip title="Relatório por escrito para mandar ao cliente"><Button size="small" icon={<WhatsAppOutlined />} onClick={() => setVerRelatorio(true)}>Relatório</Button></Tooltip>}>
               {analise
                 ? <>
                     <Analise a={analise} />
@@ -400,6 +415,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
       <ArquivosModal open={verArquivos} resumo={resumo} onFechar={() => setVerArquivos(false)} />
       <RegioesSiagas open={verRegioes} regioes={regioesSiagas} area={area} onFechar={() => setVerRegioes(false)} onMudou={regiaoMudou} />
       <FichaSiagasModal ponto={fichaPonto} onFechar={() => setFichaPonto(null)} />
+      <RelatorioRegiaoModal analise={analise} open={verRelatorio} onFechar={() => setVerRelatorio(false)} />
     </Space>
   );
 };

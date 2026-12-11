@@ -1,5 +1,5 @@
 // Mapa regional dos poços: regras puras da tela (cores, legenda, enquadramento e as camadas ligadas).
-import type { PocoNoMapa, SituacaoObra } from './obrasApi';
+import type { AnaliseRegiao, PocoNoMapa, SituacaoObra } from './obrasApi';
 
 /** Escala de cor do potencial hídrico (a mesma do maperf): quanto mais escuro o azul, mais água. */
 export const FAIXAS_POTENCIAL: { acima: number; cor: string }[] = [
@@ -149,4 +149,56 @@ export const filtrarCidades = <T extends { nome: string; uf: string }>(lista: T[
   const resto = candidatas.filter(c => !semAcento(c.nome).startsWith(nome));
   const ordem = (a: T, c: T) => a.nome.length - c.nome.length || a.nome.localeCompare(c.nome, 'pt-BR');
   return [...comeca.sort(ordem), ...resto.sort(ordem)].slice(0, max);
+};
+
+/** Poucos poços no raio: a estimativa fica fraca (o relatório avisa). */
+export const POCOS_MINIMOS_ANALISE = 3;
+
+/**
+ * Relatório da região para mandar por WhatsApp (negrito com *): onde, quantos poços em volta, profundidade, vazão,
+ * níveis e a previsão de perfuração, com a fonte e o aviso de que só a perfuração confirma.
+ */
+export const textoRelatorioRegiao = (d: {
+  analise: Pick<AnaliseRegiao, 'latitude' | 'longitude' | 'raioM' | 'quantidade' | 'nossos' | 'secos' | 'profundidadeMedia' | 'profundidadeMediana' | 'profundidadeMin'
+    | 'profundidadeMax' | 'vazaoMediaM3h' | 'nivelEstaticoMedio' | 'nivelDinamicoMedio' | 'metrosSugeridos'>;
+  /** "Bairro dos Pires · Atibaia/SP" (sem rua); null = só a coordenada */
+  local: string | null;
+  empresa: string | null;
+}) => {
+  const a = d.analise;
+  const n = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const gps = `${a.latitude.toFixed(5)}, ${a.longitude.toFixed(5)}`;
+  const linhas: string[] = [
+    '*Estudo da região para poço artesiano*',
+    `Local: ${d.local ? `${d.local} (${gps})` : gps}`,
+    `https://maps.google.com/?q=${a.latitude.toFixed(6)},${a.longitude.toFixed(6)}`,
+    `Raio analisado: ${textoRaio(a.raioM)}`,
+    '',
+  ];
+  if (!a.quantidade) {
+    linhas.push('Não há poços cadastrados neste raio. Vale ampliar a área ou avaliar o terreno no local.');
+  } else {
+    const validos = a.quantidade - a.secos;
+    linhas.push(`*Poços na região:* ${a.quantidade}${a.secos ? ` (${a.secos} seco${a.secos > 1 ? 's' : ''}, fora das médias)` : ''}`);
+    if (a.profundidadeMediana !== null) {
+      linhas.push(`*Profundidade:* em geral ${n(a.profundidadeMediana)} m (média ${n(a.profundidadeMedia!)} m${a.profundidadeMin !== a.profundidadeMax ? `; de ${n(a.profundidadeMin!)} a ${n(a.profundidadeMax!)} m` : ''})`);
+    }
+    if (a.vazaoMediaM3h !== null) linhas.push(`*Vazão média:* ${textoVazao(a.vazaoMediaM3h)}`);
+    if (a.nivelEstaticoMedio !== null || a.nivelDinamicoMedio !== null) {
+      linhas.push(`*Nível da água:* ${[a.nivelEstaticoMedio !== null && `parado ${n(a.nivelEstaticoMedio)} m`, a.nivelDinamicoMedio !== null && `bombeando ${n(a.nivelDinamicoMedio)} m`].filter(Boolean).join(' · ')} de profundidade`);
+    }
+    if (a.metrosSugeridos !== null) linhas.push('', `*Previsão de perfuração:* cerca de ${a.metrosSugeridos} m`);
+    if (validos < POCOS_MINIMOS_ANALISE) linhas.push('', 'Atenção: poucos poços na região, a previsão é menos segura.');
+  }
+  const fonte = a.nossos ? 'SIAGAS / Serviço Geológico do Brasil e poços que já perfuramos' : 'SIAGAS / Serviço Geológico do Brasil';
+  linhas.push('', `_Estimativa com base nos poços cadastrados na região (${fonte}). A profundidade e a vazão reais só se confirmam na perfuração._`);
+  if (d.empresa) linhas.push('', d.empresa);
+  return linhas.join('\n');
+};
+
+/** O lugar do ponto para o relatório: bairro e cidade (a rua não vai). */
+export const localDoEndereco = (e: { bairro: string | null; cidade: string | null; uf: string | null } | null) => {
+  if (!e) return null;
+  const cidade = e.cidade ? `${e.cidade}${e.uf ? `/${e.uf}` : ''}` : null;
+  return [e.bairro, cidade].filter(Boolean).join(' · ') || null;
 };

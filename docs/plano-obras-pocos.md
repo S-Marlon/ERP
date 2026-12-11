@@ -74,6 +74,9 @@ com a loja, se um dia for o caso, é uma decisão nova.
     estado, guardada em memória) dá os limites da cidade e o mapa vai até ela, com o quadro "Baixar os poços do SIAGAS".
     IBGE e OSM escrevem diferente ("del Rei" × "del-Rei"): a comparação usa só letras e números. No satélite entram os
     nomes das cidades por cima (camada de referência da Esri).
+  - **Relatório da região** (botão Relatório no card do raio): texto para WhatsApp com o lugar (bairro/cidade pelo GPS, sem
+    a rua), poços no raio, profundidade, vazão, níveis e a previsão de perfuração, com a fonte e o aviso de que só a
+    perfuração confirma; editável antes de copiar ou abrir o WhatsApp. Regra em `mapaRegional.ts` › `textoRelatorioRegiao`.
   - Falta (combinar): "carregar fichas do raio" para a análise dizer a profundidade típica da rocha e sugerir revestimento.
 
 ## Etapa 3 (sinal e cobrança)
