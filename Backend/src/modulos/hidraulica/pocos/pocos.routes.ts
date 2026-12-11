@@ -49,6 +49,7 @@ import {
 } from './orcamento.controller';
 import { apagarCustoReal, criarCustoReal, salvarCustoReal, salvarCustosObra, salvarEstimativaCusto, verCustosObra, verCustosReais } from './custosObra.controller';
 import { analiseDoMapa, pocosDoMapa, potencialDoMapa, referenciasDoMapa, resumoMapa } from './mapa.controller';
+import { apagarRegiao, baixarRegiao, fichaSiagas, municipiosDaUf } from './siagas.controller';
 
 const router = Router();
 
@@ -130,6 +131,10 @@ router.get('/mapa/pocos', pocosDoMapa);
 router.get('/mapa/referencias', referenciasDoMapa);
 router.get('/mapa/potencial', potencialDoMapa);
 router.get('/mapa/analise', analiseDoMapa);
+router.get('/mapa/siagas/municipios', municipiosDaUf);
+router.post('/mapa/siagas/regioes', baixarRegiao);
+router.delete('/mapa/siagas/regioes/:arquivo', apagarRegiao);
+router.get('/mapa/siagas/ficha/:ponto', fichaSiagas);
 router.get('/central', central);
 router.post('/orcamentos', criarOrcamento);
 router.get('/obras/:id/itens', itensDaObra);

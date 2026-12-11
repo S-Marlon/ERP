@@ -3,7 +3,11 @@
 // para estimar a profundidade da obra nova. A referência tem a vazão em m³/h (como na origem); os nossos poços, em L/h.
 import { ErroObra } from './obras';
 
-export interface Referencia { idExterno: string; municipio: string | null; latitude: number; longitude: number; profundidadeM: number | null; vazaoM3h: number | null }
+export interface Referencia {
+  idExterno: string; municipio: string | null; latitude: number; longitude: number; profundidadeM: number | null; vazaoM3h: number | null;
+  /** Só nos poços baixados do SIAGAS (os do maperf não trazem): situação ("Seco", "Bombeando"...) e níveis estático/dinâmico */
+  situacao?: string | null; nivelEstaticoM?: number | null; nivelDinamicoM?: number | null;
+}
 export interface Celula { idExterno: string; latMin: number; latMax: number; lonMin: number; lonMax: number; valor: number }
 export type Importacao = { tipo: 'POCOS'; regiao: string; itens: Referencia[] } | { tipo: 'POTENCIAL'; regiao: string; itens: Celula[] };
 
@@ -70,7 +74,10 @@ export const caixaDoRaio = (latitude: number, longitude: number, raioM: number) 
   return { latMin: latitude - dLat, latMax: latitude + dLat, lonMin: longitude - dLon, lonMax: longitude + dLon };
 };
 
-export interface PontoAnalise { latitude: number; longitude: number; profundidadeM: number | null; vazaoM3h: number | null; nosso: boolean }
+export interface PontoAnalise {
+  latitude: number; longitude: number; profundidadeM: number | null; vazaoM3h: number | null; nosso: boolean;
+  seco?: boolean; nivelEstaticoM?: number | null; nivelDinamicoM?: number | null;
+}
 
 const media = (xs: number[]) => (xs.length ? Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 10) / 10 : null);
 const mediana = (xs: number[]) => {
@@ -80,20 +87,25 @@ const mediana = (xs: number[]) => {
 };
 
 /**
- * Resumo dos poços dentro do raio: quantos (nossos e de referência), profundidade média/mediana/mín./máx. e vazão média.
+ * Resumo dos poços dentro do raio: quantos (nossos e de referência), profundidade média/mediana/mín./máx., vazão e
+ * níveis médios. Poço seco conta na quantidade, mas fica fora das médias (não serve de modelo para a obra nova).
  * A sugestão de metros para o orçamento é a mediana (não se deixa levar por um poço fora da curva) arredondada para
  * cima de 10 em 10 m.
  */
 export const analisarRaio = (centro: { latitude: number; longitude: number }, raioM: number, pontos: PontoAnalise[]) => {
   const dentro = pontos.filter(p => distanciaM(centro, p) <= raioM);
-  const prof = dentro.map(p => p.profundidadeM).filter((x): x is number => x !== null && x > 0);
-  const vazao = dentro.map(p => p.vazaoM3h).filter((x): x is number => x !== null && x >= 0);
+  const bons = dentro.filter(p => !p.seco);
+  const positivos = (xs: (number | null | undefined)[]) => xs.filter((x): x is number => x !== null && x !== undefined && x > 0);
+  const prof = positivos(bons.map(p => p.profundidadeM));
+  const vazao = bons.map(p => p.vazaoM3h).filter((x): x is number => x !== null && x >= 0);
   const med = mediana(prof);
   return {
-    raioM, quantidade: dentro.length, nossos: dentro.filter(p => p.nosso).length,
+    raioM, quantidade: dentro.length, nossos: dentro.filter(p => p.nosso).length, secos: dentro.length - bons.length,
     profundidadeMedia: media(prof), profundidadeMediana: med,
     profundidadeMin: prof.length ? Math.min(...prof) : null, profundidadeMax: prof.length ? Math.max(...prof) : null,
-    vazaoMediaM3h: media(vazao), metrosSugeridos: med === null ? null : Math.ceil(med / 10) * 10,
+    vazaoMediaM3h: media(vazao),
+    nivelEstaticoMedio: media(positivos(bons.map(p => p.nivelEstaticoM))), nivelDinamicoMedio: media(positivos(bons.map(p => p.nivelDinamicoM))),
+    metrosSugeridos: med === null ? null : Math.ceil(med / 10) * 10,
   };
 };
 

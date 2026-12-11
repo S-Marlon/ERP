@@ -38,8 +38,10 @@ export const FUNCIONALIDADES: Funcionalidade[] = [
       'Ao clicar num ponto: poços num raio, profundidade média/mediana/faixa, vazão média e o potencial do local',
       'Estimativa de metros para a obra nova; clicar no poço mostra o cliente e abre a obra',
       'Referência e potencial lidos direto dos GeoJSON do maperf (fora do banco): região nova é só pôr o arquivo na pasta',
+      'Regiões novas do SIAGAS (Serviço Geológico do Brasil) baixadas pelo botão SIAGAS, por município ou pela área da tela',
+      'Ficha completa do poço de referência no SIAGAS: camadas do terreno, onde começa a rocha, revestimento e teste de bombeamento',
     ],
-    dados: ['(no banco, só os poços dos clientes; a base pública fica nos arquivos do maperf)'],
+    dados: ['(no banco, só os poços dos clientes; a base pública fica nos arquivos do maperf e do SIAGAS, em Backend/dados)'],
     ligaCom: ['Obras e poços (etapa 1)', 'Orçamento da obra (etapa 3)'],
   },
   {

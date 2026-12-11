@@ -110,3 +110,27 @@ export const preencherVazios = <T extends { endereco?: string | null; bairro?: s
   }
   return out;
 };
+
+// ------------------------------------------------------------------------------------------ SIAGAS (base pública)
+
+/** Busca sem diferença de acento e maiúscula ("sao joao" acha "São João del Rei"). */
+const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export const contemSemAcento = (texto: string, busca: string) => semAcento(texto).includes(semAcento(busca));
+
+/** Poço de referência seco (situação do SIAGAS): marcador vermelho e fora das médias. */
+export const referenciaSeca = (situacao: string | null) => /^\s*seco\b/i.test(situacao || '');
+export const COR_REFERENCIA_SECA = '#ff7875';
+
+/** Lado máximo (graus) da área do mapa que o servidor aceita baixar de uma vez (≈ 110 km), igual ao backend (siagas.ts). */
+export const LADO_MAXIMO_AREA = 1;
+export interface AreaMapa { latMin: number; latMax: number; lonMin: number; lonMax: number }
+/** A área visível do mapa pode ser baixada? (senão, o motivo para mostrar no botão) */
+export const conferirArea = (a: AreaMapa | null): string | null => {
+  if (!a) return 'Abra o mapa primeiro.';
+  if (a.latMax - a.latMin > LADO_MAXIMO_AREA || a.lonMax - a.lonMin > LADO_MAXIMO_AREA) return 'Área grande demais (mais de ≈ 110 km): aproxime o mapa ou baixe por município.';
+  return null;
+};
+
+/** Vazão em m³/h com o equivalente em L/h ("3,73 m³/h (3.730 L/h)"). */
+export const textoVazao = (m3h: number | null) => (m3h === null ? '—'
+  : `${m3h.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³/h (${Math.round(m3h * 1000).toLocaleString('pt-BR')} L/h)`);

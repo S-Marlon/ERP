@@ -55,6 +55,21 @@ com a loja, se um dia for o caso, é uma decisão nova.
 - Análise de um raio (padrão 2 km): quantidade, profundidade média/mediana/faixa, vazão média e o potencial do ponto.
   A sugestão de metros para o orçamento é a mediana arredondada para cima de 10 em 10 m (regra em `mapa.ts`).
 - "Ver no mapa" na obra, no poço e no cliente; no mapa, o poço do cliente abre a obra, a ficha do poço e a do cliente.
+- **SIAGAS por região** (2026-12-11): os poços do maperf são do SIAGAS (Serviço Geológico do Brasil; o `id_ponto` é o nº
+  do poço lá). Regiões novas entram pelo botão **SIAGAS** do mapa: por município (código IBGE, lista do IBGE) ou pela área
+  da tela (até ≈ 110 km de lado). O servidor busca no serviço oficial de dados do SGB (WFS
+  `geoservicos.sgb.gov.br/geoserver/ows`, camada `hidrogeologia:siagas`, GeoJSON, sem chave) e grava um arquivo por região em
+  `Backend/dados/siagas/regioes` (ou `SIAGAS_DIR` no `.env`). **Uma região só entra no mapa depois de baixada** (decisão do
+  dono: ir incluindo conforme a demanda); baixar de novo atualiza, "Tirar do mapa" apaga o arquivo. Fora do banco, como o maperf.
+  - Só **poço tubular** entra (ou sem tipo): piezômetro, monitoramento, nascente, ponteira e cacimba ficam de fora (rasos).
+  - Vem a situação (seco, bombeando), níveis estático/dinâmico e a vazão específica; a vazão do poço é
+    específica × (dinâmico − estático), conferida com a ficha. Poço seco fica vermelho no mapa e fora das médias da análise
+    do raio, que passa a mostrar os níveis médios. O mesmo poço no maperf e no SIAGAS vale o do SIAGAS.
+  - **Ficha completa:** clicar num poço de referência → "Ficha completa" lê a página de detalhe do SIAGAS
+    (`detalhe.php?ponto=N`: camadas do terreno, onde começa a rocha, diâmetros, revestimento, teste de bombeamento) e guarda
+    em `Backend/dados/siagas/fichas/<nº>.json`. A página não é uma API: se mudar, a leitura falha e fica o link "Abrir no
+    SIAGAS". Regras em `siagas.ts` (teste com duas páginas reais em `fixtures/`).
+  - Falta (combinar): "carregar fichas do raio" para a análise dizer a profundidade típica da rocha e sugerir revestimento.
 
 ## Etapa 3 (sinal e cobrança)
 - A cobrança fica **no próprio módulo** (`modulo_hidraulica_pocos_parcelas`, `_adicionais`, `_recebimentos`), separada

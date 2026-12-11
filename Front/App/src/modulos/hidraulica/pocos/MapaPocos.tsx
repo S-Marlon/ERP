@@ -2,14 +2,21 @@
 // cor da situação da última obra), os poços de referência da base pública (pontinhos cinza, nunca misturados com os
 // nossos) e o potencial hídrico (a grade do maperf). A referência e o potencial vêm direto dos GeoJSON do maperf (o
 // servidor lê a pasta; não vão para o banco). Clicar no mapa analisa o raio em volta do ponto; clicar no poço de um
-// cliente mostra o dono e as obras, com atalhos para a obra, a ficha do poço e a do cliente.
+// cliente mostra o dono e as obras, com atalhos para a obra, a ficha do poço e a do cliente. Regiões novas entram pelo
+// botão SIAGAS (base pública do Serviço Geológico do Brasil, baixada por município ou pela área da tela); clicar num poço
+// de referência abre a ficha completa dele no SIAGAS (camadas do terreno, revestimento, teste de bombeamento).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Checkbox, Col, Descriptions, Empty, Input, List, Modal, Row, Select, Space, Tag, Tooltip, Typography, message } from 'antd';
-import { AimOutlined, EnvironmentOutlined, FileSearchOutlined, FolderOpenOutlined, ReloadOutlined, UserOutlined } from '@ant-design/icons';
+import { AimOutlined, CloudDownloadOutlined, EnvironmentOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, ReloadOutlined, UserOutlined } from '@ant-design/icons';
 import { Circle, CircleMarker, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { AnaliseRegiao, CelulaPotencial, foneBr, obrasApi, PocoNoMapa, ReferenciaNoMapa, ResumoMapa, SERVICOS, SITUACOES_OBRA } from './obrasApi';
-import { Camadas, corDoPoco, corPotencial, enquadramento, FAIXAS_POTENCIAL, LEGENDA_POCOS, lerCamadas, lerGpsTexto, textoRaio } from './mapaRegional';
+import { AnaliseRegiao, CelulaPotencial, foneBr, obrasApi, PocoNoMapa, ReferenciaNoMapa, RegiaoBaixada, ResumoMapa, SERVICOS, SITUACOES_OBRA } from './obrasApi';
+import {
+  AreaMapa, Camadas, COR_REFERENCIA_SECA, corDoPoco, corPotencial, enquadramento, FAIXAS_POTENCIAL, LEGENDA_POCOS, lerCamadas, lerGpsTexto, referenciaSeca,
+  textoRaio, textoVazao,
+} from './mapaRegional';
+import RegioesSiagas from './RegioesSiagas';
+import FichaSiagasModal from './FichaSiagasModal';
 import { abrirFichaCliente, abrirFichaPoco, abrirObra, useNavPocos } from './navPocos';
 import { CaixaAvisos, Nota } from './uiPocos';
 
@@ -47,6 +54,15 @@ const AjustaTamanho: React.FC = () => {
   return null;
 };
 
+/** Avisa a área que está aparecendo no mapa (para baixar os poços do SIAGAS dela). */
+const AreaVisivel: React.FC<{ onMudar: (a: AreaMapa) => void }> = ({ onMudar }) => {
+  const map = useMap();
+  const avisar = () => { const b = map.getBounds(); onMudar({ latMin: b.getSouth(), latMax: b.getNorth(), lonMin: b.getWest(), lonMax: b.getEast() }); };
+  useMapEvents({ moveend: avisar, zoomend: avisar });
+  useEffect(() => { avisar(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+};
+
 const CliqueNoMapa: React.FC<{ onClique: (lat: number, lon: number) => void }> = ({ onClique }) => {
   useMapEvents({ click: e => onClique(e.latlng.lat, e.latlng.lng) });
   return null;
@@ -54,10 +70,13 @@ const CliqueNoMapa: React.FC<{ onClique: (lat: number, lon: number) => void }> =
 
 const Analise: React.FC<{ a: AnaliseRegiao }> = ({ a }) => (
   <Descriptions size="small" column={1} items={[
-    { key: 'q', label: 'Poços no raio', children: <>{a.quantidade}{a.nossos ? <Text type="secondary"> ({a.nossos} nosso{a.nossos > 1 ? 's' : ''})</Text> : null}</> },
+    { key: 'q', label: 'Poços no raio', children: <>{a.quantidade}{a.nossos ? <Text type="secondary"> ({a.nossos} nosso{a.nossos > 1 ? 's' : ''})</Text> : null}
+      {a.secos ? <div><Text type="danger" style={{ fontSize: 12 }}>{a.secos} seco{a.secos > 1 ? 's' : ''} (fora das médias)</Text></div> : null}</> },
     { key: 'm', label: 'Profundidade', children: a.profundidadeMedia === null ? '—' : <>média {a.profundidadeMedia} m · mediana {a.profundidadeMediana} m</> },
     { key: 'f', label: 'Faixa', children: a.profundidadeMin === null ? '—' : `${a.profundidadeMin} a ${a.profundidadeMax} m` },
-    { key: 'v', label: 'Vazão média', children: a.vazaoMediaM3h === null ? '—' : `${a.vazaoMediaM3h.toLocaleString('pt-BR')} m³/h (${Math.round(a.vazaoMediaM3h * 1000).toLocaleString('pt-BR')} L/h)` },
+    { key: 'v', label: 'Vazão média', children: textoVazao(a.vazaoMediaM3h) },
+    { key: 'n', label: 'Níveis médios', children: a.nivelEstaticoMedio === null && a.nivelDinamicoMedio === null ? '—'
+      : <>estático {a.nivelEstaticoMedio ?? '—'} m · dinâmico {a.nivelDinamicoMedio ?? '—'} m</> },
     { key: 'p', label: 'Potencial', children: a.potencial === null ? '—' : <><span style={{ display: 'inline-block', width: 12, height: 12, background: corPotencial(a.potencial), border: '1px solid #999', marginRight: 6, verticalAlign: 'middle' }} />{a.potencial.toFixed(1)}</> },
     { key: 's', label: 'Para o orçamento', children: a.metrosSugeridos === null ? '—' : <Text strong>{a.metrosSugeridos} m</Text> },
   ]} />
@@ -113,6 +132,9 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
   const [referencia, setReferencia] = useState<ReferenciaNoMapa | null>(null);
   const [irPara, setIrPara] = useState('');
   const [verArquivos, setVerArquivos] = useState(false);
+  const [verRegioes, setVerRegioes] = useState(false);
+  const [area, setArea] = useState<AreaMapa | null>(null);
+  const [fichaPonto, setFichaPonto] = useState<string | null>(null);
   const [focoLocal, setFocoLocal] = useState<{ pedido: number; alvo: { centro: [number, number]; zoom: number } | null; limites: [number, number][] | null }>({ pedido: 0, alvo: null, limites: null });
 
   const carregar = useCallback(async () => {
@@ -183,6 +205,18 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
     if (camadas.referencias) { const r = await obrasApi.mapaReferencias(); cacheReferencias = r; setReferencias(r); } else setReferencias([]);
     if (camadas.potencial) { const p = await obrasApi.mapaPotencial(); cachePotencial = p; setPotencial(p); } else setPotencial([]);
   };
+  /** Uma região do SIAGAS entrou ou saiu: relê as referências e, se entrou, vai até ela. */
+  const regiaoMudou = async (baixada: RegiaoBaixada | null) => {
+    if (baixada) {
+      mudarCamada('referencias', true);
+      setFocoLocal(f => ({ pedido: f.pedido + 1, alvo: null, limites: baixada.limites }));
+    }
+    cacheReferencias = null;
+    try {
+      await carregar();
+      const r = await obrasApi.mapaReferencias(); cacheReferencias = r; setReferencias(r);
+    } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao recarregar o mapa.'); }
+  };
   const totalRef = resumo?.referencias ?? 0;
   const totalPot = resumo?.potencial ?? 0;
 
@@ -203,7 +237,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
                 <Tag color="green" style={{ marginRight: 4 }}>●</Tag>Poços dos clientes ({visiveis.length}{resumo && resumo.nossos.total > resumo.nossos.comGps ? ` de ${resumo.nossos.total}` : ''})
               </Checkbox>
               <Checkbox checked={camadas.referencias} onChange={e => mudarCamada('referencias', e.target.checked)} disabled={!totalRef}>
-                <span style={{ color: COR_REFERENCIA }}>•</span> Referência pública ({totalRef.toLocaleString('pt-BR')})
+                <span style={{ color: COR_REFERENCIA }}>•</span> Referência pública ({totalRef.toLocaleString('pt-BR')}){resumo?.siagas.regioes.length ? ` · ${resumo.siagas.regioes.length} região${resumo.siagas.regioes.length > 1 ? 'ões' : ''} do SIAGAS` : ''}
               </Checkbox>
               <Checkbox checked={camadas.potencial} onChange={e => mudarCamada('potencial', e.target.checked)} disabled={!totalPot}>
                 Potencial hídrico{totalPot ? '' : ' (sem arquivos)'}
@@ -219,6 +253,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
                 <Select size="small" style={{ width: 90 }} value={raio} onChange={setRaio} options={RAIOS.map(r => ({ value: r, label: textoRaio(r) }))} />
                 <Input size="small" style={{ width: 230 }} placeholder="Ir para: -23.1171, -46.5565" value={irPara} onChange={e => setIrPara(e.target.value)} onPressEnter={irParaPonto}
                   suffix={<AimOutlined onClick={irParaPonto} style={{ cursor: 'pointer' }} />} />
+                <Tooltip title="Baixar os poços do SIAGAS de um município ou da área do mapa"><Button size="small" icon={<CloudDownloadOutlined />} onClick={() => setVerRegioes(true)}>SIAGAS</Button></Tooltip>
                 <Tooltip title="Os GeoJSON do maperf que o servidor leu"><Button size="small" icon={<FolderOpenOutlined />} onClick={() => setVerArquivos(true)}>Arquivos</Button></Tooltip>
                 <Tooltip title="Recarregar (relê os arquivos que mudaram)"><Button size="small" icon={<ReloadOutlined />} onClick={recarregarCamadas} /></Tooltip>
               </>}
@@ -228,7 +263,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
         </Row>
       </Card>
       {resumo && !totalRef && !totalPot && (
-        <Nota titulo="Mapa sem a base pública">O servidor não achou os GeoJSON do maperf em {resumo.pasta} (subpastas get_pocos_with_center e get_hydric_potential_raster_with_center). Também dá para apontar MAPERF_DIR no .env do backend para a pasta do maperf.</Nota>
+        <Nota titulo="Mapa sem a base pública">Baixe os poços do SIAGAS da sua região pelo botão SIAGAS (por município ou pela área do mapa). Os GeoJSON do maperf, se tiver, ficam em {resumo.pasta} (subpastas get_pocos_with_center e get_hydric_potential_raster_with_center) ou na pasta de MAPERF_DIR no .env do backend.</Nota>
       )}
       <Row gutter={10}>
         <Col xs={24} lg={embutido ? 24 : 17}>
@@ -239,6 +274,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
                 : <TileLayer key="osm" attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />}
               <AjustaTamanho />
               <Foco alvo={focoLocal.alvo} limites={focoLocal.limites} pedido={focoLocal.pedido} />
+              <AreaVisivel onMudar={setArea} />
               <CliqueNoMapa onClique={(lat, lon) => { setSelecionado(null); setReferencia(null); analisar(lat, lon); }} />
               {camadas.potencial && potencial.map((c, i) => (
                 <Rectangle key={`p${i}`} bounds={[[c[0], c[2]], [c[1], c[3]]]} interactive={false}
@@ -247,7 +283,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
               {ponto && <Circle center={[ponto.latitude, ponto.longitude]} radius={raio} interactive={false} pathOptions={{ color: '#cf1322', weight: 2, fillOpacity: 0.08 }} />}
               {camadas.referencias && referencias.map(r => (
                 <CircleMarker key={`r${r[0]}`} center={[r[1], r[2]]} radius={3} bubblingMouseEvents={false}
-                  pathOptions={{ color: COR_REFERENCIA, weight: 1, fillColor: referencia?.[0] === r[0] ? '#ffd666' : '#a7b4c6', fillOpacity: 0.9 }}
+                  pathOptions={{ color: COR_REFERENCIA, weight: 1, fillColor: referencia?.[0] === r[0] ? '#ffd666' : referenciaSeca(r[7]) ? COR_REFERENCIA_SECA : '#a7b4c6', fillOpacity: 0.9 }}
                   eventHandlers={{ click: () => { setReferencia(r); setSelecionado(null); } }} />
               ))}
               {camadas.nossos && visiveis.map(p => (
@@ -261,6 +297,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
                 <div key={l.texto}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: l.cor, border: '2px solid #fff', boxShadow: '0 0 0 1px #bbb', marginRight: 6 }} />{l.texto}</div>
               ))}
               {camadas.referencias && <div><span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: 3, background: '#a7b4c6', border: `1px solid ${COR_REFERENCIA}`, margin: '0 8px 0 2px' }} />referência pública</div>}
+              {camadas.referencias && <div><span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: 3, background: COR_REFERENCIA_SECA, border: `1px solid ${COR_REFERENCIA}`, margin: '0 8px 0 2px' }} />referência seca</div>}
               {camadas.potencial && (
                 <div style={{ marginTop: 4 }}>
                   potencial: {[...FAIXAS_POTENCIAL].reverse().slice(1).map(f => <span key={f.cor} title={`> ${f.acima}`} style={{ display: 'inline-block', width: 14, height: 10, background: f.cor, border: '1px solid #ccc' }} />)} mais água
@@ -296,13 +333,17 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
               </Card>
             )}
             {referencia && (
-              <Card size="small" title="Poço de referência (base pública)" extra={<Button size="small" type="link" onClick={() => analisar(referencia[1], referencia[2])}>Analisar aqui</Button>}>
+              <Card size="small" title={<Space>Poço {referencia[6]}<Text type="secondary" style={{ fontSize: 12 }}>{referencia[10] === 'S' ? 'SIAGAS' : 'maperf'}</Text></Space>}
+                extra={<Button size="small" type="link" onClick={() => analisar(referencia[1], referencia[2])}>Analisar aqui</Button>}>
                 <Descriptions size="small" column={1} items={[
                   { key: 'm', label: 'Município', children: referencia[5] || '—' },
+                  ...(referencia[7] ? [{ key: 's', label: 'Situação', children: <Tag color={referenciaSeca(referencia[7]) ? 'red' : 'default'}>{referencia[7]}</Tag> }] : []),
                   { key: 'p', label: 'Profundidade', children: referencia[3] !== null ? `${referencia[3]} m` : '—' },
-                  { key: 'v', label: 'Vazão', children: referencia[4] !== null ? `${referencia[4].toLocaleString('pt-BR')} m³/h` : '—' },
+                  { key: 'v', label: 'Vazão', children: textoVazao(referencia[4]) },
+                  ...(referencia[8] !== null || referencia[9] !== null ? [{ key: 'n', label: 'Níveis', children: `estático ${referencia[8] ?? '—'} m · dinâmico ${referencia[9] ?? '—'} m` }] : []),
                   { key: 'g', label: 'GPS', children: `${referencia[1]}, ${referencia[2]}` },
                 ]} />
+                <Button size="small" type="primary" icon={<FileTextOutlined />} style={{ marginTop: 6 }} onClick={() => setFichaPonto(referencia[6])}>Ficha completa (camadas, teste)</Button>
               </Card>
             )}
             <Card size="small" loading={analisando} title={`Região (raio de ${textoRaio(raio)})`}>
@@ -317,6 +358,8 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
         </Col>
       </Row>
       <ArquivosModal open={verArquivos} resumo={resumo} onFechar={() => setVerArquivos(false)} />
+      <RegioesSiagas open={verRegioes} regioes={resumo?.siagas.regioes || []} area={area} onFechar={() => setVerRegioes(false)} onMudou={regiaoMudou} />
+      <FichaSiagasModal ponto={fichaPonto} onFechar={() => setFichaPonto(null)} />
     </Space>
   );
 };

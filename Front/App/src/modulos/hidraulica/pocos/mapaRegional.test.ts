@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { CAMADAS_PADRAO, CENTRO_PADRAO, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, preencherVazios, textoGps, textoRaio } from './mapaRegional';
+import { CAMADAS_PADRAO, CENTRO_PADRAO, conferirArea, contemSemAcento, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, preencherVazios, referenciaSeca, textoGps, textoRaio, textoVazao } from './mapaRegional';
 import { foneBr } from './obrasApi';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -44,4 +44,14 @@ teste('endereço pelo GPS: só preenche o que está vazio', () => {
   assert.deepStrictEqual(preencherVazios({ endereco: 'Sítio Boa Vista', bairro: '', cidade: null, uf: 'SP' }, achado),
     { bairro: 'Jardim Paulista', cidade: 'Atibaia', cep: '12947452' });
   assert.deepStrictEqual(preencherVazios({ cidade: 'Atibaia' }, { ...achado, endereco: null, cep: null }), { bairro: 'Jardim Paulista', uf: 'SP' });
+});
+
+teste('mapa de poços: regiões do SIAGAS', () => {
+  assert.ok(contemSemAcento('São João del Rei', 'sao joao') && contemSemAcento('Lavras', 'LAV') && !contemSemAcento('Lavras', 'luminarias'));
+  assert.ok(referenciaSeca('Seco') && !referenciaSeca('Bombeando') && !referenciaSeca(null));
+  assert.strictEqual(conferirArea({ latMin: -21.3, latMax: -21.1, lonMin: -45.1, lonMax: -44.9 }), null);
+  assert.match(conferirArea({ latMin: -23, latMax: -21, lonMin: -46, lonMax: -45 }) || '', /grande demais/);
+  assert.match(conferirArea(null) || '', /Abra o mapa/);
+  assert.strictEqual(textoVazao(3.73), '3,73 m³/h (3.730 L/h)');
+  assert.strictEqual(textoVazao(null), '—');
 });

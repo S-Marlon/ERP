@@ -40,9 +40,16 @@ teste('mapa de poços: resumo da região e metros sugeridos', () => {
   const p = (dLat: number, prof: number | null, vazao: number | null, nosso = false) => ({ latitude: -23 + dLat, longitude: -46.5, profundidadeM: prof, vazaoM3h: vazao, nosso });
   const r = analisarRaio(c, 2000, [p(0.001, 120, 4), p(0.002, 150, 6, true), p(0.003, 400, null), p(0.004, null, 2), p(0.05, 90, 9)]);   // o último fica a ~5,5 km
   assert.deepStrictEqual(r, {
-    raioM: 2000, quantidade: 4, nossos: 1, profundidadeMedia: 223.3, profundidadeMediana: 150, profundidadeMin: 120, profundidadeMax: 400,
-    vazaoMediaM3h: 4, metrosSugeridos: 150,
+    raioM: 2000, quantidade: 4, nossos: 1, secos: 0, profundidadeMedia: 223.3, profundidadeMediana: 150, profundidadeMin: 120, profundidadeMax: 400,
+    vazaoMediaM3h: 4, nivelEstaticoMedio: null, nivelDinamicoMedio: null, metrosSugeridos: 150,
   });
+  // poço seco conta, mas fica fora das médias; níveis vêm dos poços do SIAGAS
+  const s = analisarRaio(c, 2000, [
+    { ...p(0.001, 80, 3), nivelEstaticoM: 7, nivelDinamicoM: 20 }, { ...p(0.002, 100, null), nivelEstaticoM: 9, nivelDinamicoM: 0 },
+    { ...p(0.003, 300, 0), seco: true, nivelEstaticoM: 50 },
+  ]);
+  assert.deepStrictEqual([s.quantidade, s.secos, s.profundidadeMediana, s.profundidadeMax, s.vazaoMediaM3h, s.nivelEstaticoMedio, s.nivelDinamicoMedio, s.metrosSugeridos],
+    [3, 1, 90, 100, 3, 8, 20, 90]);
   assert.strictEqual(analisarRaio(c, 2000, [p(0.001, 133, null), p(0.002, 141, null)]).metrosSugeridos, 140);   // mediana 137 → 140
   assert.strictEqual(analisarRaio(c, 2000, []).metrosSugeridos, null);
 });

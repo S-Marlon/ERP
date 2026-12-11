@@ -81,18 +81,47 @@ export interface PocoNoMapa {
   idProprietario: number | null; proprietario: string | null; telefone: string | null; obras: number;
   ultimaObra: { idObra: number; situacao: SituacaoObra; servicos: Servico[] } | null;
 }
-/** [id, lat, lon, profundidade m, vazão m³/h, município] */
-export type ReferenciaNoMapa = [number, number, number, number | null, number | null, string | null];
+/**
+ * [id, lat, lon, profundidade m, vazão m³/h, município, nº do poço no SIAGAS, situação, nível estático m, nível dinâmico m,
+ * fonte ('M' = arquivos do maperf, 'S' = região baixada do SIAGAS)]
+ */
+export type ReferenciaNoMapa = [number, number, number, number | null, number | null, string | null, string, string | null, number | null, number | null, 'M' | 'S'];
 /** [latMin, latMax, lonMin, lonMax, valor] */
 export type CelulaPotencial = [number, number, number, number, number];
 /** De onde vêm as camadas: os GeoJSON do maperf lidos pelo servidor (fora do banco) e os nossos poços (banco). */
 export interface ResumoMapa {
   pasta: string; arquivos: { caminho: string; tipo: 'POCOS' | 'POTENCIAL'; regiao: string; quantidade: number }[]; erros: string[];
   referencias: number; potencial: number; nossos: { total: number; comGps: number };
+  /** Regiões baixadas do SIAGAS (arquivos em Backend/dados/siagas, fora do banco) */
+  siagas: { pasta: string; regioes: RegiaoSiagas[] };
+}
+export type FiltroRegiaoSiagas = { uf: string; geocodigo: number; municipio: string } | { area: { latMin: number; latMax: number; lonMin: number; lonMax: number } };
+/** O filtro como o servidor guarda (com o tipo), para baixar de novo */
+export type FiltroGuardadoSiagas = { tipo: 'MUNICIPIO'; uf: string; geocodigo: number; municipio: string } | { tipo: 'AREA'; latMin: number; latMax: number; lonMin: number; lonMax: number };
+export interface RegiaoSiagas { arquivo: string; nome: string; baixadoEm: string; quantidade: number; total: number; filtro: FiltroGuardadoSiagas }
+export interface RegiaoBaixada extends Omit<RegiaoSiagas, 'filtro'> { limites: [[number, number], [number, number]]; aviso: string | null }
+export interface TrechoPocoSiagas { deM: number | null; ateM: number | null; polegadas: number | null; material?: string | null }
+/** Ficha completa de um poço, lida da página do SIAGAS (guardada no servidor depois da primeira vez) */
+export interface FichaSiagas {
+  ponto: string; municipio: string | null; uf: string | null; localidade: string | null;
+  natureza: string | null; usoAgua: string | null; cotaM: number | null; situacao: string | null; situacaoEm: string | null;
+  perfuracao: { data: string | null; profundidadeM: number | null; perfurador: string | null; metodo: string | null };
+  diametros: TrechoPocoSiagas[]; revestimentos: TrechoPocoSiagas[]; filtros: TrechoPocoSiagas[];
+  profundidadeUtilM: number | null; formacao: string | null;
+  camadas: { deM: number | null; ateM: number | null; litologia: string | null; descricao: string | null }[];
+  /** Onde começa a rocha dura (primeira camada de rocha cristalina) */
+  inicioRochaM: number | null;
+  aquifero: { tipo: string | null; condicao: string | null };
+  teste: { data: string | null; tipo: string | null; duracao: string | null; nivelEstaticoM: number | null; nivelDinamicoM: number | null; vazaoEspecifica: number | null; vazaoM3h: number | null };
+  url: string; buscadaEm: string;
+  /** Não deu para atualizar agora: é a ficha guardada */
+  aviso: string | null;
 }
 export interface AnaliseRegiao {
   latitude: number; longitude: number; raioM: number; quantidade: number; nossos: number; profundidadeMedia: number | null; profundidadeMediana: number | null;
   profundidadeMin: number | null; profundidadeMax: number | null; vazaoMediaM3h: number | null; metrosSugeridos: number | null; potencial: number | null;
+  /** Poços secos no raio (contam na quantidade, mas ficam fora das médias) */
+  secos: number; nivelEstaticoMedio: number | null; nivelDinamicoMedio: number | null;
 }
 
 const corpo = (method: string, dados: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
@@ -157,6 +186,11 @@ export const obrasApi = {
   mapaPocos: () => pedir<PocoNoMapa[]>(`${API}/mapa/pocos?tenant_id=1`, undefined, 'Erro ao carregar os poços do mapa.'),
   mapaReferencias: () => pedir<ReferenciaNoMapa[]>(`${API}/mapa/referencias?tenant_id=1`, undefined, 'Erro ao carregar os poços de referência.'),
   mapaPotencial: () => pedir<CelulaPotencial[]>(`${API}/mapa/potencial?tenant_id=1`, undefined, 'Erro ao carregar o potencial hídrico.'),
+  siagasMunicipios: (uf: string) => pedir<{ geocodigo: number; nome: string }[]>(`${API}/mapa/siagas/municipios?${q({ uf })}`, undefined, 'Erro ao listar os municípios.'),
+  siagasBaixarRegiao: (f: FiltroRegiaoSiagas) => pedir<RegiaoBaixada>(`${API}/mapa/siagas/regioes?tenant_id=1`, corpo('POST', f), 'Erro ao baixar a região do SIAGAS.'),
+  siagasApagarRegiao: (arquivo: string) => pedir(`${API}/mapa/siagas/regioes/${encodeURIComponent(arquivo)}?tenant_id=1`, { method: 'DELETE' }, 'Erro ao tirar a região do mapa.'),
+  siagasFicha: (ponto: string, atualizar = false) =>
+    pedir<FichaSiagas>(`${API}/mapa/siagas/ficha/${encodeURIComponent(ponto)}?${q({ atualizar: atualizar ? 1 : null })}`, undefined, 'Erro ao ler a ficha do SIAGAS.'),
   analisar: (latitude: number, longitude: number, raio: number) =>
     pedir<AnaliseRegiao>(`${API}/mapa/analise?${q({ lat: latitude, lon: longitude, raio })}`, undefined, 'Erro ao analisar a região.'),
 };
