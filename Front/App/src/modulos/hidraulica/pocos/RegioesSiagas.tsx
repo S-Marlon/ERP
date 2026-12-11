@@ -1,16 +1,14 @@
 // Mapa dos poços › regiões do SIAGAS (base pública do Serviço Geológico do Brasil). Uma região só entra no mapa depois
 // de baixada: por município (código do IBGE) ou a área que está na tela. O servidor guarda um arquivo por região (fora do
 // banco); baixar de novo atualiza, e "Tirar do mapa" apaga o arquivo.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, List, Modal, Popconfirm, Select, Space, Tooltip, Typography, message } from 'antd';
 import { CloudDownloadOutlined, DeleteOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons';
-import { CampoUf } from '../../../shared/formularios/Campos';
 import { dataBr } from '../../../shared/utils/formatar';
-import { FiltroGuardadoSiagas, FiltroRegiaoSiagas, obrasApi, RegiaoBaixada, RegiaoSiagas } from './obrasApi';
-import { AreaMapa, conferirArea, contemSemAcento } from './mapaRegional';
+import { FiltroGuardadoSiagas, FiltroRegiaoSiagas, MunicipioBr, municipiosBr, obrasApi, RegiaoBaixada, RegiaoSiagas } from './obrasApi';
+import { AreaMapa, conferirArea, filtrarCidades } from './mapaRegional';
 
 const { Text } = Typography;
-const CHAVE_UF = 'pocos.mapa.siagas.uf';
 
 const quando = (s: string) => (s ? `${dataBr(s.slice(0, 10))} ${s.slice(11, 16)}` : '—');
 const paraBaixar = (f: FiltroGuardadoSiagas): FiltroRegiaoSiagas => (f.tipo === 'MUNICIPIO'
@@ -26,19 +24,23 @@ const RegioesSiagas: React.FC<{
   /** Uma região entrou, foi atualizada ou saiu do mapa (baixada = a que acabou de entrar, para o mapa ir até ela) */
   onMudou: (baixada: RegiaoBaixada | null) => void;
 }> = ({ open, regioes, area, onFechar, onMudou }) => {
-  const [uf, setUf] = useState<string | undefined>(() => { try { return localStorage.getItem(CHAVE_UF) || undefined; } catch { return undefined; } });
-  const [municipios, setMunicipios] = useState<{ geocodigo: number; nome: string }[]>([]);
+  const [municipios, setMunicipios] = useState<MunicipioBr[]>([]);
   const [carregandoMunicipios, setCarregandoMunicipios] = useState(false);
+  const [busca, setBusca] = useState('');
   const [geocodigo, setGeocodigo] = useState<number | undefined>();
   const [baixando, setBaixando] = useState<string | null>(null);   // qual botão está trabalhando
 
   useEffect(() => {
-    setMunicipios([]); setGeocodigo(undefined);
-    if (!open || !uf) return;
-    try { localStorage.setItem(CHAVE_UF, uf); } catch { /* sem armazenamento: só não lembra */ }
+    if (!open || municipios.length) return;
     setCarregandoMunicipios(true);
-    obrasApi.siagasMunicipios(uf).then(setMunicipios).catch(e => message.error(e.message)).finally(() => setCarregandoMunicipios(false));
-  }, [uf, open]);
+    municipiosBr().then(setMunicipios).catch(e => message.error(e.message)).finally(() => setCarregandoMunicipios(false));
+  }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const escolhida = municipios.find(x => x.geocodigo === geocodigo);
+  // a lista mostra as que combinam com a busca (sem acento; "lavras mg" filtra o estado) e mantém a escolhida
+  const opcoes = useMemo(() => {
+    const achadas = filtrarCidades(municipios, busca, 30);
+    return (escolhida && !achadas.includes(escolhida) ? [escolhida, ...achadas] : achadas).map(c => ({ value: c.geocodigo, label: `${c.nome}/${c.uf}` }));
+  }, [municipios, busca, escolhida]);
 
   const baixar = async (chave: string, filtro: FiltroRegiaoSiagas) => {
     setBaixando(chave);
@@ -51,9 +53,8 @@ const RegioesSiagas: React.FC<{
     finally { setBaixando(null); }
   };
   const baixarMunicipio = () => {
-    const m = municipios.find(x => x.geocodigo === geocodigo);
-    if (!uf || !m) { message.warning('Escolha o estado e o município.'); return; }
-    baixar('municipio', { uf, geocodigo: m.geocodigo, municipio: m.nome });
+    if (!escolhida) { message.warning('Escolha a cidade.'); return; }
+    baixar('municipio', { uf: escolhida.uf, geocodigo: escolhida.geocodigo, municipio: escolhida.nome });
   };
   const tirar = async (r: RegiaoSiagas) => {
     try { await obrasApi.siagasApagarRegiao(r.arquivo); message.success(`${r.nome} saiu do mapa.`); onMudou(null); }
@@ -70,10 +71,9 @@ const RegioesSiagas: React.FC<{
           do raio e ficam guardados no servidor (funcionam sem internet). Baixar de novo atualiza.
         </Text>
         <Space wrap>
-          <CampoUf style={{ width: 90 }} value={uf} onChange={v => setUf(v || undefined)} />
-          <Select style={{ width: 280 }} showSearch placeholder={uf ? 'Município' : 'Escolha o estado'} disabled={!uf} loading={carregandoMunicipios}
-            value={geocodigo} onChange={setGeocodigo} options={municipios.map(m => ({ value: m.geocodigo, label: m.nome }))}
-            filterOption={(busca, o) => contemSemAcento(String(o?.label ?? ''), busca)} popupMatchSelectWidth={false} />
+          <Select style={{ width: 320 }} showSearch placeholder="Cidade (ex.: Lavras)" loading={carregandoMunicipios}
+            value={geocodigo} onChange={setGeocodigo} options={opcoes} filterOption={false} onSearch={setBusca} searchValue={busca}
+            onBlur={() => setBusca('')} notFoundContent={carregandoMunicipios ? 'Carregando as cidades…' : busca.trim().length < 2 ? 'Digite o nome da cidade' : 'Nenhuma cidade'} />
           <Button type="primary" icon={<CloudDownloadOutlined />} loading={baixando === 'municipio'} disabled={!geocodigo} onClick={baixarMunicipio}>
             {jaTem ? 'Atualizar' : 'Baixar'}
           </Button>

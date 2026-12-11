@@ -11,7 +11,7 @@
 // Central: contratos a finalizar, informações a completar e a prévia do plano mensal.
 // Orçamento rápido (itens), duplicar, termos aditivos e a ficha completa do cliente.
 import { Router } from 'express';
-import { enderecoDoGps } from './enderecoGps.controller';
+import { enderecoDoGps, localDoMunicipio, municipiosDoBrasil } from './enderecoGps.controller';
 import { salvarProfundidadePoco, salvarDatasObra, criarObra, criarPoco, definirContrato, detalheObra, listarObras, listarPocos, mudarSituacao, salvarObra, salvarPoco, salvarRelatorio } from './obras.controller';
 import { criarCliente, detalheCliente, listarClientes, salvarCliente } from './clientes.controller';
 import {
@@ -49,7 +49,7 @@ import {
 } from './orcamento.controller';
 import { apagarCustoReal, criarCustoReal, salvarCustoReal, salvarCustosObra, salvarEstimativaCusto, verCustosObra, verCustosReais } from './custosObra.controller';
 import { analiseDoMapa, pocosDoMapa, potencialDoMapa, referenciasDoMapa, resumoMapa } from './mapa.controller';
-import { apagarRegiao, baixarRegiao, fichaSiagas, municipiosDaUf } from './siagas.controller';
+import { apagarRegiao, baixarRegiao, fichaSiagas } from './siagas.controller';
 
 const router = Router();
 
@@ -127,11 +127,12 @@ router.get('/clientes/:id', detalheCliente);
 router.put('/clientes/:id', salvarCliente);
 router.get('/mapa/resumo', resumoMapa);
 router.get('/gps/endereco', enderecoDoGps);
+router.get('/gps/municipios', municipiosDoBrasil);
+router.get('/gps/municipios/:geocodigo', localDoMunicipio);
 router.get('/mapa/pocos', pocosDoMapa);
 router.get('/mapa/referencias', referenciasDoMapa);
 router.get('/mapa/potencial', potencialDoMapa);
 router.get('/mapa/analise', analiseDoMapa);
-router.get('/mapa/siagas/municipios', municipiosDaUf);
 router.post('/mapa/siagas/regioes', baixarRegiao);
 router.delete('/mapa/siagas/regioes/:arquivo', apagarRegiao);
 router.get('/mapa/siagas/ficha/:ponto', fichaSiagas);

@@ -38,22 +38,6 @@ const buscar = async (url: string, quem: string, ms: number) => {
   return r;
 };
 
-// GET /mapa/siagas/municipios?uf=MG — municípios do estado (IBGE), para escolher a região pelo código
-const municipiosGuardados = new Map<string, { geocodigo: number; nome: string }[]>();
-export const municipiosDaUf = async (req: Request, res: Response) => {
-  try {
-    const uf = String(req.query.uf || '').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(uf)) throw new ErroObra('Escolha o estado.');
-    if (!municipiosGuardados.has(uf)) {
-      const r = await buscar(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios?orderBy=nome`, 'serviço do IBGE', 20000);
-      const lista = ((await r.json()) as any[]).map(m => ({ geocodigo: Number(m.id), nome: String(m.nome) })).filter(m => m.geocodigo && m.nome);
-      if (!lista.length) throw new ErroObra('Estado sem municípios no IBGE (confira a sigla).', 404);
-      municipiosGuardados.set(uf, lista);
-    }
-    return res.json(municipiosGuardados.get(uf));
-  } catch (e) { return responderErro(res, e, 'Erro ao listar os municípios.'); }
-};
-
 // POST /mapa/siagas/regioes { uf, geocodigo, municipio } ou { area: { latMin, latMax, lonMin, lonMax } }
 export const baixarRegiao = async (req: Request, res: Response) => {
   try {

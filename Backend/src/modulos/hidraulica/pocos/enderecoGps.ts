@@ -53,3 +53,33 @@ export const ruaParaBusca = (endereco: string | null) => {
   const rua = String(endereco ?? '').split(',')[0].trim();
   return (rua.match(/\p{L}/gu) || []).length >= 3 ? rua : null;
 };
+
+// ------------------------------------------------------------------- cidades no mapa (buscar e ir até o município)
+
+export interface MunicipioBr { geocodigo: number; nome: string; uf: string; estado: string }
+export interface LocalMunicipio { latitude: number; longitude: number; /** [[sul, oeste], [norte, leste]] */ limites: [[number, number], [number, number]] }
+
+/** Lista nacional do IBGE (`/localidades/municipios?view=nivelado`). */
+export const lerMunicipiosIbge = (json: unknown): MunicipioBr[] => (Array.isArray(json) ? json : [])
+  .map((m: any) => ({ geocodigo: Number(m?.['municipio-id']), nome: String(m?.['municipio-nome'] || '').trim(), uf: String(m?.['UF-sigla'] || '').trim(), estado: String(m?.['UF-nome'] || '').trim() }))
+  .filter(m => Number.isInteger(m.geocodigo) && m.geocodigo > 0 && m.nome && /^[A-Z]{2}$/.test(m.uf));
+
+/**
+ * O município certo na busca do Nominatim: o limite administrativo do município (não um bairro de mesmo nome em outra
+ * cidade, como o bairro Lavras de Guarulhos), no estado certo. null quando não achou.
+ */
+export const escolherMunicipioNominatim = (lista: unknown, nome: string, uf: string): LocalMunicipio | null => {
+  const itens: any[] = Array.isArray(lista) ? lista : [];
+  const doEstado = itens.filter(r => String(r?.address?.['ISO3166-2-lvl4'] || '').toUpperCase() === `BR-${uf.toUpperCase()}`);
+  // o IBGE e o OpenStreetMap escrevem diferente ("São João del Rei" × "São João del-Rei"): compara só letras e números
+  const chave = (v: unknown) => semAcento(v).replace(/[^a-z0-9]/g, '');
+  const mesmoNome = doEstado.filter(r => chave(r?.name) === chave(nome) || chave(r?.address?.municipality) === chave(nome) && r?.addresstype === 'municipality');
+  const r = mesmoNome.find(x => x?.addresstype === 'municipality') || mesmoNome.find(x => x?.category === 'boundary') || mesmoNome[0];
+  if (!r) return null;
+  const [s, n, o, l] = (Array.isArray(r.boundingbox) ? r.boundingbox : []).map(Number);
+  const latitude = Number(r.lat), longitude = Number(r.lon);
+  if (![latitude, longitude].every(Number.isFinite)) return null;
+  const limites: [[number, number], [number, number]] = [s, n, o, l].every(Number.isFinite)
+    ? [[s, o], [n, l]] : [[latitude - 0.05, longitude - 0.05], [latitude + 0.05, longitude + 0.05]];
+  return { latitude, longitude, limites };
+};

@@ -4,7 +4,7 @@
 import { Request, Response } from 'express';
 import { ErroObra } from './obras';
 import { responderErro } from './obras.controller';
-import { EnderecoGps, escolherCepViaCep, descreverEndereco, lerNominatim, ruaParaBusca } from './enderecoGps';
+import { EnderecoGps, escolherCepViaCep, descreverEndereco, escolherMunicipioNominatim, lerMunicipiosIbge, lerNominatim, LocalMunicipio, MunicipioBr, ruaParaBusca } from './enderecoGps';
 
 const AGENTE = process.env.NOMINATIM_USER_AGENT || 'ERP-ObrasDePocos/1.0 (uso interno)';
 const guardados = new Map<string, EnderecoGps | null>();
@@ -59,4 +59,54 @@ export const enderecoDoGps = async (req: Request, res: Response) => {
     guardados.set(chave, achado);
     return res.json({ endereco: achado });
   } catch (e) { return responderErro(res, e, 'Erro ao buscar o endereço pelo GPS.'); }
+};
+
+// ------------------------------------------------------------------- cidades no mapa
+// A busca enquanto digita é na lista do IBGE (no navegador): o Nominatim não permite autocompletar. Só ao escolher a
+// cidade sai uma consulta ao Nominatim (nome + estado; nada do cliente), guardada em memória.
+let municipios: Promise<MunicipioBr[]> | null = null;
+const listaMunicipios = () => {
+  if (!municipios) {
+    municipios = buscarJson('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado')
+      .then(j => { const l = lerMunicipiosIbge(j); if (!l.length) throw new Error('lista vazia'); return l; });
+    municipios.catch(() => { municipios = null; });   // falhou: tenta de novo na próxima
+  }
+  return municipios;
+};
+
+// GET /gps/municipios — todos os municípios do Brasil, compactos: [código IBGE, nome, UF]
+export const municipiosDoBrasil = async (_req: Request, res: Response) => {
+  try {
+    let lista: MunicipioBr[];
+    try { lista = await listaMunicipios(); }
+    catch { throw new ErroObra('Não deu para carregar a lista de cidades do IBGE agora (sem internet ou serviço fora do ar). Tente de novo em instantes.', 503); }
+    return res.json(lista.map(m => [m.geocodigo, m.nome, m.uf]));
+  } catch (e) { return responderErro(res, e, 'Erro ao listar as cidades.'); }
+};
+
+const locais = new Map<number, LocalMunicipio>();
+// GET /gps/municipios/:geocodigo — onde fica o município no mapa (centro e limites)
+export const localDoMunicipio = async (req: Request, res: Response) => {
+  try {
+    const geocodigo = Number(req.params.geocodigo);
+    if (!Number.isInteger(geocodigo) || geocodigo < 1000000 || geocodigo > 9999999) throw new ErroObra('Cidade inválida.');
+    let lista: MunicipioBr[];
+    try { lista = await listaMunicipios(); }
+    catch { throw new ErroObra('Não deu para carregar a lista de cidades do IBGE agora. Tente de novo em instantes.', 503); }
+    const m = lista.find(x => x.geocodigo === geocodigo);
+    if (!m) throw new ErroObra('Cidade não encontrada no IBGE.', 404);
+    if (!locais.has(geocodigo)) {
+      let achado: LocalMunicipio | null;
+      try {
+        const r = await naVez(() => buscarJson(
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=br&addressdetails=1&limit=10&accept-language=pt-BR&q=${encodeURIComponent(`${m.nome}, ${m.estado}`)}`,
+          { 'User-Agent': AGENTE },
+        ));
+        achado = escolherMunicipioNominatim(r, m.nome, m.uf);
+      } catch { throw new ErroObra('Não deu para achar a cidade no mapa agora (serviço de mapas fora do ar). Tente de novo em instantes.', 503); }
+      if (!achado) throw new ErroObra(`O mapa não achou ${m.nome}/${m.uf}.`, 404);
+      locais.set(geocodigo, achado);
+    }
+    return res.json({ geocodigo, nome: m.nome, uf: m.uf, ...locais.get(geocodigo)! });
+  } catch (e) { return responderErro(res, e, 'Erro ao achar a cidade no mapa.'); }
 };

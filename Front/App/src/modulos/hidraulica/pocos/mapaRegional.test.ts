@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { CAMADAS_PADRAO, CENTRO_PADRAO, conferirArea, contemSemAcento, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, preencherVazios, referenciaSeca, textoGps, textoRaio, textoVazao } from './mapaRegional';
+import { CAMADAS_PADRAO, CENTRO_PADRAO, conferirArea, filtrarCidades, corDoPoco, corPotencial, enquadramento, lerCamadas, lerGpsTexto, preencherVazios, referenciaSeca, textoGps, textoRaio, textoVazao } from './mapaRegional';
 import { foneBr } from './obrasApi';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -47,11 +47,22 @@ teste('endereço pelo GPS: só preenche o que está vazio', () => {
 });
 
 teste('mapa de poços: regiões do SIAGAS', () => {
-  assert.ok(contemSemAcento('São João del Rei', 'sao joao') && contemSemAcento('Lavras', 'LAV') && !contemSemAcento('Lavras', 'luminarias'));
   assert.ok(referenciaSeca('Seco') && !referenciaSeca('Bombeando') && !referenciaSeca(null));
   assert.strictEqual(conferirArea({ latMin: -21.3, latMax: -21.1, lonMin: -45.1, lonMax: -44.9 }), null);
   assert.match(conferirArea({ latMin: -23, latMax: -21, lonMin: -46, lonMax: -45 }) || '', /grande demais/);
   assert.match(conferirArea(null) || '', /Abra o mapa/);
   assert.strictEqual(textoVazao(3.73), '3,73 m³/h (3.730 L/h)');
   assert.strictEqual(textoVazao(null), '—');
+});
+
+teste('mapa de poços: busca de cidade', () => {
+  const l = [{ nome: 'Lavras', uf: 'MG' }, { nome: 'Lavras do Sul', uf: 'RS' }, { nome: 'Lavras da Mangabeira', uf: 'CE' }, { nome: 'Três Lavras', uf: 'XX' },
+    { nome: 'São João del Rei', uf: 'MG' }, { nome: 'Luminárias', uf: 'MG' }];
+  assert.deepStrictEqual(filtrarCidades(l, 'lavras').map(c => c.nome), ['Lavras', 'Lavras do Sul', 'Lavras da Mangabeira', 'Três Lavras']);
+  assert.deepStrictEqual(filtrarCidades(l, 'lavras mg').map(c => c.uf), ['MG']);
+  assert.deepStrictEqual(filtrarCidades(l, 'Lavras/RS').map(c => c.nome), ['Lavras do Sul']);
+  assert.deepStrictEqual(filtrarCidades(l, 'sao joao').map(c => c.nome), ['São João del Rei']);
+  assert.deepStrictEqual(filtrarCidades(l, 'luminarias').map(c => c.nome), ['Luminárias']);
+  assert.deepStrictEqual(filtrarCidades(l, 'l'), []);
+  assert.strictEqual(filtrarCidades(l, 'lavras', 2).length, 2);
 });

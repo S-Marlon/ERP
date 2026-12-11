@@ -6,17 +6,19 @@
 // botão SIAGAS (base pública do Serviço Geológico do Brasil, baixada por município ou pela área da tela); clicar num poço
 // de referência abre a ficha completa dele no SIAGAS (camadas do terreno, revestimento, teste de bombeamento).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, Checkbox, Col, Descriptions, Empty, Input, List, Modal, Row, Select, Space, Tag, Tooltip, Typography, message } from 'antd';
-import { AimOutlined, CloudDownloadOutlined, EnvironmentOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, ReloadOutlined, UserOutlined } from '@ant-design/icons';
+import { Button, Card, Checkbox, Col, Descriptions, Empty, List, Modal, Row, Select, Space, Tag, Tooltip, Typography, message } from 'antd';
+import { CloseOutlined, CloudDownloadOutlined, EnvironmentOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, ReloadOutlined, UserOutlined } from '@ant-design/icons';
 import { Circle, CircleMarker, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { AnaliseRegiao, CelulaPotencial, foneBr, obrasApi, PocoNoMapa, ReferenciaNoMapa, RegiaoBaixada, ResumoMapa, SERVICOS, SITUACOES_OBRA } from './obrasApi';
+import { AnaliseRegiao, CelulaPotencial, foneBr, LocalMunicipio, obrasApi, PocoNoMapa, ReferenciaNoMapa, RegiaoBaixada, ResumoMapa, SERVICOS, SITUACOES_OBRA } from './obrasApi';
 import {
-  AreaMapa, Camadas, COR_REFERENCIA_SECA, corDoPoco, corPotencial, enquadramento, FAIXAS_POTENCIAL, LEGENDA_POCOS, lerCamadas, lerGpsTexto, referenciaSeca,
+  AreaMapa, Camadas, COR_REFERENCIA_SECA, corDoPoco, corPotencial, enquadramento, FAIXAS_POTENCIAL, LEGENDA_POCOS, lerCamadas, referenciaSeca,
   textoRaio, textoVazao,
 } from './mapaRegional';
 import RegioesSiagas from './RegioesSiagas';
 import FichaSiagasModal from './FichaSiagasModal';
+import BuscaCidade from './BuscaCidade';
+import { dataBr } from '../../../shared/utils/formatar';
 import { abrirFichaCliente, abrirFichaPoco, abrirObra, useNavPocos } from './navPocos';
 import { CaixaAvisos, Nota } from './uiPocos';
 
@@ -130,7 +132,8 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
   const [analisando, setAnalisando] = useState(false);
   const [selecionado, setSelecionado] = useState<PocoNoMapa | null>(null);
   const [referencia, setReferencia] = useState<ReferenciaNoMapa | null>(null);
-  const [irPara, setIrPara] = useState('');
+  const [cidade, setCidade] = useState<LocalMunicipio | null>(null);
+  const [baixandoCidade, setBaixandoCidade] = useState(false);
   const [verArquivos, setVerArquivos] = useState(false);
   const [verRegioes, setVerRegioes] = useState(false);
   const [area, setArea] = useState<AreaMapa | null>(null);
@@ -222,11 +225,25 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
   const regioesSiagas = resumo?.siagas?.regioes ?? [];
   const totalPot = resumo?.potencial ?? 0;
 
-  const irParaPonto = () => {
-    const gps = lerGpsTexto(irPara);
-    if (!gps) { message.warning('Cole as coordenadas no formato "-23.117100, -46.556500".'); return; }
+  const irParaPonto = (gps: { latitude: number; longitude: number }) => {
     setFocoLocal(f => ({ pedido: f.pedido + 1, alvo: enquadramento([], gps), limites: null }));
     analisar(gps.latitude, gps.longitude);
+  };
+  const irParaCidade = (c: LocalMunicipio) => {
+    setCidade(c);
+    setFocoLocal(f => ({ pedido: f.pedido + 1, alvo: null, limites: c.limites }));
+  };
+  const regiaoDaCidade = cidade ? regioesSiagas.find(r => r.filtro.tipo === 'MUNICIPIO' && r.filtro.geocodigo === cidade.geocodigo) : undefined;
+  const baixarCidade = async () => {
+    if (!cidade) return;
+    setBaixandoCidade(true);
+    try {
+      const r = await obrasApi.siagasBaixarRegiao({ uf: cidade.uf, geocodigo: cidade.geocodigo, municipio: cidade.nome });
+      message.success(`${r.nome}: ${r.quantidade.toLocaleString('pt-BR')} poço${r.quantidade === 1 ? '' : 's'} no mapa.`);
+      if (r.aviso) message.info(r.aviso, 6);
+      await regiaoMudou(r);
+    } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao baixar a região do SIAGAS.'); }
+    finally { setBaixandoCidade(false); }
   };
 
   return (
@@ -249,12 +266,11 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
           </Col>
           <Col>
             <Space wrap>
-              {/* mapa pequeno (ao lado da lista): só as camadas e o ampliar; as ferramentas de análise no mapa grande */}
+              <BuscaCidade onCidade={irParaCidade} onCoordenada={irParaPonto} width={embutido && !embutido.grande ? 200 : 240} />
+              {/* mapa pequeno (ao lado da lista): só as camadas, a busca e o ampliar; as ferramentas de análise no mapa grande */}
               {(!embutido || embutido.grande) && <>
                 <Text type="secondary">Raio</Text>
                 <Select size="small" style={{ width: 90 }} value={raio} onChange={setRaio} options={RAIOS.map(r => ({ value: r, label: textoRaio(r) }))} />
-                <Input size="small" style={{ width: 230 }} placeholder="Ir para: -23.1171, -46.5565" value={irPara} onChange={e => setIrPara(e.target.value)} onPressEnter={irParaPonto}
-                  suffix={<AimOutlined onClick={irParaPonto} style={{ cursor: 'pointer' }} />} />
                 <Tooltip title="Baixar os poços do SIAGAS de um município ou da área do mapa"><Button size="small" icon={<CloudDownloadOutlined />} onClick={() => setVerRegioes(true)}>SIAGAS</Button></Tooltip>
                 <Tooltip title="Os GeoJSON do maperf que o servidor leu"><Button size="small" icon={<FolderOpenOutlined />} onClick={() => setVerArquivos(true)}>Arquivos</Button></Tooltip>
                 <Tooltip title="Recarregar (relê os arquivos que mudaram)"><Button size="small" icon={<ReloadOutlined />} onClick={recarregarCamadas} /></Tooltip>
@@ -272,7 +288,11 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
           <div style={{ height: embutido ? (embutido.grande ? 'calc(100vh - 420px)' : 410) : 'calc(100vh - 330px)', minHeight: embutido ? (embutido.grande ? 380 : 320) : 460, borderRadius: 8, overflow: 'hidden', border: '1px solid #f0f0f0', position: 'relative' }}>
             <MapContainer center={inicio.centro} zoom={inicio.zoom} preferCanvas style={{ height: '100%', width: '100%' }}>
               {camadas.satelite
-                ? <TileLayer key="sat" attribution="Imagens &copy; Esri" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" maxZoom={19} />
+                ? <>
+                    <TileLayer key="sat" attribution="Imagens &copy; Esri" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" maxZoom={19} />
+                    {/* nomes das cidades e divisas por cima da foto (sem isso o satélite não mostra onde se está) */}
+                    <TileLayer key="nomes" url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}" maxZoom={19} />
+                  </>
                 : <TileLayer key="osm" attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />}
               <AjustaTamanho />
               <Foco alvo={focoLocal.alvo} limites={focoLocal.limites} pedido={focoLocal.pedido} />
@@ -313,6 +333,24 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
           <div style={embutido
             ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 10, alignItems: 'start' }
             : { display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {cidade && (
+              <Card size="small" title={<Space><EnvironmentOutlined />{cidade.nome}/{cidade.uf}</Space>}
+                extra={<Button size="small" type="text" icon={<CloseOutlined />} aria-label="Fechar" onClick={() => setCidade(null)} />}>
+                {regiaoDaCidade
+                  ? <Space direction="vertical" size={4}>
+                      <Text>{regiaoDaCidade.quantidade.toLocaleString('pt-BR')} poço{regiaoDaCidade.quantidade === 1 ? '' : 's'} do SIAGAS no mapa</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>Baixados em {dataBr(regiaoDaCidade.baixadoEm)}</Text>
+                      <Button size="small" icon={<ReloadOutlined />} loading={baixandoCidade} onClick={baixarCidade}>Atualizar os poços</Button>
+                    </Space>
+                  : <Space direction="vertical" size={4}>
+                      <Text type="secondary">Os poços do SIAGAS desta cidade ainda não estão no mapa.</Text>
+                      <Button size="small" type="primary" icon={<CloudDownloadOutlined />} loading={baixandoCidade} onClick={baixarCidade}>Baixar os poços do SIAGAS</Button>
+                    </Space>}
+                <div style={{ marginTop: 6 }}>
+                  <Button size="small" type="link" style={{ padding: 0 }} onClick={() => analisar(cidade.latitude, cidade.longitude)}>Analisar o centro da cidade</Button>
+                </div>
+              </Card>
+            )}
             {selecionado && (
               <Card size="small" title={<Space><EnvironmentOutlined />{selecionado.identificacao}</Space>}
                 extra={<Button size="small" type="link" onClick={() => analisar(selecionado.latitude, selecionado.longitude)}>Analisar aqui</Button>}>

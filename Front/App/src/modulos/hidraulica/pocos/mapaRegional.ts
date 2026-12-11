@@ -113,9 +113,8 @@ export const preencherVazios = <T extends { endereco?: string | null; bairro?: s
 
 // ------------------------------------------------------------------------------------------ SIAGAS (base pública)
 
-/** Busca sem diferença de acento e maiúscula ("sao joao" acha "São João del Rei"). */
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-export const contemSemAcento = (texto: string, busca: string) => semAcento(texto).includes(semAcento(busca));
+/** Texto comparável: sem acento e minúsculo ("sao joao" acha "São João del Rei"). */
+const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
 /** Poço de referência seco (situação do SIAGAS): marcador vermelho e fora das médias. */
 export const referenciaSeca = (situacao: string | null) => /^\s*seco\b/i.test(situacao || '');
@@ -134,3 +133,20 @@ export const conferirArea = (a: AreaMapa | null): string | null => {
 /** Vazão em m³/h com o equivalente em L/h ("3,73 m³/h (3.730 L/h)"). */
 export const textoVazao = (m3h: number | null) => (m3h === null ? '—'
   : `${m3h.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³/h (${Math.round(m3h * 1000).toLocaleString('pt-BR')} L/h)`);
+
+/**
+ * Cidades que combinam com o que foi digitado (sem acento): as que começam com o texto primeiro, depois as que contêm.
+ * Aceita "lavras mg" ou "lavras/mg" para filtrar pelo estado.
+ */
+export const filtrarCidades = <T extends { nome: string; uf: string }>(lista: T[], busca: string, max = 15): T[] => {
+  const b = semAcento(busca).replace(/[/,-]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (b.length < 2) return [];
+  const m = b.match(/^(.*?)\s+([a-z]{2})$/);
+  const nome = m && lista.some(c => semAcento(c.uf) === m[2]) ? m[1] : b;
+  const uf = nome !== b ? m![2] : null;
+  const candidatas = lista.filter(c => (!uf || semAcento(c.uf) === uf) && semAcento(c.nome).includes(nome));
+  const comeca = candidatas.filter(c => semAcento(c.nome).startsWith(nome));
+  const resto = candidatas.filter(c => !semAcento(c.nome).startsWith(nome));
+  const ordem = (a: T, c: T) => a.nome.length - c.nome.length || a.nome.localeCompare(c.nome, 'pt-BR');
+  return [...comeca.sort(ordem), ...resto.sort(ordem)].slice(0, max);
+};

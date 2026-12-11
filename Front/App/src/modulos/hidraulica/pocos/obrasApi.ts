@@ -95,6 +95,19 @@ export interface ResumoMapa {
   /** Regiões baixadas do SIAGAS (arquivos em Backend/dados/siagas, fora do banco) */
   siagas: { pasta: string; regioes: RegiaoSiagas[] };
 }
+/** Cidade do Brasil (lista do IBGE) */
+export interface MunicipioBr { geocodigo: number; nome: string; uf: string }
+export interface LocalMunicipio extends MunicipioBr { latitude: number; longitude: number; limites: [[number, number], [number, number]] }
+let municipiosGuardados: Promise<MunicipioBr[]> | null = null;
+/** Todos os municípios do Brasil (vem do servidor uma vez por sessão; a busca enquanto digita é aqui no navegador). */
+export const municipiosBr = () => {
+  if (!municipiosGuardados) {
+    municipiosGuardados = pedir<[number, string, string][]>(`${API}/gps/municipios?tenant_id=1`, undefined, 'Erro ao carregar a lista de cidades.')
+      .then(l => l.map(([geocodigo, nome, uf]) => ({ geocodigo, nome, uf })));
+    municipiosGuardados.catch(() => { municipiosGuardados = null; });
+  }
+  return municipiosGuardados;
+};
 export type FiltroRegiaoSiagas = { uf: string; geocodigo: number; municipio: string } | { area: { latMin: number; latMax: number; lonMin: number; lonMax: number } };
 /** O filtro como o servidor guarda (com o tipo), para baixar de novo */
 export type FiltroGuardadoSiagas = { tipo: 'MUNICIPIO'; uf: string; geocodigo: number; municipio: string } | { tipo: 'AREA'; latMin: number; latMax: number; lonMin: number; lonMax: number };
@@ -186,7 +199,8 @@ export const obrasApi = {
   mapaPocos: () => pedir<PocoNoMapa[]>(`${API}/mapa/pocos?tenant_id=1`, undefined, 'Erro ao carregar os poços do mapa.'),
   mapaReferencias: () => pedir<ReferenciaNoMapa[]>(`${API}/mapa/referencias?tenant_id=1`, undefined, 'Erro ao carregar os poços de referência.'),
   mapaPotencial: () => pedir<CelulaPotencial[]>(`${API}/mapa/potencial?tenant_id=1`, undefined, 'Erro ao carregar o potencial hídrico.'),
-  siagasMunicipios: (uf: string) => pedir<{ geocodigo: number; nome: string }[]>(`${API}/mapa/siagas/municipios?${q({ uf })}`, undefined, 'Erro ao listar os municípios.'),
+  /** Onde fica a cidade no mapa (centro e limites) */
+  localMunicipio: (geocodigo: number) => pedir<LocalMunicipio>(`${API}/gps/municipios/${geocodigo}?tenant_id=1`, undefined, 'Erro ao achar a cidade no mapa.'),
   siagasBaixarRegiao: (f: FiltroRegiaoSiagas) => pedir<RegiaoBaixada>(`${API}/mapa/siagas/regioes?tenant_id=1`, corpo('POST', f), 'Erro ao baixar a região do SIAGAS.'),
   siagasApagarRegiao: (arquivo: string) => pedir(`${API}/mapa/siagas/regioes/${encodeURIComponent(arquivo)}?tenant_id=1`, { method: 'DELETE' }, 'Erro ao tirar a região do mapa.'),
   siagasFicha: (ponto: string, atualizar = false) =>

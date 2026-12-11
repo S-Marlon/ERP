@@ -69,6 +69,11 @@ com a loja, se um dia for o caso, é uma decisão nova.
     (`detalhe.php?ponto=N`: camadas do terreno, onde começa a rocha, diâmetros, revestimento, teste de bombeamento) e guarda
     em `Backend/dados/siagas/fichas/<nº>.json`. A página não é uma API: se mudar, a leitura falha e fica o link "Abrir no
     SIAGAS". Regras em `siagas.ts` (teste com duas páginas reais em `fixtures/`).
+  - **Busca de cidade no mapa** (campo "Cidade ou coordenada", também na janela do SIAGAS): filtra a lista de municípios do
+    IBGE no navegador enquanto digita (o Nominatim proíbe autocompletar); ao escolher, uma consulta ao Nominatim (nome +
+    estado, guardada em memória) dá os limites da cidade e o mapa vai até ela, com o quadro "Baixar os poços do SIAGAS".
+    IBGE e OSM escrevem diferente ("del Rei" × "del-Rei"): a comparação usa só letras e números. No satélite entram os
+    nomes das cidades por cima (camada de referência da Esri).
   - Falta (combinar): "carregar fichas do raio" para a análise dizer a profundidade típica da rocha e sugerir revestimento.
 
 ## Etapa 3 (sinal e cobrança)
