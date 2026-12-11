@@ -218,6 +218,8 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao recarregar o mapa.'); }
   };
   const totalRef = resumo?.referencias ?? 0;
+  // servidor ainda sem a parte do SIAGAS (não recarregou): o mapa funciona sem ela
+  const regioesSiagas = resumo?.siagas?.regioes ?? [];
   const totalPot = resumo?.potencial ?? 0;
 
   const irParaPonto = () => {
@@ -237,7 +239,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
                 <Tag color="green" style={{ marginRight: 4 }}>●</Tag>Poços dos clientes ({visiveis.length}{resumo && resumo.nossos.total > resumo.nossos.comGps ? ` de ${resumo.nossos.total}` : ''})
               </Checkbox>
               <Checkbox checked={camadas.referencias} onChange={e => mudarCamada('referencias', e.target.checked)} disabled={!totalRef}>
-                <span style={{ color: COR_REFERENCIA }}>•</span> Referência pública ({totalRef.toLocaleString('pt-BR')}){resumo?.siagas.regioes.length ? ` · ${resumo.siagas.regioes.length} região${resumo.siagas.regioes.length > 1 ? 'ões' : ''} do SIAGAS` : ''}
+                <span style={{ color: COR_REFERENCIA }}>•</span> Referência pública ({totalRef.toLocaleString('pt-BR')}){regioesSiagas.length ? ` · ${regioesSiagas.length} ${regioesSiagas.length > 1 ? 'regiões' : 'região'} do SIAGAS` : ''}
               </Checkbox>
               <Checkbox checked={camadas.potencial} onChange={e => mudarCamada('potencial', e.target.checked)} disabled={!totalPot}>
                 Potencial hídrico{totalPot ? '' : ' (sem arquivos)'}
@@ -340,10 +342,10 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
                   ...(referencia[7] ? [{ key: 's', label: 'Situação', children: <Tag color={referenciaSeca(referencia[7]) ? 'red' : 'default'}>{referencia[7]}</Tag> }] : []),
                   { key: 'p', label: 'Profundidade', children: referencia[3] !== null ? `${referencia[3]} m` : '—' },
                   { key: 'v', label: 'Vazão', children: textoVazao(referencia[4]) },
-                  ...(referencia[8] !== null || referencia[9] !== null ? [{ key: 'n', label: 'Níveis', children: `estático ${referencia[8] ?? '—'} m · dinâmico ${referencia[9] ?? '—'} m` }] : []),
+                  ...(referencia[8] != null || referencia[9] != null ? [{ key: 'n', label: 'Níveis', children: `estático ${referencia[8] ?? '—'} m · dinâmico ${referencia[9] ?? '—'} m` }] : []),
                   { key: 'g', label: 'GPS', children: `${referencia[1]}, ${referencia[2]}` },
                 ]} />
-                <Button size="small" type="primary" icon={<FileTextOutlined />} style={{ marginTop: 6 }} onClick={() => setFichaPonto(referencia[6])}>Ficha completa (camadas, teste)</Button>
+                <Button size="small" type="primary" icon={<FileTextOutlined />} style={{ marginTop: 6 }} disabled={!referencia[6]} onClick={() => setFichaPonto(referencia[6])}>Ficha completa (camadas, teste)</Button>
               </Card>
             )}
             <Card size="small" loading={analisando} title={`Região (raio de ${textoRaio(raio)})`}>
@@ -358,7 +360,7 @@ const MapaPocos: React.FC<{ embutido?: MapaEmbutido }> = ({ embutido }) => {
         </Col>
       </Row>
       <ArquivosModal open={verArquivos} resumo={resumo} onFechar={() => setVerArquivos(false)} />
-      <RegioesSiagas open={verRegioes} regioes={resumo?.siagas.regioes || []} area={area} onFechar={() => setVerRegioes(false)} onMudou={regiaoMudou} />
+      <RegioesSiagas open={verRegioes} regioes={regioesSiagas} area={area} onFechar={() => setVerRegioes(false)} onMudou={regiaoMudou} />
       <FichaSiagasModal ponto={fichaPonto} onFechar={() => setFichaPonto(null)} />
     </Space>
   );
