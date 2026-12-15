@@ -516,6 +516,12 @@ export const PECAS_POR_BIN_8 = 6;
 export const TERMINAL_SO_NO_BIN = 32;
 /** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"). */
 export const ehBin8 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*8\b/.test(semAcento(nome || ''));
+/** Terminal de 1.1/2" (−24) fica na gaveta bin nº 5, uma em cima da outra, e cada caixa ocupa 2 furos (o dono,
+ *  2026-12-15). A torre de bins nº 5 tem a mesma altura em furos da torre de gavetinhas (metade das caixas). */
+export const TERMINAL_NO_BIN_5 = 24;
+export const FUROS_BIN_5 = 2;
+/** Modelo de gaveta do bin nº 5 (pelo nome: "Gaveta bin nº 5"). */
+export const ehBin5 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*5\b/.test(semAcento(nome || ''));
 
 /** Prateleira de gavetinhas empilháveis (combinado com o dono em 2026-12-08): um nível por bitola de mangueira (#01 = 3/16
  *  + 1/4 + 5/16, #02 = 3/8…), as formas na ordem do móvel e as gavetas de cima para baixo pela mangueira e depois
@@ -525,19 +531,19 @@ export const ehBin8 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*8\
  *  gavetas reservadas e bloqueadas à mão ficam onde estão; o que cairia nelas desce uma gaveta. */
 export const montarPrateleira = (
   m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null = null, referencias: ReferenciaCatalogo[] = [],
-  vagasAdaptador: VagaAdaptador[] = [], idBins8: number | null = null,
+  vagasAdaptador: VagaAdaptador[] = [], idBins8: number | null = null, idBin5: number | null = null,
 ): Plano => {
-  const porForma = montarPrateleiraCom(false, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8);
+  const porForma = montarPrateleiraCom(false, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8, idBin5);
   // nível único que não coube com uma torre por forma: tenta pela bitola (as formas seguem uma depois da outra)
   const naoCoube = (p: Plano) => p.sobras.filter(s => s.motivo.startsWith('não coube')).length;
   if (!ehMovelDeNivelUnico(m) || !naoCoube(porForma)) return porForma;
-  const porBitola = montarPrateleiraCom(true, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8);
+  const porBitola = montarPrateleiraCom(true, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8, idBin5);
   return naoCoube(porBitola) < naoCoube(porForma) ? porBitola : porForma;
 };
 
 const montarPrateleiraCom = (
   porBitola: boolean, m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null, referencias: ReferenciaCatalogo[],
-  vagasAdaptador: VagaAdaptador[], idBins8: number | null,
+  vagasAdaptador: VagaAdaptador[], idBins8: number | null, idBin5: number | null,
 ): Plano => {
   const sobras: SobraPlano[] = [];
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
@@ -582,6 +588,9 @@ const montarPrateleiraCom = (
   const ehGrandeNoBin = (u: Unidade) => usaBins8 && u.dashMangueira <= MAIOR_MANGUEIRA_PRATELEIRA
     && u.dashMangueira >= (u.adaptador ? BITOLA_GRANDE : TERMINAL_SO_NO_BIN);
   const grandes = unidades.filter(u => ehGrandeNoBin(u) && u.idItem);
+  // terminal de 1.1/2": gaveta bin nº 5 (2 furos cada), num nível só dele
+  const usaBin5 = idBin5 !== null && !nivelUnico && !deEspeciais;
+  const noBin5 = (u: Unidade) => usaBin5 && !u.adaptador && u.dashMangueira === TERMINAL_NO_BIN_5;
   const niveis = new Map<number, Unidade[]>();
   for (const u of unidades) {
     if (ehGrandeNoBin(u)) continue;
@@ -596,8 +605,10 @@ const montarPrateleiraCom = (
   const skuDe = new Map(itens.map(c => [c.idItem, c.sku]));
   // uma forma por torre; juntar duas formas na mesma torre só quando o nível não cabe nas torres dele, e só quantas
   // torres faltarem (o dono não quer macho e fêmea misturados à toa; 2026-12-15)
+  // nível de bins nº 5: a torre tem a mesma altura em furos, então metade das caixas
+  const limiteDaTorre = (lista: Unidade[]) => (lista.some(noBin5) && Number.isFinite(porTorre) ? Math.max(1, Math.floor(porTorre / FUROS_BIN_5)) : porTorre);
   const torresSemJuntar = (lista: Unidade[]) => (Number.isFinite(porTorre)
-    ? ordem.reduce((t, f) => t + Math.ceil(lista.filter(u => u.forma === f).length / porTorre), 0) : 0);
+    ? ordem.reduce((t, f) => t + Math.ceil(lista.filter(u => u.forma === f).length / limiteDaTorre(lista)), 0) : 0);
   const sobrasAntes = sobras.length;
   /** Arruma os grupos de bitolas (cada grupo é um nível) nas torres. */
   const dispor = (grupos: Unidade[][]): Plano => {
@@ -611,6 +622,7 @@ const montarPrateleiraCom = (
   grupos.forEach(lista => {
     if (!nivelUnico || !linha) { linha++; coluna = 0; andar = 0; }
     const primeira = linha;
+    const porTorreDoNivel = limiteDaTorre(lista);
     if (!nivelUnico) excesso = torresSemJuntar(lista) - porNivel;
     // torre com gavetas por torre definidas: a forma seguinte entra na mesma torre se couber inteira no que sobra, mas só
     // enquanto o nível passar das torres dele (pedido do dono em 2026-12-09; em 2026-12-15: sem misturar à toa). Passou das torres por nível
@@ -622,12 +634,12 @@ const montarPrateleiraCom = (
         .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
           || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
       if (!daTorre.length) continue;
-      const cabe = excesso > 0 && coluna > 0 && Number.isFinite(porTorre) && andar + daTorre.length <= porTorre;
+      const cabe = excesso > 0 && coluna > 0 && Number.isFinite(porTorreDoNivel) && andar + daTorre.length <= porTorreDoNivel;
       if (cabe) excesso--; else novaTorre();
       for (const u of daTorre) {
         do {
           andar++;
-          if (andar > porTorre) { novaTorre(); andar = 1; }
+          if (andar > porTorreDoNivel) { novaTorre(); andar = 1; }
         } while (!cheio && ocupadas.has(chaveLugar({ linha, coluna, andar })));
         if (cheio) {
           if (u.idItem) sobras.push({ idItem: u.idItem, nome: u.nome, sku: skuDe.get(u.idItem) ?? '', motivo: `não coube nas ${porNivel} torres de ${porTorre} gavetas` });
@@ -635,7 +647,7 @@ const montarPrateleiraCom = (
         }
         posicoes.push({
           linha, coluna, andar, situacao: u.idItem ? 'ITEM' : 'RESERVADA', idItem: u.idItem, idFamilia: null, dash: u.dashMangueira, forma: u.forma,
-          idRecipiente, vagaDescricao: u.vaga,
+          idRecipiente: noBin5(u) ? idBin5 : idRecipiente, vagaDescricao: u.vaga,
         });
       }
     }
@@ -674,7 +686,7 @@ const montarPrateleiraCom = (
   // altura da coluna (40 furos; 2026-12-15): se não cabe com um nível por bitola, junta bitolas vizinhas no mesmo nível
   // (como o #01 = 3/16 + 1/4 + 5/16), a cada passo a junção que mais economiza, até caber; se nem assim couber, tira as
   // vagas do catálogo das bitolas maiores; se nem assim, fica um nível por bitola e o mapa avisa
-  const cabe = (p: Plano) => furosDoPlano(p, idBins8) <= FUROS_PRATELEIRA;
+  const cabe = (p: Plano) => furosDoPlano(p, idBins8, idBin5) <= FUROS_PRATELEIRA;
   // só a prateleira de aço de verdade (torres por nível e gavetas por torre definidas) tem a altura da coluna
   const limitaAltura = !nivelUnico && Number.isFinite(porTorre) && Number.isFinite(porNivel);
   const niveisSemBins = (p: Plano) => new Set(p.posicoes.filter(x => idBins8 === null || x.idRecipiente !== idBins8).map(x => x.linha)).size;
@@ -692,9 +704,11 @@ const montarPrateleiraCom = (
         const p = montar(gs);
         // a junção não pode transbordar para um nível de continuação (fica difícil de achar): cada grupo, um nível
         if (niveisSemBins(p) > gs.length) continue;
-        if (!escolha || furosDoPlano(p, idBins8) < furosDoPlano(escolha.p, idBins8)) escolha = { gs, p };
+        // o nível dos bins nº 5 não junta com as gavetinhas (caixas de outra altura)
+        if (usaBin5 && gs.some(g => g.length > 1 && g.includes(TERMINAL_NO_BIN_5))) continue;
+        if (!escolha || furosDoPlano(p, idBins8, idBin5) < furosDoPlano(escolha.p, idBins8, idBin5)) escolha = { gs, p };
       }
-      if (!escolha || furosDoPlano(escolha.p, idBins8) >= furosDoPlano(melhor, idBins8)) break;
+      if (!escolha || furosDoPlano(escolha.p, idBins8, idBin5) >= furosDoPlano(melhor, idBins8, idBin5)) break;
       grupos = escolha.gs; melhor = escolha.p;
     }
     return cabe(melhor) ? melhor : inicial;
@@ -720,14 +734,15 @@ export const FUROS_COLUNA = 40;
 export const FUROS_LIMPEZA = 2;
 export const FUROS_PRATELEIRA = FUROS_COLUNA - FUROS_LIMPEZA;
 export const FUROS_BINS_8 = 5;   // as duas caixas; uma só: 3 (furosDosBins8)
-export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null = null) => {
+export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null = null, idBin5: number | null = null) => {
   const porLinha = new Map<number, PosicaoPlano[]>();
   for (const x of p.posicoes) porLinha.set(x.linha, [...(porLinha.get(x.linha) ?? []), x]);
   const ehBins = (xs: PosicaoPlano[]) => idBins8 !== null && xs.every(x => x.idRecipiente === idBins8);
   // o nível de cima fica em cima da bandeja que fecha o topo: a torre dele não ocupa furo (o dono, 2026-12-15)
   const topo = Math.min(...[...porLinha.entries()].filter(([, xs]) => !ehBins(xs)).map(([l]) => l));
   return [...porLinha.entries()].reduce((t, [l, xs]) =>
-    t + (ehBins(xs) ? furosDosBins8(new Set(xs.map(x => x.coluna)).size) : l === topo ? 1 : 1 + Math.max(...xs.map(x => x.andar))), 0);
+    t + (ehBins(xs) ? furosDosBins8(new Set(xs.map(x => x.coluna)).size)
+      : l === topo ? 1 : 1 + Math.max(...xs.map(x => x.andar * (idBin5 !== null && x.idRecipiente === idBin5 ? FUROS_BIN_5 : 1)))), 0);
 };
 
 /** O que ocupa uma gaveta: um item (terminal, adaptador) ou uma família inteira (rolamento: caixa por código). */

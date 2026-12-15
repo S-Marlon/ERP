@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin8, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -188,6 +188,28 @@ teste('bins nº 8 no pé da prateleira: as conexões de 1.1/4" a 2" da linha, v�
   assert.deepStrictEqual([0, 1, 2].map(furosDosBins8), [0, 3, 5]);
   // sem o modelo bin nº 8: como antes (cada bitola no seu nível)
   assert.ok(montarPrateleira(misto, itens, []).posicoes.every(x => x.idRecipiente === null));
+});
+
+teste('terminal de 1.1/2" na gaveta bin nº 5: nível só dele, metade das caixas por torre, 2 furos cada', () => {
+  const t = (id: number, nome: string, mang: string, rosca: string) => classificar(terminal(id, nome, mang, 'JIC', rosca));
+  const itens = [
+    t(1, 'TERMINAL JIC MACHO', '1"', '1.5/16"-12'), t(2, 'TERMINAL JIC MACHO', '1.1/4"', '1.5/8"-12'),
+    ...[0, 1, 2, 3, 4].map(k => t(10 + k, `TERMINAL JIC MACHO ${k}`, '1.1/2"', '1.7/8"-12')),
+  ];
+  assert.ok(ehBin5('Gaveta bin nº 5') && !ehBin5('Gaveta bin nº 3') && !ehBin5('Bin nº 8'));
+  const movel: RegraMovel = { ...prateleiraJic, porTorre: 8, porLinha: 5 };
+  const p = montarPrateleira(movel, itens, [], null, [], [], 99, 55);
+  const doBin5 = p.posicoes.filter(x => x.dash === 24);
+  assert.ok(doBin5.length === 5 && doBin5.every(x => x.idRecipiente === 55));
+  assert.ok(p.posicoes.filter(x => x.dash !== 24).every(x => x.idRecipiente === null));
+  // torre de bins nº 5 com 4 caixas (8 furos, como a de 8 gavetinhas): a 5ª vai para a torre ao lado
+  assert.deepStrictEqual(doBin5.map(x => `${x.coluna}.${x.andar}`), ['1.1', '1.2', '1.3', '1.4', '2.1']);
+  const nivel = doBin5[0].linha;
+  assert.ok(p.posicoes.filter(x => x.linha === nivel).every(x => x.dash === 24));   // não junta com outra bitola
+  // furos: topo (−16) 1 + nível −20 (1 + 1) + nível −24 (1 + 4 caixas × 2)
+  assert.strictEqual(furosDoPlano(p, 99, 55), 1 + 2 + 9);
+  // sem o modelo bin nº 5: gavetinha como antes
+  assert.ok(montarPrateleira(movel, itens, [], null, [], [], 99).posicoes.every(x => x.idRecipiente === null));
 });
 
 teste('altura de 40 furos: junta bitolas vizinhas no mesmo nível só o necessário para caber', () => {
