@@ -172,6 +172,12 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   das torres é a face A, o resto a face B (ímpar: a sobra fica na A), separadas pela linha das costas, com a etiqueta
   "ilha dupla face". Meia ilha mostra de qual face é e com qual móvel forma a ilha (`faceNaPlanta`, `dividirFaces`).
   O tipo (parede, ilha, meia ilha) também se escolhe no próprio cartão do móvel ("Na sala:"); grava na mesma planta.
+  **Corredor e objetos da sala** (2026-12-15: o dono montou um corredor de um lado começando com 6 prateleiras e as
+  três estantes de bins ficam perto da máquina): o cartão "Corredor" enfileira os móveis escolhidos, na ordem, de
+  costas para uma parede (começando a N cm do canto); "Objetos da sala" acrescenta máquina, balcão, porta ou outro
+  (blocos cinza hachurados, arrasta, muda nome/tamanho, gira) e a máquina tem o atalho "Pôr as estantes de bins ao
+  lado". Móvel em cima de um objeto conta como problema. Os objetos vão no mesmo salvo do navegador
+  (`corredorNaParede`, `aoLadoDoObjeto`, `novoObjeto`).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { arrumacaoInicial, BlocoPlanta, dentroDaSala, dividirFaces, faceNaPlanta, encaixar, ilhasDeMeias, juntarComMoveis, lerPlanta, modulosDasTorres, mudarTipoNaPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
+import { aoLadoDoObjeto, arrumacaoInicial, corredorNaParede, novoObjeto, BlocoPlanta, dentroDaSala, dividirFaces, faceNaPlanta, encaixar, ilhasDeMeias, juntarComMoveis, lerPlanta, modulosDasTorres, mudarTipoNaPlanta, problemasDaPlanta, proximaRotacao, tamanhoDoBloco } from './plantaRegras';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -72,4 +72,31 @@ teste('planta: prateleira de 10 torres por nível ocupa 2 módulos (o salvo com 
   assert.deepStrictEqual([null, 5, 6, 10].map(modulosDasTorres), [1, 1, 2, 2]);
   const j = juntarComMoveis([{ idMovel: 29, x: 0, y: 0, modulos: 1, rotacao: 0 }], [29, 30], { largura: 600, profundidade: 400 }, id => (id === 29 || id === 30 ? 2 : 1));
   assert.deepStrictEqual(j.map(b => [b.idMovel, b.modulos]), [[29, 2], [30, 2]]);
+});
+
+teste('planta: corredor encostado numa parede, na ordem escolhida, com a frente para dentro', () => {
+  const sala = { largura: 600, profundidade: 400 };
+  const bs: BlocoPlanta[] = [1, 2, 3, 4].map(id => ({ idMovel: id, x: 300, y: 300, modulos: id === 2 ? 2 : 1, rotacao: 0, tipo: id === 3 ? 'ILHA' : 'PAREDE' }));
+  const cima = corredorNaParede(bs, [3, 2, 1], sala, 'cima', 10);
+  assert.deepStrictEqual(cima.map(b => [b.idMovel, b.x, b.y, b.rotacao, b.tipo]), [[1, 286, 0, 0, 'PAREDE'], [2, 102, 0, 0, 'PAREDE'], [3, 10, 0, 0, 'PAREDE'], [4, 300, 300, 0, 'PAREDE']]);
+  const dir = corredorNaParede(bs, [1, 2], sala, 'direita');
+  assert.deepStrictEqual(dir.slice(0, 2).map(b => [b.x, b.y, b.rotacao]), [[570, 0, 90], [570, 92, 90]]);   // frente para a esquerda
+  const baixo = corredorNaParede(bs, [1], sala, 'baixo');
+  assert.deepStrictEqual([baixo[0].y, baixo[0].rotacao], [370, 180]);
+});
+
+teste('planta: objetos da sala (máquina) e as estantes ao lado dela', () => {
+  const sala = { largura: 600, profundidade: 400 };
+  const maq = novoObjeto('MAQUINA', [], sala);
+  assert.deepStrictEqual(maq, { id: 1, tipo: 'MAQUINA', nome: 'Máquina', w: 80, h: 60, x: 260, y: 170 });
+  assert.strictEqual(novoObjeto('PORTA', [maq], sala).id, 2);
+  const bs: BlocoPlanta[] = [7, 8, 9].map(id => ({ idMovel: id, x: 0, y: 0, modulos: 1, rotacao: 90 }));
+  assert.deepStrictEqual(aoLadoDoObjeto(bs, [7, 8], maq, sala).map(b => [b.x, b.y, b.rotacao]), [[340, 170, 0], [432, 170, 0], [0, 0, 90]]);
+  const noCanto = { ...maq, x: 500 };   // não cabe à direita: vai para a esquerda
+  assert.deepStrictEqual(aoLadoDoObjeto(bs, [7, 8], noCanto, sala).slice(0, 2).map(b => b.x), [316, 408]);
+  // móvel em cima da máquina é problema; o objeto vai junto no que foi salvo
+  assert.deepStrictEqual(problemasDaPlanta([{ idMovel: 7, x: 250, y: 160, modulos: 1, rotacao: 0 }], sala, [maq]).get(7), ['em cima de Máquina']);
+  const lido = lerPlanta(JSON.stringify({ sala, blocos: [], objetos: [maq, { id: 0, tipo: 'MAQUINA' }, { id: 3, tipo: 'NAVE' }] }))!;
+  assert.deepStrictEqual(lido.objetos, [maq]);
+  assert.deepStrictEqual(mudarTipoNaPlanta(lido, 7, 'ILHA', [7]).objetos, [maq]);
 });

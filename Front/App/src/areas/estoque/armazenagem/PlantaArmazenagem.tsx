@@ -1,15 +1,16 @@
 // Estoque › Armazenagem › Planta: esquema 2D (vista de cima) para planejar onde fica cada móvel na sala. Cada móvel ocupa
 // módulos de estante de aço de 92 × 30 cm; arrasta para mudar de lugar e gira de 90 em 90°. A linha grossa marca a frente
-// (onde o operador fica). Sobreposto ou fora da sala fica vermelho. Por enquanto a planta fica salva neste navegador.
+// (onde o operador fica). Sobreposto ou fora da sala fica vermelho. Objetos da sala (máquina, balcão, porta) entram como
+// blocos cinza; o corredor enfileira os móveis escolhidos numa parede. Por enquanto a planta fica salva neste navegador.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Flex, Popconfirm, Row, Segmented, Space, Tag, Typography } from 'antd';
-import { PrinterOutlined, RedoOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Col, Empty, Flex, Input, Popconfirm, Row, Segmented, Select, Space, Tag, Typography } from 'antd';
+import { DeleteOutlined, PlusOutlined, PrinterOutlined, RedoOutlined, ReloadOutlined } from '@ant-design/icons';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { esc } from '../../../shared/utils/formatar';
 import type { MovelResumo } from './armazenagemApi';
 import {
-  arrumacaoInicial, BlocoPlanta, CHAVE_PLANTA, modulosDasTorres, dentroDaSala, EVENTO_PLANTA, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
+  aoLadoDoObjeto, arrumacaoInicial, BlocoPlanta, CHAVE_PLANTA, corredorNaParede, novoObjeto, objetoDentroDaSala, ObjetoPlanta, Parede, TipoObjeto, TIPOS_OBJETO, modulosDasTorres, dentroDaSala, EVENTO_PLANTA, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
   retanguloDo, Sala, SALA_PADRAO, TipoModulo, TIPOS_MODULO,
 } from './plantaRegras';
 
@@ -17,6 +18,7 @@ const { Text } = Typography;
 const CHAVE = CHAVE_PLANTA;
 const COR: Record<string, string> = { TERMINAIS: '#dbeafe', ADAPTADORES: '#ffedd5', MISTO: '#ede9fe', ROLAMENTOS: '#e5e7eb' };
 const COR_BINS = '#0f766e';   // estante de bins (12×9): contorno, grade e número em verde-escuro
+const COR_OBJETO = '#94a3b8';  // máquina, balcão, porta: cinza hachurado
 const ROTULO_CONTEUDO: Record<string, string> = { TERMINAIS: 'Terminais', ADAPTADORES: 'Adaptadores', MISTO: 'Misto (terminais + adaptadores)', ROLAMENTOS: 'Rolamentos' };
 
 /** O desenho (também vai para a impressão). */
@@ -24,8 +26,10 @@ const Desenho = React.forwardRef<SVGSVGElement, {
   sala: Sala; blocos: BlocoPlanta[]; moveis: Map<number, MovelResumo>; problemas: Map<number, string[]>; selecionado: number | null; ilhas: IlhaDeMeias[];
   /** número curto de cada móvel (o mesmo da lista ao lado) */
   numeros: Map<number, number>;
-  onPegar?: (id: number, e: React.PointerEvent) => void; onMover?: (e: React.PointerEvent) => void; onSoltar?: () => void;
-}>(({ sala, blocos, moveis, problemas, selecionado, ilhas, numeros, onPegar, onMover, onSoltar }, ref) => {
+  objetos: ObjetoPlanta[]; objetoSel: number | null;
+  onPegar?: (id: number, e: React.PointerEvent) => void; onPegarObjeto?: (id: number, e: React.PointerEvent) => void;
+  onMover?: (e: React.PointerEvent) => void; onSoltar?: () => void;
+}>(({ sala, blocos, moveis, problemas, selecionado, ilhas, numeros, objetos, objetoSel, onPegar, onPegarObjeto, onMover, onSoltar }, ref) => {
   const grade = [];
   for (let x = 50; x < sala.largura; x += 50) grade.push(<line key={`x${x}`} x1={x} y1={0} x2={x} y2={sala.profundidade} stroke={x % 100 ? '#f1f5f9' : '#e2e8f0'} />);
   for (let y = 50; y < sala.profundidade; y += 50) grade.push(<line key={`y${y}`} x1={0} y1={y} x2={sala.largura} y2={y} stroke={y % 100 ? '#f1f5f9' : '#e2e8f0'} />);
@@ -35,6 +39,8 @@ const Desenho = React.forwardRef<SVGSVGElement, {
       <defs>
         {/* estante de bins: a grade das caixinhas (9 cm) por cima da cor do conteúdo */}
         <pattern id="bins" width={9} height={9} patternUnits="userSpaceOnUse"><rect width={9} height={9} fill="none" stroke={COR_BINS} strokeWidth={0.8} /></pattern>
+        {/* objeto da sala: hachura diagonal */}
+        <pattern id="objeto" width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1={0} y1={0} x2={0} y2={8} stroke={COR_OBJETO} strokeWidth={2} /></pattern>
       </defs>
       <rect x={0} y={0} width={sala.largura} height={sala.profundidade} fill="#fafafa" stroke="#334155" strokeWidth={3} />
       {grade}
@@ -45,6 +51,17 @@ const Desenho = React.forwardRef<SVGSVGElement, {
         <line x1={0} y1={0} x2={100} y2={0} stroke="#334155" strokeWidth={2} /><line x1={0} y1={-4} x2={0} y2={4} stroke="#334155" /><line x1={100} y1={-4} x2={100} y2={4} stroke="#334155" />
         <text x={50} y={14} fontSize={10} textAnchor="middle" fill="#334155">1 m</text>
       </g>
+      {objetos.map(o => {
+        const sel = o.id === objetoSel, deitado = o.w >= o.h, cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+        return (
+          <g key={`o${o.id}`} onPointerDown={onPegarObjeto ? e => onPegarObjeto(o.id, e) : undefined} style={{ cursor: onPegarObjeto ? 'move' : undefined }}>
+            <rect x={o.x} y={o.y} width={o.w} height={o.h} fill="#f8fafc" stroke={sel ? '#1677ff' : '#475569'} strokeWidth={sel ? 2.5 : 1.5} />
+            <rect x={o.x} y={o.y} width={o.w} height={o.h} fill="url(#objeto)" pointerEvents="none" />
+            <text x={cx} y={cy} fontSize={Math.min(11, Math.max(7, Math.min(o.w, o.h) / 3))} fontWeight="bold" textAnchor="middle" dominantBaseline="central" fill="#334155"
+              transform={deitado ? undefined : `rotate(-90 ${cx} ${cy})`} pointerEvents="none" style={{ paintOrder: 'stroke' }} stroke="#fff" strokeWidth={3}>{o.nome}</text>
+          </g>
+        );
+      })}
       {blocos.map(b => {
         const r = retanguloDo(b), m = moveis.get(b.idMovel), erro = problemas.has(b.idMovel), sel = b.idMovel === selecionado;
         const lado = ladoDaFrente(b.rotacao), deitado = r.w >= r.h;
@@ -126,21 +143,28 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
   const modulosDe = (id: number) => (porId.get(id)?.tipo === 'PRATELEIRA' && porId.get(id)?.conteudo !== 'ROLAMENTOS' ? modulosDasTorres(porId.get(id)?.porLinha) : 1);
   const [sala, setSala] = useState<Sala>(() => lerPlanta(localStorage.getItem(CHAVE))?.sala ?? SALA_PADRAO);
   const [blocos, setBlocos] = useState<BlocoPlanta[]>(() => soParede(juntarComMoveis(lerPlanta(localStorage.getItem(CHAVE))?.blocos ?? [], ids, sala, modulosDe)));
-  const [selecionado, setSelecionado] = useState<number | null>(null);
-  const arrasto = useRef<{ id: number; dx: number; dy: number } | null>(null);
+  const [objetos, setObjetos] = useState<ObjetoPlanta[]>(() => lerPlanta(localStorage.getItem(CHAVE))?.objetos ?? []);
+  const [selecionado, setSelecionadoMovel] = useState<number | null>(null);
+  const [objetoSel, setObjetoSel] = useState<number | null>(null);
+  // um selecionado por vez: móvel ou objeto da sala
+  const setSelecionado = (id: number | null) => { setSelecionadoMovel(id); if (id !== null) setObjetoSel(null); };
+  const selecionarObjeto = (id: number | null) => { setObjetoSel(id); if (id !== null) setSelecionadoMovel(null); };
+  // corredor: os móveis na ordem em que foram escolhidos, a parede e o começo (cm do canto)
+  const [corredor, setCorredor] = useState<{ ids: number[]; parede: Parede; inicio: number }>({ ids: [], parede: 'cima', inicio: 0 });
+  const arrasto = useRef<{ id: number; dx: number; dy: number; objeto?: boolean } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
 
   // móvel criado ou desativado depois: entra (ou sai) sem mexer nos outros
   useEffect(() => { setBlocos(b => soParede(juntarComMoveis(b, ids, sala, modulosDe))); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { localStorage.setItem(CHAVE, JSON.stringify({ sala, blocos })); }, [sala, blocos]);
+  useEffect(() => { localStorage.setItem(CHAVE, JSON.stringify({ sala, blocos, objetos })); }, [sala, blocos, objetos]);
   // o tipo (parede, ilha, meia ilha) também muda pelo cartão do móvel: relê o que foi salvo
   useEffect(() => {
-    const reler = () => { const p = lerPlanta(localStorage.getItem(CHAVE)); if (p) { setSala(p.sala); setBlocos(soParede(juntarComMoveis(p.blocos, ids, p.sala, modulosDe))); } };
+    const reler = () => { const p = lerPlanta(localStorage.getItem(CHAVE)); if (p) { setSala(p.sala); setBlocos(soParede(juntarComMoveis(p.blocos, ids, p.sala, modulosDe))); setObjetos(p.objetos); } };
     window.addEventListener(EVENTO_PLANTA, reler);
     return () => window.removeEventListener(EVENTO_PLANTA, reler);
   }, [ids]);
 
-  const problemas = useMemo(() => problemasDaPlanta(blocos, sala), [blocos, sala]);
+  const problemas = useMemo(() => problemasDaPlanta(blocos, sala, objetos), [blocos, sala, objetos]);
   const ilhas = useMemo(() => ilhasDeMeias(blocos), [blocos]);
   const parDe = (id: number) => { const i = ilhas.find(x => x.a === id || x.b === id); return i ? (i.a === id ? i.b : i.a) : null; };
   const meiasSemPar = blocos.filter(b => b.tipo === 'MEIA_ILHA' && parDe(b.idMovel) === null);
@@ -164,12 +188,25 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
     arrasto.current = { id, dx: p.x - b.x, dy: p.y - b.y };
     setSelecionado(id);
   };
+  const mudarObjeto = (id: number, f: (o: ObjetoPlanta) => ObjetoPlanta) => setObjetos(os => os.map(o => (o.id === id ? objetoDentroDaSala(f(o), sala) : o)));
+  const pegarObjeto = (id: number, e: React.PointerEvent) => {
+    const o = objetos.find(x => x.id === id);
+    if (!o) return;
+    const p = ponto(e);
+    arrasto.current = { id, dx: p.x - o.x, dy: p.y - o.y, objeto: true };
+    selecionarObjeto(id);
+  };
   const mover = (e: React.PointerEvent) => {
     const a = arrasto.current;
     if (!a) return;
     const p = ponto(e);
-    mudar(a.id, b => ({ ...b, x: encaixar(p.x - a.dx), y: encaixar(p.y - a.dy) }));
+    if (a.objeto) mudarObjeto(a.id, o => ({ ...o, x: encaixar(p.x - a.dx), y: encaixar(p.y - a.dy) }));
+    else mudar(a.id, b => ({ ...b, x: encaixar(p.x - a.dx), y: encaixar(p.y - a.dy) }));
   };
+  const objSel = objetos.find(o => o.id === objetoSel) || null;
+  const estantesDeBins = ativos.filter(m => m.tipo === 'ESTANTE').map(m => m.idMovel);
+  const montarCorredor = () => { setBlocos(bs => corredorNaParede(bs, corredor.ids, sala, corredor.parede, corredor.inicio)); setSelecionado(null); };
+  const binsAoLado = (o: ObjetoPlanta) => setBlocos(bs => soParede(aoLadoDoObjeto(bs, estantesDeBins, o, sala)));
   const soltar = () => { arrasto.current = null; };
 
   const sel = blocos.find(b => b.idMovel === selecionado) || null;
@@ -180,7 +217,7 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
       const m = porId.get(b.idMovel), r = retanguloDo(b);
       const frente = `${b.tipo === 'ILHA' ? 'dois lados' : ladoDaFrente(b.rotacao)} · ${esc(descreverTipo(b))}`;
       return `<tr><td>${numeros.get(b.idMovel) ?? ''}</td><td>${esc(m?.nome ?? '')}</td><td>${b.modulos} × 92 × ${r.w < r.h ? r.w : r.h} cm</td><td>${r.x} cm</td><td>${r.y} cm</td><td>${frente}</td></tr>`;
-    }).join('');
+    }).join('') + objetos.map(o => `<tr><td></td><td>${esc(o.nome)} (objeto da sala)</td><td>${o.w} × ${o.h} cm</td><td>${o.x} cm</td><td>${o.y} cm</td><td></td></tr>`).join('');
     void imprimirHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Planta da armazenagem</title><style>
       body{font-family:Arial,sans-serif;margin:10mm} h1{font-size:16px} svg{width:100%;max-height:150mm}
       table{border-collapse:separate;border-spacing:0;font-size:11px;margin-top:6mm} td,th{border:0.2mm solid #555;padding:1mm 2mm}
@@ -193,11 +230,13 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
     <Row gutter={12}>
       <Col xs={24} lg={17}>
         <Card size="small" styles={{ body: { padding: 8 } }}>
-          <Desenho ref={svg} sala={sala} blocos={blocos} moveis={porId} problemas={problemas} selecionado={selecionado} ilhas={ilhas} numeros={numeros} onPegar={pegar} onMover={mover} onSoltar={soltar} />
+          <Desenho ref={svg} sala={sala} blocos={blocos} moveis={porId} problemas={problemas} selecionado={selecionado} ilhas={ilhas} numeros={numeros}
+            objetos={objetos} objetoSel={objetoSel} onPegarObjeto={pegarObjeto} onPegar={pegar} onMover={mover} onSoltar={soltar} />
           <Flex gap={6} wrap style={{ marginTop: 6 }}>
             {Object.entries(ROTULO_CONTEUDO).map(([k, v]) => <Tag key={k} color={COR[k]} style={{ color: '#0f172a' }}>{v}</Tag>)}
             <Tag style={{ color: COR_BINS, borderColor: COR_BINS, borderWidth: 2, background: `repeating-linear-gradient(90deg, transparent 0 6px, ${COR_BINS}33 6px 7px)` }}>▦ Estante de bins (12×9) · número no quadrado</Tag>
             <Tag>● Prateleira de gavetinhas · número no círculo</Tag>
+            <Tag style={{ color: '#334155', borderColor: '#475569', background: `repeating-linear-gradient(45deg, #fff 0 4px, ${COR_OBJETO}55 4px 6px)` }}>Objeto da sala (máquina, balcão, porta)</Tag>
             <Text type="secondary" style={{ fontSize: 12 }}>Linha grossa = frente (lado do corredor). Ilha de 40: face A e face B separadas pelas costas (tracejado). Contorno roxo = duas meias ilhas de costas formando uma ilha. Tracejado = divisão entre os módulos de 92 cm. Grade de 50 cm.</Text>
           </Flex>
         </Card>
@@ -246,6 +285,45 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
                 {problemas.get(sel.idMovel)?.map(p => <Alert key={p} type="error" showIcon message={p} />)}
               </Space>
             ) : <Text type="secondary">Clique num móvel para escolher os módulos e girar; arraste para mudar de lugar.</Text>}
+          </Card>
+          <Card size="small" title="Corredor (móveis em fila numa parede)">
+            <Space direction="vertical" style={{ width: '100%' }} size={6}>
+              <Select mode="multiple" allowClear style={{ width: '100%' }} placeholder="Escolha os móveis na ordem do corredor" value={corredor.ids}
+                onChange={v => setCorredor(c => ({ ...c, ids: v }))} optionFilterProp="label"
+                options={ativos.map(m => ({ value: m.idMovel, label: `${numeros.get(m.idMovel)} · ${m.nome}` }))} />
+              <div><Text type="secondary" style={{ fontSize: 12 }}>Parede (os móveis ficam de costas para ela)</Text>
+                <Segmented block size="small" value={corredor.parede} onChange={v => setCorredor(c => ({ ...c, parede: v as Parede }))}
+                  options={[{ value: 'cima', label: 'Cima' }, { value: 'baixo', label: 'Baixo' }, { value: 'esquerda', label: 'Esquerda' }, { value: 'direita', label: 'Direita' }]} /></div>
+              <div><Text type="secondary" style={{ fontSize: 12 }}>Começa a quantos cm do canto ({corredor.parede === 'cima' || corredor.parede === 'baixo' ? 'da esquerda' : 'de cima'})</Text>
+                <CampoNumero min={0} max={5000} value={corredor.inicio} onChange={v => setCorredor(c => ({ ...c, inicio: Math.max(0, Number(v) || 0) }))} style={{ width: '100%' }} /></div>
+              <Button block disabled={!corredor.ids.length} onClick={montarCorredor}>Pôr em fila na parede ({corredor.ids.length} móvel(is))</Button>
+              <Text type="secondary" style={{ fontSize: 11 }}>O primeiro escolhido fica no começo; os outros seguem encostados. Os móveis que não foram escolhidos não mudam.</Text>
+            </Space>
+          </Card>
+          <Card size="small" title="Objetos da sala">
+            <Space direction="vertical" style={{ width: '100%' }} size={6}>
+              <Space wrap size={4}>
+                {(Object.keys(TIPOS_OBJETO) as TipoObjeto[]).map(t => (
+                  <Button key={t} size="small" icon={<PlusOutlined />} onClick={() => { const o = novoObjeto(t, objetos, sala); setObjetos(os => [...os, o]); selecionarObjeto(o.id); }}>{TIPOS_OBJETO[t].rotulo}</Button>
+                ))}
+              </Space>
+              {objSel ? (<>
+                <div><Text type="secondary" style={{ fontSize: 12 }}>Nome</Text>
+                  <Input maxLength={40} value={objSel.nome} onChange={e => mudarObjeto(objSel.id, o => ({ ...o, nome: e.target.value }))} /></div>
+                <Flex gap={8}>
+                  <div><Text type="secondary" style={{ fontSize: 12 }}>Largura (cm)</Text>
+                    <CampoNumero min={5} max={2000} value={objSel.w} onChange={v => mudarObjeto(objSel.id, o => ({ ...o, w: Math.max(5, Number(v) || o.w) }))} style={{ width: '100%' }} /></div>
+                  <div><Text type="secondary" style={{ fontSize: 12 }}>Profundidade (cm)</Text>
+                    <CampoNumero min={5} max={2000} value={objSel.h} onChange={v => mudarObjeto(objSel.id, o => ({ ...o, h: Math.max(5, Number(v) || o.h) }))} style={{ width: '100%' }} /></div>
+                </Flex>
+                <Text style={{ fontSize: 12 }}>{objSel.x} cm da parede esquerda · {objSel.y} cm da parede de cima</Text>
+                <Space wrap size={4}>
+                  <Button size="small" icon={<RedoOutlined />} onClick={() => mudarObjeto(objSel.id, o => ({ ...o, w: o.h, h: o.w }))}>Girar 90°</Button>
+                  {estantesDeBins.length > 0 && <Button size="small" onClick={() => binsAoLado(objSel)}>Pôr as {estantesDeBins.length} estantes de bins ao lado</Button>}
+                  <Button size="small" danger icon={<DeleteOutlined />} onClick={() => { setObjetos(os => os.filter(o => o.id !== objSel.id)); setObjetoSel(null); }}>Tirar</Button>
+                </Space>
+              </>) : <Text type="secondary" style={{ fontSize: 12 }}>{objetos.length ? 'Clique num objeto (cinza) para mudar nome e tamanho; arraste para mudar de lugar.' : 'Acrescente a máquina, o balcão e a porta para planejar os móveis em volta deles.'}</Text>}
+            </Space>
           </Card>
           {meiasSemPar.length > 0 && <Alert type="warning" showIcon message={`Meia ilha sem par: ${meiasSemPar.map(b => `#${b.idMovel}`).join(', ')}`} description="Encoste outra meia ilha de costas, com a frente para o outro lado, para formar a ilha de 40 cm." />}
           {problemas.size > 0 && <Alert type="warning" showIcon message={`${problemas.size} móvel(is) sobreposto(s) ou fora da sala`} />}
