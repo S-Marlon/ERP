@@ -128,7 +128,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
               </Flex>
             </div>
           )}
-          <MapaMovel tipo={m.tipo} ilha={naPlanta?.tipo === 'ILHA'} limiteTorres={m.tipo === 'PRATELEIRA' && !rolamentos ? m.porLinha : null} gavetas={plano ? gavetasPrevia : d.posicoes} linhasPlano={plano?.linhas ?? d.linhas} mudaram={mudaram}
+          <MapaMovel tipo={m.tipo} altura={!/^\s*torres\b/i.test(m.nome)} ilha={naPlanta?.tipo === 'ILHA'} limiteTorres={m.tipo === 'PRATELEIRA' && !rolamentos ? m.porLinha : null} gavetas={plano ? gavetasPrevia : d.posicoes} linhasPlano={plano?.linhas ?? d.linhas} mudaram={mudaram}
             onGaveta={plano ? undefined : setGaveta} onNova={plano ? undefined : g => setGaveta({ ...g, forma: null, situacao: 'LIVRE', idRecipiente: null, item: null })} />
         </Space>
       </Card>

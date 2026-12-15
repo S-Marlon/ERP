@@ -5,7 +5,7 @@ import React from 'react';
 import { Flex, Tooltip, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Gaveta, LinhaPlano } from './armazenagemApi';
-import { endereco, FORMAS, FUROS_BINS_8, FUROS_PRATELEIRA, furosDaPrateleira, montarMapa, nivelDeBins8 } from './armazenagemRegras';
+import { colunaDeFuros, endereco, FORMAS, FUROS_BINS_8, FUROS_PRATELEIRA, furosDaPrateleira, montarMapa, nivelDeBins8, TipoFuro } from './armazenagemRegras';
 import { dividirFaces } from './plantaRegras';
 
 const { Text } = Typography;
@@ -74,6 +74,65 @@ const Mais: React.FC<{ titulo: string; onClick: () => void; alto?: number; largo
   </Tooltip>
 );
 
+/** Cores da coluna de furos (e do nível dos bins nº 8 no desenho). */
+const COR_FURO: Record<TipoFuro, { fundo: string; borda: string; rotulo: string }> = {
+  TORRE: { fundo: '#60a5fa', borda: '#2563eb', rotulo: 'gaveta de torre' },
+  BANDEJA: { fundo: '#475569', borda: '#334155', rotulo: 'bandeja' },
+  BINS: { fundo: '#fbbf24', borda: '#d97706', rotulo: 'bin nº 8' },
+  LIVRE: { fundo: '#fff', borda: '#cbd5e1', rotulo: 'livre' },
+};
+const PLURAL_FURO: Record<TipoFuro, string> = { TORRE: 'gavetas de torre', BANDEJA: 'bandejas', BINS: 'do bin nº 8', LIVRE: 'livres' };
+const FUNDO_BINS = '#fffbeb';
+
+/** Resumo dos furos: quantos preenchidos e por quê (torre, bandeja, bins), com a legenda de cores. */
+const ResumoFuros: React.FC<{ c: ReturnType<typeof colunaDeFuros> }> = ({ c }) => {
+  const chip = (t: TipoFuro, n: number) => (
+    <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, whiteSpace: 'nowrap' }}>
+      <span style={{ width: 12, height: 9, background: COR_FURO[t].fundo, border: `1px ${t === 'LIVRE' ? 'dashed' : 'solid'} ${COR_FURO[t].borda}`, borderRadius: 2 }} />
+      {n} {n === 1 ? COR_FURO[t].rotulo : PLURAL_FURO[t]}
+    </span>
+  );
+  return (
+    <Flex gap={12} wrap align="center" style={{ marginBottom: 6 }}>
+      <Text strong style={{ fontSize: 12 }} type={c.passou ? 'danger' : undefined}>
+        {Math.min(c.total, FUROS_PRATELEIRA)} de {FUROS_PRATELEIRA} furos preenchidos{c.passou ? ` · passou ${c.passou}: não cabe na coluna` : ''}
+      </Text>
+      {chip('TORRE', c.torre)}{chip('BANDEJA', c.bandejas)}{c.bins > 0 && chip('BINS', c.bins)}{chip('LIVRE', c.livres)}
+    </Flex>
+  );
+};
+
+/** A coluna da prateleira de aço, furo por furo de cima para baixo (o furo 1 é o de cima). O que passar de 40 fica
+ *  com contorno vermelho. */
+const ColunaFuros: React.FC<{ c: ReturnType<typeof colunaDeFuros> }> = ({ c }) => {
+  let n = 0;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 1, padding: '2px 3px', borderLeft: '4px solid #64748b', borderRight: '4px solid #64748b', background: '#f1f5f9', alignSelf: 'flex-start' }}>
+      {c.trechos.map((t, i) => {
+        const titulo = t.tipo === 'TORRE' ? `Nível ${t.linha}: torre mais alta com ${t.furos} gaveta(s) = ${t.furos} furo(s)`
+          : t.tipo === 'BANDEJA' ? `Nível ${t.linha}: bandeja (1 furo)`
+          : t.tipo === 'BINS' ? `Pé da prateleira: os 2 bins nº 8 (${t.furos} furos)` : `${t.furos} furo(s) livre(s)`;
+        return (
+          <Tooltip key={i} title={titulo} placement="left">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {Array.from({ length: t.furos }, () => {
+                n++;
+                const fora = n > FUROS_PRATELEIRA;
+                return (
+                  <div key={n} style={{ position: 'relative', width: 22, height: 8, borderRadius: 2, background: COR_FURO[t.tipo].fundo,
+                    border: `1px ${t.tipo === 'LIVRE' ? 'dashed' : 'solid'} ${fora ? '#dc2626' : COR_FURO[t.tipo].borda}`, boxShadow: fora ? '0 0 0 1px #dc2626' : undefined }}>
+                    {n % 5 === 0 && <span style={{ position: 'absolute', right: 26, top: -4, fontSize: 9, color: fora ? '#dc2626' : '#64748b' }}>{n}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+};
+
 export const MapaMovel: React.FC<{
   tipo: string; gavetas: Gaveta[]; linhasPlano?: LinhaPlano[]; mudaram?: Set<string>;
   onGaveta?: (g: Gaveta) => void; onNova?: (g: { linha: number; coluna: number; andar: number; dash: number | null }) => void;
@@ -81,7 +140,9 @@ export const MapaMovel: React.FC<{
   ilha?: boolean;
   /** Prateleira: quantas torres cabem lado a lado em cada face (5 por módulo de 92 cm); o nível que passar é avisado. */
   limiteTorres?: number | null;
-}> = ({ tipo, gavetas, linhasPlano, mudaram, onGaveta, onNova, ilha, limiteTorres }) => {
+  /** Mostra a coluna de 40 furos (prateleira de aço); as torres em cima dos bins não têm. */
+  altura?: boolean;
+}> = ({ tipo, gavetas, linhasPlano, mudaram, onGaveta, onNova, ilha, limiteTorres, altura = true }) => {
   const empilha = tipo !== 'ESTANTE';
   const mapa = montarMapa(gavetas);
   const resumo = new Map((linhasPlano || []).map(l => [l.linha, l]));
@@ -95,7 +156,8 @@ export const MapaMovel: React.FC<{
   }
   const ultimaLinha = mapa[mapa.length - 1].linha;
   // prateleira de aço: altura em furos da coluna (bandeja + torre mais alta de cada nível)
-  const furos = limiteTorres ? furosDaPrateleira(gavetas) : null;
+  const furos = limiteTorres && altura ? furosDaPrateleira(gavetas) : null;
+  const coluna = limiteTorres && altura ? colunaDeFuros(gavetas) : null;
   const furosDoNivel = new Map((furos?.niveis ?? []).map(n => [n.linha, n.furos]));
   // desenho de estante: colunas de aço nos lados, cada nível uma tábua com as torres em cima. Ilha: duas estantes lado
   // a lado (face A e face B, de costas), com os níveis na mesma altura.
@@ -111,15 +173,11 @@ export const MapaMovel: React.FC<{
   ));
   return (
     <div style={{ overflowX: 'auto' }}>
-      {furos && (
-        <div style={{ marginBottom: 6 }}>
-          <Tooltip title={`A coluna da prateleira tem ${FUROS_PRATELEIRA} furos: cada bandeja ocupa 1 e cada gaveta da torre mais alta do nível ocupa 1. Embaixo, os dois bins nº 8 (até 2") ocupam ${FUROS_BINS_8}.`}>
-            <Text type={furos.sobram < 0 ? 'danger' : 'secondary'} style={{ fontSize: 12 }}>
-              Altura: <b>{furos.total} de {FUROS_PRATELEIRA} furos</b>
-              {furos.sobram < 0 ? ` · passou ${-furos.sobram} furo(s): não cabe na coluna`
-                : ` · sobram ${furos.sobram}${furos.temBins8 ? ' (com os bins nº 8 do pé)' : furos.cabemBins8 ? ` (cabem os 2 bins nº 8 embaixo, ${FUROS_BINS_8} furos)` : ' (não cabem os bins nº 8 embaixo)'}`}
-            </Text>
-          </Tooltip>
+      {coluna && <ResumoFuros c={coluna} />}
+      <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+      {coluna && (
+        <div style={{ flex: '0 0 auto', paddingLeft: 16 }} title={`Coluna da prateleira: ${FUROS_PRATELEIRA} furos, de cima para baixo. Cada bandeja ocupa 1, cada gaveta da torre mais alta do nível ocupa 1 e os 2 bins nº 8 do pé ocupam ${FUROS_BINS_8}.`}>
+          <ColunaFuros c={coluna} />
         </div>
       )}
       <div style={{ display: 'inline-grid', gridTemplateColumns: `64px ${faces.map(() => 'max-content').join(' ')}`, columnGap: 22, minWidth: 'min-content' }}>
@@ -142,7 +200,7 @@ export const MapaMovel: React.FC<{
               <div style={{ alignSelf: 'end', paddingBottom: 8 }}>
                 <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{bins8 && !r?.rotulo?.startsWith('Bins') ? `Bins nº 8 (pé) · ${l.rotulo}` : r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
                 {bins8 && <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>várias peças em cada bin</Text>}
-                <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}{furosDoNivel.has(l.linha) ? ` · ${furosDoNivel.get(l.linha)} furos` : ''}</Text>
+                <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}{furosDoNivel.has(l.linha) ? (bins8 ? ` · ${furosDoNivel.get(l.linha)} furos` : ` · 1 bandeja + ${(furosDoNivel.get(l.linha) ?? 1) - 1} = ${furosDoNivel.get(l.linha)} furos`) : ''}</Text>
                 {limiteTorres && Math.max(...partes.map(p => p.length)) > limiteTorres && (
                   <div><Text type="danger" style={{ fontSize: 11 }}>{Math.max(...partes.map(p => p.length))} torres: cabem {limiteTorres}</Text></div>
                 )}
@@ -152,7 +210,8 @@ export const MapaMovel: React.FC<{
                 return (
                   <div key={k} style={{
                     display: 'flex', gap: GAP_TORRE, alignItems: 'flex-end', padding: '8px 6px 3px', minHeight: 48,
-                    borderLeft: POSTE, borderRight: POSTE, borderBottom: TABUA, borderTop: i === 0 ? TABUA : undefined, background: '#f8fafc',
+                    borderLeft: POSTE, borderRight: POSTE, borderBottom: TABUA, borderTop: i === 0 ? TABUA : undefined, background: bins8 ? FUNDO_BINS : '#f8fafc',
+                    outline: bins8 ? `2px dashed ${COR_FURO.BINS.borda}` : undefined, outlineOffset: -4,
                   }}>
                     {cols.length ? torres(l, cols, dashLinha) : <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap', width: TORRE }}>vazio</Text>}
                     {empilha && onNova && ultimaFace && (
@@ -165,6 +224,7 @@ export const MapaMovel: React.FC<{
           );
         })}
         {empilha && onNova && <><div /><div style={{ width: 200, paddingTop: 6 }}><Mais titulo="Novo nível embaixo" onClick={() => onNova({ linha: ultimaLinha + 1, coluna: 1, andar: 1, dash: null })} /></div>{ilha && <div />}</>}
+      </div>
       </div>
     </div>
   );

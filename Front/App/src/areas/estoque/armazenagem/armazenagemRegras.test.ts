@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { ehBin8, endereco, formasDoMovel, furosDaPrateleira, gradeEf82, montarMapa, rotuloDash } from './armazenagemRegras';
+import { colunaDeFuros, ehBin8, endereco, formasDoMovel, furosDaPrateleira, gradeEf82, montarMapa, rotuloDash } from './armazenagemRegras';
 import type { Gaveta, Recipiente } from './armazenagemApi';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
@@ -46,4 +46,16 @@ teste('altura da prateleira em furos: bandeja + torre mais alta de cada nível, 
   const comBins = furosDaPrateleira([g(1, 8), g(2, 4), bins(1), bins(2), bins(7)]);
   assert.deepStrictEqual([comBins.niveis[2], comBins.total, comBins.temBins8], [{ linha: 3, furos: 5 }, 19, true]);
   assert.ok(ehBin8('Bin nº 8') && !ehBin8('Gaveta bin nº 3'));
+});
+
+teste('coluna de furos de cima para baixo: torre, bandeja, livres e os bins nº 8 no pé', () => {
+  const g = (linha: number, andar: number, recipiente: string | null = null) => ({ linha, andar, recipiente });
+  const c = colunaDeFuros([g(1, 3), g(1, 8), g(2, 4), g(3, 1, 'Bin nº 8'), g(3, 2, 'Bin nº 8')]);
+  assert.deepStrictEqual(c.trechos, [
+    { tipo: 'TORRE', furos: 8, linha: 1 }, { tipo: 'BANDEJA', furos: 1, linha: 1 },
+    { tipo: 'TORRE', furos: 4, linha: 2 }, { tipo: 'BANDEJA', furos: 1, linha: 2 },
+    { tipo: 'LIVRE', furos: 21, linha: null }, { tipo: 'BINS', furos: 5, linha: 3 },
+  ]);
+  assert.deepStrictEqual([c.total, c.torre, c.bandejas, c.bins, c.livres, c.passou], [19, 12, 2, 5, 21, 0]);
+  assert.strictEqual(colunaDeFuros([1, 2, 3, 4, 5].map(l => g(l, 8))).passou, 5);   // 5 níveis de 9 = 45
 });

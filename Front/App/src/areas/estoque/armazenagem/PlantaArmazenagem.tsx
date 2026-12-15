@@ -44,7 +44,7 @@ const DisposicaoMovel: React.FC<{ id: number; numero: number | undefined; moveis
       .catch(e => setErro(e instanceof Error ? e.message : 'Não foi possível carregar a disposição do móvel.'));
   }, [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const mapa = (d: DetalheMovel, ehIlha: boolean) => (
-    <MapaMovel tipo={d.movel.tipo} ilha={ehIlha} gavetas={d.posicoes} linhasPlano={d.linhas}
+    <MapaMovel tipo={d.movel.tipo} altura={!/^\s*torres\b/i.test(d.movel.nome)} ilha={ehIlha} gavetas={d.posicoes} linhasPlano={d.linhas}
       limiteTorres={d.movel.tipo === 'PRATELEIRA' && d.movel.conteudo !== 'ROLAMENTOS' ? d.movel.porLinha : null} />
   );
   const principal = detalhes.get(id);
