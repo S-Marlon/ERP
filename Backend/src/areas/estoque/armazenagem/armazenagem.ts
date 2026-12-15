@@ -506,6 +506,11 @@ export const descricaoReferencia = (r: ReferenciaCatalogo) =>
 
 const chaveReferencia = (rosca: string, forma: Forma, dashRosca: number | null, dashMangueira: number | null) => `${rosca}|${forma}|${dashRosca}|${dashMangueira}`;
 
+/** Bins nº 8 no pé de cada prateleira de aço (até conexões de 2"): dois, para as peças grandes da linha. */
+export const BINS_8_POR_PRATELEIRA = 2;
+/** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"). */
+export const ehBin8 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*8\b/.test(semAcento(nome || ''));
+
 /** Prateleira de gavetinhas empilháveis (combinado com o dono em 2026-12-08): um nível por bitola de mangueira (#01 = 3/16
  *  + 1/4 + 5/16, #02 = 3/8…), as formas na ordem do móvel e as gavetas de cima para baixo pela mangueira e depois
  *  pela rosca (HFJ0403, 0404, 0504, 0604, 0804, 0505, 0605, 0805). Cada forma começa uma torre, a não ser que caiba
@@ -514,19 +519,19 @@ const chaveReferencia = (rosca: string, forma: Forma, dashRosca: number | null, 
  *  gavetas reservadas e bloqueadas à mão ficam onde estão; o que cairia nelas desce uma gaveta. */
 export const montarPrateleira = (
   m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null = null, referencias: ReferenciaCatalogo[] = [],
-  vagasAdaptador: VagaAdaptador[] = [],
+  vagasAdaptador: VagaAdaptador[] = [], idBins8: number | null = null,
 ): Plano => {
-  const porForma = montarPrateleiraCom(false, m, itens, fixas, idRecipiente, referencias, vagasAdaptador);
+  const porForma = montarPrateleiraCom(false, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8);
   // nível único que não coube com uma torre por forma: tenta pela bitola (as formas seguem uma depois da outra)
   const naoCoube = (p: Plano) => p.sobras.filter(s => s.motivo.startsWith('não coube')).length;
   if (!ehMovelDeNivelUnico(m) || !naoCoube(porForma)) return porForma;
-  const porBitola = montarPrateleiraCom(true, m, itens, fixas, idRecipiente, referencias, vagasAdaptador);
+  const porBitola = montarPrateleiraCom(true, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8);
   return naoCoube(porBitola) < naoCoube(porForma) ? porBitola : porForma;
 };
 
 const montarPrateleiraCom = (
   porBitola: boolean, m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null, referencias: ReferenciaCatalogo[],
-  vagasAdaptador: VagaAdaptador[],
+  vagasAdaptador: VagaAdaptador[], idBins8: number | null,
 ): Plano => {
   const sobras: SobraPlano[] = [];
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
@@ -563,8 +568,14 @@ const montarPrateleiraCom = (
     }
   }
 
+  // bins nº 8 no pé da prateleira (2026-12-15): as peças grandes da linha (1.1/4" a 2"), várias em cada bin; as vagas
+  // do catálogo dessas bitolas não entram (a peça grande que chegar vai para o bin)
+  const usaBins8 = idBins8 !== null && !nivelUnico && !deEspeciais;
+  const ehGrandeNoBin = (u: Unidade) => usaBins8 && u.dashMangueira >= BITOLA_GRANDE && u.dashMangueira <= MAIOR_MANGUEIRA_PRATELEIRA;
+  const grandes = unidades.filter(u => ehGrandeNoBin(u) && u.idItem);
   const niveis = new Map<number, Unidade[]>();
   for (const u of unidades) {
+    if (ehGrandeNoBin(u)) continue;
     // nível único: um grupo só, então a torre é a forma e as gavetas descem pela bitola
     const k = nivelUnico && !porBitola ? 0 : nivelDaMangueira(u.dashMangueira);
     if (!niveis.has(k)) niveis.set(k, []);
@@ -629,6 +640,19 @@ const montarPrateleiraCom = (
       linhas.push({ linha: l, dash: dashes[dashes.length - 1], rotulo: l === primeira ? rotulo : `${rotulo} (cont.)`, capacidade: null, usadas });
     }
   });
+  if (grandes.length) {
+    // embaixo de tudo: dois bins nº 8 lado a lado; o primeiro com as bitolas menores, as peças listadas uma por "andar"
+    const ordenadas = [...grandes].sort((a, b) => a.dashMangueira - b.dashMangueira || ordem.indexOf(a.forma) - ordem.indexOf(b.forma)
+      || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const metade = Math.ceil(ordenadas.length / BINS_8_POR_PRATELEIRA);
+    const linhaBins = linha + 1;
+    ordenadas.forEach((u, i) => posicoes.push({
+      linha: linhaBins, coluna: Math.floor(i / metade) + 1, andar: (i % metade) + 1, situacao: 'ITEM', idItem: u.idItem, idFamilia: null,
+      dash: u.dashMangueira, forma: u.forma, idRecipiente: idBins8, vagaDescricao: null,
+    }));
+    const dashes = [...new Set(ordenadas.map(u => u.dashMangueira))];
+    linhas.push({ linha: linhaBins, dash: dashes[dashes.length - 1], rotulo: `Bins nº 8 · ${dashes.map(rotuloDash).join(' + ')}`, capacidade: null, usadas: ordenadas.length });
+  }
   return { posicoes, sobras, linhas };
 };
 

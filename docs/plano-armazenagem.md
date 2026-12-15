@@ -209,6 +209,12 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
   O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje
   passam de 40: adaptadores JIC (54 por módulo), NPT (43) e flanges (42); a JIC dá 35 (sem lugar para os bins nº 8).
+  **Bins nº 8 no pé** (2026-12-15, o dono: "prefiro usar para peças grandes"): modelo de gaveta "Bin nº 8" (pelo nome,
+  `ehBin8`). Na prateleira de uma linha, as peças de 1.1/4" a 2" vão para o último nível, os 2 bins nº 8 lado a lado
+  (várias peças por bin, divididas ao meio pela bitola: o bin 1 com as menores); as vagas do catálogo dessas bitolas
+  não entram. O nível dos bins conta 5 furos. A Prateleira bitolas grandes (35) foi desativada e as 25 peças foram para
+  o pé das linhas: JIC 9, adaptadores JIC 12, NPT 3, ORFS 1. Furos depois: JIC 40, BSP 32, ORFS 39, flanges 24;
+  ainda passam: adaptadores JIC 59, NPT 48 (e a DIN, só de vagas, 73).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

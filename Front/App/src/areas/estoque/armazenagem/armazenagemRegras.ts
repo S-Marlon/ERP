@@ -71,12 +71,20 @@ export interface LinhaMapa { linha: number; rotulo: string; colunas: Array<{ col
  *  conexões de 2") ocupando 5 furos. */
 export const FUROS_PRATELEIRA = 40;
 export const FUROS_BINS_8 = 5;
-export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'andar'>>) => {
-  const altura = new Map<number, number>();
-  for (const g of gavetas) altura.set(g.linha, Math.max(altura.get(g.linha) ?? 0, g.andar));
-  const niveis = [...altura.entries()].sort((a, b) => a[0] - b[0]).map(([linha, gavetasNaTorre]) => ({ linha, furos: 1 + gavetasNaTorre }));
+/** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"): no pé da prateleira, várias peças grandes em cada um. */
+export const ehBin8 = (nome: string | null | undefined) => /\bn\s*[ºo°.]?\s*8\b/i.test(nome || '');
+/** O nível é o dos bins nº 8 do pé (as gavetas dele são do modelo bin nº 8). */
+export const nivelDeBins8 = (gavetas: Array<Pick<Gaveta, 'recipiente'>>) => gavetas.length > 0 && gavetas.every(g => ehBin8(g.recipiente));
+
+export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'andar' | 'recipiente'>>) => {
+  const porNivel = new Map<number, Array<Pick<Gaveta, 'linha' | 'andar' | 'recipiente'>>>();
+  for (const g of gavetas) porNivel.set(g.linha, [...(porNivel.get(g.linha) ?? []), g]);
+  // nível dos bins nº 8: os 5 furos do pé, seja quantas peças forem; os outros: bandeja + torre mais alta
+  const niveis = [...porNivel.entries()].sort((a, b) => a[0] - b[0])
+    .map(([linha, gs]) => ({ linha, furos: nivelDeBins8(gs) ? FUROS_BINS_8 : 1 + Math.max(...gs.map(g => g.andar)) }));
+  const temBins8 = [...porNivel.values()].some(nivelDeBins8);
   const total = niveis.reduce((t, n) => t + n.furos, 0);
-  return { niveis, total, sobram: FUROS_PRATELEIRA - total, cabemBins8: FUROS_PRATELEIRA - total >= FUROS_BINS_8 };
+  return { niveis, total, sobram: FUROS_PRATELEIRA - total, temBins8, cabemBins8: temBins8 || FUROS_PRATELEIRA - total >= FUROS_BINS_8 };
 };
 
 export const montarMapa = (gavetas: Gaveta[]): LinhaMapa[] => {

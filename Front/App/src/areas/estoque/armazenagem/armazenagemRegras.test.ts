@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { endereco, formasDoMovel, furosDaPrateleira, gradeEf82, montarMapa, rotuloDash } from './armazenagemRegras';
+import { ehBin8, endereco, formasDoMovel, furosDaPrateleira, gradeEf82, montarMapa, rotuloDash } from './armazenagemRegras';
 import type { Gaveta, Recipiente } from './armazenagemApi';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
@@ -41,4 +41,9 @@ teste('altura da prateleira em furos: bandeja + torre mais alta de cada nível, 
   assert.deepStrictEqual([f.total, f.sobram, f.cabemBins8], [17, 23, true]);
   const cheia = furosDaPrateleira([1, 2, 3, 4].map(l => g(l, 8)));   // 4 níveis de 9 = 36: sobram 4, os bins nº 8 não cabem
   assert.deepStrictEqual([cheia.total, cheia.sobram, cheia.cabemBins8], [36, 4, false]);
+  // o nível dos bins nº 8 do pé conta 5 furos, com quantas peças tiver
+  const bins = (andar: number) => ({ linha: 3, andar, recipiente: 'Bin nº 8' });
+  const comBins = furosDaPrateleira([g(1, 8), g(2, 4), bins(1), bins(2), bins(7)]);
+  assert.deepStrictEqual([comBins.niveis[2], comBins.total, comBins.temBins8], [{ linha: 3, furos: 5 }, 19, true]);
+  assert.ok(ehBin8('Bin nº 8') && !ehBin8('Gaveta bin nº 3'));
 });

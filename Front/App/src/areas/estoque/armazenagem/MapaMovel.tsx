@@ -5,7 +5,7 @@ import React from 'react';
 import { Flex, Tooltip, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Gaveta, LinhaPlano } from './armazenagemApi';
-import { endereco, FORMAS, FUROS_BINS_8, FUROS_PRATELEIRA, furosDaPrateleira, montarMapa } from './armazenagemRegras';
+import { endereco, FORMAS, FUROS_BINS_8, FUROS_PRATELEIRA, furosDaPrateleira, montarMapa, nivelDeBins8 } from './armazenagemRegras';
 import { dividirFaces } from './plantaRegras';
 
 const { Text } = Typography;
@@ -117,7 +117,7 @@ export const MapaMovel: React.FC<{
             <Text type={furos.sobram < 0 ? 'danger' : 'secondary'} style={{ fontSize: 12 }}>
               Altura: <b>{furos.total} de {FUROS_PRATELEIRA} furos</b>
               {furos.sobram < 0 ? ` · passou ${-furos.sobram} furo(s): não cabe na coluna`
-                : ` · sobram ${furos.sobram}${furos.cabemBins8 ? ` (cabem os 2 bins nº 8 embaixo, ${FUROS_BINS_8} furos)` : ' (não cabem os bins nº 8 embaixo)'}`}
+                : ` · sobram ${furos.sobram}${furos.temBins8 ? ' (com os bins nº 8 do pé)' : furos.cabemBins8 ? ` (cabem os 2 bins nº 8 embaixo, ${FUROS_BINS_8} furos)` : ' (não cabem os bins nº 8 embaixo)'}`}
             </Text>
           </Tooltip>
         </div>
@@ -136,10 +136,12 @@ export const MapaMovel: React.FC<{
           const r = resumo.get(l.linha);
           const dashLinha = l.colunas.flatMap(c => c.gavetas).find(g => g.dash !== null)?.dash ?? null;
           const partes = ilha ? dividirFaces(l.colunas) : [l.colunas];
+          const bins8 = nivelDeBins8(l.colunas.flatMap(c => c.gavetas));
           return (
             <React.Fragment key={l.linha}>
               <div style={{ alignSelf: 'end', paddingBottom: 8 }}>
-                <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
+                <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{bins8 && !r?.rotulo?.startsWith('Bins') ? `Bins nº 8 (pé) · ${l.rotulo}` : r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
+                {bins8 && <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>várias peças em cada bin</Text>}
                 <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}{furosDoNivel.has(l.linha) ? ` · ${furosDoNivel.get(l.linha)} furos` : ''}</Text>
                 {limiteTorres && Math.max(...partes.map(p => p.length)) > limiteTorres && (
                   <div><Text type="danger" style={{ fontSize: 11 }}>{Math.max(...partes.map(p => p.length))} torres: cabem {limiteTorres}</Text></div>
