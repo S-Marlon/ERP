@@ -712,7 +712,8 @@ const montarPrateleiraCom = (
   return melhor;
 };
 
-/** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40, 38 úteis; cada bandeja ocupa 1 e cada
+/** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40, 38 úteis; uma bandeja fecha o topo e
+ *  as torres do nível de cima ficam em cima dela, sem ocupar furo ("o céu é o limite"); cada bandeja ocupa 1 e cada
  *  gaveta da torre mais alta do nível ocupa 1; o nível dos bins nº 8 do pé ocupa 5. */
 export const FUROS_COLUNA = 40;
 /** Os 2 furos de baixo ficam livres para limpar embaixo da prateleira (o dono, 2026-12-15): sobram 38 para usar. */
@@ -722,8 +723,11 @@ export const FUROS_BINS_8 = 5;   // as duas caixas; uma só: 3 (furosDosBins8)
 export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null = null) => {
   const porLinha = new Map<number, PosicaoPlano[]>();
   for (const x of p.posicoes) porLinha.set(x.linha, [...(porLinha.get(x.linha) ?? []), x]);
-  return [...porLinha.values()].reduce((t, xs) =>
-    t + (idBins8 !== null && xs.every(x => x.idRecipiente === idBins8) ? furosDosBins8(new Set(xs.map(x => x.coluna)).size) : 1 + Math.max(...xs.map(x => x.andar))), 0);
+  const ehBins = (xs: PosicaoPlano[]) => idBins8 !== null && xs.every(x => x.idRecipiente === idBins8);
+  // o nível de cima fica em cima da bandeja que fecha o topo: a torre dele não ocupa furo (o dono, 2026-12-15)
+  const topo = Math.min(...[...porLinha.entries()].filter(([, xs]) => !ehBins(xs)).map(([l]) => l));
+  return [...porLinha.entries()].reduce((t, [l, xs]) =>
+    t + (ehBins(xs) ? furosDosBins8(new Set(xs.map(x => x.coluna)).size) : l === topo ? 1 : 1 + Math.max(...xs.map(x => x.andar))), 0);
 };
 
 /** O que ocupa uma gaveta: um item (terminal, adaptador) ou uma família inteira (rolamento: caixa por código). */

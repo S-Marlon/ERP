@@ -84,9 +84,15 @@ export const nivelDeBins8 = (gavetas: Array<Pick<Gaveta, 'recipiente'>>) => gave
 export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | 'andar' | 'recipiente'>>) => {
   const porNivel = new Map<number, Array<Pick<Gaveta, 'linha' | 'coluna' | 'andar' | 'recipiente'>>>();
   for (const g of gavetas) porNivel.set(g.linha, [...(porNivel.get(g.linha) ?? []), g]);
-  // nível dos bins nº 8: os 5 furos do pé, seja quantas peças forem; os outros: bandeja + torre mais alta
-  const niveis = [...porNivel.entries()].sort((a, b) => a[0] - b[0])
-    .map(([linha, gs]) => ({ linha, furos: nivelDeBins8(gs) ? furosDosBins8(new Set(gs.map(g => g.coluna)).size) : 1 + Math.max(...gs.map(g => g.andar)) }));
+  // nível dos bins nº 8: os furos do pé (1 caixa 3, 2 caixas 5); os outros: bandeja + torre mais alta. O nível de cima
+  // fica em cima da bandeja que fecha o topo: só a bandeja ocupa furo, a torre fica acima da coluna (`acima`)
+  const ordenados = [...porNivel.entries()].sort((a, b) => a[0] - b[0]);
+  const topo = ordenados.find(([, gs]) => !nivelDeBins8(gs))?.[0];
+  const niveis = ordenados.map(([linha, gs]) => {
+    if (nivelDeBins8(gs)) return { linha, furos: furosDosBins8(new Set(gs.map(g => g.coluna)).size), acima: 0 };
+    const h = Math.max(...gs.map(g => g.andar));
+    return linha === topo ? { linha, furos: 1, acima: h } : { linha, furos: 1 + h, acima: 0 };
+  });
   const temBins8 = [...porNivel.values()].some(nivelDeBins8);
   const total = niveis.reduce((t, n) => t + n.furos, 0);
   return { niveis, total, sobram: FUROS_PRATELEIRA - total, temBins8, cabemBins8: temBins8 || FUROS_PRATELEIRA - total >= furosDosBins8(1) };
@@ -105,13 +111,17 @@ export const colunaDeFuros = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | '
   let bins: TrechoFuros | null = null;
   for (const n of f.niveis) {
     if (nivelDeBins8(porNivel.get(n.linha) ?? [])) { bins = { tipo: 'BINS', furos: n.furos, linha: n.linha }; continue; }
-    trechos.push({ tipo: 'TORRE', furos: n.furos - 1, linha: n.linha }, { tipo: 'BANDEJA', furos: 1, linha: n.linha });
+    if (n.furos > 1) trechos.push({ tipo: 'TORRE', furos: n.furos - 1, linha: n.linha });
+    trechos.push({ tipo: 'BANDEJA', furos: 1, linha: n.linha });
   }
   if (f.sobram > 0) trechos.push({ tipo: 'LIVRE', furos: f.sobram, linha: null });
   if (bins) trechos.push(bins);
   trechos.push({ tipo: 'LIMPEZA', furos: FUROS_LIMPEZA, linha: null });
   const soma = (t: TipoFuro) => trechos.filter(x => x.tipo === t).reduce((a, x) => a + x.furos, 0);
-  return { trechos, total: f.total, passou: Math.max(0, -f.sobram), torre: soma('TORRE'), bandejas: soma('BANDEJA'), bins: soma('BINS'), livres: soma('LIVRE') };
+  const acima = f.niveis.find(n => n.acima > 0) ?? null;
+  return { trechos, total: f.total, passou: Math.max(0, -f.sobram), torre: soma('TORRE'), bandejas: soma('BANDEJA'), bins: soma('BINS'), livres: soma('LIVRE'),
+    /** torre do nível de cima, em cima da bandeja do topo (fora da coluna) */
+    acima: acima ? { linha: acima.linha, gavetas: acima.acima } : null };
 };
 
 export const montarMapa = (gavetas: Gaveta[]): LinhaMapa[] => {

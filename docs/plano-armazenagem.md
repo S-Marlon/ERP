@@ -234,6 +234,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   **Furos de limpeza:** os 2 furos de baixo ficam livres para limpar embaixo da prateleira, então a regra usa **38**
   (`FUROS_COLUNA` 40 − `FUROS_LIMPEZA` 2); a coluna do mapa mostra os 2 de baixo riscados ("limpeza"). JIC remontada:
   38 de 38 — #01, #02 (3/8), #03 (1/2 + 5/8), #04 (3/4 + 1" + 1.1/4), #05 (1.1/2), 1 caixa com o 2"; 77 peças.
+  **Bandeja fechando o topo:** acima da bandeja de cima ainda cabem caixas, então a prateleira sempre fecha com uma
+  bandeja no topo e a torre do nível de cima fica em cima dela, fora da coluna ("o céu é o limite"; ali vão as torres
+  pequenas). O nível de cima conta só 1 furo (a bandeja); o mapa desenha as gavetas dele acima da coluna, tracejadas.
+  JIC remontada: 38 de 38 em 9 níveis (−3/−4/−5 juntas no topo, depois uma bitola por nível até 1.1/2, 1 caixa com o 2");
+  126 gavetas (77 peças + 49 vagas), antes 112.
   O mapa da prateleira mostra a **coluna de furos** ao lado (40 quadradinhos de cima para baixo: azul = gaveta da
   torre, cinza = bandeja, amarelo = bin nº 8 do pé, tracejado = livre; o que passa de 40 com contorno vermelho) e o
   resumo "X de 40 furos preenchidos" por tipo (`colunaDeFuros`); o nível dos bins nº 8 fica com fundo amarelo e

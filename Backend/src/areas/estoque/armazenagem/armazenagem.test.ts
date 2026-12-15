@@ -176,7 +176,8 @@ teste('bins nº 8 no pé da prateleira: as conexões de 1.1/4" a 2" da linha, v�
   assert.deepStrictEqual([2, 3, 4, 7, 5].map(lugar), [1, 2, 3, 4, 5].map(a => `${ultimo}.1.${a}`));
   assert.ok(p.posicoes.filter(x => x.linha === ultimo).every(x => x.idRecipiente === 99 && x.situacao === 'ITEM'));
   assert.ok(p.linhas[p.linhas.length - 1].rotulo.startsWith('Bins nº 8 · −20'));
-  const furosTorres = p.linhas.length - 1 + p.linhas.slice(0, -1).reduce((t, l) => t + Math.max(...p.posicoes.filter(x => x.linha === l.linha).map(x => x.andar)), 0);
+  // bandejas + torres dos níveis de baixo (a torre do nível de cima fica em cima da bandeja do topo, fora da coluna)
+  const furosTorres = p.linhas.length - 1 + p.linhas.slice(1, -1).reduce((t, l) => t + Math.max(...p.posicoes.filter(x => x.linha === l.linha).map(x => x.andar)), 0);
   assert.strictEqual(furosDoPlano(p, 99), furosTorres + 3);          // 1 caixa = 3 furos
   // 8 peças grandes: duas caixas, uma em cima da outra (4 + 4) = 5 furos
   const muitos = montarPrateleira(misto, [...itens, reto(8, '1.5/8"'), reto(9, '1.7/8"'), reto(10, '2.1/2"')], [], null, [], [], 99);
@@ -203,14 +204,17 @@ teste('altura de 40 furos: junta bitolas vizinhas no mesmo nível só o necessá
   const cheia = montarPrateleira(movel, itens(8), []);
   assert.ok(furosDoPlano(cheia) <= FUROS_PRATELEIRA);
   assert.strictEqual(FUROS_PRATELEIRA, 38);   // 40 da coluna − 2 de baixo para a limpeza
+  // a torre do nível de cima não ocupa furo: 2 níveis de 8 = 1 (bandeja do topo) + 1 + 8
+  const doisNiveis = { posicoes: [1, 2].flatMap(l => Array.from({ length: 8 }, (_, a) => ({ linha: l, coluna: 1, andar: a + 1 }))) } as any;
+  assert.strictEqual(furosDoPlano(doisNiveis), 10);
   assert.ok(cheia.linhas.length < 6 && cheia.linhas.some(l => l.rotulo.includes(' + ')));
   assert.ok(!cheia.linhas.some(l => l.rotulo.includes('cont.')));   // junção que transborda não vale
   assert.strictEqual(cheia.posicoes.length, 96);
   // com vagas do catálogo que não cabem: saem as das bitolas maiores, as peças ficam
-  const comVagas = montarPrateleira({ ...movel, porLinha: 5 }, itens(2), [], null, referenciasDaRosca('JIC'));
+  const comVagas = montarPrateleira({ ...movel, porLinha: 5 }, itens(3), [], null, referenciasDaRosca('JIC'));
   assert.ok(furosDoPlano(comVagas) <= FUROS_PRATELEIRA);
-  assert.strictEqual(comVagas.posicoes.filter(x => x.idItem).length, 24);
-  const semCorte = montarPrateleira({ ...movel, porLinha: 5, porTorre: 30 }, itens(2), [], null, referenciasDaRosca('JIC'));
+  assert.strictEqual(comVagas.posicoes.filter(x => x.idItem).length, 36);
+  const semCorte = montarPrateleira({ ...movel, porLinha: 5, porTorre: 30 }, itens(3), [], null, referenciasDaRosca('JIC'));
   assert.ok(comVagas.posicoes.filter(x => !x.idItem).length < semCorte.posicoes.filter(x => !x.idItem).length);
   // se nem juntando couber (1 torre por nível), fica um nível por bitola
   assert.strictEqual(montarPrateleira({ ...movel, porLinha: 1 }, itens(8), []).linhas.filter(l => !l.rotulo.includes('cont.')).length, 6);
