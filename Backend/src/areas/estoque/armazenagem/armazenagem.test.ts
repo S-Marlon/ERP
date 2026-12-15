@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin8, furosDoPlano, furosDosBins8, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin8, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -201,13 +201,14 @@ teste('altura de 40 furos: junta bitolas vizinhas no mesmo nível só o necessá
   assert.strictEqual(montarPrateleira(movel, itens(2), []).linhas.length, 6);
   // 8 por forma: 6 níveis de 1 + 8 = 54; juntando duas bitolas por nível (4 torres de 8) cabe: 3 níveis = 27
   const cheia = montarPrateleira(movel, itens(8), []);
-  assert.ok(furosDoPlano(cheia) <= 40);
+  assert.ok(furosDoPlano(cheia) <= FUROS_PRATELEIRA);
+  assert.strictEqual(FUROS_PRATELEIRA, 38);   // 40 da coluna − 2 de baixo para a limpeza
   assert.ok(cheia.linhas.length < 6 && cheia.linhas.some(l => l.rotulo.includes(' + ')));
   assert.ok(!cheia.linhas.some(l => l.rotulo.includes('cont.')));   // junção que transborda não vale
   assert.strictEqual(cheia.posicoes.length, 96);
   // com vagas do catálogo que não cabem: saem as das bitolas maiores, as peças ficam
   const comVagas = montarPrateleira({ ...movel, porLinha: 5 }, itens(2), [], null, referenciasDaRosca('JIC'));
-  assert.ok(furosDoPlano(comVagas) <= 40);
+  assert.ok(furosDoPlano(comVagas) <= FUROS_PRATELEIRA);
   assert.strictEqual(comVagas.posicoes.filter(x => x.idItem).length, 24);
   const semCorte = montarPrateleira({ ...movel, porLinha: 5, porTorre: 30 }, itens(2), [], null, referenciasDaRosca('JIC'));
   assert.ok(comVagas.posicoes.filter(x => !x.idItem).length < semCorte.posicoes.filter(x => !x.idItem).length);

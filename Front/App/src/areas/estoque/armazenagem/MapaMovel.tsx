@@ -5,7 +5,7 @@ import React from 'react';
 import { Flex, Tooltip, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Gaveta, LinhaPlano } from './armazenagemApi';
-import { colunaDeFuros, endereco, FORMAS, FUROS_BINS_8, FUROS_PRATELEIRA, furosDaPrateleira, montarMapa, nivelDeBins8, TipoFuro } from './armazenagemRegras';
+import { colunaDeFuros, endereco, FORMAS, FUROS_BINS_8, FUROS_COLUNA, FUROS_LIMPEZA, FUROS_PRATELEIRA, furosDaPrateleira, montarMapa, nivelDeBins8, TipoFuro } from './armazenagemRegras';
 import { dividirFaces } from './plantaRegras';
 
 const { Text } = Typography;
@@ -80,8 +80,9 @@ const COR_FURO: Record<TipoFuro, { fundo: string; borda: string; rotulo: string 
   BANDEJA: { fundo: '#475569', borda: '#334155', rotulo: 'bandeja' },
   BINS: { fundo: '#fbbf24', borda: '#d97706', rotulo: 'bin nº 8' },
   LIVRE: { fundo: '#fff', borda: '#cbd5e1', rotulo: 'livre' },
+  LIMPEZA: { fundo: 'repeating-linear-gradient(45deg, #e2e8f0 0 2px, #fff 2px 4px)', borda: '#94a3b8', rotulo: 'limpeza' },
 };
-const PLURAL_FURO: Record<TipoFuro, string> = { TORRE: 'gavetas de torre', BANDEJA: 'bandejas', BINS: 'do bin nº 8', LIVRE: 'livres' };
+const PLURAL_FURO: Record<TipoFuro, string> = { TORRE: 'gavetas de torre', BANDEJA: 'bandejas', BINS: 'do bin nº 8', LIVRE: 'livres', LIMPEZA: 'de baixo livres para a limpeza' };
 const FUNDO_BINS = '#fffbeb';
 
 /** Resumo dos furos: quantos preenchidos e por quê (torre, bandeja, bins), com a legenda de cores. */
@@ -95,9 +96,9 @@ const ResumoFuros: React.FC<{ c: ReturnType<typeof colunaDeFuros> }> = ({ c }) =
   return (
     <Flex gap={12} wrap align="center" style={{ marginBottom: 6 }}>
       <Text strong style={{ fontSize: 12 }} type={c.passou ? 'danger' : undefined}>
-        {Math.min(c.total, FUROS_PRATELEIRA)} de {FUROS_PRATELEIRA} furos preenchidos{c.passou ? ` · passou ${c.passou}: não cabe na coluna` : ''}
+        {Math.min(c.total, FUROS_PRATELEIRA)} de {FUROS_PRATELEIRA} furos úteis preenchidos{c.passou ? ` · passou ${c.passou}: não cabe na coluna` : ''}
       </Text>
-      {chip('TORRE', c.torre)}{chip('BANDEJA', c.bandejas)}{c.bins > 0 && chip('BINS', c.bins)}{chip('LIVRE', c.livres)}
+      {chip('TORRE', c.torre)}{chip('BANDEJA', c.bandejas)}{c.bins > 0 && chip('BINS', c.bins)}{chip('LIVRE', c.livres)}{chip('LIMPEZA', FUROS_LIMPEZA)}
     </Flex>
   );
 };
@@ -111,13 +112,14 @@ const ColunaFuros: React.FC<{ c: ReturnType<typeof colunaDeFuros> }> = ({ c }) =
       {c.trechos.map((t, i) => {
         const titulo = t.tipo === 'TORRE' ? `Nível ${t.linha}: torre mais alta com ${t.furos} gaveta(s) = ${t.furos} furo(s)`
           : t.tipo === 'BANDEJA' ? `Nível ${t.linha}: bandeja (1 furo)`
+          : t.tipo === 'LIMPEZA' ? `Os ${FUROS_LIMPEZA} furos de baixo ficam livres para a limpeza`
           : t.tipo === 'BINS' ? `Pé da prateleira: ${t.furos === 3 ? '1 bin nº 8 (3 furos)' : `2 bins nº 8, um em cima do outro (${t.furos} furos)`}` : `${t.furos} furo(s) livre(s)`;
         return (
           <Tooltip key={i} title={titulo} placement="left">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
               {Array.from({ length: t.furos }, () => {
                 n++;
-                const fora = n > FUROS_PRATELEIRA;
+                const fora = t.tipo !== 'LIMPEZA' && n > FUROS_PRATELEIRA;
                 return (
                   <div key={n} style={{ position: 'relative', width: 22, height: 8, borderRadius: 2, background: COR_FURO[t.tipo].fundo,
                     border: `1px ${t.tipo === 'LIVRE' ? 'dashed' : 'solid'} ${fora ? '#dc2626' : COR_FURO[t.tipo].borda}`, boxShadow: fora ? '0 0 0 1px #dc2626' : undefined }}>
@@ -176,7 +178,7 @@ export const MapaMovel: React.FC<{
       {coluna && <ResumoFuros c={coluna} />}
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
       {coluna && (
-        <div style={{ flex: '0 0 auto', paddingLeft: 16 }} title={`Coluna da prateleira: ${FUROS_PRATELEIRA} furos, de cima para baixo. Cada bandeja ocupa 1, cada gaveta da torre mais alta do nível ocupa 1; no pé, 1 bin nº 8 ocupa 3 e 2 (um em cima do outro) ocupam ${FUROS_BINS_8}.`}>
+        <div style={{ flex: '0 0 auto', paddingLeft: 16 }} title={`Coluna da prateleira: ${FUROS_COLUNA} furos, de cima para baixo (os ${FUROS_LIMPEZA} de baixo ficam para a limpeza: ${FUROS_PRATELEIRA} úteis). Cada bandeja ocupa 1, cada gaveta da torre mais alta do nível ocupa 1; no pé, 1 bin nº 8 ocupa 3 e 2 (um em cima do outro) ocupam ${FUROS_BINS_8}.`}>
           <ColunaFuros c={coluna} />
         </div>
       )}

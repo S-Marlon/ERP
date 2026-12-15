@@ -69,7 +69,10 @@ export interface LinhaMapa { linha: number; rotulo: string; colunas: Array<{ col
 /** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40 furos; cada bandeja ocupa 1 e
  *  cada gaveta da torre mais alta do nível ocupa 1 (torre de 4 gavetas = 4 furos). Embaixo cabem dois bins nº 8 (até
  *  conexões de 2"), um em cima do outro: 1 caixa ocupa 3 furos, 2 caixas 5. */
-export const FUROS_PRATELEIRA = 40;
+export const FUROS_COLUNA = 40;
+/** Os 2 furos de baixo ficam livres para limpar embaixo da prateleira: sobram 38 para usar. */
+export const FUROS_LIMPEZA = 2;
+export const FUROS_PRATELEIRA = FUROS_COLUNA - FUROS_LIMPEZA;
 export const FUROS_BINS_8 = 5;
 /** Os bins nº 8 ficam um em cima do outro: 1 caixa ocupa 3 furos, 2 caixas ocupam 5. */
 export const furosDosBins8 = (caixas: number) => (caixas <= 0 ? 0 : caixas === 1 ? 3 : FUROS_BINS_8);
@@ -90,7 +93,7 @@ export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna'
 };
 
 /** Um trecho da coluna de furos: bandeja do nível, gavetas da torre mais alta, os bins nº 8 do pé ou furo livre. */
-export type TipoFuro = 'BANDEJA' | 'TORRE' | 'BINS' | 'LIVRE';
+export type TipoFuro = 'BANDEJA' | 'TORRE' | 'BINS' | 'LIVRE' | 'LIMPEZA';
 export interface TrechoFuros { tipo: TipoFuro; furos: number; linha: number | null }
 /** A coluna de 40 furos de cima para baixo: cada nível é a bandeja e a torre mais alta em cima dela; os livres ficam
  *  embaixo do último nível e os bins nº 8 no pé. Passou de 40: `passou` diz quantos. */
@@ -106,6 +109,7 @@ export const colunaDeFuros = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | '
   }
   if (f.sobram > 0) trechos.push({ tipo: 'LIVRE', furos: f.sobram, linha: null });
   if (bins) trechos.push(bins);
+  trechos.push({ tipo: 'LIMPEZA', furos: FUROS_LIMPEZA, linha: null });
   const soma = (t: TipoFuro) => trechos.filter(x => x.tipo === t).reduce((a, x) => a + x.furos, 0);
   return { trechos, total: f.total, passou: Math.max(0, -f.sobram), torre: soma('TORRE'), bandejas: soma('BANDEJA'), bins: soma('BINS'), livres: soma('LIVRE') };
 };

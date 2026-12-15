@@ -712,9 +712,12 @@ const montarPrateleiraCom = (
   return melhor;
 };
 
-/** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40; cada bandeja ocupa 1 e cada
+/** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40, 38 úteis; cada bandeja ocupa 1 e cada
  *  gaveta da torre mais alta do nível ocupa 1; o nível dos bins nº 8 do pé ocupa 5. */
-export const FUROS_PRATELEIRA = 40;
+export const FUROS_COLUNA = 40;
+/** Os 2 furos de baixo ficam livres para limpar embaixo da prateleira (o dono, 2026-12-15): sobram 38 para usar. */
+export const FUROS_LIMPEZA = 2;
+export const FUROS_PRATELEIRA = FUROS_COLUNA - FUROS_LIMPEZA;
 export const FUROS_BINS_8 = 5;   // as duas caixas; uma só: 3 (furosDosBins8)
 export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null = null) => {
   const porLinha = new Map<number, PosicaoPlano[]>();
