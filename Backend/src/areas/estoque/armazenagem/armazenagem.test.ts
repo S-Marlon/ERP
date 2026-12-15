@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin8, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin8, furosDoPlano, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -157,26 +157,51 @@ teste('torres de um nível só (em cima dos bins): as bitolas seguem nas mesmas 
   assert.deepStrictEqual(apertado.sobras.map(x => [x.idItem, x.motivo]), [[12, 'não coube nas 1 torres de 2 gavetas'], [10, 'não coube nas 1 torres de 2 gavetas']]);
 });
 
-teste('bins nº 8 no pé da prateleira: as peças de 1.1/4" a 2" da linha, várias por bin, divididas ao meio', () => {
+teste('bins nº 8 no pé da prateleira: as conexões de 1.1/4" a 2" da linha, várias por bin; terminal fica na gavetinha', () => {
+  const reto = (id: number, rosca: string) => classificar(adaptador(id, 'ADAPTADOR RETO MACHO JIC X MACHO JIC', [['JIC', rosca], ['JIC', rosca]]));
   const itens = [
-    terminal(1, 'TERMINAL JIC MACHO', '1/2"', 'JIC', '3/4"-16'),
-    terminal(2, 'TERMINAL JIC MACHO', '1.1/4"', 'JIC', '1.5/8"-12'),
-    terminal(3, 'TERMINAL FÊMEA JIC RETA', '1.1/4"', 'JIC', '1.5/8"-12'),
-    terminal(4, 'TERMINAL JIC MACHO', '1.1/2"', 'JIC', '1.7/8"-12'),
-    terminal(5, 'TERMINAL JIC MACHO', '2"', 'JIC', '2.1/2"-12'),
-  ].map(classificar);
+    reto(1, '3/4"'),                                                       // 1/2: gavetinha
+    reto(2, '1.5/8"'), reto(3, '1.5/8"'), reto(4, '1.7/8"'), reto(5, '2.1/2"'),
+    classificar(terminal(6, 'TERMINAL JIC MACHO', '1.1/4"', 'JIC', '1.5/8"-12')),   // terminal grande: gavetinha
+  ];
   assert.ok(ehBin8('Bin nº 8') && ehBin8('BIN N 8') && !ehBin8('Gaveta bin nº 3') && !ehBin8('Gaveta bin nº 80'));
-  const p = montarPrateleira({ ...prateleiraJic, porTorre: 8, porLinha: 5 }, itens, [], null, referenciasDaRosca('JIC'), [], 99);
+  const misto: RegraMovel = { ...prateleiraJic, conteudo: 'MISTO', porTorre: 8, porLinha: 5 };
+  const p = montarPrateleira(misto, itens, [], null, [], [], 99);
   const lugar = (id: number) => { const q = p.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
   const ultimo = Math.max(...p.posicoes.map(x => x.linha));
-  // o 1/2 na prateleira; os grandes no último nível: bin 1 com 1.1/4 (macho, fêmea), bin 2 com 1.1/2 e 2
   assert.notStrictEqual(Number(lugar(1).split('.')[0]), ultimo);
+  assert.notStrictEqual(Number(lugar(6).split('.')[0]), ultimo);
   assert.deepStrictEqual([2, 3, 4, 5].map(lugar), [`${ultimo}.1.1`, `${ultimo}.1.2`, `${ultimo}.2.1`, `${ultimo}.2.2`]);
   assert.ok(p.posicoes.filter(x => x.linha === ultimo).every(x => x.idRecipiente === 99 && x.situacao === 'ITEM'));
-  assert.ok(!p.posicoes.some(x => x.linha !== ultimo && (x.dash ?? 0) >= 20));   // sem vagas do catálogo das grandes
-  assert.strictEqual(p.linhas[p.linhas.length - 1].rotulo, 'Bins nº 8 · −20 · 1.1/4" + −24 · 1.1/2" + −32 · 2"');
+  assert.ok(p.linhas[p.linhas.length - 1].rotulo.startsWith('Bins nº 8 · −20'));
+  assert.strictEqual(furosDoPlano(p, 99), p.linhas.length - 1 + p.linhas.slice(0, -1).reduce((t, l) => t + Math.max(...p.posicoes.filter(x => x.linha === l.linha).map(x => x.andar)), 0) + 5);
   // sem o modelo bin nº 8: como antes (cada bitola no seu nível)
-  assert.ok(montarPrateleira({ ...prateleiraJic, porTorre: 8, porLinha: 5 }, itens, []).posicoes.every(x => x.idRecipiente === null));
+  assert.ok(montarPrateleira(misto, itens, []).posicoes.every(x => x.idRecipiente === null));
+});
+
+teste('altura de 40 furos: junta bitolas vizinhas no mesmo nível só o necessário para caber', () => {
+  const roscaDe: Record<string, string> = { '3/8"': '9/16"-18', '1/2"': '3/4"-16', '5/8"': '7/8"-14', '3/4"': '1.1/16"-12', '1"': '1.5/16"-12', '1.1/4"': '1.5/8"-12' };
+  // n machos e n fêmeas retas por bitola
+  const itens = (n: number) => Object.entries(roscaDe).flatMap(([mang, rosca], b) => Array.from({ length: n }, (_, k) => [
+    classificar(terminal(1000 + b * 100 + k, `TERMINAL JIC MACHO ${k}`, mang, 'JIC', rosca)),
+    classificar(terminal(1050 + b * 100 + k, `TERMINAL FÊMEA JIC RETA ${k}`, mang, 'JIC', rosca)),
+  ]).flat());
+  const movel = { ...prateleiraJic, porTorre: 8, porLinha: 10 };
+  // 2 por forma: 6 níveis de 1 + 2 = 18 furos, não junta
+  assert.strictEqual(montarPrateleira(movel, itens(2), []).linhas.length, 6);
+  // 8 por forma: 6 níveis de 1 + 8 = 54; juntando duas bitolas por nível (4 torres de 8) cabe: 3 níveis = 27
+  const cheia = montarPrateleira(movel, itens(8), []);
+  assert.ok(furosDoPlano(cheia) <= 40);
+  assert.ok(cheia.linhas.length < 6 && cheia.linhas.some(l => l.rotulo.includes(' + ')));
+  assert.strictEqual(cheia.posicoes.length, 96);
+  // com vagas do catálogo que não cabem: saem as das bitolas maiores, as peças ficam
+  const comVagas = montarPrateleira({ ...movel, porLinha: 5 }, itens(2), [], null, referenciasDaRosca('JIC'));
+  assert.ok(furosDoPlano(comVagas) <= 40);
+  assert.strictEqual(comVagas.posicoes.filter(x => x.idItem).length, 24);
+  const semCorte = montarPrateleira({ ...movel, porLinha: 5, porTorre: 30 }, itens(2), [], null, referenciasDaRosca('JIC'));
+  assert.ok(comVagas.posicoes.filter(x => !x.idItem).length < semCorte.posicoes.filter(x => !x.idItem).length);
+  // se nem juntando couber (1 torre por nível), fica um nível por bitola
+  assert.strictEqual(montarPrateleira({ ...movel, porLinha: 1 }, itens(8), []).linhas.filter(l => !l.rotulo.includes('cont.')).length, 6);
 });
 
 teste('prateleira JIC com o catálogo da Hylik: #01 junta 3/16, 1/4 e 5/16; o que falta vira vaga com o código', () => {

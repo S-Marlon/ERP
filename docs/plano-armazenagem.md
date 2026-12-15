@@ -215,6 +215,13 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   não entram. O nível dos bins conta 5 furos. A Prateleira bitolas grandes (35) foi desativada e as 25 peças foram para
   o pé das linhas: JIC 9, adaptadores JIC 12, NPT 3, ORFS 1. Furos depois: JIC 40, BSP 32, ORFS 39, flanges 24;
   ainda passam: adaptadores JIC 59, NPT 48 (e a DIN, só de vagas, 73).
+  No mesmo dia o dono corrigiu: o bin nº 8 é para **conexões** (adaptadores) grandes; **terminal fica nas gavetinhas
+  até 2"**. E a regra passou a respeitar a altura: na prateleira de aço (torres por nível e gavetas por torre
+  definidas), se um nível por bitola passa de 40 furos, junta bitolas vizinhas no mesmo nível (a junção que mais
+  economiza, uma por vez) até caber; se nem assim couber, tira as vagas do catálogo a partir da bitola maior (as peças
+  ficam); se nem assim, fica um nível por bitola e o mapa avisa (`furosDoPlano`). Aplicado só na JIC (pedido do dono):
+  77 peças em 6 níveis, 40 de 40 furos — #01 (3/16–5/16), #02 (3/8), #03 (1/2 + 5/8), #04 (3/4 + 1"),
+  #05 (1.1/4 + 1.1/2), #06 (2"); saíram as vagas do catálogo de 2".
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

@@ -536,7 +536,7 @@ const montarPrateleiraCom = (
   const sobras: SobraPlano[] = [];
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
   const deEspeciais = ehMovelDeEspeciais(m);
-  type Unidade = { forma: Forma; dashMangueira: number; grupo: string; dashRosca: number; nome: string; idItem: number | null; vaga: string | null };
+  type Unidade = { forma: Forma; dashMangueira: number; grupo: string; dashRosca: number; nome: string; idItem: number | null; vaga: string | null; adaptador: boolean };
   const unidades: Unidade[] = [];
   const temItem = new Set<string>();
   for (const c of itens) {
@@ -550,7 +550,7 @@ const montarPrateleiraCom = (
     if (d === null) { sobra('sem medida (bitola ou rosca) para achar o nível'); continue; }
     if (d > MAIOR_MANGUEIRA_PRATELEIRA && d < METRICA_BASE && !deEspeciais) { sobra(`mangueira de ${polDoDash(d)}": peça grande, vai para o anexo`); continue; }
     const dashRosca = medidaParaOrdem(m, c);
-    unidades.push({ forma: c.forma, dashMangueira: d, grupo: grupoDoItem(c), dashRosca: secDoItem(m, c), nome: c.nome, idItem: c.idItem, vaga: null });
+    unidades.push({ forma: c.forma, dashMangueira: d, grupo: grupoDoItem(c), dashRosca: secDoItem(m, c), nome: c.nome, idItem: c.idItem, vaga: null, adaptador: c.tipo === 'ADAPTADOR' });
     if (c.tipo === 'TERMINAL') temItem.add(chaveReferencia(linhaDoTerminal(c), c.forma, dashRosca, d));
   }
   const nivelUnico = ehMovelDeNivelUnico(m);
@@ -558,20 +558,21 @@ const montarPrateleiraCom = (
     for (const r of referencias) {
       if (r.dashMangueira > MAIOR_MANGUEIRA_PRATELEIRA || !ordem.includes(r.forma)) continue;
       if (temItem.has(chaveReferencia(r.rosca, r.forma, r.dashRosca, r.dashMangueira))) continue;
-      unidades.push({ forma: r.forma, dashMangueira: r.dashMangueira, grupo: r.rosca, dashRosca: r.dashRosca, nome: r.codigo, idItem: null, vaga: descricaoReferencia(r) });
+      unidades.push({ forma: r.forma, dashMangueira: r.dashMangueira, grupo: r.rosca, dashRosca: r.dashRosca, nome: r.codigo, idItem: null, vaga: descricaoReferencia(r), adaptador: false });
     }
     for (const v of vagasAdaptador) {
       const d = dashDoMovel(m, v.lados);
       // a rosca métrica (100 + mm) não tem o limite de 2" da mangueira
       if (d === null || (d > MAIOR_MANGUEIRA_PRATELEIRA && d < METRICA_BASE) || !ordem.includes(v.forma)) continue;
-      unidades.push({ forma: v.forma, dashMangueira: d, grupo: `${comboDasRoscas(v.lados)}|${v.familia}`, dashRosca: outraPonta(m, v.lados), nome: v.codigo, idItem: null, vaga: v.descricao });
+      unidades.push({ forma: v.forma, dashMangueira: d, grupo: `${comboDasRoscas(v.lados)}|${v.familia}`, dashRosca: outraPonta(m, v.lados), nome: v.codigo, idItem: null, vaga: v.descricao, adaptador: true });
     }
   }
 
-  // bins nº 8 no pé da prateleira (2026-12-15): as peças grandes da linha (1.1/4" a 2"), várias em cada bin; as vagas
-  // do catálogo dessas bitolas não entram (a peça grande que chegar vai para o bin)
+  // bins nº 8 no pé da prateleira (2026-12-15): as conexões (adaptadores) grandes da linha (1.1/4" a 2"), várias em cada
+  // bin; as vagas do catálogo delas não entram (a peça grande que chegar vai para o bin). Terminal fica nas gavetinhas
+  // até 2" (o dono pediu na JIC no mesmo dia).
   const usaBins8 = idBins8 !== null && !nivelUnico && !deEspeciais;
-  const ehGrandeNoBin = (u: Unidade) => usaBins8 && u.dashMangueira >= BITOLA_GRANDE && u.dashMangueira <= MAIOR_MANGUEIRA_PRATELEIRA;
+  const ehGrandeNoBin = (u: Unidade) => usaBins8 && u.adaptador && u.dashMangueira >= BITOLA_GRANDE && u.dashMangueira <= MAIOR_MANGUEIRA_PRATELEIRA;
   const grandes = unidades.filter(u => ehGrandeNoBin(u) && u.idItem);
   const niveis = new Map<number, Unidade[]>();
   for (const u of unidades) {
@@ -584,18 +585,22 @@ const montarPrateleiraCom = (
   const ocupadas = new Set(fixas.map(chaveLugar));
   const porTorre = m.porTorre && m.porTorre > 0 ? m.porTorre : Infinity;
   const porNivel = m.porLinha && m.porLinha > 0 ? m.porLinha : Infinity;
-  const posicoes: PosicaoPlano[] = [];
-  const linhas: LinhaPlano[] = [];
-  let linha = 0;
-  // nível único: as torres continuam de uma bitola para a outra (coluna e andar não voltam ao começo)
-  let coluna = 0, andar = 0;
   const skuDe = new Map(itens.map(c => [c.idItem, c.sku]));
   // uma forma por torre; juntar duas formas na mesma torre só quando o nível não cabe nas torres dele, e só quantas
   // torres faltarem (o dono não quer macho e fêmea misturados à toa; 2026-12-15)
   const torresSemJuntar = (lista: Unidade[]) => (Number.isFinite(porTorre)
     ? ordem.reduce((t, f) => t + Math.ceil(lista.filter(u => u.forma === f).length / porTorre), 0) : 0);
-  let excesso = nivelUnico ? [...niveis.values()].reduce((t, l) => t + torresSemJuntar(l), 0) - porNivel : 0;
-  [...niveis.entries()].sort((a, b) => a[0] - b[0]).forEach(([, lista]) => {
+  const sobrasAntes = sobras.length;
+  /** Arruma os grupos de bitolas (cada grupo é um nível) nas torres. */
+  const dispor = (grupos: Unidade[][]): Plano => {
+  sobras.length = sobrasAntes;
+  const posicoes: PosicaoPlano[] = [];
+  const linhas: LinhaPlano[] = [];
+  let linha = 0;
+  // nível único: as torres continuam de uma bitola para a outra (coluna e andar não voltam ao começo)
+  let coluna = 0, andar = 0;
+  let excesso = nivelUnico ? grupos.reduce((t, l) => t + torresSemJuntar(l), 0) - porNivel : 0;
+  grupos.forEach(lista => {
     if (!nivelUnico || !linha) { linha++; coluna = 0; andar = 0; }
     const primeira = linha;
     if (!nivelUnico) excesso = torresSemJuntar(lista) - porNivel;
@@ -653,7 +658,56 @@ const montarPrateleiraCom = (
     const dashes = [...new Set(ordenadas.map(u => u.dashMangueira))];
     linhas.push({ linha: linhaBins, dash: dashes[dashes.length - 1], rotulo: `Bins nº 8 · ${dashes.map(rotuloDash).join(' + ')}`, capacidade: null, usadas: ordenadas.length });
   }
-  return { posicoes, sobras, linhas };
+  return { posicoes, sobras: [...sobras], linhas };
+  };
+
+  // altura da coluna (40 furos; 2026-12-15): se não cabe com um nível por bitola, junta bitolas vizinhas no mesmo nível
+  // (como o #01 = 3/16 + 1/4 + 5/16), a cada passo a junção que mais economiza, até caber; se nem assim couber, tira as
+  // vagas do catálogo das bitolas maiores; se nem assim, fica um nível por bitola e o mapa avisa
+  const cabe = (p: Plano) => furosDoPlano(p, idBins8) <= FUROS_PRATELEIRA;
+  // só a prateleira de aço de verdade (torres por nível e gavetas por torre definidas) tem a altura da coluna
+  const limitaAltura = !nivelUnico && Number.isFinite(porTorre) && Number.isFinite(porNivel);
+  const ajustar = (nv: Map<number, Unidade[]>) => {
+    const chaves = [...nv.keys()].sort((a, b) => a - b);
+    const montar = (gs: number[][]) => dispor(gs.map(g => g.flatMap(k => nv.get(k)!)));
+    let grupos = chaves.map(k => [k]);
+    const inicial = montar(grupos);
+    if (!limitaAltura || cabe(inicial)) return inicial;
+    let melhor = inicial;
+    while (grupos.length > 1 && !cabe(melhor)) {
+      let escolha: { gs: number[][]; p: Plano } | null = null;
+      for (let i = 0; i < grupos.length - 1; i++) {
+        const gs = [...grupos.slice(0, i), [...grupos[i], ...grupos[i + 1]], ...grupos.slice(i + 2)];
+        const p = montar(gs);
+        if (!escolha || furosDoPlano(p, idBins8) < furosDoPlano(escolha.p, idBins8)) escolha = { gs, p };
+      }
+      if (!escolha || furosDoPlano(escolha.p, idBins8) >= furosDoPlano(melhor, idBins8)) break;
+      grupos = escolha.gs; melhor = escolha.p;
+    }
+    return cabe(melhor) ? melhor : inicial;
+  };
+  let melhor = ajustar(niveis);
+  if (limitaAltura && !cabe(melhor)) {
+    // nem juntando coube: tira as vagas do catálogo a partir da bitola maior (a peça que a loja tem sempre fica)
+    const cortes = [...new Set([...niveis.values()].flat().filter(u => !u.idItem).map(u => u.dashMangueira))].sort((a, b) => b - a);
+    for (const corte of cortes) {
+      const nv = new Map([...niveis.entries()].map(([k, l]) => [k, l.filter(u => u.idItem || u.dashMangueira < corte)] as [number, Unidade[]]).filter(([, l]) => l.length));
+      const p = ajustar(nv);
+      if (cabe(p)) { melhor = p; break; }
+    }
+  }
+  return melhor;
+};
+
+/** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40; cada bandeja ocupa 1 e cada
+ *  gaveta da torre mais alta do nível ocupa 1; o nível dos bins nº 8 do pé ocupa 5. */
+export const FUROS_PRATELEIRA = 40;
+export const FUROS_BINS_8 = 5;
+export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null = null) => {
+  const porLinha = new Map<number, PosicaoPlano[]>();
+  for (const x of p.posicoes) porLinha.set(x.linha, [...(porLinha.get(x.linha) ?? []), x]);
+  return [...porLinha.values()].reduce((t, xs) =>
+    t + (idBins8 !== null && xs.every(x => x.idRecipiente === idBins8) ? FUROS_BINS_8 : 1 + Math.max(...xs.map(x => x.andar))), 0);
 };
 
 /** O que ocupa uma gaveta: um item (terminal, adaptador) ou uma família inteira (rolamento: caixa por código). */
