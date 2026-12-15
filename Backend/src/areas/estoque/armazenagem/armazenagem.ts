@@ -508,6 +508,10 @@ const chaveReferencia = (rosca: string, forma: Forma, dashRosca: number | null, 
 
 /** Bins nº 8 no pé de cada prateleira de aço (até conexões de 2"): dois, para as peças grandes da linha. */
 export const BINS_8_POR_PRATELEIRA = 2;
+/** Os bins nº 8 ficam um em cima do outro: 1 caixa ocupa 3 furos, 2 caixas ocupam 5 (o dono contou em 2026-12-15). */
+export const furosDosBins8 = (caixas: number) => (caixas <= 0 ? 0 : caixas === 1 ? 3 : 5);
+/** Quantas peças grandes cabem num bin nº 8 (suposição até o dono conferir): passou disso, usa a segunda caixa. */
+export const PECAS_POR_BIN_8 = 6;
 /** Terminal a partir de 2" (−32) não cabe na gavetinha: vai para o bin nº 8 do pé (2026-12-15). */
 export const TERMINAL_SO_NO_BIN = 32;
 /** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"). */
@@ -650,10 +654,12 @@ const montarPrateleiraCom = (
     }
   });
   if (grandes.length) {
-    // embaixo de tudo: dois bins nº 8 lado a lado; o primeiro com as bitolas menores, as peças listadas uma por "andar"
+    // embaixo de tudo: os bins nº 8 (um ou dois, um em cima do outro); o primeiro com as bitolas menores, as peças listadas uma por "andar"
     const ordenadas = [...grandes].sort((a, b) => a.dashMangueira - b.dashMangueira || ordem.indexOf(a.forma) - ordem.indexOf(b.forma)
       || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca || a.nome.localeCompare(b.nome, 'pt-BR'));
-    const metade = Math.ceil(ordenadas.length / BINS_8_POR_PRATELEIRA);
+    // uma caixa enquanto couber; a segunda fica embaixo da primeira (coluna 1 = a de cima)
+    const caixas = Math.min(BINS_8_POR_PRATELEIRA, Math.ceil(ordenadas.length / PECAS_POR_BIN_8));
+    const metade = Math.ceil(ordenadas.length / caixas);
     const linhaBins = linha + 1;
     ordenadas.forEach((u, i) => posicoes.push({
       linha: linhaBins, coluna: Math.floor(i / metade) + 1, andar: (i % metade) + 1, situacao: 'ITEM', idItem: u.idItem, idFamilia: null,
@@ -709,12 +715,12 @@ const montarPrateleiraCom = (
 /** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40; cada bandeja ocupa 1 e cada
  *  gaveta da torre mais alta do nível ocupa 1; o nível dos bins nº 8 do pé ocupa 5. */
 export const FUROS_PRATELEIRA = 40;
-export const FUROS_BINS_8 = 5;
+export const FUROS_BINS_8 = 5;   // as duas caixas; uma só: 3 (furosDosBins8)
 export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null = null) => {
   const porLinha = new Map<number, PosicaoPlano[]>();
   for (const x of p.posicoes) porLinha.set(x.linha, [...(porLinha.get(x.linha) ?? []), x]);
   return [...porLinha.values()].reduce((t, xs) =>
-    t + (idBins8 !== null && xs.every(x => x.idRecipiente === idBins8) ? FUROS_BINS_8 : 1 + Math.max(...xs.map(x => x.andar))), 0);
+    t + (idBins8 !== null && xs.every(x => x.idRecipiente === idBins8) ? furosDosBins8(new Set(xs.map(x => x.coluna)).size) : 1 + Math.max(...xs.map(x => x.andar))), 0);
 };
 
 /** O que ocupa uma gaveta: um item (terminal, adaptador) ou uma família inteira (rolamento: caixa por código). */

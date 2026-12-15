@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin8, furosDoPlano, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin8, furosDoPlano, furosDosBins8, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -172,11 +172,19 @@ teste('bins nº 8 no pé da prateleira: as conexões de 1.1/4" a 2" da linha, v�
   const ultimo = Math.max(...p.posicoes.map(x => x.linha));
   assert.notStrictEqual(Number(lugar(1).split('.')[0]), ultimo);
   assert.notStrictEqual(Number(lugar(6).split('.')[0]), ultimo);
-  // bin 1: 1.5/8 (2) + 1.7/8; bin 2: os de 2" (o terminal antes do adaptador, pela ordem das formas)
-  assert.deepStrictEqual([2, 3, 4, 7, 5].map(lugar), [`${ultimo}.1.1`, `${ultimo}.1.2`, `${ultimo}.1.3`, `${ultimo}.2.1`, `${ultimo}.2.2`]);
+  // 5 peças: cabem numa caixa só (até 6), pela bitola; o terminal de 2" antes do adaptador (ordem das formas)
+  assert.deepStrictEqual([2, 3, 4, 7, 5].map(lugar), [1, 2, 3, 4, 5].map(a => `${ultimo}.1.${a}`));
   assert.ok(p.posicoes.filter(x => x.linha === ultimo).every(x => x.idRecipiente === 99 && x.situacao === 'ITEM'));
   assert.ok(p.linhas[p.linhas.length - 1].rotulo.startsWith('Bins nº 8 · −20'));
-  assert.strictEqual(furosDoPlano(p, 99), p.linhas.length - 1 + p.linhas.slice(0, -1).reduce((t, l) => t + Math.max(...p.posicoes.filter(x => x.linha === l.linha).map(x => x.andar)), 0) + 5);
+  const furosTorres = p.linhas.length - 1 + p.linhas.slice(0, -1).reduce((t, l) => t + Math.max(...p.posicoes.filter(x => x.linha === l.linha).map(x => x.andar)), 0);
+  assert.strictEqual(furosDoPlano(p, 99), furosTorres + 3);          // 1 caixa = 3 furos
+  // 8 peças grandes: duas caixas, uma em cima da outra (4 + 4) = 5 furos
+  const muitos = montarPrateleira(misto, [...itens, reto(8, '1.5/8"'), reto(9, '1.7/8"'), reto(10, '2.1/2"')], [], null, [], [], 99);
+  const ult = Math.max(...muitos.posicoes.map(x => x.linha));
+  const caixas = muitos.posicoes.filter(x => x.linha === ult);
+  assert.deepStrictEqual([caixas.filter(x => x.coluna === 1).length, caixas.filter(x => x.coluna === 2).length], [4, 4]);
+  assert.strictEqual(furosDoPlano(muitos, 99), furosTorres + 5);
+  assert.deepStrictEqual([0, 1, 2].map(furosDosBins8), [0, 3, 5]);
   // sem o modelo bin nº 8: como antes (cada bitola no seu nível)
   assert.ok(montarPrateleira(misto, itens, []).posicoes.every(x => x.idRecipiente === null));
 });

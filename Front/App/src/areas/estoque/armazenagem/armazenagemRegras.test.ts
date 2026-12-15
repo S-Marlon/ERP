@@ -35,22 +35,26 @@ teste('ordem das formas: gravada ou padrão', () => {
 });
 
 teste('altura da prateleira em furos: bandeja + torre mais alta de cada nível, de 40', () => {
-  const g = (linha: number, andar: number) => ({ linha, andar });
+  const g = (linha: number, andar: number) => ({ linha, coluna: 1, andar, recipiente: null });
   const f = furosDaPrateleira([g(1, 1), g(1, 8), g(1, 3), g(2, 4), g(3, 2)]);
   assert.deepStrictEqual(f.niveis, [{ linha: 1, furos: 9 }, { linha: 2, furos: 5 }, { linha: 3, furos: 3 }]);
   assert.deepStrictEqual([f.total, f.sobram, f.cabemBins8], [17, 23, true]);
-  const cheia = furosDaPrateleira([1, 2, 3, 4].map(l => g(l, 8)));   // 4 níveis de 9 = 36: sobram 4, os bins nº 8 não cabem
-  assert.deepStrictEqual([cheia.total, cheia.sobram, cheia.cabemBins8], [36, 4, false]);
+  const cheia = furosDaPrateleira([1, 2, 3, 4].map(l => g(l, 8)));   // 4 níveis de 9 = 36: sobram 4, cabe 1 bin nº 8 (3)
+  assert.deepStrictEqual([cheia.total, cheia.sobram, cheia.cabemBins8], [36, 4, true]);
+  assert.strictEqual(furosDaPrateleira([1, 2, 3, 4].map(l => g(l, 8)).concat([g(5, 1)])).cabemBins8, false);   // 38: sobram 2
   // o nível dos bins nº 8 do pé conta 5 furos, com quantas peças tiver
-  const bins = (andar: number) => ({ linha: 3, andar, recipiente: 'Bin nº 8' });
-  const comBins = furosDaPrateleira([g(1, 8), g(2, 4), bins(1), bins(2), bins(7)]);
-  assert.deepStrictEqual([comBins.niveis[2], comBins.total, comBins.temBins8], [{ linha: 3, furos: 5 }, 19, true]);
+  const bins = (andar: number, coluna = 1) => ({ linha: 3, coluna, andar, recipiente: 'Bin nº 8' });
+  // o nível dos bins nº 8: 1 caixa = 3 furos; 2 caixas (uma em cima da outra) = 5
+  const umaCaixa = furosDaPrateleira([g(1, 8), g(2, 4), bins(1), bins(2), bins(7)]);
+  assert.deepStrictEqual([umaCaixa.niveis[2], umaCaixa.total, umaCaixa.temBins8], [{ linha: 3, furos: 3 }, 17, true]);
+  const duas = furosDaPrateleira([g(1, 8), g(2, 4), bins(1), bins(1, 2)]);
+  assert.deepStrictEqual([duas.niveis[2], duas.total], [{ linha: 3, furos: 5 }, 19]);
   assert.ok(ehBin8('Bin nº 8') && !ehBin8('Gaveta bin nº 3'));
 });
 
 teste('coluna de furos de cima para baixo: torre, bandeja, livres e os bins nº 8 no pé', () => {
-  const g = (linha: number, andar: number, recipiente: string | null = null) => ({ linha, andar, recipiente });
-  const c = colunaDeFuros([g(1, 3), g(1, 8), g(2, 4), g(3, 1, 'Bin nº 8'), g(3, 2, 'Bin nº 8')]);
+  const g = (linha: number, andar: number, recipiente: string | null = null, coluna = 1) => ({ linha, coluna, andar, recipiente });
+  const c = colunaDeFuros([g(1, 3), g(1, 8), g(2, 4), g(3, 1, 'Bin nº 8'), g(3, 1, 'Bin nº 8', 2)]);
   assert.deepStrictEqual(c.trechos, [
     { tipo: 'TORRE', furos: 8, linha: 1 }, { tipo: 'BANDEJA', furos: 1, linha: 1 },
     { tipo: 'TORRE', furos: 4, linha: 2 }, { tipo: 'BANDEJA', furos: 1, linha: 2 },

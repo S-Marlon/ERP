@@ -227,6 +227,10 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   pode transbordar para um nível "(cont.)"; quando só assim caberia, saem as vagas do catálogo das bitolas maiores.
   JIC remontada: #01 (3/16–5/16), #02 (3/8), #03 (1/2 + 5/8), #04 (3/4 + 1" + 1.1/4), #05 (1.1/2), bins nº 8 (2");
   40 de 40 furos, 77 peças, sem as vagas de 1.1/2" e parte das de 1.1/4".
+  Os bins nº 8 ficam **um em cima do outro**: 1 caixa ocupa 3 furos, 2 caixas 5 (`furosDosBins8`). A regra usa uma
+  caixa enquanto couber (`PECAS_POR_BIN_8` = 6, suposição até o dono conferir) e a segunda embaixo da primeira.
+  JIC remontada de novo: #01 (3/16–5/16), #02 (3/8), #03 (1/2 + 5/8), #04 (3/4 + 1"), #05 (1.1/4 + 1.1/2),
+  1 caixa com o 2"; 40 de 40 furos, 77 peças, 116 gavetas.
   O mapa da prateleira mostra a **coluna de furos** ao lado (40 quadradinhos de cima para baixo: azul = gaveta da
   torre, cinza = bandeja, amarelo = bin nº 8 do pé, tracejado = livre; o que passa de 40 com contorno vermelho) e o
   resumo "X de 40 furos preenchidos" por tipo (`colunaDeFuros`); o nível dos bins nº 8 fica com fundo amarelo e

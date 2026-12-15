@@ -111,7 +111,7 @@ const ColunaFuros: React.FC<{ c: ReturnType<typeof colunaDeFuros> }> = ({ c }) =
       {c.trechos.map((t, i) => {
         const titulo = t.tipo === 'TORRE' ? `Nível ${t.linha}: torre mais alta com ${t.furos} gaveta(s) = ${t.furos} furo(s)`
           : t.tipo === 'BANDEJA' ? `Nível ${t.linha}: bandeja (1 furo)`
-          : t.tipo === 'BINS' ? `Pé da prateleira: os 2 bins nº 8 (${t.furos} furos)` : `${t.furos} furo(s) livre(s)`;
+          : t.tipo === 'BINS' ? `Pé da prateleira: ${t.furos === 3 ? '1 bin nº 8 (3 furos)' : `2 bins nº 8, um em cima do outro (${t.furos} furos)`}` : `${t.furos} furo(s) livre(s)`;
         return (
           <Tooltip key={i} title={titulo} placement="left">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -176,7 +176,7 @@ export const MapaMovel: React.FC<{
       {coluna && <ResumoFuros c={coluna} />}
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
       {coluna && (
-        <div style={{ flex: '0 0 auto', paddingLeft: 16 }} title={`Coluna da prateleira: ${FUROS_PRATELEIRA} furos, de cima para baixo. Cada bandeja ocupa 1, cada gaveta da torre mais alta do nível ocupa 1 e os 2 bins nº 8 do pé ocupam ${FUROS_BINS_8}.`}>
+        <div style={{ flex: '0 0 auto', paddingLeft: 16 }} title={`Coluna da prateleira: ${FUROS_PRATELEIRA} furos, de cima para baixo. Cada bandeja ocupa 1, cada gaveta da torre mais alta do nível ocupa 1; no pé, 1 bin nº 8 ocupa 3 e 2 (um em cima do outro) ocupam ${FUROS_BINS_8}.`}>
           <ColunaFuros c={coluna} />
         </div>
       )}
@@ -199,7 +199,7 @@ export const MapaMovel: React.FC<{
             <React.Fragment key={l.linha}>
               <div style={{ alignSelf: 'end', paddingBottom: 8 }}>
                 <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{bins8 && !r?.rotulo?.startsWith('Bins') ? `Bins nº 8 (pé) · ${l.rotulo}` : r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
-                {bins8 && <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>várias peças em cada bin</Text>}
+                {bins8 && <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>{l.colunas.length > 1 ? `${l.colunas.length} caixas, uma em cima da outra (a 1ª é a de cima)` : '1 caixa'} · várias peças em cada</Text>}
                 <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}{furosDoNivel.has(l.linha) ? (bins8 ? ` · ${furosDoNivel.get(l.linha)} furos` : ` · 1 bandeja + ${(furosDoNivel.get(l.linha) ?? 1) - 1} = ${furosDoNivel.get(l.linha)} furos`) : ''}</Text>
                 {limiteTorres && Math.max(...partes.map(p => p.length)) > limiteTorres && (
                   <div><Text type="danger" style={{ fontSize: 11 }}>{Math.max(...partes.map(p => p.length))} torres: cabem {limiteTorres}</Text></div>

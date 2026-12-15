@@ -68,23 +68,25 @@ export interface LinhaMapa { linha: number; rotulo: string; colunas: Array<{ col
 /** Agrupa as gavetas em linhas → colunas (torres) → andares, na ordem; o rótulo da linha vem das bitolas que estão nela. */
 /** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40 furos; cada bandeja ocupa 1 e
  *  cada gaveta da torre mais alta do nível ocupa 1 (torre de 4 gavetas = 4 furos). Embaixo cabem dois bins nº 8 (até
- *  conexões de 2") ocupando 5 furos. */
+ *  conexões de 2"), um em cima do outro: 1 caixa ocupa 3 furos, 2 caixas 5. */
 export const FUROS_PRATELEIRA = 40;
 export const FUROS_BINS_8 = 5;
+/** Os bins nº 8 ficam um em cima do outro: 1 caixa ocupa 3 furos, 2 caixas ocupam 5. */
+export const furosDosBins8 = (caixas: number) => (caixas <= 0 ? 0 : caixas === 1 ? 3 : FUROS_BINS_8);
 /** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"): no pé da prateleira, várias peças grandes em cada um. */
 export const ehBin8 = (nome: string | null | undefined) => /\bn\s*[ºo°.]?\s*8\b/i.test(nome || '');
 /** O nível é o dos bins nº 8 do pé (as gavetas dele são do modelo bin nº 8). */
 export const nivelDeBins8 = (gavetas: Array<Pick<Gaveta, 'recipiente'>>) => gavetas.length > 0 && gavetas.every(g => ehBin8(g.recipiente));
 
-export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'andar' | 'recipiente'>>) => {
-  const porNivel = new Map<number, Array<Pick<Gaveta, 'linha' | 'andar' | 'recipiente'>>>();
+export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | 'andar' | 'recipiente'>>) => {
+  const porNivel = new Map<number, Array<Pick<Gaveta, 'linha' | 'coluna' | 'andar' | 'recipiente'>>>();
   for (const g of gavetas) porNivel.set(g.linha, [...(porNivel.get(g.linha) ?? []), g]);
   // nível dos bins nº 8: os 5 furos do pé, seja quantas peças forem; os outros: bandeja + torre mais alta
   const niveis = [...porNivel.entries()].sort((a, b) => a[0] - b[0])
-    .map(([linha, gs]) => ({ linha, furos: nivelDeBins8(gs) ? FUROS_BINS_8 : 1 + Math.max(...gs.map(g => g.andar)) }));
+    .map(([linha, gs]) => ({ linha, furos: nivelDeBins8(gs) ? furosDosBins8(new Set(gs.map(g => g.coluna)).size) : 1 + Math.max(...gs.map(g => g.andar)) }));
   const temBins8 = [...porNivel.values()].some(nivelDeBins8);
   const total = niveis.reduce((t, n) => t + n.furos, 0);
-  return { niveis, total, sobram: FUROS_PRATELEIRA - total, temBins8, cabemBins8: temBins8 || FUROS_PRATELEIRA - total >= FUROS_BINS_8 };
+  return { niveis, total, sobram: FUROS_PRATELEIRA - total, temBins8, cabemBins8: temBins8 || FUROS_PRATELEIRA - total >= furosDosBins8(1) };
 };
 
 /** Um trecho da coluna de furos: bandeja do nível, gavetas da torre mais alta, os bins nº 8 do pé ou furo livre. */
@@ -92,9 +94,9 @@ export type TipoFuro = 'BANDEJA' | 'TORRE' | 'BINS' | 'LIVRE';
 export interface TrechoFuros { tipo: TipoFuro; furos: number; linha: number | null }
 /** A coluna de 40 furos de cima para baixo: cada nível é a bandeja e a torre mais alta em cima dela; os livres ficam
  *  embaixo do último nível e os bins nº 8 no pé. Passou de 40: `passou` diz quantos. */
-export const colunaDeFuros = (gavetas: Array<Pick<Gaveta, 'linha' | 'andar' | 'recipiente'>>) => {
+export const colunaDeFuros = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | 'andar' | 'recipiente'>>) => {
   const f = furosDaPrateleira(gavetas);
-  const porNivel = new Map<number, Array<Pick<Gaveta, 'linha' | 'andar' | 'recipiente'>>>();
+  const porNivel = new Map<number, Array<Pick<Gaveta, 'linha' | 'coluna' | 'andar' | 'recipiente'>>>();
   for (const g of gavetas) porNivel.set(g.linha, [...(porNivel.get(g.linha) ?? []), g]);
   const trechos: TrechoFuros[] = [];
   let bins: TrechoFuros | null = null;
