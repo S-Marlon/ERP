@@ -138,7 +138,8 @@ const Desenho = React.forwardRef<SVGSVGElement, {
 });
 
 export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis }) => {
-  const ativos = useMemo(() => moveis.filter(m => m.situacao !== 'DESATIVADO'), [moveis]);
+  // as torres em cima das estantes de bins (nome começando com "Torres") não ocupam chão: ficam fora da planta
+  const ativos = useMemo(() => moveis.filter(m => m.situacao !== 'DESATIVADO' && !/^\s*torres\b/i.test(m.nome)), [moveis]);
   const porId = useMemo(() => new Map(ativos.map(m => [m.idMovel, m])), [ativos]);
   const ids = useMemo(() => ativos.map(m => m.idMovel), [ativos]);
   // número curto de cada móvel na planta e na lista (1, 2, 3… na ordem dos móveis)

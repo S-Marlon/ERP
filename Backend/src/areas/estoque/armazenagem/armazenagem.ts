@@ -307,6 +307,12 @@ export interface RegraMovel {
   /** prateleira: torres lado a lado por nível (5 por módulo de 92 cm); o que passar continua no nível de baixo */
   porLinha?: number | null;
 }
+/** Torres de um nível só (pelo nome começando com "Torres", ex.: "Torres sobre os bins 1 · ..."): em cima das estantes
+ *  de bins cabem 5 torres de 8 gavetas lado a lado (combinado com o dono em 2026-12-15). As bitolas seguem uma depois
+ *  da outra nas mesmas torres, em vez de um nível por bitola; o que não couber nas torres fica de fora, e as vagas do
+ *  catálogo não entram (não há lugar para reservar: a peça nova ganha a gaveta livre). */
+export const ehMovelDeNivelUnico = (m: RegraMovel) => /^\s*TORRES\b/.test(semAcento(m.nome || ''));
+
 /** Prateleira dos terminais especiais (pelo nome do móvel: "JIC especiais"). */
 export const ehMovelDeEspeciais = (m: RegraMovel) => /ESPECIA/.test(semAcento(m.nome || ''));
 
@@ -529,7 +535,8 @@ export const montarPrateleira = (
     unidades.push({ forma: c.forma, dashMangueira: d, grupo: grupoDoItem(c), dashRosca: secDoItem(m, c), nome: c.nome, idItem: c.idItem, vaga: null });
     if (c.tipo === 'TERMINAL') temItem.add(chaveReferencia(linhaDoTerminal(c), c.forma, dashRosca, d));
   }
-  if (!deEspeciais) {
+  const nivelUnico = ehMovelDeNivelUnico(m);
+  if (!deEspeciais && !nivelUnico) {
     for (const r of referencias) {
       if (r.dashMangueira > MAIOR_MANGUEIRA_PRATELEIRA || !ordem.includes(r.forma)) continue;
       if (temItem.has(chaveReferencia(r.rosca, r.forma, r.dashRosca, r.dashMangueira))) continue;
@@ -555,14 +562,17 @@ export const montarPrateleira = (
   const posicoes: PosicaoPlano[] = [];
   const linhas: LinhaPlano[] = [];
   let linha = 0;
+  // nível único: as torres continuam de uma bitola para a outra (coluna e andar não voltam ao começo)
+  let coluna = 0, andar = 0;
+  const skuDe = new Map(itens.map(c => [c.idItem, c.sku]));
   [...niveis.entries()].sort((a, b) => a[0] - b[0]).forEach(([, lista]) => {
-    linha++;
+    if (!nivelUnico || !linha) { linha++; coluna = 0; andar = 0; }
     const primeira = linha;
     // torre com gavetas por torre definidas: a forma seguinte entra na mesma torre se couber inteira no que sobra
     // (forma de 1 ou 2 gavetas não abre torre sozinha; pedido do dono em 2026-12-09). Passou das torres por nível
-    // (largura do móvel): a bitola continua no nível de baixo.
-    let coluna = 0, andar = 0;
-    const novaTorre = () => { coluna++; andar = 0; if (coluna > porNivel) { linha++; coluna = 1; } };
+    // (largura do móvel): a bitola continua no nível de baixo; no nível único, fica de fora.
+    let cheio = false;
+    const novaTorre = () => { coluna++; andar = 0; if (coluna > porNivel) { if (nivelUnico) cheio = true; else { linha++; coluna = 1; } } };
     for (const forma of ordem) {
       const daTorre = lista.filter(u => u.forma === forma)
         .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
@@ -574,7 +584,11 @@ export const montarPrateleira = (
         do {
           andar++;
           if (andar > porTorre) { novaTorre(); andar = 1; }
-        } while (ocupadas.has(chaveLugar({ linha, coluna, andar })));
+        } while (!cheio && ocupadas.has(chaveLugar({ linha, coluna, andar })));
+        if (cheio) {
+          if (u.idItem) sobras.push({ idItem: u.idItem, nome: u.nome, sku: skuDe.get(u.idItem) ?? '', motivo: `não coube nas ${porNivel} torres de ${porTorre} gavetas` });
+          continue;
+        }
         posicoes.push({
           linha, coluna, andar, situacao: u.idItem ? 'ITEM' : 'RESERVADA', idItem: u.idItem, idFamilia: null, dash: u.dashMangueira, forma: u.forma,
           idRecipiente, vagaDescricao: u.vaga,
@@ -583,6 +597,13 @@ export const montarPrateleira = (
     }
     const dashes = [...new Set(lista.map(u => u.dashMangueira))].sort((a, b) => a - b);
     const rotulo = dashes.map(rotuloDash).join(' + ');
+    if (nivelUnico) {
+      // uma linha só, com todas as bitolas no rótulo
+      const usadas = posicoes.filter(p => p.idItem).length, l0 = linhas[0];
+      if (l0) Object.assign(l0, { dash: dashes[dashes.length - 1], rotulo: `${l0.rotulo} + ${rotulo}`, usadas });
+      else linhas.push({ linha: 1, dash: dashes[dashes.length - 1], rotulo, capacidade: null, usadas });
+      return;
+    }
     for (let l = primeira; l <= linha; l++) {
       const usadas = posicoes.filter(p => p.linha === l && p.idItem).length;
       linhas.push({ linha: l, dash: dashes[dashes.length - 1], rotulo: l === primeira ? rotulo : `${rotulo} (cont.)`, capacidade: null, usadas });

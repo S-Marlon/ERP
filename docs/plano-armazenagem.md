@@ -184,6 +184,14 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   móvel; o cartão Corredor da planta já começa com os móveis cujo "Onde fica" começa por "Corredor", na ordem do número.
   Faltam prateleiras para: terminais de linha pequena, DKO leve, bitolas grandes, flanges SAE e rolamentos (com
   estoque) e, sem estoque (só vagas do catálogo), métrica 60°/plana/ORB e adaptadores DIN.
+  **Torres sobre os bins** (2026-12-15): em cima de cada estante de bins cabem 5 torres grandes de 8 gavetas (ou 6
+  pequenas de 10; o dono escolheu as grandes). Móvel com nome começando por "Torres" é de **nível único**
+  (`ehMovelDeNivelUnico`): as bitolas seguem uma depois da outra nas mesmas torres (a forma entra na torre se couber
+  inteira), o que passar das torres fica de fora e as vagas do catálogo não entram. Criados: "Torres sobre os bins 1 ·
+  terminais de linha pequena" (44, 37 de 40 gavetas) e "Torres sobre os bins 2 · DKO leve" (45, 27 de 40); as
+  prateleiras 43 e 14 foram desativadas. Em cima dos bins 3 fica livre para a futura seção de lavadoras (o dono não
+  quer misturar). As torres não aparecem na planta (não ocupam chão). Faltam prateleiras de aço só para bitolas
+  grandes e flanges SAE (+ rolamentos; métrica e DIN só têm vagas).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

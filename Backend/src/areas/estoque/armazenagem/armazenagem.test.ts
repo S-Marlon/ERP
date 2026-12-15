@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -130,6 +130,25 @@ teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e 
   const comReserva = montarPrateleira(prateleiraJic, itens, [{ linha: 2, coluna: 1, andar: 1, situacao: 'RESERVADA', idItem: null, idRecipiente: null }]);
   const x = comReserva.posicoes.find(q => q.idItem === 11)!;
   assert.strictEqual(`${x.linha}.${x.coluna}.${x.andar}`, '2.1.2');
+});
+
+teste('torres de um nível só (em cima dos bins): as bitolas seguem nas mesmas torres e o que passa fica de fora', () => {
+  const itens = [
+    terminal(13, 'TERMINAL JIC MACHO', '1/4"', 'JIC', '7/16"-20'),
+    terminal(11, 'TERMINAL JIC MACHO', '3/8"', 'JIC', '9/16"-18'),
+    terminal(12, 'TERMINAL FÊMEA JIC RETA', '3/8"', 'JIC', '3/4"-16'),
+    terminal(10, 'TERMINAL FÊMEA JIC 90°', '3/8"', 'JIC', '9/16"-18', '90°'),
+  ].map(classificar);
+  assert.ok(ehMovelDeNivelUnico({ ...prateleiraJic, nome: 'Torres sobre os bins 1' }) && !ehMovelDeNivelUnico(prateleiraJic));
+  const torres = { ...prateleiraJic, nome: 'Torres sobre os bins 1', porLinha: 2, porTorre: 2 };
+  const p = montarPrateleira(torres, itens, []);
+  const lugar = (id: number) => { const q = p.posicoes.find(x => x.idItem === id); return q ? `${q.linha}.${q.coluna}.${q.andar}` : 'fora'; };
+  // 1/4 macho na torre 1; o macho 3/8 cabe nela (forma inteira); fêmea reta abre a torre 2 e a 90° cabe nela
+  assert.deepStrictEqual([13, 11, 12, 10].map(lugar), ['1.1.1', '1.1.2', '1.2.1', '1.2.2']);
+  assert.deepStrictEqual(p.linhas.map(l => l.rotulo), ['−4 · 1/4" + −6 · 3/8"']);
+  const apertado = montarPrateleira({ ...torres, porLinha: 1 }, itens, []);
+  assert.deepStrictEqual(apertado.posicoes.map(q => q.idItem), [13, 11]);
+  assert.deepStrictEqual(apertado.sobras.map(x => [x.idItem, x.motivo]), [[12, 'não coube nas 1 torres de 2 gavetas'], [10, 'não coube nas 1 torres de 2 gavetas']]);
 });
 
 teste('prateleira JIC com o catálogo da Hylik: #01 junta 3/16, 1/4 e 5/16; o que falta vira vaga com o código', () => {
