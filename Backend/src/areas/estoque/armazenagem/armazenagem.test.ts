@@ -202,13 +202,16 @@ teste('terminal de 1.1/2" na gaveta bin nº 5: nível só dele, uma caixa por fo
   const p = montarPrateleira(movel, itens, [], null, [], [], 99, 55);
   const doBin5 = p.posicoes.filter(x => x.dash === 24);
   assert.ok(doBin5.length === 4 && doBin5.every(x => x.idRecipiente === 55));
-  assert.ok(p.posicoes.filter(x => x.dash !== 24).every(x => x.idRecipiente === null));
+  // 1.1/4" também vai para o bin nº 5, no nível dele
+  assert.strictEqual(p.posicoes.find(x => x.idItem === 2)!.idRecipiente, 55);
+  assert.notStrictEqual(p.posicoes.find(x => x.idItem === 2)!.linha, doBin5[0].linha);
+  assert.ok(p.posicoes.filter(x => x.dash !== 24 && x.dash !== 20).every(x => x.idRecipiente === null));
   // os 3 machos na caixa 1 (várias peças), a fêmea na caixa 2 ao lado
   assert.deepStrictEqual([10, 11, 12, 20].map(id => { const q = p.posicoes.find(x => x.idItem === id)!; return `${q.coluna}.${q.andar}`; }), ['1.1', '1.2', '1.3', '2.1']);
   const nivel = doBin5[0].linha;
   assert.ok(p.posicoes.filter(x => x.linha === nivel).every(x => x.dash === 24));   // não junta com outra bitola
-  // furos: topo (−16) 1 + nível −20 (1 + 1) + nível −24 (bandeja + 2 da caixa)
-  assert.strictEqual(furosDoPlano(p, 99, 55), 1 + 2 + 3);
+  // furos: topo (−16) 1 + nível −20 (bandeja + 2 da caixa) + nível −24 (bandeja + 2)
+  assert.strictEqual(furosDoPlano(p, 99, 55), 1 + 3 + 3);
   // sem o modelo bin nº 5: gavetinha como antes
   assert.ok(montarPrateleira(movel, itens, [], null, [], [], 99).posicoes.every(x => x.idRecipiente === null));
 });

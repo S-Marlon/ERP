@@ -249,6 +249,9 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   arredonda para cima 1,25 por gaveta). Nível de torre grande não junta com nível de gavetinha média nem de bins nº 5,
   mas −12 e −16 podem juntar entre si. JIC remontada: separados dariam 40 furos, então −12 + −16 ficaram num nível só
   (torres de até 8 gavetas grandes = 10 furos); 38 de 38, 126 gavetas.
+  **Ajuste do dono no mesmo dia:** torre grande uma bitola por nível (3/4" num, 1" no outro; nunca juntam) e o 1.1/4"
+  (−20) também vai para a gaveta bin nº 5. JIC remontada: 36 de 38; −20 e −24 separados dariam 39, então dividem o
+  nível dos bins nº 5 (4 caixas, uma por forma, com as duas bitolas dentro).
   O mapa da prateleira mostra a **coluna de furos** ao lado (40 quadradinhos de cima para baixo: azul = gaveta da
   torre, cinza = bandeja, amarelo = bin nº 8 do pé, tracejado = livre; o que passa de 40 com contorno vermelho) e o
   resumo "X de 40 furos preenchidos" por tipo (`colunaDeFuros`); o nível dos bins nº 8 fica com fundo amarelo e

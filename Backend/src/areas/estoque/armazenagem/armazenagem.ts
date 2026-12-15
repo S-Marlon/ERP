@@ -516,10 +516,10 @@ export const PECAS_POR_BIN_8 = 6;
 export const TERMINAL_SO_NO_BIN = 32;
 /** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"). */
 export const ehBin8 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*8\b/.test(semAcento(nome || ''));
-/** Terminal de 1.1/2" (−24) fica na gaveta bin nº 5 (o dono, 2026-12-15): a caixa ocupa 2 furos, cabem 5 lado a lado
- *  na bandeja e várias peças em cada uma. Uma caixa por forma (macho, fêmea reta, 90°…); mais de 5 formas, as
- *  vizinhas dividem caixa. O nível é só dele: bandeja + 2 furos. */
-export const TERMINAL_NO_BIN_5 = 24;
+/** Terminais de 1.1/4" e 1.1/2" (−20, −24) ficam na gaveta bin nº 5 (o dono, 2026-12-15): a caixa ocupa 2 furos, cabem
+ *  5 lado a lado na bandeja e várias peças em cada uma. Uma caixa por forma (macho, fêmea reta, 90°…); mais de 5 formas,
+ *  as vizinhas dividem caixa. Cada bitola no seu nível (bandeja + 2 furos); as duas só juntam se faltar furo. */
+export const DASHES_BIN_5 = [20, 24];
 export const FUROS_BIN_5 = 2;
 export const BINS_5_POR_NIVEL = 5;
 /** Torre grande (o dono, 2026-12-15): a mesma largura da torre média (5 por bandeja), mas a gaveta é mais alta — 3 gavetas
@@ -598,12 +598,13 @@ const montarPrateleiraCom = (
   const grandes = unidades.filter(u => ehGrandeNoBin(u) && u.idItem);
   // terminal de 1.1/2": gaveta bin nº 5 (2 furos cada), num nível só dele
   const usaBin5 = idBin5 !== null && !nivelUnico && !deEspeciais;
-  const noBin5 = (u: Unidade) => usaBin5 && !u.adaptador && u.dashMangueira === TERMINAL_NO_BIN_5;
+  const noBin5 = (u: Unidade) => usaBin5 && !u.adaptador && DASHES_BIN_5.includes(u.dashMangueira);
   // 3/4" e 1": gavetas da torre grande (mais altas), num nível sem as gavetinhas médias
   const usaGrande = idGrande !== null && !nivelUnico && !deEspeciais;
   const naGrande = (u: Unidade) => usaGrande && DASHES_TORRE_GRANDE.includes(u.dashMangueira);
   /** Que caixa o nível usa: não se junta nível de caixas diferentes (alturas diferentes). */
-  const tipoDoNivel = (k: number) => (usaBin5 && k === TERMINAL_NO_BIN_5 ? 'BIN5' : usaGrande && DASHES_TORRE_GRANDE.includes(k) ? 'GRANDE' : 'MEDIA');
+  // a torre grande fica uma bitola por nível (3/4" num, 1" no outro; o dono, 2026-12-15)
+  const tipoDoNivel = (k: number) => (usaBin5 && DASHES_BIN_5.includes(k) ? 'BIN5' : usaGrande && DASHES_TORRE_GRANDE.includes(k) ? `GRANDE${k}` : 'MEDIA');
   const niveis = new Map<number, Unidade[]>();
   for (const u of unidades) {
     if (ehGrandeNoBin(u)) continue;
