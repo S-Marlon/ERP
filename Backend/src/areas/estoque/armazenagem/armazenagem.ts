@@ -308,8 +308,9 @@ export interface RegraMovel {
   porLinha?: number | null;
 }
 /** Torres de um nível só (pelo nome começando com "Torres", ex.: "Torres sobre os bins 1 · ..."): em cima das estantes
- *  de bins cabem 5 torres de 8 gavetas lado a lado (combinado com o dono em 2026-12-15). As bitolas seguem uma depois
- *  da outra nas mesmas torres, em vez de um nível por bitola; o que não couber nas torres fica de fora, e as vagas do
+ *  de bins cabem 5 torres de 8 gavetas lado a lado (combinado com o dono em 2026-12-15). Em vez de um nível por bitola,
+ *  cada forma tem a sua torre e as gavetas descem pela bitola (se assim não couber, as bitolas seguem uma depois da outra
+ *  nas mesmas torres); o que não couber nas torres fica de fora, e as vagas do
  *  catálogo não entram (não há lugar para reservar: a peça nova ganha a gaveta livre). */
 export const ehMovelDeNivelUnico = (m: RegraMovel) => /^\s*TORRES\b/.test(semAcento(m.nome || ''));
 
@@ -515,6 +516,18 @@ export const montarPrateleira = (
   m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null = null, referencias: ReferenciaCatalogo[] = [],
   vagasAdaptador: VagaAdaptador[] = [],
 ): Plano => {
+  const porForma = montarPrateleiraCom(false, m, itens, fixas, idRecipiente, referencias, vagasAdaptador);
+  // nível único que não coube com uma torre por forma: tenta pela bitola (as formas seguem uma depois da outra)
+  const naoCoube = (p: Plano) => p.sobras.filter(s => s.motivo.startsWith('não coube')).length;
+  if (!ehMovelDeNivelUnico(m) || !naoCoube(porForma)) return porForma;
+  const porBitola = montarPrateleiraCom(true, m, itens, fixas, idRecipiente, referencias, vagasAdaptador);
+  return naoCoube(porBitola) < naoCoube(porForma) ? porBitola : porForma;
+};
+
+const montarPrateleiraCom = (
+  porBitola: boolean, m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null, referencias: ReferenciaCatalogo[],
+  vagasAdaptador: VagaAdaptador[],
+): Plano => {
   const sobras: SobraPlano[] = [];
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
   const deEspeciais = ehMovelDeEspeciais(m);
@@ -552,7 +565,8 @@ export const montarPrateleira = (
 
   const niveis = new Map<number, Unidade[]>();
   for (const u of unidades) {
-    const k = nivelDaMangueira(u.dashMangueira);
+    // nível único: um grupo só, então a torre é a forma e as gavetas descem pela bitola
+    const k = nivelUnico && !porBitola ? 0 : nivelDaMangueira(u.dashMangueira);
     if (!niveis.has(k)) niveis.set(k, []);
     niveis.get(k)!.push(u);
   }
@@ -565,11 +579,17 @@ export const montarPrateleira = (
   // nível único: as torres continuam de uma bitola para a outra (coluna e andar não voltam ao começo)
   let coluna = 0, andar = 0;
   const skuDe = new Map(itens.map(c => [c.idItem, c.sku]));
+  // uma forma por torre; juntar duas formas na mesma torre só quando o nível não cabe nas torres dele, e só quantas
+  // torres faltarem (o dono não quer macho e fêmea misturados à toa; 2026-12-15)
+  const torresSemJuntar = (lista: Unidade[]) => (Number.isFinite(porTorre)
+    ? ordem.reduce((t, f) => t + Math.ceil(lista.filter(u => u.forma === f).length / porTorre), 0) : 0);
+  let excesso = nivelUnico ? [...niveis.values()].reduce((t, l) => t + torresSemJuntar(l), 0) - porNivel : 0;
   [...niveis.entries()].sort((a, b) => a[0] - b[0]).forEach(([, lista]) => {
     if (!nivelUnico || !linha) { linha++; coluna = 0; andar = 0; }
     const primeira = linha;
-    // torre com gavetas por torre definidas: a forma seguinte entra na mesma torre se couber inteira no que sobra
-    // (forma de 1 ou 2 gavetas não abre torre sozinha; pedido do dono em 2026-12-09). Passou das torres por nível
+    if (!nivelUnico) excesso = torresSemJuntar(lista) - porNivel;
+    // torre com gavetas por torre definidas: a forma seguinte entra na mesma torre se couber inteira no que sobra, mas só
+    // enquanto o nível passar das torres dele (pedido do dono em 2026-12-09; em 2026-12-15: sem misturar à toa). Passou das torres por nível
     // (largura do móvel): a bitola continua no nível de baixo; no nível único, fica de fora.
     let cheio = false;
     const novaTorre = () => { coluna++; andar = 0; if (coluna > porNivel) { if (nivelUnico) cheio = true; else { linha++; coluna = 1; } } };
@@ -578,8 +598,8 @@ export const montarPrateleira = (
         .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
           || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
       if (!daTorre.length) continue;
-      const cabe = coluna > 0 && Number.isFinite(porTorre) && andar + daTorre.length <= porTorre;
-      if (!cabe) novaTorre();
+      const cabe = excesso > 0 && coluna > 0 && Number.isFinite(porTorre) && andar + daTorre.length <= porTorre;
+      if (cabe) excesso--; else novaTorre();
       for (const u of daTorre) {
         do {
           andar++;

@@ -192,6 +192,12 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   prateleiras 43 e 14 foram desativadas. Em cima dos bins 3 fica livre para a futura seção de lavadoras (o dono não
   quer misturar). As torres não aparecem na planta (não ocupam chão). Faltam prateleiras de aço só para bitolas
   grandes e flanges SAE (+ rolamentos; métrica e DIN só têm vagas).
+  **Sem misturar formas à toa** (2026-12-15, o dono viu macho e fêmea na mesma torre na JIC): cada forma tem a sua
+  torre; duas formas só dividem uma torre quando o nível não cabe nas torres dele, e só quantas torres faltarem (antes
+  juntava sempre que a forma cabia inteira). Nas torres sobre os bins, a torre é a forma e as gavetas descem pela
+  bitola; se assim não couber (linha pequena: muitas formas para 40 gavetas), as bitolas seguem uma depois da outra.
+  Remontadas no mesmo dia: torres mistas JIC 8→0, BSP 8→1, ORFS 9→3, NPT 3→0, flanges 7→0, DKO leve 4→0; ficam
+  misturadas só onde falta torre (ORFS #01–#03, BSP #03, bitolas grandes, DIN, linha pequena).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

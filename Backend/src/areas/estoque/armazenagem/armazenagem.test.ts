@@ -114,13 +114,15 @@ teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e 
   assert.strictEqual(lugar(10), '2.3.1');            // torre da fêmea 90° (sem 45° nesta prateleira)
   assert.deepStrictEqual(p.sobras.map(s => s.idItem), [14]);   // BSP não entra na prateleira JIC
   assert.deepStrictEqual(p.linhas.map(l => l.rotulo), ['−4 · 1/4"', '−6 · 3/8"']);
-  // com gavetas por torre: a forma pequena entra na torre que sobra se couber inteira; senão abre outra
-  const torreDe3 = montarPrateleira({ ...prateleiraJic, porTorre: 3 }, itens, []);
-  const em3 = (id: number) => { const q = torreDe3.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
-  assert.deepStrictEqual([11, 12, 10].map(em3), ['2.1.1', '2.1.2', '2.1.3']);   // macho, fêmea reta e fêmea 90° numa torre
-  const torreDe2 = montarPrateleira({ ...prateleiraJic, porTorre: 2 }, itens, []);
-  const em2 = (id: number) => { const q = torreDe2.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
-  assert.deepStrictEqual([11, 12, 10].map(em2), ['2.1.1', '2.1.2', '2.2.1']);   // a fêmea 90° não cabe: torre ao lado
+  // com gavetas por torre: uma forma por torre enquanto couber nas torres do nível (não mistura macho e fêmea à toa)
+  const emT = (plano: ReturnType<typeof montarPrateleira>) => (id: number) => { const q = plano.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
+  assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 3, porLinha: 5 }, itens, []))), ['2.1.1', '2.2.1', '2.3.1']);
+  // o nível precisa de 3 torres e só tem 2: junta só uma forma (a fêmea reta cabe inteira na torre do macho)
+  assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 3, porLinha: 2 }, itens, []))), ['2.1.1', '2.1.2', '2.2.1']);
+  // só 1 torre: junta as três
+  assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 3, porLinha: 1 }, itens, []))), ['2.1.1', '2.1.2', '2.1.3']);
+  // a fêmea 90° não cabe na torre de 2: torre ao lado
+  assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 2, porLinha: 1 }, itens, []))), ['2.1.1', '2.1.2', '3.1.1']);
   // torres por nível (largura do móvel): a terceira torre da bitola 3/8 continua no nível de baixo
   const estreita = montarPrateleira({ ...prateleiraJic, porLinha: 2 }, itens, []);
   const emE = (id: number) => { const q = estreita.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
@@ -146,6 +148,10 @@ teste('torres de um nível só (em cima dos bins): as bitolas seguem nas mesmas 
   // 1/4 macho na torre 1; o macho 3/8 cabe nela (forma inteira); fêmea reta abre a torre 2 e a 90° cabe nela
   assert.deepStrictEqual([13, 11, 12, 10].map(lugar), ['1.1.1', '1.1.2', '1.2.1', '1.2.2']);
   assert.deepStrictEqual(p.linhas.map(l => l.rotulo), ['−4 · 1/4" + −6 · 3/8"']);
+  // por forma: os machos 1/4 e 3/8 numa torre (as gavetas descem pela bitola); com 3 formas e 2 torres, junta só uma
+  const posDe = (pl: ReturnType<typeof montarPrateleira>) => [13, 11, 12, 10].map(id => { const q = pl.posicoes.find(x => x.idItem === id)!; return `${q.coluna}.${q.andar}`; });
+  assert.deepStrictEqual(posDe(montarPrateleira({ ...torres, porTorre: 8 }, itens, [])), ['1.1', '1.2', '1.3', '2.1']);
+  assert.deepStrictEqual(posDe(montarPrateleira({ ...torres, porTorre: 8, porLinha: 3 }, itens, [])), ['1.1', '1.2', '2.1', '3.1']);
   const apertado = montarPrateleira({ ...torres, porLinha: 1 }, itens, []);
   assert.deepStrictEqual(apertado.posicoes.map(q => q.idItem), [13, 11]);
   assert.deepStrictEqual(apertado.sobras.map(x => [x.idItem, x.motivo]), [[12, 'não coube nas 1 torres de 2 gavetas'], [10, 'não coube nas 1 torres de 2 gavetas']]);
@@ -289,8 +295,8 @@ teste('terminais sem rosca: prateleira de diversos; ponta lisa na DKO; mangueira
   const jic = classificar(terminal(91, 'TERMINAL FÊMEA JIC', '1/2"', 'JIC', '3/4"'));
   const p = montarPrateleira(diversos, [unf, salva, emenda, fl90, fl45, flReto12, flReto34, mang, capa, lisa, jic], []);
   const lugar = (id: number) => { const q = p.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
-  // #01 = 3/8 (UNF), #02 = 1/2: emenda e salva-vida na mesma torre (cabem nas 8 gavetas); o flange vai para a de flanges
-  assert.deepStrictEqual([86, 84, 85].map(lugar), ['1.1.1', '2.1.1', '2.1.2']);
+  // #01 = 3/8 (UNF), #02 = 1/2: emenda e salva-vida cada um na sua torre (sem limite de torres não mistura); o flange vai para a de flanges
+  assert.deepStrictEqual([86, 84, 85].map(lugar), ['1.1.1', '2.1.1', '2.2.1']);
   assert.ok(![80, 81, 82, 83, 87, 88, 89, 91].some(id => p.posicoes.some(x => x.idItem === id)));
   assert.ok(p.sobras.some(s => s.idItem === 87 && /não são terminais/.test(s.motivo)));
   // a ponta lisa ocupa a vaga HPL0804 da DKO leve
@@ -317,8 +323,9 @@ teste('prateleira de flanges: terminais e adaptadores da linha juntos (misto), c
   const torre = (linha: number, coluna: number) => p.posicoes.filter(x => x.linha === linha && x.coluna === coluna).sort((a, b) => a.andar - b.andar)
     .map(x => x.idItem ?? x.vagaDescricao!.split(' ')[1]);
   assert.deepStrictEqual(torre(1, 1), [1, 'HFL11008', 'HFL11208', 'HFL20808']);
-  // o 62 da loja ocupa o lugar do HFL21212; o flange 45° cabe inteiro embaixo, na mesma torre
-  assert.deepStrictEqual(torre(3, 1), [2, 'HFL11612', 3, 'HFL21612', 'HFL1451212', 'HFL1451612', 'HFL2451212', 'HFL2451612']);
+  // o 62 da loja ocupa o lugar do HFL21212; o flange 45° vai para a torre ao lado (sem limite de torres não mistura)
+  assert.deepStrictEqual(torre(3, 1), [2, 'HFL11612', 3, 'HFL21612']);
+  assert.deepStrictEqual(torre(3, 2), ['HFL1451212', 'HFL1451612', 'HFL2451212', 'HFL2451612']);
   assert.strictEqual(lugar(3), '3.1.3');
   assert.ok(!p.posicoes.some(x => x.idItem === 4) && p.sobras.some(s => s.idItem === 4));
   // o adaptador JIC × flange fica na torre do cotovelo, no nível do flange (3/4), antes das vagas da família
