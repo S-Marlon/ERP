@@ -12,9 +12,9 @@ const { Text } = Typography;
 const TORRE = 100;       // px: largura da torre (mostra o código inteiro da vaga)
 const GAP_TORRE = 4;
 
-const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: () => void; largura?: number | string }> = ({ g, empilha, mudou, onClick, largura }) => {
+const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: () => void; largura?: number | string; baixa?: boolean }> = ({ g, empilha, mudou, onClick, largura, baixa }) => {
   const base: React.CSSProperties = {
-    width: largura, minWidth: 52, maxWidth: '100%', height: 34, borderRadius: 5, padding: '1px 4px', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden',
+    width: largura, minWidth: 52, maxWidth: '100%', height: baixa ? 28 : 34, borderRadius: 5, padding: '1px 4px', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden',
     display: 'flex', flexDirection: 'column', justifyContent: 'center', fontSize: 10.5, lineHeight: 1.15, position: 'relative', boxSizing: 'border-box',
   };
   let corpo: React.ReactNode, estilo: React.CSSProperties, dica: React.ReactNode;
@@ -78,12 +78,39 @@ const Mais: React.FC<{ titulo: string; onClick: () => void; alto?: number; largo
 const COR_FURO: Record<TipoFuro, { fundo: string; borda: string; rotulo: string }> = {
   TORRE: { fundo: '#60a5fa', borda: '#2563eb', rotulo: 'gaveta de torre' },
   BANDEJA: { fundo: '#475569', borda: '#334155', rotulo: 'bandeja' },
+  BIN5: { fundo: '#2dd4bf', borda: '#0d9488', rotulo: 'do bin nº 5' },
   BINS: { fundo: '#fbbf24', borda: '#d97706', rotulo: 'bin nº 8' },
   LIVRE: { fundo: '#fff', borda: '#cbd5e1', rotulo: 'livre' },
   LIMPEZA: { fundo: 'repeating-linear-gradient(45deg, #e2e8f0 0 2px, #fff 2px 4px)', borda: '#94a3b8', rotulo: 'limpeza' },
 };
-const PLURAL_FURO: Record<TipoFuro, string> = { TORRE: 'gavetas de torre', BANDEJA: 'bandejas', BINS: 'do bin nº 8', LIVRE: 'livres', LIMPEZA: 'de baixo livres para a limpeza' };
+const PLURAL_FURO: Record<TipoFuro, string> = { TORRE: 'gavetas de torre', BIN5: 'do bin nº 5', BANDEJA: 'bandejas', BINS: 'do bin nº 8', LIVRE: 'livres', LIMPEZA: 'de baixo livres para a limpeza' };
 const FUNDO_BINS = '#fffbeb';
+const FUNDO_BIN5 = '#f0fdfa';
+
+/** Um bin (nº 5 lado a lado ou nº 8 do pé): a caixa inteira com as peças dentro, para não parecer torre de gavetas. */
+const CaixaBin: React.FC<{ tipo: 'BIN5' | 'BINS'; numero: number; total: number; gavetas: Gaveta[]; empilha: boolean; mudaram?: Set<string>; onGaveta?: (g: Gaveta) => void }> = ({ tipo, numero, total, gavetas, empilha, mudaram, onGaveta }) => {
+  const cor = COR_FURO[tipo];
+  const formas = [...new Set(gavetas.map(g => (g.item?.forma ?? g.forma) as keyof typeof FORMAS | null).filter(Boolean))].map(f => FORMAS[f!] ?? FORMAS.OUTRO);
+  const nome = tipo === 'BIN5' ? 'Bin nº 5' : 'Bin nº 8';
+  const onde = tipo === 'BINS' && total > 1 ? (numero === 1 ? ' · a de cima' : ' · a de baixo') : '';
+  const pecas = gavetas.filter(g => g.situacao === 'ITEM').length, vagas = gavetas.filter(g => g.situacao === 'RESERVADA').length;
+  return (
+    <div style={{ width: TORRE + 24, flex: `0 0 ${TORRE + 24}px`, border: `2px solid ${cor.borda}`, borderTopWidth: 6, borderRadius: '4px 4px 8px 8px', background: '#fff', padding: '3px 4px 4px', boxSizing: 'border-box' }}>
+      <div style={{ fontSize: 10.5, fontWeight: 700, color: cor.borda, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {nome} · {numero}{onde}
+      </div>
+      <div style={{ fontSize: 10, color: '#475569', marginBottom: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {formas.map(f => <b key={f.curto} style={{ color: f.cor, marginRight: 4 }}>{f.curto}</b>)}
+        {pecas} {pecas === 1 ? 'peça' : 'peças'}{vagas ? ` + ${vagas} vaga${vagas > 1 ? 's' : ''}` : ''}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {gavetas.map(g => (
+          <Caixa key={g.andar} g={g} empilha={empilha} baixa mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
+        ))}
+      </div>
+    </div>
+  );
+};
 
 /** Resumo dos furos: quantos preenchidos e por quê (torre, bandeja, bins), com a legenda de cores. */
 const ResumoFuros: React.FC<{ c: ReturnType<typeof colunaDeFuros> }> = ({ c }) => {
@@ -98,7 +125,7 @@ const ResumoFuros: React.FC<{ c: ReturnType<typeof colunaDeFuros> }> = ({ c }) =
       <Text strong style={{ fontSize: 12 }} type={c.passou ? 'danger' : undefined}>
         {Math.min(c.total, FUROS_PRATELEIRA)} de {FUROS_PRATELEIRA} furos úteis preenchidos{c.passou ? ` · passou ${c.passou}: não cabe na coluna` : ''}
       </Text>
-      {chip('TORRE', c.torre)}{chip('BANDEJA', c.bandejas)}{c.bins > 0 && chip('BINS', c.bins)}{chip('LIVRE', c.livres)}{chip('LIMPEZA', FUROS_LIMPEZA)}
+      {chip('TORRE', c.torre)}{c.bin5 > 0 && chip('BIN5', c.bin5)}{chip('BANDEJA', c.bandejas)}{c.bins > 0 && chip('BINS', c.bins)}{chip('LIVRE', c.livres)}{chip('LIMPEZA', FUROS_LIMPEZA)}
     </Flex>
   );
 };
@@ -122,7 +149,7 @@ const ColunaFuros: React.FC<{ c: ReturnType<typeof colunaDeFuros> }> = ({ c }) =
     )}
     <div style={{ display: 'flex', flexDirection: 'column', gap: 1, padding: '2px 3px', borderLeft: '4px solid #64748b', borderRight: '4px solid #64748b', background: '#f1f5f9' }}>
       {c.trechos.map((t, i) => {
-        const titulo = t.tipo === 'TORRE' ? `Nível ${t.linha}: torre mais alta com ${t.furos} gaveta(s) = ${t.furos} furo(s)`
+        const titulo = t.tipo === 'BIN5' ? `Nível ${t.linha}: fileira de bins nº 5 lado a lado = ${t.furos} furos` : t.tipo === 'TORRE' ? `Nível ${t.linha}: torre mais alta com ${t.furos} gaveta(s) = ${t.furos} furo(s)`
           : t.tipo === 'BANDEJA' ? (c.acima?.linha === t.linha ? `Nível ${t.linha}: bandeja que fecha o topo (1 furo); a torre fica em cima dela` : `Nível ${t.linha}: bandeja (1 furo)`)
           : t.tipo === 'LIMPEZA' ? `Os ${FUROS_LIMPEZA} furos de baixo ficam livres para a limpeza`
           : t.tipo === 'BINS' ? `Pé da prateleira: ${t.furos === 3 ? '1 bin nº 8 (3 furos)' : `2 bins nº 8, um em cima do outro (${t.furos} furos)`}` : `${t.furos} furo(s) livre(s)`;
@@ -179,7 +206,9 @@ export const MapaMovel: React.FC<{
   // a lado (face A e face B, de costas), com os níveis na mesma altura.
   const faces = ilha ? ['A', 'B'] as const : [null];
   const POSTE = '6px solid #64748b', TABUA = '5px solid #94a3b8';
-  const torres = (l: typeof mapa[number], cols: typeof mapa[number]['colunas'], dashLinha: number | null) => cols.map(c => (
+  const torres = (l: typeof mapa[number], cols: typeof mapa[number]['colunas'], dashLinha: number | null, bin: 'BIN5' | 'BINS' | null) => cols.map(c => bin ? (
+    <CaixaBin key={c.coluna} tipo={bin} numero={c.coluna} total={l.colunas.length} gavetas={c.gavetas} empilha={empilha} mudaram={mudaram} onGaveta={onGaveta} />
+  ) : (
     <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, width: TORRE, flex: `0 0 ${TORRE}px`, contain: 'inline-size' }}>
       {c.gavetas.map(g => (
         <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
@@ -228,10 +257,10 @@ export const MapaMovel: React.FC<{
                 return (
                   <div key={k} style={{
                     display: 'flex', gap: GAP_TORRE, alignItems: 'flex-end', padding: '8px 6px 3px', minHeight: 48,
-                    borderLeft: POSTE, borderRight: POSTE, borderBottom: TABUA, borderTop: i === 0 ? TABUA : undefined, background: bins8 ? FUNDO_BINS : '#f8fafc',
-                    outline: bins8 ? `2px dashed ${COR_FURO.BINS.borda}` : undefined, outlineOffset: -4,
+                    borderLeft: POSTE, borderRight: POSTE, borderBottom: TABUA, borderTop: i === 0 ? TABUA : undefined, background: bins8 ? FUNDO_BINS : bin5 ? FUNDO_BIN5 : '#f8fafc',
+                    outline: bins8 || bin5 ? `2px dashed ${COR_FURO[bins8 ? 'BINS' : 'BIN5'].borda}` : undefined, outlineOffset: -4,
                   }}>
-                    {cols.length ? torres(l, cols, dashLinha) : <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap', width: TORRE }}>vazio</Text>}
+                    {cols.length ? torres(l, cols, dashLinha, bins8 ? 'BINS' : bin5 ? 'BIN5' : null) : <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap', width: TORRE }}>vazio</Text>}
                     {empilha && onNova && ultimaFace && (
                       <div style={{ flex: '0 0 22px' }}><Mais titulo="Nova torre neste nível" alto={34} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
                     )}

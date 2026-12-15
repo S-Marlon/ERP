@@ -105,7 +105,7 @@ export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna'
 };
 
 /** Um trecho da coluna de furos: bandeja do nível, gavetas da torre mais alta, os bins nº 8 do pé ou furo livre. */
-export type TipoFuro = 'BANDEJA' | 'TORRE' | 'BINS' | 'LIVRE' | 'LIMPEZA';
+export type TipoFuro = 'BANDEJA' | 'TORRE' | 'BIN5' | 'BINS' | 'LIVRE' | 'LIMPEZA';
 export interface TrechoFuros { tipo: TipoFuro; furos: number; linha: number | null }
 /** A coluna de 40 furos de cima para baixo: cada nível é a bandeja e a torre mais alta em cima dela; os livres ficam
  *  embaixo do último nível e os bins nº 8 no pé. Passou de 40: `passou` diz quantos. */
@@ -117,7 +117,7 @@ export const colunaDeFuros = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | '
   let bins: TrechoFuros | null = null;
   for (const n of f.niveis) {
     if (nivelDeBins8(porNivel.get(n.linha) ?? [])) { bins = { tipo: 'BINS', furos: n.furos, linha: n.linha }; continue; }
-    if (n.furos > 1) trechos.push({ tipo: 'TORRE', furos: n.furos - 1, linha: n.linha });
+    if (n.furos > 1) trechos.push({ tipo: nivelDeBin5(porNivel.get(n.linha) ?? []) ? 'BIN5' : 'TORRE', furos: n.furos - 1, linha: n.linha });
     trechos.push({ tipo: 'BANDEJA', furos: 1, linha: n.linha });
   }
   if (f.sobram > 0) trechos.push({ tipo: 'LIVRE', furos: f.sobram, linha: null });
@@ -125,7 +125,7 @@ export const colunaDeFuros = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | '
   trechos.push({ tipo: 'LIMPEZA', furos: FUROS_LIMPEZA, linha: null });
   const soma = (t: TipoFuro) => trechos.filter(x => x.tipo === t).reduce((a, x) => a + x.furos, 0);
   const acima = f.niveis.find(n => n.acima > 0) ?? null;
-  return { trechos, total: f.total, passou: Math.max(0, -f.sobram), torre: soma('TORRE'), bandejas: soma('BANDEJA'), bins: soma('BINS'), livres: soma('LIVRE'),
+  return { trechos, total: f.total, passou: Math.max(0, -f.sobram), torre: soma('TORRE'), bin5: soma('BIN5'), bandejas: soma('BANDEJA'), bins: soma('BINS'), livres: soma('LIVRE'),
     /** torre do nível de cima, em cima da bandeja do topo (fora da coluna) */
     acima: acima ? { linha: acima.linha, gavetas: acima.acima } : null };
 };

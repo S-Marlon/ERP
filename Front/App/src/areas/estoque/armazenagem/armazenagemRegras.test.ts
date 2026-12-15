@@ -67,5 +67,9 @@ teste('coluna de furos de cima para baixo: bandeja do topo (torre em cima), torr
   ]);
   assert.deepStrictEqual([c.total, c.torre, c.bandejas, c.bins, c.livres, c.passou], [11, 4, 2, 5, 27, 0]);
   assert.deepStrictEqual(c.acima, { linha: 1, gavetas: 8 });
+  // a fileira de bins nº 5 tem trecho próprio (2 furos), não conta como gaveta de torre
+  const c5 = colunaDeFuros([g(1, 8), g(2, 4), g(3, 1, 'Gaveta bin nº 5'), g(3, 2, 'Gaveta bin nº 5'), g(3, 1, 'Gaveta bin nº 5', 2)]);
+  assert.deepStrictEqual(c5.trechos.slice(3, 5), [{ tipo: 'BIN5', furos: 2, linha: 3 }, { tipo: 'BANDEJA', furos: 1, linha: 3 }]);
+  assert.deepStrictEqual([c5.torre, c5.bin5, c5.total], [4, 2, 9]);
   assert.strictEqual(colunaDeFuros([1, 2, 3, 4, 5, 6].map(l => g(l, 8))).passou, 8);   // 1 + 5 × 9 = 46 de 38
 });
