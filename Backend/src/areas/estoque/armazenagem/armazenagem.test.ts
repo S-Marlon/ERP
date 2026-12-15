@@ -162,7 +162,8 @@ teste('bins nº 8 no pé da prateleira: as conexões de 1.1/4" a 2" da linha, v�
   const itens = [
     reto(1, '3/4"'),                                                       // 1/2: gavetinha
     reto(2, '1.5/8"'), reto(3, '1.5/8"'), reto(4, '1.7/8"'), reto(5, '2.1/2"'),
-    classificar(terminal(6, 'TERMINAL JIC MACHO', '1.1/4"', 'JIC', '1.5/8"-12')),   // terminal grande: gavetinha
+    classificar(terminal(6, 'TERMINAL JIC MACHO', '1.1/4"', 'JIC', '1.5/8"-12')),   // terminal de 1.1/4: gavetinha
+    classificar(terminal(7, 'TERMINAL JIC MACHO', '2"', 'JIC', '2.1/2"-12')),       // terminal de 2": só no bin nº 8
   ];
   assert.ok(ehBin8('Bin nº 8') && ehBin8('BIN N 8') && !ehBin8('Gaveta bin nº 3') && !ehBin8('Gaveta bin nº 80'));
   const misto: RegraMovel = { ...prateleiraJic, conteudo: 'MISTO', porTorre: 8, porLinha: 5 };
@@ -171,7 +172,8 @@ teste('bins nº 8 no pé da prateleira: as conexões de 1.1/4" a 2" da linha, v�
   const ultimo = Math.max(...p.posicoes.map(x => x.linha));
   assert.notStrictEqual(Number(lugar(1).split('.')[0]), ultimo);
   assert.notStrictEqual(Number(lugar(6).split('.')[0]), ultimo);
-  assert.deepStrictEqual([2, 3, 4, 5].map(lugar), [`${ultimo}.1.1`, `${ultimo}.1.2`, `${ultimo}.2.1`, `${ultimo}.2.2`]);
+  // bin 1: 1.5/8 (2) + 1.7/8; bin 2: os de 2" (o terminal antes do adaptador, pela ordem das formas)
+  assert.deepStrictEqual([2, 3, 4, 7, 5].map(lugar), [`${ultimo}.1.1`, `${ultimo}.1.2`, `${ultimo}.1.3`, `${ultimo}.2.1`, `${ultimo}.2.2`]);
   assert.ok(p.posicoes.filter(x => x.linha === ultimo).every(x => x.idRecipiente === 99 && x.situacao === 'ITEM'));
   assert.ok(p.linhas[p.linhas.length - 1].rotulo.startsWith('Bins nº 8 · −20'));
   assert.strictEqual(furosDoPlano(p, 99), p.linhas.length - 1 + p.linhas.slice(0, -1).reduce((t, l) => t + Math.max(...p.posicoes.filter(x => x.linha === l.linha).map(x => x.andar)), 0) + 5);
@@ -193,6 +195,7 @@ teste('altura de 40 furos: junta bitolas vizinhas no mesmo nível só o necessá
   const cheia = montarPrateleira(movel, itens(8), []);
   assert.ok(furosDoPlano(cheia) <= 40);
   assert.ok(cheia.linhas.length < 6 && cheia.linhas.some(l => l.rotulo.includes(' + ')));
+  assert.ok(!cheia.linhas.some(l => l.rotulo.includes('cont.')));   // junção que transborda não vale
   assert.strictEqual(cheia.posicoes.length, 96);
   // com vagas do catálogo que não cabem: saem as das bitolas maiores, as peças ficam
   const comVagas = montarPrateleira({ ...movel, porLinha: 5 }, itens(2), [], null, referenciasDaRosca('JIC'));

@@ -508,6 +508,8 @@ const chaveReferencia = (rosca: string, forma: Forma, dashRosca: number | null, 
 
 /** Bins nº 8 no pé de cada prateleira de aço (até conexões de 2"): dois, para as peças grandes da linha. */
 export const BINS_8_POR_PRATELEIRA = 2;
+/** Terminal a partir de 2" (−32) não cabe na gavetinha: vai para o bin nº 8 do pé (2026-12-15). */
+export const TERMINAL_SO_NO_BIN = 32;
 /** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"). */
 export const ehBin8 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*8\b/.test(semAcento(nome || ''));
 
@@ -568,11 +570,13 @@ const montarPrateleiraCom = (
     }
   }
 
-  // bins nº 8 no pé da prateleira (2026-12-15): as conexões (adaptadores) grandes da linha (1.1/4" a 2"), várias em cada
-  // bin; as vagas do catálogo delas não entram (a peça grande que chegar vai para o bin). Terminal fica nas gavetinhas
-  // até 2" (o dono pediu na JIC no mesmo dia).
+  // bins nº 8 no pé da prateleira (2026-12-15): as conexões (adaptadores) grandes da linha (1.1/4" a 2") e o terminal de
+  // 2", várias peças em cada bin; as vagas do catálogo delas não entram (a peça grande que chegar vai para o bin).
+  // Terminal até 1.1/2" fica nas gavetinhas.
   const usaBins8 = idBins8 !== null && !nivelUnico && !deEspeciais;
-  const ehGrandeNoBin = (u: Unidade) => usaBins8 && u.adaptador && u.dashMangueira >= BITOLA_GRANDE && u.dashMangueira <= MAIOR_MANGUEIRA_PRATELEIRA;
+  // (o dono, no mesmo dia: o terminal de 2" também não cabe na gavetinha de 1 furo, só no bin nº 8)
+  const ehGrandeNoBin = (u: Unidade) => usaBins8 && u.dashMangueira <= MAIOR_MANGUEIRA_PRATELEIRA
+    && u.dashMangueira >= (u.adaptador ? BITOLA_GRANDE : TERMINAL_SO_NO_BIN);
   const grandes = unidades.filter(u => ehGrandeNoBin(u) && u.idItem);
   const niveis = new Map<number, Unidade[]>();
   for (const u of unidades) {
@@ -667,6 +671,7 @@ const montarPrateleiraCom = (
   const cabe = (p: Plano) => furosDoPlano(p, idBins8) <= FUROS_PRATELEIRA;
   // só a prateleira de aço de verdade (torres por nível e gavetas por torre definidas) tem a altura da coluna
   const limitaAltura = !nivelUnico && Number.isFinite(porTorre) && Number.isFinite(porNivel);
+  const niveisSemBins = (p: Plano) => new Set(p.posicoes.filter(x => idBins8 === null || x.idRecipiente !== idBins8).map(x => x.linha)).size;
   const ajustar = (nv: Map<number, Unidade[]>) => {
     const chaves = [...nv.keys()].sort((a, b) => a - b);
     const montar = (gs: number[][]) => dispor(gs.map(g => g.flatMap(k => nv.get(k)!)));
@@ -679,6 +684,8 @@ const montarPrateleiraCom = (
       for (let i = 0; i < grupos.length - 1; i++) {
         const gs = [...grupos.slice(0, i), [...grupos[i], ...grupos[i + 1]], ...grupos.slice(i + 2)];
         const p = montar(gs);
+        // a junção não pode transbordar para um nível de continuação (fica difícil de achar): cada grupo, um nível
+        if (niveisSemBins(p) > gs.length) continue;
         if (!escolha || furosDoPlano(p, idBins8) < furosDoPlano(escolha.p, idBins8)) escolha = { gs, p };
       }
       if (!escolha || furosDoPlano(escolha.p, idBins8) >= furosDoPlano(melhor, idBins8)) break;

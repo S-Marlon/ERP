@@ -222,6 +222,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   ficam); se nem assim, fica um nível por bitola e o mapa avisa (`furosDoPlano`). Aplicado só na JIC (pedido do dono):
   77 peças em 6 níveis, 40 de 40 furos — #01 (3/16–5/16), #02 (3/8), #03 (1/2 + 5/8), #04 (3/4 + 1"),
   #05 (1.1/4 + 1.1/2), #06 (2"); saíram as vagas do catálogo de 2".
+  Correção do dono (mesmo dia): conexão de 2" não cabe na gavetinha de 1 furo, só no bin nº 8 — o **terminal de 2"**
+  (`TERMINAL_SO_NO_BIN` = −32) também vai para o bin; terminal até 1.1/2" fica na gavetinha. A junção de bitolas não
+  pode transbordar para um nível "(cont.)"; quando só assim caberia, saem as vagas do catálogo das bitolas maiores.
+  JIC remontada: #01 (3/16–5/16), #02 (3/8), #03 (1/2 + 5/8), #04 (3/4 + 1" + 1.1/4), #05 (1.1/2), bins nº 8 (2");
+  40 de 40 furos, 77 peças, sem as vagas de 1.1/2" e parte das de 1.1/4".
   O mapa da prateleira mostra a **coluna de furos** ao lado (40 quadradinhos de cima para baixo: azul = gaveta da
   torre, cinza = bandeja, amarelo = bin nº 8 do pé, tracejado = livre; o que passa de 40 com contorno vermelho) e o
   resumo "X de 40 furos preenchidos" por tipo (`colunaDeFuros`); o nível dos bins nº 8 fica com fundo amarelo e
