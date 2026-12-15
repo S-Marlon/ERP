@@ -240,9 +240,10 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   JIC remontada: 38 de 38 em 9 níveis (−3/−4/−5 juntas no topo, depois uma bitola por nível até 1.1/2, 1 caixa com o 2");
   126 gavetas (77 peças + 49 vagas), antes 112.
   **Terminal de 1.1/2" na gaveta bin nº 5:** o −24 não fica na gavetinha; vai para a gaveta bin nº 5 (modelo
-  "Gaveta bin nº 5", achado pelo nome), uma em cima da outra, e cada caixa ocupa **2 furos**. O nível dele é só dele
-  (não junta com outra bitola) e a torre tem a mesma altura em furos da de gavetinhas (8 → 4 caixas). JIC remontada: 37
-  de 38; o −24 ficou com as 2 peças da loja (as 6 vagas do catálogo saíram para caber).
+  "Gaveta bin nº 5", achado pelo nome): a caixa ocupa **2 furos**, cabem **5 lado a lado** na bandeja e **várias peças**
+  em cada. Uma caixa por forma (macho, fêmea reta, 45°, 90°…); com mais de 5 formas, as vizinhas dividem caixa. O nível
+  é só dele (não junta com outra bitola): bandeja + 2 = 3 furos. JIC remontada: 37 de 38, o −24 em 4 caixas (2 peças + 6
+  vagas do catálogo), 126 gavetas.
   O mapa da prateleira mostra a **coluna de furos** ao lado (40 quadradinhos de cima para baixo: azul = gaveta da
   torre, cinza = bandeja, amarelo = bin nº 8 do pé, tracejado = livre; o que passa de 40 com contorno vermelho) e o
   resumo "X de 40 furos preenchidos" por tipo (`colunaDeFuros`); o nível dos bins nº 8 fica com fundo amarelo e

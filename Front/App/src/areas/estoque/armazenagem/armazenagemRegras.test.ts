@@ -50,10 +50,10 @@ teste('altura da prateleira em furos: bandeja + torre mais alta de cada nível; 
   const duas = furosDaPrateleira([g(1, 8), g(2, 4), bins(1), bins(1, 2)]);
   assert.deepStrictEqual([duas.niveis[2], duas.total], [{ linha: 3, furos: 5, acima: 0 }, 11]);
   assert.ok(ehBin8('Bin nº 8') && !ehBin8('Gaveta bin nº 3'));
-  // gaveta bin nº 5 (terminal de 1.1/2"): cada caixa ocupa 2 furos; torre de 4 caixas = 8
-  const b5 = (andar: number) => ({ linha: 2, coluna: 1, andar, recipiente: 'Gaveta bin nº 5' });
-  const comBin5 = furosDaPrateleira([g(1, 8), b5(1), b5(2), b5(3), b5(4)]);
-  assert.deepStrictEqual(comBin5.niveis[1], { linha: 2, furos: 9, acima: 0 });
+  // gavetas bin nº 5 (terminal de 1.1/2"): caixas lado a lado com várias peças; a fileira = bandeja + 2 furos
+  const b5 = (andar: number, coluna = 1) => ({ linha: 2, coluna, andar, recipiente: 'Gaveta bin nº 5' });
+  const comBin5 = furosDaPrateleira([g(1, 8), b5(1), b5(2), b5(3), b5(4), b5(1, 2)]);
+  assert.deepStrictEqual(comBin5.niveis[1], { linha: 2, furos: 3, acima: 0 });
   assert.ok(ehBin5('Gaveta bin nº 5') && !ehBin5('Bin nº 8'));
 });
 

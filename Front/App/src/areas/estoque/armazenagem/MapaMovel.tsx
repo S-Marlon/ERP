@@ -5,7 +5,7 @@ import React from 'react';
 import { Flex, Tooltip, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Gaveta, LinhaPlano } from './armazenagemApi';
-import { colunaDeFuros, ehBin5, endereco, FORMAS, FUROS_BIN_5, FUROS_BINS_8, FUROS_COLUNA, FUROS_LIMPEZA, FUROS_PRATELEIRA, furosDaPrateleira, montarMapa, nivelDeBins8, TipoFuro } from './armazenagemRegras';
+import { colunaDeFuros, endereco, FORMAS, FUROS_BIN_5, FUROS_BINS_8, FUROS_COLUNA, FUROS_LIMPEZA, FUROS_PRATELEIRA, furosDaPrateleira, nivelDeBin5, montarMapa, nivelDeBins8, TipoFuro } from './armazenagemRegras';
 import { dividirFaces } from './plantaRegras';
 
 const { Text } = Typography;
@@ -192,7 +192,7 @@ export const MapaMovel: React.FC<{
       {coluna && <ResumoFuros c={coluna} />}
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
       {coluna && (
-        <div style={{ flex: '0 0 auto', paddingLeft: 16 }} title={`Coluna da prateleira: ${FUROS_COLUNA} furos, de cima para baixo (os ${FUROS_LIMPEZA} de baixo ficam para a limpeza: ${FUROS_PRATELEIRA} úteis). Cada bandeja ocupa 1, cada gaveta da torre mais alta do nível ocupa 1 (bin nº 5: ${FUROS_BIN_5}); no pé, 1 bin nº 8 ocupa 3 e 2 (um em cima do outro) ocupam ${FUROS_BINS_8}.`}>
+        <div style={{ flex: '0 0 auto', paddingLeft: 16 }} title={`Coluna da prateleira: ${FUROS_COLUNA} furos, de cima para baixo (os ${FUROS_LIMPEZA} de baixo ficam para a limpeza: ${FUROS_PRATELEIRA} úteis). Cada bandeja ocupa 1, cada gaveta da torre mais alta do nível ocupa 1 (a fileira de bins nº 5: ${FUROS_BIN_5}); no pé, 1 bin nº 8 ocupa 3 e 2 (um em cima do outro) ocupam ${FUROS_BINS_8}.`}>
           <ColunaFuros c={coluna} />
         </div>
       )}
@@ -211,15 +211,14 @@ export const MapaMovel: React.FC<{
           const dashLinha = l.colunas.flatMap(c => c.gavetas).find(g => g.dash !== null)?.dash ?? null;
           const partes = ilha ? dividirFaces(l.colunas) : [l.colunas];
           const bins8 = nivelDeBins8(l.colunas.flatMap(c => c.gavetas));
-          const gavetasDoNivel = l.colunas.flatMap(c => c.gavetas);
-          const bin5 = gavetasDoNivel.length > 0 && gavetasDoNivel.every(g => ehBin5(g.recipiente));
-          const altura = (furosDoNivel.get(l.linha) ?? 1) - 1;
+          const bin5 = nivelDeBin5(l.colunas.flatMap(c => c.gavetas));
           return (
             <React.Fragment key={l.linha}>
               <div style={{ alignSelf: 'end', paddingBottom: 8 }}>
                 <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{bins8 && !r?.rotulo?.startsWith('Bins') ? `Bins nº 8 (pé) · ${l.rotulo}` : r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
+                {bin5 && <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>{l.colunas.length > 1 ? `${l.colunas.length} bins nº 5 lado a lado` : '1 bin nº 5'} · várias peças em cada</Text>}
                 {bins8 && <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>{l.colunas.length > 1 ? `${l.colunas.length} caixas, uma em cima da outra (a 1ª é a de cima)` : '1 caixa'} · várias peças em cada</Text>}
-                <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}{furosDoNivel.has(l.linha) ? (bins8 ? ` · ${furosDoNivel.get(l.linha)} furos` : l.linha === nivelDoTopo ? ' · em cima da bandeja do topo: 1 furo' : bin5 ? ` · 1 bandeja + ${altura / FUROS_BIN_5} bins nº 5 × ${FUROS_BIN_5} = ${furosDoNivel.get(l.linha)} furos` : ` · 1 bandeja + ${altura} = ${furosDoNivel.get(l.linha)} furos`) : ''}</Text>
+                <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}{furosDoNivel.has(l.linha) ? (bins8 ? ` · ${furosDoNivel.get(l.linha)} furos` : l.linha === nivelDoTopo ? ' · em cima da bandeja do topo: 1 furo' : ` · 1 bandeja + ${(furosDoNivel.get(l.linha) ?? 1) - 1}${bin5 ? ' (bins nº 5)' : ''} = ${furosDoNivel.get(l.linha)} furos`) : ''}</Text>
                 {limiteTorres && Math.max(...partes.map(p => p.length)) > limiteTorres && (
                   <div><Text type="danger" style={{ fontSize: 11 }}>{Math.max(...partes.map(p => p.length))} torres: cabem {limiteTorres}</Text></div>
                 )}

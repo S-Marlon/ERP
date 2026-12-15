@@ -516,10 +516,12 @@ export const PECAS_POR_BIN_8 = 6;
 export const TERMINAL_SO_NO_BIN = 32;
 /** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"). */
 export const ehBin8 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*8\b/.test(semAcento(nome || ''));
-/** Terminal de 1.1/2" (−24) fica na gaveta bin nº 5, uma em cima da outra, e cada caixa ocupa 2 furos (o dono,
- *  2026-12-15). A torre de bins nº 5 tem a mesma altura em furos da torre de gavetinhas (metade das caixas). */
+/** Terminal de 1.1/2" (−24) fica na gaveta bin nº 5 (o dono, 2026-12-15): a caixa ocupa 2 furos, cabem 5 lado a lado
+ *  na bandeja e várias peças em cada uma. Uma caixa por forma (macho, fêmea reta, 90°…); mais de 5 formas, as
+ *  vizinhas dividem caixa. O nível é só dele: bandeja + 2 furos. */
 export const TERMINAL_NO_BIN_5 = 24;
 export const FUROS_BIN_5 = 2;
+export const BINS_5_POR_NIVEL = 5;
 /** Modelo de gaveta do bin nº 5 (pelo nome: "Gaveta bin nº 5"). */
 export const ehBin5 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*5\b/.test(semAcento(nome || ''));
 
@@ -605,10 +607,8 @@ const montarPrateleiraCom = (
   const skuDe = new Map(itens.map(c => [c.idItem, c.sku]));
   // uma forma por torre; juntar duas formas na mesma torre só quando o nível não cabe nas torres dele, e só quantas
   // torres faltarem (o dono não quer macho e fêmea misturados à toa; 2026-12-15)
-  // nível de bins nº 5: a torre tem a mesma altura em furos, então metade das caixas
-  const limiteDaTorre = (lista: Unidade[]) => (lista.some(noBin5) && Number.isFinite(porTorre) ? Math.max(1, Math.floor(porTorre / FUROS_BIN_5)) : porTorre);
   const torresSemJuntar = (lista: Unidade[]) => (Number.isFinite(porTorre)
-    ? ordem.reduce((t, f) => t + Math.ceil(lista.filter(u => u.forma === f).length / limiteDaTorre(lista)), 0) : 0);
+    ? ordem.reduce((t, f) => t + Math.ceil(lista.filter(u => u.forma === f).length / porTorre), 0) : 0);
   const sobrasAntes = sobras.length;
   /** Arruma os grupos de bitolas (cada grupo é um nível) nas torres. */
   const dispor = (grupos: Unidade[][]): Plano => {
@@ -622,7 +622,26 @@ const montarPrateleiraCom = (
   grupos.forEach(lista => {
     if (!nivelUnico || !linha) { linha++; coluna = 0; andar = 0; }
     const primeira = linha;
-    const porTorreDoNivel = limiteDaTorre(lista);
+    if (!nivelUnico && lista.some(noBin5)) {
+      // gavetas bin nº 5 lado a lado: uma caixa por forma (as vizinhas dividem se passar de 5); as peças de cada caixa
+      // ficam listadas uma por "andar"
+      const formas = ordem.filter(f => lista.some(u => u.forma === f));
+      const porCaixa = Math.ceil(formas.length / BINS_5_POR_NIVEL);
+      const ordenadas = [...lista].sort((a, b) => ordem.indexOf(a.forma) - ordem.indexOf(b.forma) || a.grupo.localeCompare(b.grupo, 'pt-BR')
+        || a.dashRosca - b.dashRosca || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
+      const andarDa = new Map<number, number>();
+      for (const u of ordenadas) {
+        const caixa = Math.floor(formas.indexOf(u.forma) / porCaixa) + 1;
+        let a = andarDa.get(caixa) ?? 0;
+        do a++; while (ocupadas.has(chaveLugar({ linha, coluna: caixa, andar: a })));
+        andarDa.set(caixa, a);
+        posicoes.push({ linha, coluna: caixa, andar: a, situacao: u.idItem ? 'ITEM' : 'RESERVADA', idItem: u.idItem, idFamilia: null,
+          dash: u.dashMangueira, forma: u.forma, idRecipiente: noBin5(u) ? idBin5 : idRecipiente, vagaDescricao: u.vaga });
+      }
+      const dashes = [...new Set(lista.map(u => u.dashMangueira))].sort((a, b) => a - b);
+      linhas.push({ linha, dash: dashes[dashes.length - 1], rotulo: dashes.map(rotuloDash).join(' + '), capacidade: null, usadas: posicoes.filter(p => p.linha === linha && p.idItem).length });
+      return;
+    }
     if (!nivelUnico) excesso = torresSemJuntar(lista) - porNivel;
     // torre com gavetas por torre definidas: a forma seguinte entra na mesma torre se couber inteira no que sobra, mas só
     // enquanto o nível passar das torres dele (pedido do dono em 2026-12-09; em 2026-12-15: sem misturar à toa). Passou das torres por nível
@@ -634,12 +653,12 @@ const montarPrateleiraCom = (
         .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
           || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
       if (!daTorre.length) continue;
-      const cabe = excesso > 0 && coluna > 0 && Number.isFinite(porTorreDoNivel) && andar + daTorre.length <= porTorreDoNivel;
+      const cabe = excesso > 0 && coluna > 0 && Number.isFinite(porTorre) && andar + daTorre.length <= porTorre;
       if (cabe) excesso--; else novaTorre();
       for (const u of daTorre) {
         do {
           andar++;
-          if (andar > porTorreDoNivel) { novaTorre(); andar = 1; }
+          if (andar > porTorre) { novaTorre(); andar = 1; }
         } while (!cheio && ocupadas.has(chaveLugar({ linha, coluna, andar })));
         if (cheio) {
           if (u.idItem) sobras.push({ idItem: u.idItem, nome: u.nome, sku: skuDe.get(u.idItem) ?? '', motivo: `não coube nas ${porNivel} torres de ${porTorre} gavetas` });
@@ -647,7 +666,7 @@ const montarPrateleiraCom = (
         }
         posicoes.push({
           linha, coluna, andar, situacao: u.idItem ? 'ITEM' : 'RESERVADA', idItem: u.idItem, idFamilia: null, dash: u.dashMangueira, forma: u.forma,
-          idRecipiente: noBin5(u) ? idBin5 : idRecipiente, vagaDescricao: u.vaga,
+          idRecipiente, vagaDescricao: u.vaga,
         });
       }
     }
@@ -738,11 +757,13 @@ export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null 
   const porLinha = new Map<number, PosicaoPlano[]>();
   for (const x of p.posicoes) porLinha.set(x.linha, [...(porLinha.get(x.linha) ?? []), x]);
   const ehBins = (xs: PosicaoPlano[]) => idBins8 !== null && xs.every(x => x.idRecipiente === idBins8);
+  // nível das gavetas bin nº 5: uma fileira de caixas lado a lado (2 furos), com várias peças em cada
+  const ehBin5s = (xs: PosicaoPlano[]) => idBin5 !== null && xs.every(x => x.idRecipiente === idBin5);
   // o nível de cima fica em cima da bandeja que fecha o topo: a torre dele não ocupa furo (o dono, 2026-12-15)
   const topo = Math.min(...[...porLinha.entries()].filter(([, xs]) => !ehBins(xs)).map(([l]) => l));
   return [...porLinha.entries()].reduce((t, [l, xs]) =>
     t + (ehBins(xs) ? furosDosBins8(new Set(xs.map(x => x.coluna)).size)
-      : l === topo ? 1 : 1 + Math.max(...xs.map(x => x.andar * (idBin5 !== null && x.idRecipiente === idBin5 ? FUROS_BIN_5 : 1)))), 0);
+      : l === topo ? 1 : 1 + (ehBin5s(xs) ? FUROS_BIN_5 : Math.max(...xs.map(x => x.andar)))), 0);
 };
 
 /** O que ocupa uma gaveta: um item (terminal, adaptador) ou uma família inteira (rolamento: caixa por código). */

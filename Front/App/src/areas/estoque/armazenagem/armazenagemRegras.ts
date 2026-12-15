@@ -78,11 +78,12 @@ export const FUROS_BINS_8 = 5;
 export const furosDosBins8 = (caixas: number) => (caixas <= 0 ? 0 : caixas === 1 ? 3 : FUROS_BINS_8);
 /** Modelo de gaveta do bin nº 8 (pelo nome: "Bin nº 8"): no pé da prateleira, várias peças grandes em cada um. */
 export const ehBin8 = (nome: string | null | undefined) => /\bn\s*[ºo°.]?\s*8\b/i.test(nome || '');
-/** Gaveta bin nº 5 (o terminal de 1.1/2"): uma em cima da outra, cada caixa ocupa 2 furos (o dono, 2026-12-15). */
+/** Gaveta bin nº 5 (o terminal de 1.1/2"; o dono, 2026-12-15): caixas lado a lado (até 5), várias peças em cada; a
+ *  fileira ocupa 2 furos. */
 export const FUROS_BIN_5 = 2;
 export const ehBin5 = (nome: string | null | undefined) => /\bn\s*[ºo°.]?\s*5\b/i.test(nome || '');
-/** Furos de uma gaveta na torre: bin nº 5 = 2, as outras 1. */
-const furosDaGaveta = (g: Pick<Gaveta, 'recipiente'>) => (ehBin5(g.recipiente) ? FUROS_BIN_5 : 1);
+/** O nível é o das gavetas bin nº 5 (as gavetas dele são do modelo bin nº 5). */
+export const nivelDeBin5 = (gavetas: Array<Pick<Gaveta, 'recipiente'>>) => gavetas.length > 0 && gavetas.every(g => ehBin5(g.recipiente));
 /** O nível é o dos bins nº 8 do pé (as gavetas dele são do modelo bin nº 8). */
 export const nivelDeBins8 = (gavetas: Array<Pick<Gaveta, 'recipiente'>>) => gavetas.length > 0 && gavetas.every(g => ehBin8(g.recipiente));
 
@@ -95,7 +96,7 @@ export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna'
   const topo = ordenados.find(([, gs]) => !nivelDeBins8(gs))?.[0];
   const niveis = ordenados.map(([linha, gs]) => {
     if (nivelDeBins8(gs)) return { linha, furos: furosDosBins8(new Set(gs.map(g => g.coluna)).size), acima: 0 };
-    const h = Math.max(...gs.map(g => g.andar * furosDaGaveta(g)));
+    const h = nivelDeBin5(gs) ? FUROS_BIN_5 : Math.max(...gs.map(g => g.andar));
     return linha === topo ? { linha, furos: 1, acima: h } : { linha, furos: 1 + h, acima: 0 };
   });
   const temBins8 = [...porNivel.values()].some(nivelDeBins8);
