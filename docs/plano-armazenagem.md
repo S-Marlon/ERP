@@ -200,6 +200,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   misturadas só onde falta torre (ORFS #01–#03, BSP #03, bitolas grandes, DIN, linha pequena).
   Clicar num móvel na planta (no desenho ou na lista) mostra embaixo a **disposição das gavetas** (o mesmo mapa do
   cartão do móvel, só para ver); a estante de bins mostra junto as torres de cima (ligadas pelo "bins N" do Onde fica).
+  **NPT junto** (2026-12-15, ideia do dono): a Estante adaptadores NPT (24, bins 1) foi desativada e todos os
+  adaptadores NPT foram para a Prateleira NPT (11), sem mudar código: sem a estante par, a divisão volumoso × bins
+  não vale e a prateleira mista fica com tudo. Ficou 62 itens em 96 gavetas, 6 níveis, 5 torres por nível, nada de
+  fora (só o nível #01 junta duas formas numa torre). A estante de bins 1 ficou livre (as torres da linha pequena
+  continuam em cima dela).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
