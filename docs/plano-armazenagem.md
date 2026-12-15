@@ -198,6 +198,8 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   bitola; se assim não couber (linha pequena: muitas formas para 40 gavetas), as bitolas seguem uma depois da outra.
   Remontadas no mesmo dia: torres mistas JIC 8→0, BSP 8→1, ORFS 9→3, NPT 3→0, flanges 7→0, DKO leve 4→0; ficam
   misturadas só onde falta torre (ORFS #01–#03, BSP #03, bitolas grandes, DIN, linha pequena).
+  Clicar num móvel na planta (no desenho ou na lista) mostra embaixo a **disposição das gavetas** (o mesmo mapa do
+  cartão do móvel, só para ver); a estante de bins mostra junto as torres de cima (ligadas pelo "bins N" do Onde fica).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

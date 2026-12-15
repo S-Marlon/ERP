@@ -3,12 +3,13 @@
 // (onde o operador fica). Sobreposto ou fora da sala fica vermelho. Objetos da sala (máquina, balcão, porta) entram como
 // blocos cinza; o corredor enfileira os móveis escolhidos numa parede. Por enquanto a planta fica salva neste navegador.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Flex, Input, Popconfirm, Row, Segmented, Select, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Empty, Flex, Input, Popconfirm, Row, Segmented, Select, Space, Spin, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined, PrinterOutlined, RedoOutlined, ReloadOutlined } from '@ant-design/icons';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { esc } from '../../../shared/utils/formatar';
-import type { MovelResumo } from './armazenagemApi';
+import { armazenagemApi, DetalheMovel, MovelResumo } from './armazenagemApi';
+import { LegendaFormas, MapaMovel } from './MapaMovel';
 import {
   aoLadoDoObjeto, arrumacaoInicial, BlocoPlanta, CHAVE_PLANTA, corredorNaParede, novoObjeto, objetoDentroDaSala, ObjetoPlanta, Parede, TipoObjeto, TIPOS_OBJETO, modulosDasTorres, dentroDaSala, EVENTO_PLANTA, encaixar, IlhaDeMeias, ilhasDeMeias, juntarComMoveis, ladoDaFrente, lerPlanta, MODULO, problemasDaPlanta, proximaRotacao,
   retanguloDo, Sala, SALA_PADRAO, TipoModulo, TIPOS_MODULO,
@@ -20,6 +21,55 @@ const COR: Record<string, string> = { TERMINAIS: '#dbeafe', ADAPTADORES: '#ffedd
 const COR_BINS = '#0f766e';   // estante de bins (12×9): contorno, grade e número em verde-escuro
 const COR_OBJETO = '#94a3b8';  // máquina, balcão, porta: cinza hachurado
 const ROTULO_CONTEUDO: Record<string, string> = { TERMINAIS: 'Terminais', ADAPTADORES: 'Adaptadores', MISTO: 'Misto (terminais + adaptadores)', ROLAMENTOS: 'Rolamentos' };
+
+/** Número da estante de bins no "Onde fica" ("Perto da máquina · bins 1" e "... em cima dos bins 1"): liga a estante às
+ *  torres que ficam em cima dela. */
+const binsDo = (lugar: string | null) => Number((lugar || '').match(/\bbins\s+(\d+)/i)?.[1] ?? 0);
+
+/** Disposição do móvel clicado na planta: o mesmo mapa do cartão do móvel, só para ver (estante de bins: com as torres
+ *  que ficam em cima dela). */
+const DisposicaoMovel: React.FC<{ id: number; numero: number | undefined; moveis: MovelResumo[]; ilha: boolean }> = ({ id, numero, moveis, ilha }) => {
+  const [detalhes, setDetalhes] = useState<Map<number, DetalheMovel>>(new Map());
+  const [erro, setErro] = useState<string | null>(null);
+  const resumo = moveis.find(m => m.idMovel === id);
+  const nBins = resumo?.tipo === 'ESTANTE' ? binsDo(resumo.lugar) : 0;
+  const emCima = nBins ? moveis.filter(m => m.situacao !== 'DESATIVADO' && /^\s*torres\b/i.test(m.nome) && binsDo(m.lugar) === nBins) : [];
+  const ids = [...emCima.map(m => m.idMovel), id];
+  useEffect(() => {
+    setErro(null);
+    const faltam = ids.filter(x => !detalhes.has(x));
+    if (!faltam.length) return;
+    Promise.all(faltam.map(x => armazenagemApi.movel(x)))
+      .then(ds => setDetalhes(prev => { const n = new Map(prev); ds.forEach(d => n.set(d.movel.idMovel, d)); return n; }))
+      .catch(e => setErro(e instanceof Error ? e.message : 'Não foi possível carregar a disposição do móvel.'));
+  }, [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mapa = (d: DetalheMovel, ehIlha: boolean) => (
+    <MapaMovel tipo={d.movel.tipo} ilha={ehIlha} gavetas={d.posicoes} linhasPlano={d.linhas}
+      limiteTorres={d.movel.tipo === 'PRATELEIRA' && d.movel.conteudo !== 'ROLAMENTOS' ? d.movel.porLinha : null} />
+  );
+  const principal = detalhes.get(id);
+  return (
+    <Card size="small" style={{ marginTop: 12 }} title={`${numero ?? ''} · ${resumo?.nome ?? ''} — disposição das gavetas`}
+      extra={resumo && <Text type="secondary" style={{ fontSize: 12 }}>{resumo.comItem} com peça · {resumo.reservadas} vaga(s) · {resumo.livres} livre(s){resumo.lugar ? ` · ${resumo.lugar}` : ''}</Text>}>
+      {erro ? <Alert type="error" showIcon message={erro} />
+        : !principal || emCima.some(m => !detalhes.has(m.idMovel)) ? <Flex justify="center" style={{ padding: 24 }}><Spin /></Flex>
+        : (
+          <Space direction="vertical" style={{ width: '100%' }} size={10}>
+            {emCima.map(m => (
+              <div key={m.idMovel}>
+                <Text strong style={{ fontSize: 12 }}>Em cima: {m.nome}</Text>
+                <div style={{ overflowX: 'auto' }}>{mapa(detalhes.get(m.idMovel)!, false)}</div>
+              </div>
+            ))}
+            {emCima.length > 0 && <Text strong style={{ fontSize: 12 }}>A estante de bins</Text>}
+            <div style={{ overflowX: 'auto' }}>{mapa(principal, ilha)}</div>
+            <LegendaFormas formas={principal.movel.formas} />
+            <Text type="secondary" style={{ fontSize: 11 }}>Para mudar uma gaveta ou montar de novo, abra o móvel na aba Móveis.</Text>
+          </Space>
+        )}
+    </Card>
+  );
+};
 
 /** Móveis com "Onde fica" começando por "Corredor", na ordem do primeiro número do texto. */
 const noCorredor = (moveis: MovelResumo[]) => moveis
@@ -245,9 +295,10 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
             <Tag style={{ color: COR_BINS, borderColor: COR_BINS, borderWidth: 2, background: `repeating-linear-gradient(90deg, transparent 0 6px, ${COR_BINS}33 6px 7px)` }}>▦ Estante de bins (12×9) · número no quadrado</Tag>
             <Tag>● Prateleira de gavetinhas · número no círculo</Tag>
             <Tag style={{ color: '#334155', borderColor: '#475569', background: `repeating-linear-gradient(45deg, #fff 0 4px, ${COR_OBJETO}55 4px 6px)` }}>Objeto da sala (máquina, balcão, porta)</Tag>
-            <Text type="secondary" style={{ fontSize: 12 }}>Linha grossa = frente (lado do corredor). Ilha de 40: face A e face B separadas pelas costas (tracejado). Contorno roxo = duas meias ilhas de costas formando uma ilha. Tracejado = divisão entre os módulos de 92 cm. Grade de 50 cm.</Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>Linha grossa = frente (lado do corredor). Ilha de 40: face A e face B separadas pelas costas (tracejado). Contorno roxo = duas meias ilhas de costas formando uma ilha. Tracejado = divisão entre os módulos de 92 cm. Grade de 50 cm. Clique num móvel para ver a disposição das gavetas.</Text>
           </Flex>
         </Card>
+        {sel && <DisposicaoMovel key={sel.idMovel} id={sel.idMovel} numero={numeros.get(sel.idMovel)} moveis={moveis} ilha={sel.tipo === 'ILHA' && movelSel?.tipo !== 'ESTANTE'} />}
       </Col>
       <Col xs={24} lg={7}>
         <Space direction="vertical" style={{ width: '100%' }} size={12}>
