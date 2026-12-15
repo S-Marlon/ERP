@@ -205,6 +205,10 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   não vale e a prateleira mista fica com tudo. Ficou 62 itens em 96 gavetas, 6 níveis, 5 torres por nível, nada de
   fora (só o nível #01 junta duas formas numa torre). A estante de bins 1 ficou livre (as torres da linha pequena
   continuam em cima dela).
+  **Altura em furos** (2026-12-15, o dono contou): a coluna da prateleira de aço tem 40 furos; cada bandeja ocupa 1 e
+  cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
+  O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje
+  passam de 40: adaptadores JIC (54 por módulo), NPT (43) e flanges (42); a JIC dá 35 (sem lugar para os bins nº 8).
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.

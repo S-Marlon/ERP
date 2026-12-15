@@ -66,6 +66,19 @@ export const endereco = (g: { linha: number; coluna: number; andar: number }, em
 
 export interface LinhaMapa { linha: number; rotulo: string; colunas: Array<{ coluna: number; gavetas: Gaveta[] }> }
 /** Agrupa as gavetas em linhas → colunas (torres) → andares, na ordem; o rótulo da linha vem das bitolas que estão nela. */
+/** Altura da prateleira de aço em furos (o dono contou em 2026-12-15): a coluna tem 40 furos; cada bandeja ocupa 1 e
+ *  cada gaveta da torre mais alta do nível ocupa 1 (torre de 4 gavetas = 4 furos). Embaixo cabem dois bins nº 8 (até
+ *  conexões de 2") ocupando 5 furos. */
+export const FUROS_PRATELEIRA = 40;
+export const FUROS_BINS_8 = 5;
+export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'andar'>>) => {
+  const altura = new Map<number, number>();
+  for (const g of gavetas) altura.set(g.linha, Math.max(altura.get(g.linha) ?? 0, g.andar));
+  const niveis = [...altura.entries()].sort((a, b) => a[0] - b[0]).map(([linha, gavetasNaTorre]) => ({ linha, furos: 1 + gavetasNaTorre }));
+  const total = niveis.reduce((t, n) => t + n.furos, 0);
+  return { niveis, total, sobram: FUROS_PRATELEIRA - total, cabemBins8: FUROS_PRATELEIRA - total >= FUROS_BINS_8 };
+};
+
 export const montarMapa = (gavetas: Gaveta[]): LinhaMapa[] => {
   const linhas = new Map<number, Map<number, Gaveta[]>>();
   for (const g of gavetas) {

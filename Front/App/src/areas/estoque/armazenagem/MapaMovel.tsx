@@ -5,7 +5,7 @@ import React from 'react';
 import { Flex, Tooltip, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Gaveta, LinhaPlano } from './armazenagemApi';
-import { endereco, FORMAS, montarMapa } from './armazenagemRegras';
+import { endereco, FORMAS, FUROS_BINS_8, FUROS_PRATELEIRA, furosDaPrateleira, montarMapa } from './armazenagemRegras';
 import { dividirFaces } from './plantaRegras';
 
 const { Text } = Typography;
@@ -94,6 +94,9 @@ export const MapaMovel: React.FC<{
     );
   }
   const ultimaLinha = mapa[mapa.length - 1].linha;
+  // prateleira de aço: altura em furos da coluna (bandeja + torre mais alta de cada nível)
+  const furos = limiteTorres ? furosDaPrateleira(gavetas) : null;
+  const furosDoNivel = new Map((furos?.niveis ?? []).map(n => [n.linha, n.furos]));
   // desenho de estante: colunas de aço nos lados, cada nível uma tábua com as torres em cima. Ilha: duas estantes lado
   // a lado (face A e face B, de costas), com os níveis na mesma altura.
   const faces = ilha ? ['A', 'B'] as const : [null];
@@ -108,6 +111,17 @@ export const MapaMovel: React.FC<{
   ));
   return (
     <div style={{ overflowX: 'auto' }}>
+      {furos && (
+        <div style={{ marginBottom: 6 }}>
+          <Tooltip title={`A coluna da prateleira tem ${FUROS_PRATELEIRA} furos: cada bandeja ocupa 1 e cada gaveta da torre mais alta do nível ocupa 1. Embaixo, os dois bins nº 8 (até 2") ocupam ${FUROS_BINS_8}.`}>
+            <Text type={furos.sobram < 0 ? 'danger' : 'secondary'} style={{ fontSize: 12 }}>
+              Altura: <b>{furos.total} de {FUROS_PRATELEIRA} furos</b>
+              {furos.sobram < 0 ? ` · passou ${-furos.sobram} furo(s): não cabe na coluna`
+                : ` · sobram ${furos.sobram}${furos.cabemBins8 ? ` (cabem os 2 bins nº 8 embaixo, ${FUROS_BINS_8} furos)` : ' (não cabem os bins nº 8 embaixo)'}`}
+            </Text>
+          </Tooltip>
+        </div>
+      )}
       <div style={{ display: 'inline-grid', gridTemplateColumns: `64px ${faces.map(() => 'max-content').join(' ')}`, columnGap: 22, minWidth: 'min-content' }}>
         {ilha && <>
           <div />
@@ -126,7 +140,7 @@ export const MapaMovel: React.FC<{
             <React.Fragment key={l.linha}>
               <div style={{ alignSelf: 'end', paddingBottom: 8 }}>
                 <div style={{ fontWeight: 700, fontSize: 12, lineHeight: 1.2 }}>{r?.rotulo && r.rotulo !== 'livre' ? r.rotulo : l.rotulo}</div>
-                <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}</Text>
+                <Text type="secondary" style={{ fontSize: 11 }}>{empilha ? 'nível' : 'linha'} {l.linha}{r?.capacidade ? ` · ${r.usadas}/${r.capacidade}` : ''}{furosDoNivel.has(l.linha) ? ` · ${furosDoNivel.get(l.linha)} furos` : ''}</Text>
                 {limiteTorres && Math.max(...partes.map(p => p.length)) > limiteTorres && (
                   <div><Text type="danger" style={{ fontSize: 11 }}>{Math.max(...partes.map(p => p.length))} torres: cabem {limiteTorres}</Text></div>
                 )}
