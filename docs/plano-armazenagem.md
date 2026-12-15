@@ -244,6 +244,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   em cada. Uma caixa por forma (macho, fêmea reta, 45°, 90°…); com mais de 5 formas, as vizinhas dividem caixa. O nível
   é só dele (não junta com outra bitola): bandeja + 2 = 3 furos. JIC remontada: 37 de 38, o −24 em 4 caixas (2 peças + 6
   vagas do catálogo), 126 gavetas.
+  **Torre grande nos níveis de 3/4" e 1":** modelo "Gaveta da torre grande" (recipiente 5, achado pelo nome): mesma
+  largura da torre média (5 por bandeja), gaveta mais alta — 3 gavetas em 4 furos, 4 em 5 (`furosDaTorreGrande` =
+  arredonda para cima 1,25 por gaveta). Nível de torre grande não junta com nível de gavetinha média nem de bins nº 5,
+  mas −12 e −16 podem juntar entre si. JIC remontada: separados dariam 40 furos, então −12 + −16 ficaram num nível só
+  (torres de até 8 gavetas grandes = 10 furos); 38 de 38, 126 gavetas.
   O mapa da prateleira mostra a **coluna de furos** ao lado (40 quadradinhos de cima para baixo: azul = gaveta da
   torre, cinza = bandeja, amarelo = bin nº 8 do pé, tracejado = livre; o que passa de 40 com contorno vermelho) e o
   resumo "X de 40 furos preenchidos" por tipo (`colunaDeFuros`); o nível dos bins nº 8 fica com fundo amarelo e

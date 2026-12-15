@@ -82,6 +82,11 @@ export const ehBin8 = (nome: string | null | undefined) => /\bn\s*[ºo°.]?\s*8\
  *  fileira ocupa 2 furos. */
 export const FUROS_BIN_5 = 2;
 export const ehBin5 = (nome: string | null | undefined) => /\bn\s*[ºo°.]?\s*5\b/i.test(nome || '');
+/** Torre grande (o dono, 2026-12-15): mesma largura da média, gaveta mais alta — 3 gavetas em 4 furos, 4 em 5. Nos
+ *  níveis de 3/4" e 1". Modelo pelo nome ("Gaveta da torre grande"). */
+export const furosDaTorreGrande = (gavetas: number) => Math.ceil(gavetas * 5 / 4);
+export const ehGavetaGrande = (nome: string | null | undefined) => /\bgrande\b/i.test(nome || '');
+export const nivelDeTorreGrande = (gavetas: Array<Pick<Gaveta, 'recipiente'>>) => gavetas.length > 0 && gavetas.every(g => ehGavetaGrande(g.recipiente));
 /** O nível é o das gavetas bin nº 5 (as gavetas dele são do modelo bin nº 5). */
 export const nivelDeBin5 = (gavetas: Array<Pick<Gaveta, 'recipiente'>>) => gavetas.length > 0 && gavetas.every(g => ehBin5(g.recipiente));
 /** O nível é o dos bins nº 8 do pé (as gavetas dele são do modelo bin nº 8). */
@@ -96,7 +101,8 @@ export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna'
   const topo = ordenados.find(([, gs]) => !nivelDeBins8(gs))?.[0];
   const niveis = ordenados.map(([linha, gs]) => {
     if (nivelDeBins8(gs)) return { linha, furos: furosDosBins8(new Set(gs.map(g => g.coluna)).size), acima: 0 };
-    const h = nivelDeBin5(gs) ? FUROS_BIN_5 : Math.max(...gs.map(g => g.andar));
+    const andares = Math.max(...gs.map(g => g.andar));
+    const h = nivelDeBin5(gs) ? FUROS_BIN_5 : nivelDeTorreGrande(gs) ? furosDaTorreGrande(andares) : andares;
     return linha === topo ? { linha, furos: 1, acima: h } : { linha, furos: 1 + h, acima: 0 };
   });
   const temBins8 = [...porNivel.values()].some(nivelDeBins8);
@@ -106,7 +112,7 @@ export const furosDaPrateleira = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna'
 
 /** Um trecho da coluna de furos: bandeja do nível, gavetas da torre mais alta, os bins nº 8 do pé ou furo livre. */
 export type TipoFuro = 'BANDEJA' | 'TORRE' | 'BIN5' | 'BINS' | 'LIVRE' | 'LIMPEZA';
-export interface TrechoFuros { tipo: TipoFuro; furos: number; linha: number | null }
+export interface TrechoFuros { tipo: TipoFuro; furos: number; linha: number | null; /** torre grande: quantas gavetas */ grande?: number }
 /** A coluna de 40 furos de cima para baixo: cada nível é a bandeja e a torre mais alta em cima dela; os livres ficam
  *  embaixo do último nível e os bins nº 8 no pé. Passou de 40: `passou` diz quantos. */
 export const colunaDeFuros = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | 'andar' | 'recipiente'>>) => {
@@ -117,7 +123,9 @@ export const colunaDeFuros = (gavetas: Array<Pick<Gaveta, 'linha' | 'coluna' | '
   let bins: TrechoFuros | null = null;
   for (const n of f.niveis) {
     if (nivelDeBins8(porNivel.get(n.linha) ?? [])) { bins = { tipo: 'BINS', furos: n.furos, linha: n.linha }; continue; }
-    if (n.furos > 1) trechos.push({ tipo: nivelDeBin5(porNivel.get(n.linha) ?? []) ? 'BIN5' : 'TORRE', furos: n.furos - 1, linha: n.linha });
+    const gs = porNivel.get(n.linha) ?? [];
+    if (n.furos > 1) trechos.push(nivelDeTorreGrande(gs) ? { tipo: 'TORRE', furos: n.furos - 1, linha: n.linha, grande: Math.max(...gs.map(g => g.andar)) }
+      : { tipo: nivelDeBin5(gs) ? 'BIN5' : 'TORRE', furos: n.furos - 1, linha: n.linha });
     trechos.push({ tipo: 'BANDEJA', furos: 1, linha: n.linha });
   }
   if (f.sobram > 0) trechos.push({ tipo: 'LIVRE', furos: f.sobram, linha: null });

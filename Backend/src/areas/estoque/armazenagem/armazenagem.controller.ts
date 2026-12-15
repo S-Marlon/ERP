@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../../infra/db';
 import {
-  aceitaItem, ehBin5, ehBin8, ehMovelDeTampoes, ficaPeloTampao, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
+  aceitaItem, ehBin5, ehBin8, ehGavetaGrande, ehMovelDeTampoes, ficaPeloTampao, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
   montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscaPrincipal, roscasDoMovel, VagaAdaptador, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
@@ -467,13 +467,14 @@ export const montarMovel = async (req: Request, res: Response) => {
     const nomeDoRecipiente = new Map<number, string>((recs as any[]).map(r => [Number(r.id_recipiente), String(r.nome)]));
     const bins8 = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehBin8(r.nome))?.id_recipiente) || null : null;
     const bin5 = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehBin5(r.nome))?.id_recipiente) || null : null;
+    const torreGrande = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehGavetaGrande(r.nome))?.id_recipiente) || null : null;
     // a prateleira gera as gavetas: usa o modelo mais comum que ela já tem (fora os bins nº 8 do pé)
     const contagem = new Map<number, number>();
-    for (const p of existentes) if (p.idRecipiente && p.idRecipiente !== bins8 && p.idRecipiente !== bin5) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);
+    for (const p of existentes) if (p.idRecipiente && p.idRecipiente !== bins8 && p.idRecipiente !== bin5 && p.idRecipiente !== torreGrande) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);
     const recipientePadrao = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (Number(req.body?.idRecipiente) || null);
     const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(movel, entram, existentes, vagas) : montarPrateleira(movel, entram, fixas, recipientePadrao,
         (movel.conteudo === 'TERMINAIS' || movel.conteudo === 'MISTO' ? referenciasDaRosca(movel.rosca) : [])
-          .filter(r => fica({ tipo: 'TERMINAL', forma: r.forma, roscas: [{ rosca: r.rosca, dash: r.dashRosca }], dashMangueira: r.dashMangueira })), vagas, bins8, bin5);
+          .filter(r => fica({ tipo: 'TERMINAL', forma: r.forma, roscas: [{ rosca: r.rosca, dash: r.dashRosca }], dashMangueira: r.dashMangueira })), vagas, bins8, bin5, torreGrande);
     const porId = new Map(classificados.map(c => [c.idItem, c]));
     const antes = new Map(existentes.filter(p => p.idItem).map(p => [p.idItem!, `${p.linha}.${p.coluna}.${p.andar}`]));
     const mudam = plano.posicoes.filter(p => p.idItem && antes.get(p.idItem) !== `${p.linha}.${p.coluna}.${p.andar}`).length;

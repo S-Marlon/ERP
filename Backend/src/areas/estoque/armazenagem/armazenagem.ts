@@ -522,6 +522,12 @@ export const ehBin8 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*8\
 export const TERMINAL_NO_BIN_5 = 24;
 export const FUROS_BIN_5 = 2;
 export const BINS_5_POR_NIVEL = 5;
+/** Torre grande (o dono, 2026-12-15): a mesma largura da torre média (5 por bandeja), mas a gaveta é mais alta — 3 gavetas
+ *  em 4 furos, 4 em 5 (cada gaveta 1,25 furo). Vai nos níveis de 3/4" e 1" (−12, −16), que ficam com mais folga. */
+export const DASHES_TORRE_GRANDE = [12, 16];
+export const furosDaTorreGrande = (gavetas: number) => Math.ceil(gavetas * 5 / 4);
+/** Modelo de gaveta da torre grande (pelo nome: "Gaveta da torre grande"). */
+export const ehGavetaGrande = (nome: string | null | undefined) => /\bGRANDE\b/.test(semAcento(nome || '').toUpperCase());
 /** Modelo de gaveta do bin nº 5 (pelo nome: "Gaveta bin nº 5"). */
 export const ehBin5 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*5\b/.test(semAcento(nome || ''));
 
@@ -533,19 +539,19 @@ export const ehBin5 = (nome: string | null | undefined) => /\bN\s*[ºO°.]?\s*5\
  *  gavetas reservadas e bloqueadas à mão ficam onde estão; o que cairia nelas desce uma gaveta. */
 export const montarPrateleira = (
   m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null = null, referencias: ReferenciaCatalogo[] = [],
-  vagasAdaptador: VagaAdaptador[] = [], idBins8: number | null = null, idBin5: number | null = null,
+  vagasAdaptador: VagaAdaptador[] = [], idBins8: number | null = null, idBin5: number | null = null, idGrande: number | null = null,
 ): Plano => {
-  const porForma = montarPrateleiraCom(false, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8, idBin5);
+  const porForma = montarPrateleiraCom(false, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8, idBin5, idGrande);
   // nível único que não coube com uma torre por forma: tenta pela bitola (as formas seguem uma depois da outra)
   const naoCoube = (p: Plano) => p.sobras.filter(s => s.motivo.startsWith('não coube')).length;
   if (!ehMovelDeNivelUnico(m) || !naoCoube(porForma)) return porForma;
-  const porBitola = montarPrateleiraCom(true, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8, idBin5);
+  const porBitola = montarPrateleiraCom(true, m, itens, fixas, idRecipiente, referencias, vagasAdaptador, idBins8, idBin5, idGrande);
   return naoCoube(porBitola) < naoCoube(porForma) ? porBitola : porForma;
 };
 
 const montarPrateleiraCom = (
   porBitola: boolean, m: RegraMovel, itens: ItemClassificado[], fixas: PosicaoExistente[], idRecipiente: number | null, referencias: ReferenciaCatalogo[],
-  vagasAdaptador: VagaAdaptador[], idBins8: number | null, idBin5: number | null,
+  vagasAdaptador: VagaAdaptador[], idBins8: number | null, idBin5: number | null, idGrande: number | null,
 ): Plano => {
   const sobras: SobraPlano[] = [];
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
@@ -593,6 +599,11 @@ const montarPrateleiraCom = (
   // terminal de 1.1/2": gaveta bin nº 5 (2 furos cada), num nível só dele
   const usaBin5 = idBin5 !== null && !nivelUnico && !deEspeciais;
   const noBin5 = (u: Unidade) => usaBin5 && !u.adaptador && u.dashMangueira === TERMINAL_NO_BIN_5;
+  // 3/4" e 1": gavetas da torre grande (mais altas), num nível sem as gavetinhas médias
+  const usaGrande = idGrande !== null && !nivelUnico && !deEspeciais;
+  const naGrande = (u: Unidade) => usaGrande && DASHES_TORRE_GRANDE.includes(u.dashMangueira);
+  /** Que caixa o nível usa: não se junta nível de caixas diferentes (alturas diferentes). */
+  const tipoDoNivel = (k: number) => (usaBin5 && k === TERMINAL_NO_BIN_5 ? 'BIN5' : usaGrande && DASHES_TORRE_GRANDE.includes(k) ? 'GRANDE' : 'MEDIA');
   const niveis = new Map<number, Unidade[]>();
   for (const u of unidades) {
     if (ehGrandeNoBin(u)) continue;
@@ -666,7 +677,7 @@ const montarPrateleiraCom = (
         }
         posicoes.push({
           linha, coluna, andar, situacao: u.idItem ? 'ITEM' : 'RESERVADA', idItem: u.idItem, idFamilia: null, dash: u.dashMangueira, forma: u.forma,
-          idRecipiente, vagaDescricao: u.vaga,
+          idRecipiente: naGrande(u) ? idGrande : idRecipiente, vagaDescricao: u.vaga,
         });
       }
     }
@@ -705,7 +716,7 @@ const montarPrateleiraCom = (
   // altura da coluna (40 furos; 2026-12-15): se não cabe com um nível por bitola, junta bitolas vizinhas no mesmo nível
   // (como o #01 = 3/16 + 1/4 + 5/16), a cada passo a junção que mais economiza, até caber; se nem assim couber, tira as
   // vagas do catálogo das bitolas maiores; se nem assim, fica um nível por bitola e o mapa avisa
-  const cabe = (p: Plano) => furosDoPlano(p, idBins8, idBin5) <= FUROS_PRATELEIRA;
+  const cabe = (p: Plano) => furosDoPlano(p, idBins8, idBin5, idGrande) <= FUROS_PRATELEIRA;
   // só a prateleira de aço de verdade (torres por nível e gavetas por torre definidas) tem a altura da coluna
   const limitaAltura = !nivelUnico && Number.isFinite(porTorre) && Number.isFinite(porNivel);
   const niveisSemBins = (p: Plano) => new Set(p.posicoes.filter(x => idBins8 === null || x.idRecipiente !== idBins8).map(x => x.linha)).size;
@@ -723,11 +734,11 @@ const montarPrateleiraCom = (
         const p = montar(gs);
         // a junção não pode transbordar para um nível de continuação (fica difícil de achar): cada grupo, um nível
         if (niveisSemBins(p) > gs.length) continue;
-        // o nível dos bins nº 5 não junta com as gavetinhas (caixas de outra altura)
-        if (usaBin5 && gs.some(g => g.length > 1 && g.includes(TERMINAL_NO_BIN_5))) continue;
-        if (!escolha || furosDoPlano(p, idBins8, idBin5) < furosDoPlano(escolha.p, idBins8, idBin5)) escolha = { gs, p };
+        // não junta nível de caixas de alturas diferentes (bins nº 5, torre grande, gavetinha média)
+        if (gs.some(g => new Set(g.map(tipoDoNivel)).size > 1)) continue;
+        if (!escolha || furosDoPlano(p, idBins8, idBin5, idGrande) < furosDoPlano(escolha.p, idBins8, idBin5, idGrande)) escolha = { gs, p };
       }
-      if (!escolha || furosDoPlano(escolha.p, idBins8, idBin5) >= furosDoPlano(melhor, idBins8, idBin5)) break;
+      if (!escolha || furosDoPlano(escolha.p, idBins8, idBin5, idGrande) >= furosDoPlano(melhor, idBins8, idBin5, idGrande)) break;
       grupos = escolha.gs; melhor = escolha.p;
     }
     return cabe(melhor) ? melhor : inicial;
@@ -753,17 +764,19 @@ export const FUROS_COLUNA = 40;
 export const FUROS_LIMPEZA = 2;
 export const FUROS_PRATELEIRA = FUROS_COLUNA - FUROS_LIMPEZA;
 export const FUROS_BINS_8 = 5;   // as duas caixas; uma só: 3 (furosDosBins8)
-export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null = null, idBin5: number | null = null) => {
+export const furosDoPlano = (p: Pick<Plano, 'posicoes'>, idBins8: number | null = null, idBin5: number | null = null, idGrande: number | null = null) => {
   const porLinha = new Map<number, PosicaoPlano[]>();
   for (const x of p.posicoes) porLinha.set(x.linha, [...(porLinha.get(x.linha) ?? []), x]);
   const ehBins = (xs: PosicaoPlano[]) => idBins8 !== null && xs.every(x => x.idRecipiente === idBins8);
   // nível das gavetas bin nº 5: uma fileira de caixas lado a lado (2 furos), com várias peças em cada
   const ehBin5s = (xs: PosicaoPlano[]) => idBin5 !== null && xs.every(x => x.idRecipiente === idBin5);
+  // torre grande: 3 gavetas = 4 furos, 4 = 5
+  const torre = (xs: PosicaoPlano[]) => { const h = Math.max(...xs.map(x => x.andar)); return idGrande !== null && xs.every(x => x.idRecipiente === idGrande) ? furosDaTorreGrande(h) : h; };
   // o nível de cima fica em cima da bandeja que fecha o topo: a torre dele não ocupa furo (o dono, 2026-12-15)
   const topo = Math.min(...[...porLinha.entries()].filter(([, xs]) => !ehBins(xs)).map(([l]) => l));
   return [...porLinha.entries()].reduce((t, [l, xs]) =>
     t + (ehBins(xs) ? furosDosBins8(new Set(xs.map(x => x.coluna)).size)
-      : l === topo ? 1 : 1 + (ehBin5s(xs) ? FUROS_BIN_5 : Math.max(...xs.map(x => x.andar)))), 0);
+      : l === topo ? 1 : 1 + (ehBin5s(xs) ? FUROS_BIN_5 : torre(xs))), 0);
 };
 
 /** O que ocupa uma gaveta: um item (terminal, adaptador) ou uma família inteira (rolamento: caixa por código). */
