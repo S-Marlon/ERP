@@ -21,6 +21,12 @@ const COR_BINS = '#0f766e';   // estante de bins (12×9): contorno, grade e núm
 const COR_OBJETO = '#94a3b8';  // máquina, balcão, porta: cinza hachurado
 const ROTULO_CONTEUDO: Record<string, string> = { TERMINAIS: 'Terminais', ADAPTADORES: 'Adaptadores', MISTO: 'Misto (terminais + adaptadores)', ROLAMENTOS: 'Rolamentos' };
 
+/** Móveis com "Onde fica" começando por "Corredor", na ordem do primeiro número do texto. */
+const noCorredor = (moveis: MovelResumo[]) => moveis
+  .filter(m => /^corredor/i.test(m.lugar || ''))
+  .map(m => ({ id: m.idMovel, n: Number((m.lugar || '').match(/\d+/)?.[0] ?? 999) }))
+  .sort((a, b) => a.n - b.n).map(x => x.id);
+
 /** O desenho (também vai para a impressão). */
 const Desenho = React.forwardRef<SVGSVGElement, {
   sala: Sala; blocos: BlocoPlanta[]; moveis: Map<number, MovelResumo>; problemas: Map<number, string[]>; selecionado: number | null; ilhas: IlhaDeMeias[];
@@ -150,7 +156,8 @@ export const PlantaArmazenagem: React.FC<{ moveis: MovelResumo[] }> = ({ moveis 
   const setSelecionado = (id: number | null) => { setSelecionadoMovel(id); if (id !== null) setObjetoSel(null); };
   const selecionarObjeto = (id: number | null) => { setObjetoSel(id); if (id !== null) setSelecionadoMovel(null); };
   // corredor: os móveis na ordem em que foram escolhidos, a parede e o começo (cm do canto)
-  const [corredor, setCorredor] = useState<{ ids: number[]; parede: Parede; inicio: number }>({ ids: [], parede: 'cima', inicio: 0 });
+  // começa com os móveis cujo "Onde fica" diz Corredor, na ordem do número (Corredor · módulo 1, 2…)
+  const [corredor, setCorredor] = useState<{ ids: number[]; parede: Parede; inicio: number }>(() => ({ ids: noCorredor(ativos), parede: 'cima', inicio: 0 }));
   const arrasto = useRef<{ id: number; dx: number; dy: number; objeto?: boolean } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
 

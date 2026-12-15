@@ -178,6 +178,12 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   (blocos cinza hachurados, arrasta, muda nome/tamanho, gira) e a máquina tem o atalho "Pôr as estantes de bins ao
   lado". Móvel em cima de um objeto conta como problema. Os objetos vão no mesmo salvo do navegador
   (`corredorNaParede`, `aoLadoDoObjeto`, `novoObjeto`).
+  Distribuição combinada no mesmo dia (pelo que mais entra por NF-e em 12 meses, já que as vendas no sistema ainda são
+  poucas): corredor = JIC terminais (módulo 1), adaptadores JIC (2 e 3), BSP (4), ORFS (5), NPT (6); as três estantes
+  de bins "perto da máquina" (1 NPT, 2 BSP/ORFS/ORB/métrica, 3 bujões e tampões). Gravado no "Onde fica" de cada
+  móvel; o cartão Corredor da planta já começa com os móveis cujo "Onde fica" começa por "Corredor", na ordem do número.
+  Faltam prateleiras para: terminais de linha pequena, DKO leve, bitolas grandes, flanges SAE e rolamentos (com
+  estoque) e, sem estoque (só vagas do catálogo), métrica 60°/plana/ORB e adaptadores DIN.
 
 ## Etapas
 1. Script das tabelas — rodado em 2026-12-05.
