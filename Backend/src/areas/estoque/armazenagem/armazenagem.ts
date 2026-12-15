@@ -623,7 +623,7 @@ const montarPrateleiraCom = (
     ? ordem.reduce((t, f) => t + Math.ceil(lista.filter(u => u.forma === f).length / porTorre), 0) : 0);
   const sobrasAntes = sobras.length;
   /** Arruma os grupos de bitolas (cada grupo é um nível) nas torres. */
-  const dispor = (grupos: Unidade[][]): Plano => {
+  const dispor = (grupos: Unidade[][], espalhar: ReadonlySet<number> = new Set()): Plano => {
   sobras.length = sobrasAntes;
   const posicoes: PosicaoPlano[] = [];
   const linhas: LinhaPlano[] = [];
@@ -631,7 +631,7 @@ const montarPrateleiraCom = (
   // nível único: as torres continuam de uma bitola para a outra (coluna e andar não voltam ao começo)
   let coluna = 0, andar = 0;
   let excesso = nivelUnico ? grupos.reduce((t, l) => t + torresSemJuntar(l), 0) - porNivel : 0;
-  grupos.forEach(lista => {
+  grupos.forEach((lista, gi) => {
     if (!nivelUnico || !linha) { linha++; coluna = 0; andar = 0; }
     const primeira = linha;
     if (!nivelUnico && lista.some(noBin5)) {
@@ -658,6 +658,21 @@ const montarPrateleiraCom = (
     // torre com gavetas por torre definidas: a forma seguinte entra na mesma torre se couber inteira no que sobra, mas só
     // enquanto o nível passar das torres dele (pedido do dono em 2026-12-09; em 2026-12-15: sem misturar à toa). Passou das torres por nível
     // (largura do móvel): a bitola continua no nível de baixo; no nível único, fica de fora.
+    // nível "espalhado" (só quando falta furo; o dono, 2026-12-15): as torres que sobram na bandeja vão para a forma mais
+    // alta, que se divide em torres lado a lado (sem misturar formas), e o nível fica mais baixo
+    const limiteDaForma = new Map<Forma, number>();
+    const livres = porNivel - torresSemJuntar(lista);
+    if (espalhar.has(gi) && !nivelUnico && Number.isFinite(porTorre) && Number.isFinite(livres) && livres > 0) {
+      const qtd = new Map(ordem.map(f => [f, lista.filter(u => u.forma === f).length] as [Forma, number]).filter(([, n]) => n > 0));
+      const torresDa = new Map([...qtd].map(([f, n]) => [f, Math.ceil(n / porTorre)] as [Forma, number]));
+      const altura = (f: Forma) => Math.ceil(qtd.get(f)! / torresDa.get(f)!);
+      for (let k = 0; k < livres; k++) {
+        const maior = [...qtd.keys()].sort((a, b) => altura(b) - altura(a))[0];
+        if (!maior || altura(maior) <= 1) break;
+        torresDa.set(maior, torresDa.get(maior)! + 1);
+      }
+      for (const f of qtd.keys()) limiteDaForma.set(f, altura(f));
+    }
     let cheio = false;
     const novaTorre = () => { coluna++; andar = 0; if (coluna > porNivel) { if (nivelUnico) cheio = true; else { linha++; coluna = 1; } } };
     for (const forma of ordem) {
@@ -670,7 +685,7 @@ const montarPrateleiraCom = (
       for (const u of daTorre) {
         do {
           andar++;
-          if (andar > porTorre) { novaTorre(); andar = 1; }
+          if (andar > Math.min(porTorre, limiteDaForma.get(forma) ?? Infinity)) { novaTorre(); andar = 1; }
         } while (!cheio && ocupadas.has(chaveLugar({ linha, coluna, andar })));
         if (cheio) {
           if (u.idItem) sobras.push({ idItem: u.idItem, nome: u.nome, sku: skuDe.get(u.idItem) ?? '', motivo: `não coube nas ${porNivel} torres de ${porTorre} gavetas` });
@@ -714,7 +729,8 @@ const montarPrateleiraCom = (
   return { posicoes, sobras: [...sobras], linhas };
   };
 
-  // altura da coluna (40 furos; 2026-12-15): se não cabe com um nível por bitola, junta bitolas vizinhas no mesmo nível
+  // altura da coluna (40 furos; 2026-12-15): se não cabe com um nível por bitola, primeiro usa as torres livres da bandeja
+  // (a forma mais alta do nível se divide); se ainda não couber, junta bitolas vizinhas no mesmo nível
   // (como o #01 = 3/16 + 1/4 + 5/16), a cada passo a junção que mais economiza, até caber; se nem assim couber, tira as
   // vagas do catálogo das bitolas maiores; se nem assim, fica um nível por bitola e o mapa avisa
   const cabe = (p: Plano) => furosDoPlano(p, idBins8, idBin5, idGrande) <= FUROS_PRATELEIRA;
@@ -723,10 +739,27 @@ const montarPrateleiraCom = (
   const niveisSemBins = (p: Plano) => new Set(p.posicoes.filter(x => idBins8 === null || x.idRecipiente !== idBins8).map(x => x.linha)).size;
   const ajustar = (nv: Map<number, Unidade[]>) => {
     const chaves = [...nv.keys()].sort((a, b) => a - b);
-    const montar = (gs: number[][]) => dispor(gs.map(g => g.flatMap(k => nv.get(k)!)));
+    const montar = (gs: number[][], esp: ReadonlySet<number> = new Set()) => dispor(gs.map(g => g.flatMap(k => nv.get(k)!)), esp);
     let grupos = chaves.map(k => [k]);
     const inicial = montar(grupos);
     if (!limitaAltura || cabe(inicial)) return inicial;
+    // 1º: usa as torres que sobram na bandeja (a forma mais alta se divide), o nível que mais economiza primeiro
+    {
+      const esp = new Set<number>();
+      let p = inicial;
+      while (!cabe(p)) {
+        let escolha: { i: number; p: Plano } | null = null;
+        for (let i = 0; i < grupos.length; i++) {
+          if (esp.has(i)) continue;
+          const q = montar(grupos, new Set([...esp, i]));
+          if (!escolha || furosDoPlano(q, idBins8, idBin5, idGrande) < furosDoPlano(escolha.p, idBins8, idBin5, idGrande)) escolha = { i, p: q };
+        }
+        if (!escolha || furosDoPlano(escolha.p, idBins8, idBin5, idGrande) >= furosDoPlano(p, idBins8, idBin5, idGrande)) break;
+        esp.add(escolha.i); p = escolha.p;
+      }
+      if (cabe(p)) return p;
+    }
+    // 2º: junta bitolas vizinhas
     let melhor = inicial;
     while (grupos.length > 1 && !cabe(melhor)) {
       let escolha: { gs: number[][]; p: Plano } | null = null;

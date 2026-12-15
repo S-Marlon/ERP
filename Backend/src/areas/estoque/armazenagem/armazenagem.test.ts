@@ -247,8 +247,16 @@ teste('altura de 40 furos: junta bitolas vizinhas no mesmo nível só o necessá
   const movel = { ...prateleiraJic, porTorre: 8, porLinha: 10 };
   // 2 por forma: 6 níveis de 1 + 2 = 18 furos, não junta
   assert.strictEqual(montarPrateleira(movel, itens(2), []).linhas.length, 6);
-  // 8 por forma: 6 níveis de 1 + 8 = 54; juntando duas bitolas por nível (4 torres de 8) cabe: 3 níveis = 27
-  const cheia = montarPrateleira(movel, itens(8), []);
+  // 8 por forma: 6 níveis de 1 + 8 = 41 (o de cima conta 1); com 10 torres na bandeja, primeiro espalha: cada forma se
+  // divide nas torres livres (5 + 5 de 2 gavetas) e não precisa juntar bitolas
+  const espalhada = montarPrateleira(movel, itens(8), []);
+  assert.ok(furosDoPlano(espalhada) <= FUROS_PRATELEIRA);
+  assert.ok(espalhada.linhas.length === 6 && !espalhada.linhas.some(l => l.rotulo.includes(' + ')));
+  assert.ok(Math.max(...espalhada.posicoes.map(x => x.coluna)) > 2);
+  assert.ok(espalhada.posicoes.every(x => espalhada.posicoes.filter(y => y.linha === x.linha && y.coluna === x.coluna).every(y => y.forma === x.forma)));   // sem misturar formas
+  assert.strictEqual(espalhada.posicoes.length, 96);
+  // sem torre livre (2 por bandeja, torres altas): junta bitolas vizinhas
+  const cheia = montarPrateleira({ ...movel, porTorre: 30, porLinha: 2 }, itens(7), []);
   assert.ok(furosDoPlano(cheia) <= FUROS_PRATELEIRA);
   assert.strictEqual(FUROS_PRATELEIRA, 38);   // 40 da coluna − 2 de baixo para a limpeza
   // a torre do nível de cima não ocupa furo: 2 níveis de 8 = 1 (bandeja do topo) + 1 + 8
@@ -256,7 +264,7 @@ teste('altura de 40 furos: junta bitolas vizinhas no mesmo nível só o necessá
   assert.strictEqual(furosDoPlano(doisNiveis), 10);
   assert.ok(cheia.linhas.length < 6 && cheia.linhas.some(l => l.rotulo.includes(' + ')));
   assert.ok(!cheia.linhas.some(l => l.rotulo.includes('cont.')));   // junção que transborda não vale
-  assert.strictEqual(cheia.posicoes.length, 96);
+  assert.strictEqual(cheia.posicoes.length, 84);
   // com vagas do catálogo que não cabem: saem as das bitolas maiores, as peças ficam
   const comVagas = montarPrateleira({ ...movel, porLinha: 5 }, itens(3), [], null, referenciasDaRosca('JIC'));
   assert.ok(furosDoPlano(comVagas) <= FUROS_PRATELEIRA);

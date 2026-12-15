@@ -252,6 +252,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   **Ajuste do dono no mesmo dia:** torre grande uma bitola por nível (3/4" num, 1" no outro; nunca juntam) e o 1.1/4"
   (−20) também vai para a gaveta bin nº 5. JIC remontada: 36 de 38; −20 e −24 separados dariam 39, então dividem o
   nível dos bins nº 5 (4 caixas, uma por forma, com as duas bitolas dentro).
+  **Torres livres antes de juntar bitolas:** quando a prateleira não cabe nos 38 furos, primeiro a regra usa as torres que
+  sobram na bandeja (5 por bandeja, uma por forma): a forma mais alta do nível se divide em torres lado a lado, sem
+  misturar formas, o nível que mais economiza primeiro. Só se ainda faltar furo é que junta bitolas e, depois, tira
+  vagas. JIC remontada: a fêmea reta de 3/4" (5 gavetas grandes) virou 3 + 2, o nível caiu de 8 para 5 furos e o 1.1/4"
+  e o 1.1/2" ficaram em níveis próprios de bins nº 5; 37 de 38, 9 níveis, 126 gavetas.
   O mapa da prateleira mostra a **coluna de furos** ao lado (40 quadradinhos de cima para baixo: azul = gaveta da
   torre, cinza = bandeja, amarelo = bin nº 8 do pé, tracejado = livre; o que passa de 40 com contorno vermelho) e o
   resumo "X de 40 furos preenchidos" por tipo (`colunaDeFuros`); o nível dos bins nº 8 fica com fundo amarelo e
