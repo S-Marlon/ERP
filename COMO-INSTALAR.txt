@@ -1,0 +1,100 @@
+=====================================================================
+  ERP - COMO INSTALAR NUM COMPUTADOR NOVO (Windows 10 ou 11)
+=====================================================================
+
+Tempo: uns 15 minutos. Precisa de internet durante a instalação.
+
+
+---------------------------------------------------------------------
+ PASSO 1 - Instalar o Node.js (o npm vem junto)
+---------------------------------------------------------------------
+ 1. Abra o navegador e entre em:  https://nodejs.org
+ 2. Clique no botão da versão "LTS" (a recomendada) para baixar.
+ 3. Abra o arquivo baixado (node-v...-x64.msi) e vá em "Next" até o fim,
+    deixando tudo como está.
+    - Na tela "Tools for Native Modules", NÃO marque a caixinha
+      (ela instala um monte de coisa que o ERP não usa).
+ 4. Clique em "Finish".
+
+ Para conferir: aperte Windows + R, digite  cmd  e Enter. Na janela
+ preta digite:   node -v
+ Tem que aparecer um número (ex.: v22.14.0). Pode fechar a janela.
+
+
+---------------------------------------------------------------------
+ PASSO 2 - Trazer a pasta do sistema
+---------------------------------------------------------------------
+ Jeito A - pen drive ou rede (mais simples):
+   1. No computador que já tem o ERP, copie a pasta  ERP  inteira,
+      MENOS as pastas  node_modules  (são pesadas e o instalador
+      baixa de novo). Elas ficam em  Backend\node_modules  e
+      Front\App\node_modules.
+   2. Cole no computador novo, por exemplo em  C:\ERP
+   3. Confira se o arquivo  Backend\.env  foi junto (ele guarda as
+      senhas e chaves). No Windows ele pode aparecer só como ".env".
+
+ Jeito B - pelo Git:
+   1. Instale o Git:  https://git-scm.com  (Next até o fim).
+   2. Baixe o projeto com  git clone  na pasta que quiser.
+   3. Copie o  Backend\.env  do outro computador à mão (ele NÃO vem
+      pelo Git, de propósito).
+
+
+---------------------------------------------------------------------
+ PASSO 3 - Rodar o instalador
+---------------------------------------------------------------------
+ 1. Entre na pasta do ERP e dê dois cliques em  instalar.bat
+ 2. Se aparecer "O Windows protegeu o computador":
+    clique em "Mais informações" e depois em "Executar assim mesmo".
+ 3. Espere. Ele baixa as bibliotecas do backend e do front (alguns
+    minutos) e mostra  [ok]  em cada parte. Mensagens amarelas de
+    "npm warn" são normais.
+ 4. No fim aparece "Pronto". Aperte qualquer tecla.
+
+ Ele também cria o atalho "ERP" na área de trabalho.
+
+
+---------------------------------------------------------------------
+ PASSO 4 - Abrir o sistema
+---------------------------------------------------------------------
+ 1. Dois cliques no atalho "ERP" da área de trabalho.
+ 2. Abrem duas janelas pretas: "ERP - backend" e "ERP - front".
+    NÃO feche essas janelas enquanto estiver usando o sistema
+    (pode minimizar).
+ 3. Se o Windows perguntar sobre o Firewall para o "Node.js",
+    clique em "Permitir".
+ 4. O navegador abre sozinho no sistema.
+ 5. Abra o PDV uma vez com internet: ele baixa a cópia do catálogo
+    para poder vender se a conexão cair.
+
+ Para desligar: dois cliques em  parar.bat  (ou feche as duas janelas).
+
+
+---------------------------------------------------------------------
+ ATUALIZAR (quando houver versão nova)
+---------------------------------------------------------------------
+ 1. Desligue o sistema (parar.bat).
+ 2. Traga os arquivos novos (copiar a pasta de novo, sem node_modules,
+    ou  git pull ).
+ 3. Rode o  instalar.bat  de novo (ele só ajusta o que mudou).
+ 4. Abra pelo atalho "ERP".
+
+
+---------------------------------------------------------------------
+ SE DER PROBLEMA
+---------------------------------------------------------------------
+ - "O Node.js não está instalado":
+     faça o Passo 1. Se acabou de instalar, feche e abra a pasta de
+     novo antes de rodar o instalar.bat.
+
+ - O sistema abre mas não carrega nada / erro de banco:
+     olhe a janela "ERP - backend". Se este computador estiver em
+     OUTRA internet (outro endereço), o banco da HostGator pode
+     recusar: no cPanel, em "MySQL remoto", libere o IP dele.
+     (Na mesma loja, mesma internet, isso não acontece.)
+
+ - Tela preta no navegador:
+     aperte F5. Se continuar, rode parar.bat e abra pelo atalho de novo.
+
+ - "O front não respondeu em 90 segundos":
+     olhe a janela "ERP - front" para ver a mensagem de erro.
