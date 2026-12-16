@@ -17,6 +17,12 @@ import { carregarTaxaPreco } from '../shared/core/precos/taxaPreco';
 import { rotasDosModulos } from '../modulos/registroModulos';
 import { useModulos } from '../modulos/modulosStore';
 
+// Perfil deste computador (balcão mostra só algumas telas)
+import { itemDaRota } from './layout/menuRotas';
+import { telaInicialDoBalcao, telaLiberada } from '../shared/core/estacao/estacao';
+import { useEstacao } from '../shared/core/estacao/estacaoStore';
+import { TelaEscondida } from '../shared/core/estacao/LiberarEstacao';
+
 // Cada tela é um pedaço separado do pacote, baixado só quando o operador abre a tela (a primeira abertura fica
 // rápida). Tela nova do núcleo entra aqui; os módulos plugáveis já fazem o mesmo em registroModulos.tsx.
 function tela<M extends Record<string, any>>(carregar: () => Promise<M>, nome: keyof M = 'default') {
@@ -29,6 +35,7 @@ const DadosDaEmpresa = tela(() => import('../areas/configuracoes/Configuracoes')
 const MeuPerfil = tela(() => import('../areas/configuracoes/Configuracoes'), 'MeuPerfil');
 const PreferenciasSistema = tela(() => import('../areas/configuracoes/Configuracoes'), 'PreferenciasSistema');
 const CertificadoDigital = tela(() => import('../areas/configuracoes/CertificadoDigital'));
+const EsteComputador = tela(() => import('../areas/configuracoes/EsteComputador'));
 const SaldoEstoque = tela(() => import('../areas/estoque/saldo/SaldoEstoque'));
 const Movimentacoes = tela(() => import('../areas/estoque/movimentacoes/Movimentacoes'));
 const Etiquetagem = tela(() => import('../areas/estoque/etiquetagem/Etiquetagem'));
@@ -96,6 +103,9 @@ export default function AppLayout() {
   // Módulos plugáveis ligados nesta loja (rotas e menu)
   const { ativos: modulosAtivos } = useModulos();
   const isPDV = location.pathname.startsWith("/vendas/pdv");
+  // Computador de balcão: tela fora das marcadas não abre (o Início leva à primeira tela liberada, de preferência o PDV)
+  const { telas } = useEstacao();
+  const escondida = telas !== null && !telaLiberada(itemDaRota(location.pathname)?.item.key ?? null, telas);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const toggleSidebar = () => {
@@ -158,6 +168,9 @@ export default function AppLayout() {
         <Panel isDarkMode={isDarkMode}  
           >
           <Suspense fallback={<div style={{ padding: 24, color: '#999' }}>Carregando…</div>}>
+          {escondida ? (
+            location.pathname === '/' ? <Navigate to={telaInicialDoBalcao(telas!)} replace /> : <TelaEscondida />
+          ) : (
           <Routes>
             <Route path="/" element={<CentralDoDia />} />
             <Route path="/pedidos" element={<Pedidos />} />
@@ -208,6 +221,7 @@ export default function AppLayout() {
             <Route path="/configuracoes/notificacoes" element={<CentralNotificacoes />} />
             <Route path="/configuracoes/modulos" element={<ModulosSistema />} />
             <Route path="/configuracoes/certificado" element={<CertificadoDigital />} />
+            <Route path="/configuracoes/computador" element={<EsteComputador />} />
             {rotasDosModulos(modulosAtivos).map(r => (
               <Route key={r.path} path={r.path} element={r.element} />
             ))}
@@ -243,6 +257,7 @@ export default function AppLayout() {
             <Route path="/compras/xml" element={< LeitorXML/>} />
 
           </Routes>
+          )}
           </Suspense>
         </Panel>
       </Layout>

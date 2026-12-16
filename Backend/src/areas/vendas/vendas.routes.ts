@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { buscarClientesPdv, cadastrarClienteRapido, categoriasPdv, detalheItemPdv, pacoteOfflinePdv, equivalentesItemPdv, itensParaEtiqueta, listarItensPdv, marcasPdv } from './pdv/pdv.controller';
 import { cancelarVenda, detalheVenda, listarVendas, registrarVenda } from './pdv/vendas.controller';
 import { abrirCaixa, caixaAtual, detalheCaixa, fecharCaixa, lancarMovimento, listarCaixas } from './caixa/caixa.controller';
-import { obterConfiguracoes, salvarConfiguracoes } from './regras/regrasVenda.controller';
+import { conferirSenhaAutorizacao, obterConfiguracoes, salvarConfiguracoes } from './regras/regrasVenda.controller';
 import { obterTaxas, salvarTaxas } from './taxas/taxas.controller';
 import { painelVendas } from './painel/painelVendas.controller';
 import { criarAdiantamento, devolverAdiantamentoRota, listarAdiantamentos } from './adiantamentos/adiantamentos.controller';
@@ -65,6 +65,7 @@ router.get('/caixas/:idCaixa', detalheCaixa);
 // Regras de venda: limite de desconto, senha de autorização, política abaixo do custo
 router.get('/configuracoes', obterConfiguracoes);
 router.put('/configuracoes', salvarConfiguracoes);
+router.post('/configuracoes/conferir-senha', conferirSenhaAutorizacao);
 
 // Taxas dos meios de pagamento (maquininha) e parcelamento
 router.get('/taxas', obterTaxas);

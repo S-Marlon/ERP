@@ -90,3 +90,19 @@ export const salvarConfiguracoes = async (req: Request, res: Response) => {
     return responderErro(res, error, 'Erro ao salvar as regras de venda.');
   }
 };
+
+/**
+ * POST /api/vendas/configuracoes/conferir-senha { senha }
+ * Só confere a senha de autorização (ex.: liberar as telas escondidas num computador de balcão).
+ * Responde { ok: true } ou 403; sem senha definida, 409 (não há como liberar).
+ */
+export const conferirSenhaAutorizacao = async (req: Request, res: Response) => {
+  try {
+    const { senhaHash } = await carregarRegras(pool as any, tenantDe(req));
+    if (!senhaHash) return res.status(409).json({ error: 'Nenhuma senha de autorização definida. Defina em Vendas › Regras de venda.' });
+    if (!conferirSenha(String(req.body?.senha || ''), senhaHash)) return res.status(403).json({ error: 'Senha de autorização incorreta.' });
+    return res.json({ ok: true });
+  } catch (error: any) {
+    return responderErro(res, error, 'Erro ao conferir a senha.');
+  }
+};

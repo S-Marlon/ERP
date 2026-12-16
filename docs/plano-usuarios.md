@@ -16,6 +16,16 @@ script SQL (fluxo de sempre) e a implementação em etapas.
 - **Funcionários** (Parceiros): tela com dados de exemplo.
 - **Backend:** aceita qualquer chamada da rede da loja (`cors()` aberto, sem token).
 
+## Perfil do computador (feito em 2026-12-16, antes do login)
+- **Configurações › Este computador:** perfil **Completo** (todas as telas) ou **Balcão** (só as telas marcadas; padrão:
+  PDV, Vendas do dia, Orçamentos, Consulta de saldo, Clientes). Fica no navegador daquele computador (`localStorage`), sem banco.
+- No balcão, as outras telas somem do menu, da busca e das Configurações; abrir pelo endereço mostra "Tela não liberada".
+  O Início leva ao PDV. Meu Perfil, Ajuda e Este computador aparecem sempre.
+- A **senha de autorização** libera tudo por 30 minutos (cadeado na barra lateral; `POST /api/vendas/configuracoes/conferir-senha`).
+  Mudar o perfil de um balcão exige liberar antes.
+- É só esconder (o backend não barra). Com o login, o que a pessoa vê = o que o **cargo** permite **dentro** do que o
+  computador mostra. Código: `Front/App/src/shared/core/estacao/`.
+
 ## Ideia geral
 | Conceito | O que é |
 |---|---|

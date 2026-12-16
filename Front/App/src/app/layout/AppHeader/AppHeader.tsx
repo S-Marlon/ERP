@@ -13,6 +13,8 @@ import { useConfiguracoes } from "../../../shared/core/configuracoes/Configuraco
 import { useNotificacoes } from "../../../shared/core/notificacoes/NotificacoesContext";
 import { ListaTrabalhoBotao } from "../../../shared/core/listaTrabalho/ListaTrabalhoBotao";
 import { MENU_CONFIGURACOES, MENU_PRINCIPAL, tituloDaRota } from "../menuRotas";
+import { telaLiberada } from "../../../shared/core/estacao/estacao";
+import { useEstacao } from "../../../shared/core/estacao/estacaoStore";
 import styles from "./AppHeader.module.css";
 
 interface AppHeaderProps {
@@ -86,13 +88,16 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
   }, []);
+  // Computador de balcão: a busca só oferece as telas que ele mostra
+  const { telas } = useEstacao();
   const opcoes = useMemo(() => {
     const termo = semAcento(busca.trim());
     return TELAS
+      .filter(t => telaLiberada(t.rota, telas))
       .filter(t => !termo || semAcento(t.rotulo).includes(termo))
       .slice(0, 12)
       .map(t => ({ value: t.rota, label: t.rotulo }));
-  }, [busca]);
+  }, [busca, telas]);
 
   const getUserInitials = (name: string) => name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase();
   const corIcone = isDarkMode ? "#fff" : "#595959";

@@ -13,11 +13,17 @@ import {
   BellOutlined,
   QuestionCircleOutlined,
   SafetyCertificateOutlined,
+  DesktopOutlined,
+  LockOutlined,
+  UnlockOutlined,
 } from "@ant-design/icons";
 import { ItemMenu, MENU_PRINCIPAL, itemDaRota } from "../menuRotas";
 import { menuComModulos } from "../../../modulos/registroModulos";
 import { useModulos } from "../../../modulos/modulosStore";
 import { useNotificacoes } from "../../../shared/core/notificacoes/NotificacoesContext";
+import { filtrarMenu, telaLiberada } from "../../../shared/core/estacao/estacao";
+import { estacaoStore, useEstacao } from "../../../shared/core/estacao/estacaoStore";
+import { JanelaLiberar } from "../../../shared/core/estacao/LiberarEstacao";
 
 const { Text } = Typography;
 
@@ -66,9 +72,13 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Menu com os módulos plugáveis ligados nesta loja
+  // Menu com os módulos plugáveis ligados nesta loja; num computador de balcão, só as telas marcadas
   const { ativos } = useModulos();
-  const menu = useMemo(() => menuComModulos(MENU_PRINCIPAL, ativos), [ativos]);
+  const estacao = useEstacao();
+  const menu = useMemo(() => filtrarMenu(menuComModulos(MENU_PRINCIPAL, ativos), estacao.telas), [ativos, estacao.telas]);
+  const [liberar, setLiberar] = useState(false);
+  const ehBalcao = estacao.config.perfil === 'BALCAO';
+  const ate = estacao.liberadoAte ? new Date(estacao.liberadoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
 
   // Item e grupo da rota atual (sub-rotas também marcam o item certo)
   const atual = useMemo(() => itemDaRota(location.pathname), [location.pathname]);
@@ -100,16 +110,18 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
     else navigate(e.key);
   };
 
-  // Configurações
+  // Configurações (no balcão, só o que ele mostra)
+  const ve = (rota: string) => telaLiberada(rota, estacao.telas);
   const configContent = (
     <Flex vertical gap={4} style={{ width: 230, padding: 4 }}>
       <Button type="text" icon={<UserOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/perfil')}>Meu Perfil</Button>
-      <Button type="text" icon={<ShopOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/empresa')}>Dados da Empresa</Button>
-      <Button type="text" icon={<SlidersOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/preferencias')}>Preferências do Sistema</Button>
-      <Button type="text" icon={<BellOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/notificacoes')}>
+      {ve('/configuracoes/empresa') && <Button type="text" icon={<ShopOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/empresa')}>Dados da Empresa</Button>}
+      {ve('/configuracoes/preferencias') && <Button type="text" icon={<SlidersOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/preferencias')}>Preferências do Sistema</Button>}
+      {ve('/configuracoes/notificacoes') && <Button type="text" icon={<BellOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/notificacoes')}>
         Notificações {novas.length > 0 && <Badge count={novas.length} size="small" style={{ marginLeft: 6 }} />}
-      </Button>
-      <Button type="text" icon={<SafetyCertificateOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/certificado')}>Certificado digital</Button>
+      </Button>}
+      {ve('/configuracoes/certificado') && <Button type="text" icon={<SafetyCertificateOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/certificado')}>Certificado digital</Button>}
+      <Button type="text" icon={<DesktopOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/computador')}>Este computador</Button>
       <Button type="text" icon={<QuestionCircleOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/ajuda')}>Ajuda e Suporte</Button>
       <div style={{ height: 1, background: 'rgba(0, 0, 0, 0.06)', margin: '6px 0' }} />
       <Tooltip title="O sistema ainda não tem login" placement="right">
@@ -168,6 +180,19 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
 
       {/* CONFIGURAÇÕES */}
       <div style={{ padding: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }}>
+        {/* Computador de balcão: liberar todas as telas com a senha, ou esconder de novo antes do tempo */}
+        {ehBalcao && (
+          <Tooltip placement="right" title={estacao.liberadoAte
+            ? `Telas liberadas até ${ate}. Clique para esconder agora.`
+            : 'Computador de balcão: mostra só as telas de venda. Clique para liberar com a senha de autorização.'}>
+            <Button type="text" icon={estacao.liberadoAte ? <UnlockOutlined /> : <LockOutlined />}
+              onClick={() => (estacao.liberadoAte ? estacaoStore.bloquear() : setLiberar(true))}
+              style={{ width: '100%', color: estacao.liberadoAte ? '#ffd666' : 'rgba(255,255,255,0.75)', justifyContent: isOpen ? 'flex-start' : 'center' }}>
+              {isOpen && <span style={{ marginLeft: 8 }}>{estacao.liberadoAte ? `Liberado até ${ate}` : (estacao.config.nome || 'Balcão')}</span>}
+            </Button>
+          </Tooltip>
+        )}
+        <JanelaLiberar aberta={liberar} onFechar={() => setLiberar(false)} />
         <Popover content={configContent} trigger="click" placement="rightBottom" open={configAberto} onOpenChange={setConfigAberto}>
           <Button
             type="text"
