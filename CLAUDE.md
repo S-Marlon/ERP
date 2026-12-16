@@ -7,6 +7,8 @@ financeiro (receber/pagar), nota fiscal de saída e módulos plugáveis por loja
 ## Como rodar
 | O quê | Onde | Comando |
 |---|---|---|
+| Instalar num computador (Node 18+, bibliotecas, `.env`, atalho "ERP" na área de trabalho) | raiz | `instalar.bat` (pode rodar de novo após `git pull`; desligue o sistema antes) |
+| Ligar / desligar backend + front e abrir o navegador | raiz | `iniciar.bat` / `parar.bat` |
 | Backend (Express + MySQL 5.7, porta 3001) | `Backend/` | `npm run dev` (nodemon, recarrega sozinho) |
 | Front (React 18 + antd 6 + Vite, porta 5173) | `Front/App/` | `npm run dev` |
 | Typecheck backend | `Backend/` | `npx tsc --noEmit -p .` (só deve sobrar o erro antigo de `src/scripts/stock-audit.ts`) |
