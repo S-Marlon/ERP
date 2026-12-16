@@ -37,6 +37,7 @@ import { CHAVE_TROCA } from './components/ModalDevolucao';
 import { useModulos } from '../../../modulos/modulosStore';
 import { Suspense } from 'react';
 import { conexaoStore } from './offline/conexaoStore';
+import { filaStore } from './offline/filaStore';
 import { FaixaOffline } from './offline/FaixaOffline';
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -281,7 +282,7 @@ const PDVContent: React.FC = () => {
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // modo offline: vigia da conexão e cópia do catálogo neste computador
-  useEffect(() => { conexaoStore.iniciar(); }, []);
+  useEffect(() => { conexaoStore.iniciar(); filaStore.iniciar(); }, []);
 
   useEffect(() => {
     getArvoreCategoriasPdv().then(setArvoreCategorias);
@@ -393,7 +394,8 @@ const PDVContent: React.FC = () => {
       });
       return;
     }
-    if (caixaCarregado && !caixa) { caixaStore.mostrar('abrir'); return; }
+    // sem conexão não dá para saber do caixa: a venda vai para a fila e entra no caixa aberto quando subir
+    if (caixaCarregado && !caixa && !conexaoStore.estaOffline()) { caixaStore.mostrar('abrir'); return; }
     setEstagio('PAGAMENTO');
   }, [cart, caixa, caixaCarregado]);
 

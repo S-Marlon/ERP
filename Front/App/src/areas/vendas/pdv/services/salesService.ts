@@ -1,6 +1,7 @@
 import { API_URL } from '../../../../shared/api/config';
 import { operadorAtual } from '../../caixa/caixaApi';
 import { json, pedir as pedirApi } from '../../../../shared/api/cliente';
+import type { EntradaFila } from '../offline/filaVendas';
 
 const apiBase = `${API_URL}/api/vendas/pdv`;
 
@@ -40,6 +41,9 @@ export interface VendaPdvResposta {
     frete?: number;
     totalTaxas?: number;
     troco: number;
+    // Venda offline: o que o servidor anotou para conferir (estoque negativo, crédito, desconto sem senha)
+    conferir?: string | null;
+    jaRecebida?: boolean;
     // Venda a prazo: parcelas geradas em contas a receber
     parcelas?: { parcela: number; totalParcelas: number; vencimento: string; valor: number }[];
 }
@@ -79,6 +83,12 @@ export const salesService = {
     async saveVenda(venda: VendaPdvPayload, autorizacao?: AutorizacaoVenda): Promise<VendaPdvResposta> {
         return pedir(`${apiBase}/vendas`, json('POST', { ...venda, operador: operadorAtual(), ...(autorizacao ? { autorizacao } : {}) }),
             'Erro ao registrar venda no servidor.');
+    },
+
+    /** Venda feita no modo offline: sobe com o código único, a hora em que foi feita e quem vendeu. */
+    async enviarVendaOffline(e: EntradaFila): Promise<VendaPdvResposta> {
+        return pedir(`${apiBase}/vendas`, json('POST', { ...e.payload, operador: e.operador, offline: { codigo: e.codigo, feitaEm: e.feitaEm } }),
+            'Erro ao enviar a venda feita sem conexão.');
     },
 
     async listarVendas(data?: string): Promise<VendaResumo[]> {

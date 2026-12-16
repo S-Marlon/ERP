@@ -18,10 +18,17 @@ Cada computador tem a sua cópia e a sua fila.
    (itens no formato do detalhe com unidades e faixas + texto da busca + clientes + categorias, ~1,1 MB), vigia a cada
    20 s (`offline/conexaoStore.ts`), cópia baixada ao abrir o PDV e quando passa de 10 min, faixa "modo offline" e busca
    de itens, detalhe, clientes, marcas e categorias na cópia (`offline/buscaOffline.ts`, com teste).
-2. Fila de vendas: venda offline com código único (UUID) gravada no navegador, comprovante na hora, envio automático em
-   ordem quando volta; coluna nova na tabela de vendas para não duplicar (script SQL para o dono aprovar). Fiado offline
-   imprime as duas vias para assinar.
-3. Caixa offline (sangria/suprimento na fila), cliente rápido offline e bloqueio do fechamento com fila pendente.
+2. **Feita (2026-12-16):** fila de vendas. Sem conexão (ou quando o envio cai), a venda vai para a fila do navegador
+   (`offline/filaStore.ts`, regras puras em `offline/filaVendas.ts`) com código UUID, hora e operador, e o preço que o
+   cliente pagou em cada linha. Comprovante sai na hora com o número OFF-XXXXXXXX; fiado imprime duas vias com os itens
+   e espaço para assinar. A cada verificação com o servidor respondendo, a fila sobe em ordem (`POST /pdv/vendas` com
+   `offline: { codigo, feitaEm }`). Colunas novas em `vendas_pedidos` (script rodado pelo dono em 2026-12-16):
+   `codigo_offline` (único por loja: envio repetido devolve a mesma venda), `feita_em` (hora real) e `conferir_offline`.
+   O servidor não recusa o que a venda online recusaria (estoque, limite do fiado, desconto sem senha, abaixo do custo):
+   grava e anota em `conferir_offline` (regras em `pdv/vendaOffline.ts`). Recusa de verdade (ex.: caixa fechado) fica na
+   fila com o erro; a faixa do PDV mostra a fila, o que subiu e o que conferir. O caixa não fecha com venda na fila
+   deste computador. Sinal (adiantamento) não vale offline.
+3. Caixa offline (sangria/suprimento na fila) e cliente rápido offline (o fiado offline hoje precisa de cliente que já está na cópia).
 4. NFC-e em contingência (depende do certificado A1).
 
 ## Regras combinadas para a venda offline (etapa 2)

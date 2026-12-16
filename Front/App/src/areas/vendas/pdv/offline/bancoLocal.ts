@@ -39,3 +39,22 @@ export const gravarLocal = async (gaveta: Gaveta, chave: string, valor: unknown)
     t.onerror = () => falha(t.error);
   });
 };
+
+export const listarLocal = async <T,>(gaveta: Gaveta): Promise<T[]> => {
+  const db = await abrir();
+  return new Promise((ok, falha) => {
+    const r = db.transaction(gaveta, 'readonly').objectStore(gaveta).getAll();
+    r.onsuccess = () => ok((r.result as T[]) ?? []);
+    r.onerror = () => falha(r.error);
+  });
+};
+
+export const apagarLocal = async (gaveta: Gaveta, chave: string): Promise<void> => {
+  const db = await abrir();
+  return new Promise((ok, falha) => {
+    const t = db.transaction(gaveta, 'readwrite');
+    t.objectStore(gaveta).delete(chave);
+    t.oncomplete = () => ok();
+    t.onerror = () => falha(t.error);
+  });
+};

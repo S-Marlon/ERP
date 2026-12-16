@@ -19,6 +19,11 @@ import { useAdiantamentosAbertos } from '../services/adiantamentosApi';
 import { Calculadora, PreferenciasPdv, bipConfirmacao, guardarUltimoComprovante, lerPreferencias, salvarPreferencias, textoComprovante, ultimoComprovante } from './apoioPagamento';
 import { CampoDinheiro, CampoNumero } from '../../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../../shared/formularios/numeros';
+import { imprimirHtml } from '../../../../shared/core/impressao/saida';
+import { operadorAtual } from '../../caixa/caixaApi';
+import { conexaoStore } from '../offline/conexaoStore';
+import { filaStore } from '../offline/filaStore';
+import { formasForaDoOffline, htmlViasFiado, novoCodigo, numeroOffline } from '../offline/filaVendas';
 
 export interface ItemVenda {
     id: string | number;
@@ -194,6 +199,17 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
         setPedidoAutorizacao(null);
     };
 
+    const limparDepoisDaVenda = () => {
+        setPagamentos([]);
+        setDescontoValor(0);
+        setTipoDesconto('real');
+        setObservacao('');
+        setFrete(0);
+        setMetodoSelecionado(null);
+        if (onVendaConcluida) onVendaConcluida();
+        else onBack();
+    };
+
     const handleFinalizarVenda = async (autorizacao?: AutorizacaoVenda) => {
         if (isEnviando) return;
         let tentarDeNovo: AutorizacaoVenda | null = null;
@@ -232,6 +248,67 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                 ...(p.idAdiantamento ? { idAdiantamento: p.idAdiantamento } : {}),
             })),
         };
+
+        // Sem conexão: a venda não para. Vai para a fila deste computador com o preço que o cliente pagou e sobe sozinha
+        // quando a conexão voltar (modo offline, docs/plano-pdv-offline.md)
+        const guardarSemConexao = async () => {
+            const fora = formasForaDoOffline(payload.pagamentos.map(p => p.forma));
+            if (fora.length) {
+                Modal.error({ title: 'Sem conexão com o servidor', content: 'O sinal (adiantamento) só dá para usar com conexão: troque a forma de pagamento.' });
+                return;
+            }
+            const codigo = novoCodigo();
+            const numero = numeroOffline(codigo);
+            const feitaEm = new Date().toISOString();
+            const totalVenda = Math.round(totalLiquido * 100) / 100;
+            const payloadOffline: VendaPdvPayload = {
+                ...payload,
+                // vale o preço que o cliente pagou (o servidor pode estar com outra tabela quando a venda subir)
+                itens: payload.itens.map((it, i) => ({ ...it, precoUnitario: Number(itensCarrinho[i]?.price ?? it.precoUnitario ?? 0) })),
+            };
+            await filaStore.guardar({
+                codigo, feitaEm, operador: operadorAtual(), payload: payloadOffline, situacao: 'PENDENTE', tentativas: 0,
+                resumo: { cliente: payload.clienteNome || 'CONSUMIDOR', total: totalVenda, itens: itensCarrinho.length, formas: payload.pagamentos.map(p => p.forma) },
+            });
+            const linhas = itensCarrinho.map(item => ({
+                codigo: String(item.sku || item.id), nome: item.kitResumo ? `${item.name} [${item.kitResumo}]` : item.name,
+                quantidade: Number(item.quantity), unidade: item.unitOfMeasure || item.unidade || 'UN', preco: Number(item.price ?? item.salePrice ?? 0),
+            }));
+            const comprovante = {
+                cliente: payload.clienteNome || 'CONSUMIDOR', cpf: '', numero,
+                itens: linhas.map(l => ({ codigo: l.codigo, name: l.nome, quantity: l.quantidade, price: l.preco, desconto: 0, unidade: l.unidade })),
+                total: totalVenda,
+                pagamentos: pagamentosAtivos.map(p => ({ metodo: PAYMENT_METHOD_DETAILS[p.metodo].label, valor: p.valor, parcelas: p.parcelas })),
+                troco: Math.round(troco * 100) / 100,
+            };
+            guardarUltimoComprovante(comprovante);
+            if (preferencias.impressaoAutomatica) imprimirExtratoElgin(comprovante);
+            // fiado sem conexão: duas vias com os itens para o cliente assinar (uma fica guardada na loja)
+            const fiado = payload.pagamentos.filter(p => p.forma === 'PRAZO').reduce((a, p) => a + p.valor, 0);
+            if (fiado > 0) {
+                const c = conexaoStore.pacote()?.clientes.find(x => x.id === clienteId);
+                await imprimirHtml(htmlViasFiado({
+                    numero, feitaEm, operador: operadorAtual(), total: totalVenda, valorFiado: Math.round(fiado * 100) / 100, itens: linhas,
+                    cliente: { nome: payload.clienteNome || 'CONSUMIDOR', documento: c?.documento, telefone: c?.telefone },
+                }));
+            }
+            if (preferencias.somConfirmacao) bipConfirmacao();
+            await new Promise<void>(fechar => Modal.success({
+                title: `Venda ${numero} guardada sem conexão`,
+                content: (
+                    <div>
+                        Total: <b>{brl(totalVenda)}</b>
+                        {troco > 0 && <div>Troco: <b>{brl(troco)}</b></div>}
+                        {fiado > 0 && <div style={{ marginTop: 8 }}>Fiado: saíram as duas vias para o cliente assinar; guarde a da loja.</div>}
+                        <div style={{ marginTop: 8 }}>Ela sobe sozinha quando a conexão voltar.</div>
+                    </div>
+                ),
+                onOk: () => fechar(),
+            }));
+            limparDepoisDaVenda();
+        };
+
+        if (conexaoStore.estaOffline()) { await guardarSemConexao(); return; }
 
         setIsEnviando(true);
         try {
@@ -277,16 +354,15 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                 onOk: () => fechar(),
             }));
 
-            setPagamentos([]);
-            setDescontoValor(0);
-            setTipoDesconto('real');
-            setObservacao('');
-            setFrete(0);
-            setMetodoSelecionado(null);
-            if (onVendaConcluida) onVendaConcluida();
-            else onBack();
+            limparDepoisDaVenda();
         } catch (error: any) {
             const detalhes = error instanceof ErroVendaPdv ? error.detalhes : undefined;
+            // caiu a conexão (ou o servidor não alcança o banco): confere e, se for isso, a venda vai para a fila
+            const status = error instanceof ErroVendaPdv ? error.status : 0;
+            if (status === 0 || status >= 500) {
+                await conexaoStore.verificar();
+                if (conexaoStore.estaOffline()) { await guardarSemConexao(); return; }
+            }
             if (detalhes?.codigo === 'AUTORIZACAO_NECESSARIA' && detalhes.temSenha) {
                 tentarDeNovo = await pedirAutorizacao(detalhes.motivos || [error.message], detalhes.senhaIncorreta);
                 return;

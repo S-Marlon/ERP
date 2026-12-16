@@ -22,6 +22,8 @@ interface EstadoConexao {
 let estado: EstadoConexao = { online: null, copiaEm: null, itensNaCopia: 0, baixando: false };
 let pacote: PacoteOffline | null = null;
 let vigia: ReturnType<typeof setInterval> | null = null;
+/** Quem quer saber a cada verificação com o servidor respondendo (a fila de vendas offline sobe nessa hora). */
+const aoVerOnline = new Set<() => void>();
 const ouvintes = new Set<() => void>();
 const definir = (parcial: Partial<EstadoConexao>) => { estado = { ...estado, ...parcial }; ouvintes.forEach(o => o()); };
 
@@ -52,6 +54,7 @@ export const conexaoStore = {
   async verificar() {
     const online = await servidorResponde();
     definir({ online });
+    if (online) aoVerOnline.forEach(f => f());
     const velha = !estado.copiaEm || Date.now() - new Date(estado.copiaEm).getTime() > COPIA_VELHA_MS;
     if (online && velha && !estado.baixando) await conexaoStore.baixarCopia().catch(() => undefined);
   },
@@ -69,6 +72,7 @@ export const conexaoStore = {
   /** Uma chamada falhou por falta de conexão: passa para o modo offline até o vigia ver o servidor de volta. */
   marcarSemConexao() { if (estado.online !== false) definir({ online: false }); },
   estaOffline: () => estado.online === false,
+  aoVerOnline: (f: () => void) => { aoVerOnline.add(f); },
   /** A cópia guardada (null se este computador ainda não baixou). */
   pacote: () => pacote,
 };

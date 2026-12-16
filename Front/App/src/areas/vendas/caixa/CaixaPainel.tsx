@@ -1,5 +1,6 @@
 // Caixa do PDV: indicador no cabeçalho e os painéis (abrir, resumo, sangria/suprimento, fechar).
 // Os painéis ficam montados no cabeçalho do PDV; qualquer tela abre um deles por caixaStore.mostrar(...).
+import { filaStore } from '../pdv/offline/filaStore';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Descriptions, Drawer, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { MinusCircleOutlined, PlusCircleOutlined, PrinterOutlined, LockOutlined, UnlockOutlined } from '@ant-design/icons';
@@ -205,6 +206,12 @@ const ModalFechar: React.FC = () => {
 
   const fechar = async () => {
     if (!caixa || !resumo) return;
+    // venda feita sem conexão ainda não subiu: fechar agora deixaria ela fora deste caixa
+    const naFila = await filaStore.contar();
+    if (naFila > 0) {
+      message.error(`${naFila === 1 ? 'Há 1 venda feita sem conexão' : `Há ${naFila} vendas feitas sem conexão`} neste computador esperando para subir. Envie a fila (faixa no topo do PDV) antes de fechar o caixa.`);
+      return;
+    }
     setSalvando(true);
     try {
       const valores = Object.fromEntries(linhas.map(l => [l.forma, Number(contagem[l.forma]) || 0]));
