@@ -36,6 +36,8 @@ import { devolucoesService } from './services/salesService';
 import { CHAVE_TROCA } from './components/ModalDevolucao';
 import { useModulos } from '../../../modulos/modulosStore';
 import { Suspense } from 'react';
+import { conexaoStore } from './offline/conexaoStore';
+import { FaixaOffline } from './offline/FaixaOffline';
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -278,6 +280,9 @@ const PDVContent: React.FC = () => {
     }
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // modo offline: vigia da conexão e cópia do catálogo neste computador
+  useEffect(() => { conexaoStore.iniciar(); }, []);
+
   useEffect(() => {
     getArvoreCategoriasPdv().then(setArvoreCategorias);
     getPdvBrands().then(b => setMarcas(['Todos', ...b.filter(x => x !== 'Todos')]));
@@ -469,6 +474,7 @@ const PDVContent: React.FC = () => {
       />
 
       <Flex vertical gap={8} aria-hidden={emPagamento} style={{ ...painel(!emPagamento), marginRight: emPagamento ? 0 : 8 }}>
+        <FaixaOffline />
         <AvisoCaixaFechado />
 
         {/* Cabeçalho: cliente + ações + busca + filtros */}

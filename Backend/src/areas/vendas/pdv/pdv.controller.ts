@@ -320,6 +320,84 @@ export const listarItensPdv = async (req: Request, res: Response) => {
   }
 };
 
+/** Unidades de venda do item com preço (faixa de 1 un. ou cadastro × fator), estoque e faixas: o que o carrinho usa. */
+const unidadesDoProduto = (item: any, unidades: UnidadeVendaPdv[], faixas: FaixaPdv[]) => {
+  const precoCadastro = item.preco_venda !== null && item.preco_venda !== undefined ? Number(item.preco_venda) : 0;
+  return unidades.filter(u => u.permiteVenda).map(u => {
+    const faixa = faixaParaQuantidade(faixas, u.idUnidade, 1);
+    return {
+      ...u,
+      preco: faixa ? faixa.precoUnitario : Number((precoCadastro * u.fator).toFixed(4)),
+      estoque: Number(((Number(item.estoque_base) || 0) / u.fator).toFixed(4)),
+      faixas: faixas.filter(f => f.idUnidade === u.idUnidade),
+    };
+  });
+};
+
+/**
+ * GET /api/vendas/pdv/pacote-offline — cópia do que o PDV precisa para vender sem conexão (modo offline): todos os
+ * itens no formato do detalhe (com unidades e faixas), o texto da busca (SKU raiz, nomes, tags), os clientes e as
+ * categorias. O PDV baixa ao abrir e de tempos em tempos e guarda no navegador.
+ */
+export const pacoteOfflinePdv = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const catalogo = await catalogoPdv(tenant);
+    const [[saldos], reservas, [tags], [clientes]]: any = await Promise.all([
+      pool.execute(`SELECT id_item, quantidade_atual, custo_medio, localizacao FROM estoque_saldos_itens WHERE tenant_id = ? AND deposito = 'VENDA'`, [tenant]),
+      reservasPorItem(pool, tenant),
+      pool.execute(
+        `SELECT DISTINCT cpd.id_item, tg.slug FROM comercial_tags tg
+         JOIN comercial_produtos_dados cpd ON cpd.tenant_id = tg.tenant_id
+         WHERE tg.tenant_id = ? AND tg.ativo = 1
+           AND (EXISTS (SELECT 1 FROM comercial_tags_itens tgi WHERE tgi.id_tag = tg.id_tag AND tgi.id_item = cpd.id_item)
+             OR EXISTS (SELECT 1 FROM comercial_tags_familias tgf WHERE tgf.id_tag = tg.id_tag AND tgf.id_familia = cpd.familia_id))`, [tenant]),
+      pool.execute(
+        `SELECT DISTINCT c.id_pessoa, c.tipo_pessoa, pf.nome, pf.cpf, pj.razao_social, pj.nome_fantasia, pj.cnpj,
+                (SELECT ct.telefone FROM pessoas_contatos ct WHERE ct.id_cliente = c.id_pessoa AND ct.deleted_at IS NULL
+                 ORDER BY ct.principal DESC, ct.id_contato LIMIT 1) AS telefone
+         FROM pessoas_core c
+         INNER JOIN pessoas_papeis_atribuido pa ON pa.id_cliente = c.id_pessoa
+         INNER JOIN pessoas_papeis_definicao pd ON pd.id_cliente_papel = pa.id_cliente_papel AND pd.codigo IN ('CLIENTE', 'CONSUMIDOR')
+         LEFT JOIN pessoas_pf pf ON pf.id_cliente = c.id_pessoa
+         LEFT JOIN pessoas_pj pj ON pj.id_cliente = c.id_pessoa
+         WHERE c.tenant_id = ? AND c.deleted_at IS NULL AND c.status = 'ATIVO'`, [tenant]),
+    ]);
+    const saldo = new Map<number, any>((saldos as any[]).map(s => [Number(s.id_item), s]));
+    const tagsDe = new Map<number, string[]>();
+    for (const t of tags as any[]) tagsDe.set(Number(t.id_item), [...(tagsDe.get(Number(t.id_item)) ?? []), String(t.slug)]);
+    const rows = [...catalogo.linhas.values()].map((l: any) => {
+      const id = Number(l.id_item), s = saldo.get(id), reservado = reservas.get(id) || 0;
+      return { ...l, estoque_base: Math.round(((Number(s?.quantidade_atual) || 0) - reservado) * 10000) / 10000, estoque_reservado: reservado,
+        custo_medio: s?.custo_medio ?? 0, localizacao: s?.localizacao ?? null };
+    });
+    await aplicarKitsNasLinhasPdv(pool as any, tenant, rows.filter((r: any) => catalogo.kits.has(Number(r.id_item))));
+    const itens = rows.map((item: any) => {
+      const id = Number(item.id_item);
+      const unidades = catalogo.precos.unidadesPorItem.get(id) || [];
+      const faixas = catalogo.precos.faixasPorItem.get(id) || [];
+      return {
+        ...montarProduto(item, unidades, faixas, catalogo.publicacao.get(id)),
+        unidades: unidadesDoProduto(item, unidades, faixas),
+        // só para a busca offline (o mesmo que a busca do servidor olha)
+        busca: { skuRaiz: item.sku_core || '', nomes: [item.nome_item, item.nome_comercial].filter(Boolean), tags: tagsDe.get(id) ?? [], gtins: unidades.map(u => u.gtin).filter(Boolean) },
+      };
+    });
+    return res.json({
+      geradoEm: new Date().toISOString(),
+      itens,
+      categorias: catalogo.arvore.map((c: any) => ({ id: Number(c.id), nome: String(c.nome || ''), pai: c.pai === null || c.pai === undefined ? null : Number(c.pai) })),
+      clientes: (clientes as any[]).map(r => ({
+        id: Number(r.id_pessoa), tipo: r.tipo_pessoa,
+        nome: r.tipo_pessoa === 'PJ' ? (r.nome_fantasia || r.razao_social || '') : (r.nome || ''),
+        razaoSocial: r.razao_social || null, documento: r.tipo_pessoa === 'PJ' ? (r.cnpj || '') : (r.cpf || ''), telefone: r.telefone || null,
+      })),
+    });
+  } catch (error: any) {
+    return responderErro(res, error, 'Erro ao montar a cópia do PDV para o modo offline');
+  }
+};
+
 /**
  * GET /api/vendas/pdv/itens/:idItem — dados atualizados para o carrinho, com todas as unidades e faixas
  */
@@ -339,22 +417,7 @@ export const detalheItemPdv = async (req: Request, res: Response) => {
     const faixas = precos.faixasPorItem.get(idItem) || [];
     const idUnidade = numero(req.query.idUnidade);
     const produto = montarProduto(item, unidades, faixas, publicacao.get(idItem), idUnidade);
-    const precoCadastro = item.preco_venda !== null ? Number(item.preco_venda) : 0;
-
-    return res.json({
-      data: {
-        ...produto,
-        unidades: unidades.filter(u => u.permiteVenda).map(u => {
-          const faixa = faixaParaQuantidade(faixas, u.idUnidade, 1);
-          return {
-            ...u,
-            preco: faixa ? faixa.precoUnitario : Number((precoCadastro * u.fator).toFixed(4)),
-            estoque: Number(((Number(item.estoque_base) || 0) / u.fator).toFixed(4)),
-            faixas: faixas.filter(f => f.idUnidade === u.idUnidade),
-          };
-        }),
-      },
-    });
+    return res.json({ data: { ...produto, unidades: unidadesDoProduto(item, unidades, faixas) } });
   } catch (error: any) {
     return responderErro(res, error, 'Erro ao carregar item do PDV');
   }

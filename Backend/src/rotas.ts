@@ -20,9 +20,23 @@ import { resultadoDosMeses } from './areas/financeiro/resultado/resultadoMes.con
 // Módulos plugáveis (cada um liga/desliga por loja em sistema_modulos)
 import modulosRoutes from './modulos/registro';
 import { Router, Request, Response } from 'express';
+import pool from './infra/db';
 
 
 const router = express.Router();
+
+// Saúde: o PDV pergunta a cada pouco se o servidor alcança o banco (remoto); sem banco, ele entra no modo offline.
+router.get('/saude', async (_req: Request, res: Response) => {
+  try {
+    await Promise.race([
+      pool.query('SELECT 1'),
+      new Promise((_, falha) => setTimeout(() => falha(new Error('O banco não respondeu.')), 4000)),
+    ]);
+    return res.json({ ok: true, banco: true });
+  } catch {
+    return res.status(503).json({ ok: false, banco: false, error: 'Sem conexão com o banco de dados.' });
+  }
+});
 
 router.get('/', (req: Request, res: Response) => {
   return res.json({ success: true, message: 'Teste isolado de parceiros funcionando!' });

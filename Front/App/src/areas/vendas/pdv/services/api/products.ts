@@ -3,6 +3,25 @@
 import { Product } from '../../types/product.types';
 import { API_URL } from '../../../../../shared/api/config';
 import { ErroApi, json, pedir } from '../../../../../shared/api/cliente';
+import { conexaoStore } from '../../offline/conexaoStore';
+import { buscarClientesOffline, buscarItensOffline, marcasOffline, PacoteOffline } from '../../offline/buscaOffline';
+
+/** Falhou por falta de conexão (sem resposta) ou o servidor não alcançou o banco (5xx)? */
+const semServidor = (e: unknown) => e instanceof ErroApi && (e.status === 0 || e.status >= 500);
+/** Modo offline: sem conexão e com a cópia guardada, responde com a cópia; senão, chama o servidor e, se ele não
+ *  responder, marca offline e usa a cópia. */
+const comCopia = async <T,>(online: () => Promise<T>, offline: (p: PacoteOffline) => T): Promise<T> => {
+  const p = conexaoStore.pacote();
+  if (p && conexaoStore.estaOffline()) return offline(p);
+  try {
+    return await online();
+  } catch (e) {
+    if (semServidor(e)) conexaoStore.marcarSemConexao();
+    const copia = conexaoStore.pacote();
+    if (copia && semServidor(e)) return offline(copia);
+    throw e;
+  }
+};
 
 const API_BASE_URL = `${API_URL}`;
 const PDV_URL = `${API_BASE_URL}/api/vendas/pdv`;
@@ -53,7 +72,8 @@ export const getPdvProducts = async (filters: ProductFilters = {}): Promise<Prod
     if (filters.onlyInStock) params.append('onlyInStock', 'true');
     if (filters.incluirNaoPublicaveis) params.append('incluirNaoPublicaveis', 'true');
 
-    const data = await pedir<any>(`${PDV_URL}/itens?${params.toString()}`, undefined, 'Erro ao buscar os itens.');
+    const data = await comCopia<any>(() => pedir<any>(`${PDV_URL}/itens?${params.toString()}`, undefined, 'Erro ao buscar os itens.'),
+      p => buscarItensOffline(p, filters));
     return {
       data: data.data || [],
       pagination: {
@@ -77,14 +97,16 @@ export const getPdvProducts = async (filters: ProductFilters = {}): Promise<Prod
 // Dados atualizados do item (estoque, preço, unidades e faixas)
 export const getPdvProductDetail = async (productId: number | string): Promise<Product | null> => {
   // item que o backend não acha (ou recusa) = sem detalhe; sem conexão continua sendo erro
-  const d = await pedir<any>(`${PDV_URL}/itens/${productId}`, undefined, 'Erro ao carregar o item.')
-    .catch(e => { if (e instanceof ErroApi && e.status > 0) return null; throw e; });
+  const d = await comCopia<any>(
+    () => pedir<any>(`${PDV_URL}/itens/${productId}`, undefined, 'Erro ao carregar o item.')
+      .catch(e => { if (e instanceof ErroApi && e.status > 0 && e.status < 500) return null; throw e; }),
+    p => ({ data: p.itens.find(i => String(i.id) === String(productId)) ?? null }));
   return d?.data || null;
 };
 
 export const getPdvBrands = async (): Promise<string[]> => {
   try {
-    return await pedir<any>(`${PDV_URL}/marcas`, undefined, 'Failed to fetch brands');
+    return await comCopia<any>(() => pedir<any>(`${PDV_URL}/marcas`, undefined, 'Erro ao carregar as marcas.'), marcasOffline);
   } catch (error) {
     console.error('Error fetching brands:', error);
     return ['Todos'];
@@ -114,7 +136,8 @@ export const cadastrarClienteRapido = async (nome: string, telefone: string): Pr
 
 export const buscarClientesPdv = async (busca: string): Promise<ClienteBusca[]> => {
   try {
-    return await pedir<ClienteBusca[]>(`${PDV_URL}/clientes?busca=${encodeURIComponent(busca)}`, undefined, 'Erro ao buscar clientes.');
+    return await comCopia(() => pedir<ClienteBusca[]>(`${PDV_URL}/clientes?busca=${encodeURIComponent(busca)}`, undefined, 'Erro ao buscar clientes.'),
+      p => buscarClientesOffline(p, busca));
   } catch {
     return [];
   }
@@ -125,7 +148,8 @@ export interface CategoriaNo { value: string; title: string; children: Categoria
 
 export const getArvoreCategoriasPdv = async (): Promise<CategoriaNo[]> => {
   try {
-    const lista = await pedir<any[]>(`${API_BASE_URL}/api/catalogo/cadastros/categorias?tenant_id=1`, undefined, 'Erro ao carregar as categorias.');
+    const lista = await comCopia<any[]>(() => pedir<any[]>(`${API_BASE_URL}/api/catalogo/cadastros/categorias?tenant_id=1`, undefined, 'Erro ao carregar as categorias.'),
+      p => p.categorias.map(c => ({ id: c.id, nome: c.nome, categoria_pai_id: c.pai, ativa: true })));
     const ativas = lista.filter(c => c.ativa !== false);
     const montar = (pai: string | null): CategoriaNo[] => ativas
       .filter(c => (c.categoria_pai_id ? String(c.categoria_pai_id) : null) === pai)
