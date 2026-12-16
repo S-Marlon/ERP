@@ -1,5 +1,6 @@
 // Registro, consulta e cancelamento de vendas do PDV no modelo novo.
 // Venda -> vendas_pedidos (+itens, +pagamentos); saída de estoque -> estoque_movimentos + estoque_saldos_itens.
+import { lerVendaOffline, textoConferir } from './vendaOffline';
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularCustoMedio } from '../../compras/staging/penteFino';
@@ -161,6 +162,19 @@ export const registrarVenda = async (req: Request, res: Response) => {
     const caixa = await carregarCaixaAberto(connection as any, tenant, 'LOCK IN SHARE MODE');
     if (!caixa) throw new ErroVenda('Abra o caixa antes de vender.', 409, { codigo: 'CAIXA_FECHADO' });
 
+    // Venda feita no modo offline: o código dela já subiu (envio repetido)? devolve a mesma venda, sem gravar de novo
+    const offline = lerVendaOffline(req.body);
+    const conferir: string[] = [];
+    if (offline) {
+      const [[ja]]: any = await connection.execute(
+        `SELECT id_venda, total_bruto, total_desconto, total_liquido FROM vendas_pedidos WHERE tenant_id = ? AND codigo_offline = ?`, [tenant, offline.codigo]);
+      if (ja) {
+        await connection.rollback();
+        return res.json({ success: true, jaRecebida: true, idVenda: Number(ja.id_venda), totalBruto: Number(ja.total_bruto), totalDesconto: Number(ja.total_desconto),
+          totalLiquido: Number(ja.total_liquido), troco: 0, parcelas: [] });
+      }
+    }
+
     // Orçamento de origem: precisa estar em aberto; com "manter o preço" e dentro da validade, congela os preços
     let congelados: PrecosCongelados | undefined;
     let condicaoCombinada: ReturnType<typeof lerCondicao> = null;
@@ -234,7 +248,10 @@ export const registrarVenda = async (req: Request, res: Response) => {
     const reservas = idsEstoque.length ? await reservasPorItem(connection as any, tenant) : new Map<number, number>();
     const saldosLivres = new Map(idsEstoque.map(id => [id, Math.round(((saldos.get(id) || 0) - (reservas.get(id) || 0)) * 10000) / 10000]));
     const estoque = conferirEstoque(linhasEstoque as any, saldosLivres, podeSemEstoque);
-    if (estoque.faltas.length > 0) {
+    // offline: a mercadoria já saiu; o saldo fica negativo e a venda fica para conferir
+    if (estoque.faltas.length > 0 && offline) {
+      conferir.push(`Estoque ficou negativo: ${estoque.faltas.map(f => `${nomeDe(f.idItem)} (livre ${f.saldo}, venda ${f.saida})`).join('; ')}`);
+    } else if (estoque.faltas.length > 0) {
       throw new ErroVenda(
         `Estoque insuficiente: ${estoque.faltas.map(f => {
           const sigla = itensBanco.get(f.idItem)?.sigla_base ?? componentes.get(f.idItem)?.sigla ?? '';
@@ -253,7 +270,8 @@ export const registrarVenda = async (req: Request, res: Response) => {
     const prazos: PrazoDaVenda[] = (Array.isArray(pagamentos) ? pagamentos : [])
       .filter((p: any) => String(p?.forma || '').toUpperCase() === 'PRAZO')
       .map((p: any) => ({ valor: Number(p.valor), parcelas: p.parcelas, intervaloDias: p.intervaloDias, primeiroVencimento: p.primeiroVencimento, semPrazo: Boolean(p.semPrazo) }));
-    const parcelasPrazo = await planejarPrazo(connection as any, tenant, idCliente ? Number(idCliente) : null, String(clienteNome || '').trim(), prazos);
+    const parcelasPrazo = await planejarPrazo(connection as any, tenant, idCliente ? Number(idCliente) : null, String(clienteNome || '').trim(), prazos,
+      offline ? { aoPassarDoCredito: aviso => conferir.push(`Fiado: ${aviso}`), dataBase: new Date(offline.feitaEm.replace(' ', 'T')) } : {});
 
     // Adiantamento (sinal): cada pagamento ADIANTAMENTO aponta para um sinal em aberto com saldo suficiente
     const usosAdiantamento: Array<{ indice: number; id: number; valor: number }> = [];
@@ -314,7 +332,8 @@ export const registrarVenda = async (req: Request, res: Response) => {
       totalItem: l.totalItem,
       custoTotal: custoTotalLinha(i),
     })), regras, percentualParaRegra);
-    if (avaliacao.bloqueio) throw new ErroVenda(avaliacao.bloqueio, 409, { codigo: 'ABAIXO_DO_CUSTO' });
+    if (avaliacao.bloqueio && offline) conferir.push(avaliacao.bloqueio);
+    else if (avaliacao.bloqueio) throw new ErroVenda(avaliacao.bloqueio, 409, { codigo: 'ABAIXO_DO_CUSTO' });
     // Proposta negociada: pagamento mais caro para a loja que o combinado (mais taxa ou mais prazo) também pede a senha
     const motivoCondicao = condicaoCombinada
       ? pagamentoMaisCaro((f, n) => taxaPara(cfgTaxas.taxas, f, n), condicaoCombinada, totalComFrete, pagamentosOk.map((p, i) => ({
@@ -335,7 +354,9 @@ export const registrarVenda = async (req: Request, res: Response) => {
     }
     let autorizadoPor: string | null = null;
     let motivoAutorizacao: string | null = null;
-    if (avaliacao.exigeAutorizacao) {
+    // offline não dá para conferir a senha: a venda sobe e o motivo fica para conferir
+    if (avaliacao.exigeAutorizacao && offline) conferir.push(`Sem autorização (offline): ${avaliacao.motivos.join(' ')}`);
+    else if (avaliacao.exigeAutorizacao) {
       const aut = req.body?.autorizacao;
       const detalhes = { codigo: 'AUTORIZACAO_NECESSARIA', motivos: avaliacao.motivos, percentualDesconto: avaliacao.percentualDesconto, temSenha: Boolean(regras.senhaHash) };
       if (!regras.senhaHash) {
@@ -350,10 +371,10 @@ export const registrarVenda = async (req: Request, res: Response) => {
 
     const [cab] = await connection.execute(
       `INSERT INTO vendas_pedidos
-         (tenant_id, origem, status, id_caixa, operador, autorizado_por, motivo_autorizacao, id_cliente, cliente_nome, total_bruto, total_desconto, total_liquido, total_custo, total_taxas, observacao)
-       VALUES (?, 'PDV', 'CONCLUIDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (tenant_id, origem, codigo_offline, feita_em, conferir_offline, status, id_caixa, operador, autorizado_por, motivo_autorizacao, id_cliente, cliente_nome, total_bruto, total_desconto, total_liquido, total_custo, total_taxas, observacao)
+       VALUES (?, 'PDV', ?, ?, ?, 'CONCLUIDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        tenant, caixa.id_caixa, operadorDe(req), autorizadoPor, motivoAutorizacao, idCliente ? Number(idCliente) : null, String(clienteNome || '').trim().slice(0, 150) || 'CONSUMIDOR',
+        tenant, offline?.codigo ?? null, offline?.feitaEm ?? null, textoConferir(conferir), caixa.id_caixa, operadorDe(req), autorizadoPor, motivoAutorizacao, idCliente ? Number(idCliente) : null, String(clienteNome || '').trim().slice(0, 150) || 'CONSUMIDOR',
         f4(venda.totalBruto), f4(venda.totalDesconto), f4(totalComFrete), f4(totalCustoVenda), f4(taxas.totalTaxas),
         String(observacao || '').trim().slice(0, 255) || null,
       ]
@@ -475,6 +496,7 @@ export const registrarVenda = async (req: Request, res: Response) => {
     return res.status(201).json({
       success: true,
       idVenda,
+      ...(offline ? { conferir: textoConferir(conferir) } : {}),
       parcelas: parcelasPrazo,
       totalBruto: venda.totalBruto,
       totalDesconto: venda.totalDesconto,

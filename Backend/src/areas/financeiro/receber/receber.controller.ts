@@ -44,15 +44,23 @@ export const saldoDevedor = async (conn: Conn, tenant: number, idCliente: number
 
 export interface PrazoDaVenda { valor: number; parcelas?: number; intervaloDias?: number; primeiroVencimento?: string | null; semPrazo?: boolean }
 
-/** Venda a prazo: exige cliente, confere crédito e devolve as parcelas planejadas (gravadas depois da venda). */
-export const planejarPrazo = async (conn: Conn, tenant: number, idCliente: number | null, nomeCliente: string, prazos: PrazoDaVenda[]) => {
+/** Venda a prazo: exige cliente, confere crédito e devolve as parcelas planejadas (gravadas depois da venda).
+ *  Venda feita offline (já aconteceu no balcão): `aoPassarDoCredito` recebe o aviso em vez de recusar, e as parcelas
+ *  contam da data em que foi feita (`dataBase`). */
+export const planejarPrazo = async (conn: Conn, tenant: number, idCliente: number | null, nomeCliente: string, prazos: PrazoDaVenda[],
+  opcoes: { aoPassarDoCredito?: (aviso: string) => void; dataBase?: Date } = {}) => {
   if (prazos.length === 0) return [];
   if (!idCliente) throw new ErroReceber('Venda a prazo precisa do cliente identificado (F4).', 400, { codigo: 'PRAZO_SEM_CLIENTE' });
   const total = prazos.reduce((a, p) => a + Number(p.valor), 0);
-  validarCredito(await carregarCredito(conn, tenant, idCliente), (await saldoDevedor(conn, tenant, idCliente)).aberto, total, nomeCliente || 'O cliente');
+  try {
+    validarCredito(await carregarCredito(conn, tenant, idCliente), (await saldoDevedor(conn, tenant, idCliente)).aberto, total, nomeCliente || 'O cliente');
+  } catch (e) {
+    if (!(opcoes.aoPassarDoCredito && e instanceof ErroReceber)) throw e;
+    opcoes.aoPassarDoCredito(e.message);
+  }
   return prazos.flatMap(p => (p.semPrazo
     ? parcelaSemPrazo(Number(p.valor))
-    : gerarParcelas(Number(p.valor), p.parcelas ?? 1, new Date(), p.intervaloDias ?? 30, p.primeiroVencimento || null)));
+    : gerarParcelas(Number(p.valor), p.parcelas ?? 1, opcoes.dataBase ?? new Date(), p.intervaloDias ?? 30, p.primeiroVencimento || null)));
 };
 
 export const gravarTitulosDaVenda = async (
