@@ -1,0 +1,258 @@
+secao;nome;preco;preco_metro;obs
+TUBOS PVC;Tubo PVC 3/4 PN80;26,00;;linha cortada no topo da folha
+TUBOS PVC;Tubo PVC 3/4 PN80 marrom;29,50;;preço corrigido à mão
+TUBOS PVC;Tubo PVC 1" PN80;35,00;;
+TUBOS PVC;Tubo PVC azul 75mm 3 PL;83,50;;
+TUBOS PVC;Tubo PVC azul 75mm 3 PL 4 MTS;60,00;;
+TUBOS PVC;Tubo PVC 110mmx4mts PN80;124,00;;
+TUBOS PVC;Tubo PVC azul 125mm PN80;225,00;;
+TUBOS PVC;Tubo PVC azul 125mm PN125;228,00;;
+TUBOS PVC;Tubo PVC 125mm PN80 4MTS;142,00;;
+TUBOS PVC;Tubo PVC 125mm PN125 4MTS;170,00;;
+TUBOS PVC;Tubo PVC 127mm PN80;260,00;;nome repetido na folha
+TUBOS PVC;Tubo PVC 127mm PN80;280,00;;nome repetido na folha; preço corrigido à mão
+TUBOS PVC;Tubo PVC azul 100mm PN80;163,00;;
+TUBOS PVC;Tubo PVC azul 152mm PN80;345,00;;
+TUBOS PVC;Tubo PVC azul 3,5PL 90mm 4MTS;92,00;;
+TUBOS PVC;Tubo PVC azul 3,5 90mm 3MTS;72,00;;
+TUBO DE AÇO;Tubo Aço Galvanizado TUPER 1.1/4" Parede 3,35M 6M;331,00;;
+TUBO DE AÇO;Tubo Aço Galvanizado TUPER 1.1/4" Parede 2,65L 6M;280,00;;
+TUBO DE AÇO;Tubo Aço Galvanizado TUPER 1.1/2" Parede 3,00L 6M;360,00;;
+TUBO DE AÇO;Tubo Aço Galvanizado TUPER 1.1/2" Parede 3,35M 6M;397,00;;
+TUBO DE AÇO;Tubo Aço 165,10 x 2,65 x 6000 RR - ECR NBR6591;910,00;;
+TUBO EDUTOR;Tubo Edutor 1 polegada (4 metros);29,00;;
+TUBO EDUTOR;Tubo Edutor 1.1/2 (4 metros);68,00;;
+TUBO EDUTOR;Tubo Edutor 1.1/4 (4 metros);39,00;;
+TUBO EDUTOR;Tubo Edutor 3/4 (4 metros);26,00;;
+BOMBAS;Bomba 2,5" 3/4 / 0,75 CV;962,00;;
+BOMBAS;Bomba 2,5" 0,5 CV;778,00;;
+BOMBAS;Bomba 2,5" 1 CV;1053,00;;
+BOMBAS;Motobomba Leão 2" 0,5 HP;624,00;;
+BOMBAS;Bomba 3" 0,33 CV LUKMAN;497,00;;
+BOMBAS;Bomba 3" 0,5 CV LUKMAN;566,00;;
+BOMBAS;Bomba 3" 0,75 CV LUKMAN;598,00;;
+BOMBAS;Bomba MS 3" 0,33 CV;548,00;;
+BOMBAS;Bomba MS 3" 0,5 CV;645,00;;
+BOMBAS;Bomba MS 3" 0,75 CV;755,00;;
+BOMBAS;Bomba MS 3" 1 CV;930,00;;
+BOMBAS;Bomba MS 3" 1,50 CV;1130,00;;
+BOMBAS;Bomba MS 3" 2 CV;1347,00;;
+BOMBEADOR;Bombeador 4R3IB-29 - LEÃO;;;sem preço
+BOMBEADOR;Bombeador 4R8PB-18 - LEÃO;;;sem preço
+BOMBEADOR;Bombeador Leão Trifásico 3CV 4R3IB;2015,00;;
+BOMBEADOR;Bombeador 3" 3/4;420,00;;
+BOMBEADOR;Bombeador 3" 1HP;505,00;;
+BOMBEADOR;Bombeador 3" 1/2 HP;420,00;;
+BOMBEADOR;Bombeador 3" 2HP;590,00;;
+MOTOR;Motor 230/003/23 TR - LEÃO;1560,00;;
+MOTOR;Motor 350/005/22TR - LEÃO;;;sem preço
+MOTOR;Motor 1,5 HP;;;sem preço
+MOTOR;Motor de 2CV;;;sem preço
+CONEXÕES MARROM;Joelho Soldável Marrom 25 x 90;2,00;;
+CONEXÕES MARROM;Joelho Soldável Marrom 32mm;2,50;;
+CONEXÕES MARROM;Joelho Soldável Marrom 90x50mm;6,50;;
+CONEXÕES MARROM;Joelho L/R 25x3/4;5,20;;
+CONEXÕES MARROM;Joelho 3/4x90;6,50;;
+CONEXÕES MARROM;Adaptador Soldável Marrom 32x1;3,00;;
+CONEXÕES MARROM;Adaptador Soldável Marrom 25x3/4;2,00;;
+CONEXÕES MARROM;Bucha 32x25;1,50;;
+CONEXÕES MARROM;Luva Soldável Marrom 25x3/4;1,50;;
+CONEXÕES MARROM;Luva Soldável Marrom 50mm;4,00;;
+CONEXÕES MARROM;Luva Soldável 32x1 LR;6,50;;
+CONEXÕES MARROM;Adaptador Flange 25x3/4;19,00;;
+CONEXÕES MARROM;Adaptador Flange 50mm;16,50;;
+CONEXÕES MARROM;Adaptador Flange 32x1;29,50;;
+CONEXÕES MARROM;União Soldável 32 AMANCO;16,00;;
+CONEXÕES MARROM;União Soldável 20 AMANCO;6,30;;
+CONEXÕES MARROM;União Soldável 25 AMANCO;11,60;;
+CONEXÕES MARROM;TE Soldável Marrom 25 AMANCO;2,00;;
+CONEXÕES MARROM;TE Soldável Marrom 32 AMANCO;4,20;;
+CONEXÕES MARROM;TE Soldável Marrom 32x25 AMANCO;8,30;;
+CONEXÕES MARROM;Curva Soldável Marrom 25mm AMANCO;4,00;;
+CONEXÕES MARROM;Curva Longa Soldável Marrom 32x90;8,00;;
+CONEXÕES MARROM;Luva Bucha Latão 25x3/4;9,00;;
+CONEXÕES MARROM;Joelho Bucha Latão azul;14,00;;
+CONEXÕES MARROM;TE 25x1/2 azul;10,00;;
+CONEXÕES MARROM;TE 25x3/4 azul;16,60;;
+CONEXÕES MARROM;Cap Soldável 25;2,00;;
+CONEXÕES MARROM;Cap Soldável 32;2,00;;
+CONEXÕES BRANCAS;Joelho Branco de Rosca 1/2;3,50;;
+CONEXÕES BRANCAS;Joelho Branco de Rosca 3/4;4,20;;
+CONEXÕES BRANCAS;Joelho Branco de Rosca 1 polegada;6,60;;
+CONEXÕES BRANCAS;Nipel Branco 3/4 AMANCO;2,50;;
+CONEXÕES BRANCAS;Nipel Branco 1 AMANCO;11,00;;
+CONEXÕES BRANCAS;Luva Rosca Branca 1/4;10,00;;
+CONEXÕES BRANCAS;União Rosca Branca 3/4 AMANCO;10,50;;
+CONEXÕES BRANCAS;União Rosca Branca 1 polegada AMANCO;20,00;;
+CONEXÕES BRANCAS;Bucha de Redução Rosca Branca 1x3/4 AMANCO;8,00;;
+CONEXÕES BRANCAS;Bucha de Redução Rosca Branca 1.1/4x1 AMANCO;19,00;;
+CONEXÕES BRANCAS;Bucha de Redução Rosca Branca 1.1/2x1 AMANCO;9,00;;
+CONEXÕES BRANCAS;Bucha de Redução Rosca Branca 1.1/2x1.1/4 AMANCO;18,50;;
+CONEXÕES BRANCAS;Bucha de Redução Rosca Branca 1x1/4;;;sem preço
+CONEXÕES BRANCAS;Bucha de Redução Rosca Branca 1/4 x 3/4;6,50;;
+CONEXÕES BRANCAS;Bucha de Redução 1.1/2x3/4;9,50;;
+CONEXÕES BRANCAS;Bucha de Redução 2x1.1/2;30,00;;
+CONEXÕES BRANCAS;Plug Branco de Rosca 1/2;2,60;;
+CONEXÕES BRANCAS;Plug Branco de Rosca 3/4;1,50;;
+CONEXÕES BRANCAS;Cap Rosca 1";5,70;;
+CONEXÕES BRANCAS;TE Rosca Branca 3/4;7,00;;
+CONEXÕES GALVANIZADAS;Bucha de Redução Galvanizada Fêmea Macho 1/2 x 1;15,50;;
+CONEXÕES GALVANIZADAS;Bucha de Redução Galvanizada Rosca 1/2 x 3/4;13,00;;
+CONEXÕES GALVANIZADAS;Bucha de Redução Galvanizada Fêmea Macho 1.1/4 x 1;15,00;;
+CONEXÕES GALVANIZADAS;Bucha de Redução Galvanizada 1.1/4x1;24,50;;
+CONEXÕES GALVANIZADAS;Bucha de Redução Galvanizada 1.1/2x1.1/4;27,00;;
+CONEXÕES GALVANIZADAS;Luva Galvanizada TUPY 1";14,00;;
+CONEXÕES GALVANIZADAS;Luva Galvanizada TUPY 1.1/2";18,50;;
+CONEXÕES GALVANIZADAS;Luva Galvanizada TUPY 1.1/4;15,00;;
+CONEXÕES GALVANIZADAS;Luva Galvanizada 3/4;10,00;;
+CONEXÕES GALVANIZADAS;Curva Galvanizada 1.1/2;61,00;;
+CONEXÕES GALVANIZADAS;Niple Galvanizado 1.1/2;19,60;;
+CONEXÕES GALVANIZADAS;Niple Galvanizado 1.1/4;16,00;;
+CONEXÕES GALVANIZADAS;Niple Galvanizado 1";11,50;;
+CONEXÕES GALVANIZADAS;Joelho 1x90 Galvanizado;19,00;;
+VÁLVULAS;Válvula de Retenção Horizontal 3/4;55,00;;
+VÁLVULAS;Válvula de Retenção Vertical 3/4;49,00;;
+VÁLVULAS;Válvula de Retenção Vertical 1 polegada;95,50;;
+VÁLVULAS;Válvula de Retenção Vertical Plástica 3/4;42,00;;
+VÁLVULAS;Válvula de Retenção Vertical Plástica 1 polegada;50,00;;
+VÁLVULAS;Válvula de Retenção Intermediária 1.1/2 Vanbro;450,00;;
+CONEXÕES MANGUEIRAS PUC;Adaptador para Mangueira Interno Preto 3/4;2,50;;
+CONEXÕES MANGUEIRAS PUC;Adaptador para Mangueira Interno Preto 1 PL;3,50;;
+CONEXÕES MANGUEIRAS PUC;Adaptador para Caixa d'Água 25x3/4;6,50;;
+CONEXÕES MANGUEIRAS PUC;Adaptador para Caixa d'Água 50x1;16,00;;
+CONEXÕES MANGUEIRAS PUC;Joelho para Mangueira Interno Preto 3/4;3,50;;
+CONEXÕES MANGUEIRAS PUC;Joelho Interno Duplo 3/4;2,50;;
+CONEXÕES MANGUEIRAS PUC;União de Mangueira 1 polegada azul;3,00;;
+CONEXÕES MANGUEIRAS PUC;União de Mangueira 3/4 azul;2,50;;
+TAMPAS DE FERRO;Tampa de Ferro 4x1;70,00;;
+TAMPAS DE FERRO;Tampa de Ferro 4x1.1/2;70,00;;
+TAMPAS DE FERRO;Tampa de Ferro 4x1.1/4;70,00;;
+TAMPAS DE FERRO;Tampa de Ferro 6x1/4;100,00;;na folha "6x1/4" (talvez 6x1.1/4)
+TAMPAS DE FERRO;Tampa 6" x 1.1/2";100,00;;
+TAMPAS DE FERRO;Tampa 6" x 1";100,00;;
+TAMPA DE PLÁSTICO;Tampa de Plástico 4 polegadas;28,00;;
+TAMPA DE PLÁSTICO;Tampa de Plástico 5 polegadas;40,00;;
+CABOS;Cabo PP 2x1,50;495,00;5,45;rolo / metro
+CABOS;Cabo PP 2x2,50;826,00;8,76;rolo / metro
+CABOS;Cabo PP 2x4;1340,00;13,90;rolo / metro
+CABOS;Cabo PP 2x6;;20,60;só um preço (metro?)
+CABOS;Cabo PP 3x1,50;771,40;8,12;rolo / metro
+CABOS;Cabo PP 3x2,50;1282,00;13,50;rolo / metro
+CABOS;Cabo PP 3x4;;21,00;só um preço (metro?)
+CABOS;Cabo PP 3x6;;30,00;só um preço (metro?)
+CABOS;Cabo PP 3x10;;50,00;só um preço (metro?)
+CABOS;Cabo PP 3x16;;78,50;só um preço (metro?)
+FIOS;Fio Amarelo 1x6 (100 m);420,00;;
+FIOS;Fio Amarelo 1x2,5 (100 m);175,00;;
+FIOS;Fio Vermelho 1x2,50 (100 m);175,00;;
+FIOS;Fio Azul 1x4 (100 m);280,00;;
+FIOS;Fio Branco 1x4 (100 m);280,00;;
+FIOS;Fio Preto 1x6 (100 m);470,00;;
+DISJUNTORES;Disjuntor Unipolar 10A;9,00;;
+DISJUNTORES;Disjuntor Unipolar 16A;9,00;;
+DISJUNTORES;Disjuntor Unipolar 32A;9,00;;
+DISJUNTORES;Disjuntor Unipolar 50A;21,00;;
+CORDAS;Corda Seda Rolo Branca 8mm (230 m);310,00;;
+CORDAS;Corda Seda Rolo Verde 8mm (230 m);300,00;;
+CORDAS;Corda Carretel Colorida 10mm 165m FIRMEZA;322,00;;
+CORDAS;Corda Carretel Branca 6mm 165m FUZIL;240,00;;
+CORDAS;Corda Carretel Color 12mm 105m FUZIL;330,00;;
+CORDAS;Corda Branca Carretel 6mm FIRMEZA (150 m);160,00;;
+CORDAS;Corda PET Carretel Ankorfix 8mm x 157m;205,00;;
+CORDAS;Corda Carretel REGRA 150m 6mm;190,00;1,50;rolo / metro
+CORDAS;Corda Carretel REGRA 240m 8mm;297,00;2,00;rolo / metro
+CORDAS;Corda Carretel REGRA 165m 10mm;297,00;2,10;rolo / metro
+CORDAS;Corda Carretel REGRA 105m 12mm;297,00;2,20;rolo / metro
+CORDAS;Corda Carretel REGRA 68m 14mm;297,00;2,30;rolo / metro
+PAINEL;Painel PTS 1,0 HP 220V;530,00;;
+PAINEL;Painel PTS 2,0 / 2,5 HP 220V;553,00;;
+PAINEL;Painel PTC PLUS 3,0 / 4,5 HP 220V;750,00;;preço corrigido à mão
+PAINEL;Painel PTC 5,0 / 6,0 HP 220V;1020,00;;
+PAINEL;Painel PDTC Soft 220V 2.5/3CV cx aço;;;sem preço
+PAINEL;Painel PDTC Soft 220V 7.5/8.0CV cx aço;;;sem preço
+PAINEL;Box 2 Fios Econômico 1,0 HP 220V;322,00;;
+PAINEL;Box 2 Fios Econômico 1,5 HP 220V;327,00;;
+PAINEL;Box 2 Fios Econômico 2,0 HP 220V;352,80;;
+PAINEL;Box 2 Fios Plus 1,5 HP 220V;831,00;;
+PAINEL;Box 2 Fios Plus 2,0 HP 220V;912,00;;
+PAINEL;Box 2 Fios Plus 3,0 HP 220V;958,00;;
+PAINEL;Box 2 Fios Simples 1 HP;380,00;;
+PAINEL;Box 2 Fios Simples 1,5 HP;385,00;;
+PAINEL;Box 2 Fios Simples 2 HP;410,00;;
+PAINEL;Box 2 Fios Completo 1 HP;560,00;;preço corrigido à mão
+PAINEL;Box 2 Fios Completo 1,50 HP;532,00;;
+PAINEL;Box 2 Fios Completo 2 HP;610,00;;
+PAINEL;Box 2 Fios Completo 3 HP;650,00;;
+HIDRÔMETRO;Hidrômetro 1 PL;450,00;;
+HIDRÔMETRO;Hidrômetro 3/4;420,00;;
+GAXETA;Gaxeta Quadrada de Algodão 3/16;20,00;;
+GAXETA;Gaxeta Quadrada de Algodão 1/2;25,00;;
+GAXETA;Gaxeta Quadrada de Algodão 3/8;10,00;;
+MANGUEIRAS;Mangueira Polietileno Ponta Preta/Vermelha 3/4 (50 m);100,00;;
+MANGUEIRAS;Mangueira Polietileno Ponta Preta/Vermelha 1 polegada (50 m);123,00;;
+DISCOS;Disco de Corte Fino 115x1.0x7/8mm OZ;5,00;;
+DISCOS;Disco de Corte Fino STARRETT 7.5 polegadas;8,00;;
+DISCOS;Disco de Corte Fino STARRETT 4.5;5,00;;
+DISCOS;Disco de Corte Inox 115x1,0x22,23mm Preto STANLEY;5,00;;
+DISCOS;Disco Diamantado 110mm x 20mm;25,00;;
+DISCOS;Serra STARRETT unidade;15,00;;
+FITAS E COLA;Fita Autofusão 3M 19 metros SCOTCH;46,00;;
+FITAS E COLA;Fita Isolante 20 metros AMANCO;11,50;;
+FITAS E COLA;Fita Isolante 3M Imperial 20 metros;12,00;;
+FITAS E COLA;Fita Veda Rosca 50 metros AMANCO;13,50;;
+FITAS E COLA;Cola AMANCO 850g;75,00;;
+FITAS E COLA;Cola AMANCO 175g;24,00;;
+FITAS E COLA;Cola AMANCO pequena;6,00;;
+FITAS E COLA;Cola AMANCO Extraforte 850g;97,00;;
+FITAS E COLA;Cola Vermelha AMANCO 175g;45,00;;
+REGISTRO;Registro Monobloco Soldável Marrom 25mm;17,00;;
+REGISTRO;Registro Monobloco Soldável Marrom 32mm;33,50;;
+REGISTRO;Registro Monobloco Soldável Marrom 50mm;37,50;;
+REGISTRO;Registro Esfera 32mm com União;41,00;;
+REGISTRO;Registro Esfera 25mm com União;17,50;;
+REGISTRO;Registro de Esfera Metal 3/4;35,00;;
+REGISTRO;Registro de Esfera Metal 1";68,00;;
+REGISTRO;Registro de Esfera Metal 1" Bremer;51,00;;
+REGISTRO;Válvula Esfera Alavanca Bartolfi 1" PN40 32mm Liga de Zinco;46,50;;
+LIMPEZA DO POÇO;Hexa T 5kg;143,00;;
+LIMPEZA DO POÇO;Pré-Filtro 04;36,50;;preço corrigido à mão
+LIMPEZA DO POÇO;Hexa T 1kg;29,00;;
+LIMPEZA DO POÇO;Supervis Power;120,00;;preço corrigido à mão
+ISOLADOS;Abraçadeira Tipo U 1 PL;2,00;;
+ISOLADOS;Abraçadeira Tipo U 3/4;1,50;;
+ISOLADOS;Alicate Universal 8";48,00;;
+ISOLADOS;Arco de Serra Sparta;32,00;;
+ISOLADOS;Adaptador de Tomada Cubo;11,50;;
+ISOLADOS;Alicate Bomba d'Água Bico de Papagaio p/ Encanador Emborrachado;40,00;;
+ISOLADOS;Bits 4.1/2";2500,00;;
+ISOLADOS;Bits 5";3175,00;;
+ISOLADOS;Bits 6.1/8";4130,00;;
+ISOLADOS;Cinta Carga Pesada Catraca 5 Toneladas 10 m;104,00;;
+ISOLADOS;Chave Reversora LOMBARD;380,00;;
+ISOLADOS;Chave Boia;55,00;;
+ISOLADOS;Contator Trip 9A;175,00;;
+ISOLADOS;Chave Grifo 18 pol;104,86;;
+ISOLADOS;Desengripante Unilub 300ml;15,00;;
+ISOLADOS;Eletroduto PVC Flexível Corrugado 3/4 Leve Amarelo;2,00;;
+ISOLADOS;Eletrodo de Solda 3x25 EVALD;25,00;2,00;pacote R$ 25,00 / unidade R$ 2,00
+ISOLADOS;Gás Butano e Propano;20,00;;
+ISOLADOS;Hidrômetro;636,00;;
+ISOLADOS;Lixa Ferro P80;4,00;;
+ISOLADOS;Lixa Ferro 100;4,00;;
+ISOLADOS;Lixa Ferro 120;4,00;;
+ISOLADOS;Lixa Ferro 180;4,00;;
+ISOLADOS;Macaco Hidráulico;85,00;;
+ISOLADOS;Mangueira 3/4;288,00;;
+ISOLADOS;Mangueira 1";462,00;;
+ISOLADOS;Plugue Fêmea 2P+T 20A Preto MG;10,00;;
+ISOLADOS;Óculos de Solda Automático Titanium;42,00;;
+ISOLADOS;Óleo Desengripante Anticorrosivo e Lubrificante Spray;11,50;;
+ISOLADOS;Plugue Macho 2P 20A 90 graus Perlex;9,50;;
+ISOLADOS;Pincel Tigre;12,00;;
+ISOLADOS;Relé Falta de Fase;190,00;;
+ISOLADOS;Relé de Nível;;;sem preço
+ISOLADOS;Spray Azul Radcolor;23,00;;
+ISOLADOS;Spray Azul Unipega;22,50;;
+ISOLADOS;Timer Temporizador;70,00;;
+ISOLADOS;Torneira de Boia Caixa d'Água 3/4;80,00;;
+ISOLADOS;Tinta Spray 300ml Azul UNIPEGA;23,00;;
