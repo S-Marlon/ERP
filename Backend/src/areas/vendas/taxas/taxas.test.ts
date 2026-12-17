@@ -1,4 +1,4 @@
-import { acrescimoParcelamento, ajusteDaForma, calcularTaxas, ConfigTaxas, descontoEfetivoPct, fatorTaxa, liquidoParaRegra, taxaPara, validarTaxas } from './taxas';
+import { acrescimoParcelamento, ajusteDaForma, calcularTaxas, semTaxaNasLinhas, ConfigTaxas, descontoEfetivoPct, fatorTaxa, liquidoParaRegra, taxaPara, validarTaxas } from './taxas';
 
 const assert = (condition: boolean, message: string): void => {
   if (!condition) throw new Error(message);
@@ -69,3 +69,12 @@ falha(() => validarTaxas([{ forma: 'BOLETO', parcelasDe: 1, parcelasAte: 1, perc
 falha(() => validarTaxas([{ forma: 'PIX', parcelasDe: 1, parcelasAte: 1, percentual: 60, fixa: 0 }]), 'taxa alta');
 
 console.log('taxas: ok');
+
+// Pagamento na conta do parceiro (maquininha dele): a taxa é dele, não entra na nossa
+{
+  const r = calcularTaxas(cfg, [{ forma: 'CREDITO', valor: 100, parcelas: 1, troco: 0 }, { forma: 'DEBITO', valor: 50, parcelas: 1, troco: 0 }]);
+  const s = semTaxaNasLinhas(r, i => i === 0);
+  assert(s.linhas[0].taxaValor === 0 && s.linhas[0].liquido === 100, 'crédito na maquininha dele sem a nossa taxa');
+  assert(s.linhas[1].taxaValor === r.linhas[1].taxaValor && s.totalTaxas === r.linhas[1].taxaValor, 'o débito na nossa continua com taxa');
+  console.log('taxa: pagamento na conta do parceiro sem a nossa taxa: ok');
+}

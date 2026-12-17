@@ -173,17 +173,69 @@ export const lerAcerto = (b: any) => {
 };
 
 export interface LancamentoConta {
-  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO' | 'VENDA'; tipo: string; direcao: string; valor: number; valido: boolean;
+  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO' | 'VENDA' | 'RECEBIDO'; tipo: string; direcao: string; valor: number; valido: boolean;
 }
+
+/** Formas em que o cliente pode pagar direto na conta do parceiro (PIX dele, maquininha dele, transferência). */
+export const FORMAS_NA_CONTA_DO_PARCEIRO = ['PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
+
+/** Conta que recebeu o pagamento: null = conta da loja; id do parceiro = entrou na conta dele (só nas formas acima). */
+export const recebedorDoPagamento = (forma: string, idParceiro: unknown): number | null => {
+  const id = Number(idParceiro) || 0;
+  if (!id) return null;
+  if (!FORMAS_NA_CONTA_DO_PARCEIRO.includes(String(forma).toUpperCase())) {
+    throw new ErroConsignacao('Só PIX, cartão ou transferência podem entrar na conta do parceiro.');
+  }
+  return id;
+};
+
+/**
+ * Pagamentos de vendas que entraram na conta do parceiro, agrupados por dia: ele recebeu o dinheiro todo da venda
+ * (o nosso e o dele), então o valor soma na conta (ele nos deve); o repasse da parte dele desconta como sempre.
+ * Ex.: venda de R$ 100 só de itens dele paga no PIX dele = +100 recebido − 92 repasse = ele nos deve os 8% (R$ 8).
+ */
+export const recebidosPeloParceiro = (pagamentos: Array<{ idVenda: number; dia: string; valor: number }>) => {
+  const porDia = new Map<string, { valor: number; vendas: Array<{ idVenda: number; valor: number }> }>();
+  for (const p of pagamentos) {
+    if (!(p.valor > 0)) continue;
+    const dia = p.dia.slice(0, 10);
+    if (!porDia.has(dia)) porDia.set(dia, { valor: 0, vendas: [] });
+    const d = porDia.get(dia)!;
+    d.valor = r2(d.valor + p.valor);
+    const v = d.vendas.find(x => x.idVenda === p.idVenda);
+    if (v) v.valor = r2(v.valor + p.valor); else d.vendas.push({ idVenda: p.idVenda, valor: r2(p.valor) });
+  }
+  return [...porDia.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([dia, d]) => ({ dia, valor: d.valor, vendas: d.vendas }));
+};
+
+/**
+ * Período da prestação de contas: `inicio` e `fim` (AAAA-MM-DD, ex.: a semana) ou o mês (`mes` AAAA-MM).
+ * Sem nada, o mês de `hoje`.
+ */
+export const periodoDaPrestacao = (q: { mes?: unknown; inicio?: unknown; fim?: unknown }, hoje: string) => {
+  const data = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+  const inicio = data(q.inicio);
+  const fim = data(q.fim);
+  if (inicio && fim) {
+    if (fim < inicio) throw new ErroConsignacao('O fim do período é antes do início.');
+    return { inicio, fim, mes: null as string | null };
+  }
+  const mes = /^\d{4}-\d{2}$/.test(String(q.mes || '')) ? String(q.mes) : hoje.slice(0, 7);
+  const [a, m] = mes.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return { inicio: `${mes}-01`, fim: `${mes}-${String(ultimo).padStart(2, '0')}`, mes };
+};
 
 /**
  * Conta corrente com o parceiro, em ordem de data. Saldo positivo = o parceiro nos deve.
  * Mercadoria que passamos a ele (troca ou entrega) soma; a que recebemos dele (troca ou compra) diminui;
  * pagamento que ele nos fez diminui; pagamento que fizemos a ele soma; o repasse das vendas dele (o que é dele do que
- * entrou) diminui (devemos a ele). Estornados não contam.
+ * entrou) diminui (devemos a ele); pagamento de venda que entrou na conta dele soma (ele recebeu o que era nosso).
+ * Estornados não contam.
  */
 export const extratoDaConta = <T extends LancamentoConta>(lancamentos: T[]) => {
   const sinal = (l: LancamentoConta) => (l.origem === 'VENDA' ? -1
+    : l.origem === 'RECEBIDO' ? 1
     : l.origem === 'ACERTO' ? (l.direcao === 'PAGAMOS' ? 1 : -1)
       : (l.direcao === 'PARA_PARCEIRO' ? 1 : -1));
   let saldo = 0;
@@ -200,6 +252,7 @@ export const extratoDaConta = <T extends LancamentoConta>(lancamentos: T[]) => {
     pagamos: soma(l => l.origem === 'ACERTO' && l.direcao === 'PAGAMOS'),
     recebidoDele: soma(l => l.origem === 'ACERTO' && l.direcao === 'RECEBEMOS'),
     repasses: soma(l => l.origem === 'VENDA'),
+    recebidoPeloParceiro: soma(l => l.origem === 'RECEBIDO'),
     saldo,
     aFavorDe: saldo > 0.004 ? 'NOS' as const : saldo < -0.004 ? 'PARCEIRO' as const : null,
   };

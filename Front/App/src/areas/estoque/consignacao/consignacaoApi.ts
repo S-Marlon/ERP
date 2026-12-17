@@ -40,10 +40,11 @@ export interface Troca {
 }
 /** Linha do extrato da conta com o parceiro: movimento de mercadoria ou pagamento, com o efeito e o saldo acumulado. */
 export interface LinhaConta {
-  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO' | 'VENDA'; tipo: TipoTroca | 'ACERTO' | 'REPASSE'; direcao: DirecaoTroca | DirecaoAcerto | 'REPASSE';
+  chave: string; data: string; origem: 'MOVIMENTO' | 'ACERTO' | 'VENDA' | 'RECEBIDO'; tipo: TipoTroca | 'ACERTO' | 'REPASSE' | 'RECEBIDO';
+  direcao: DirecaoTroca | DirecaoAcerto | 'REPASSE' | 'RECEBIDO';
   valor: number; valido: boolean; efeito: number; saldo: number; id: number; observacao: string | null; operador: string;
   itens?: ItemTroca[]; forma?: string;
-  /** Repasse das vendas do dia: cada venda e o valor (à vista no dia; a prazo quando o cliente pagou). */
+  /** Repasse das vendas do dia (ou vendas pagas na conta dele): cada venda e o valor (à vista no dia; a prazo quando o cliente pagou). */
   vendas?: Array<{ idVenda: number; valor: number; aPrazo: boolean }>;
 }
 /** Conta corrente com o parceiro. Saldo positivo = o parceiro nos deve. */
@@ -51,6 +52,8 @@ export interface ContaParceiro {
   parceiro: Parceiro; linhas: LinhaConta[]; passamos: number; recebemos: number; pagamos: number; recebidoDele: number;
   /** Repasse das vendas dele que já entrou (devemos a ele) e o que ainda depende de o cliente pagar (a prazo). */
   repasses: number; repassePendente: number;
+  /** Vendas pagas na conta dele (PIX/maquininha dele): ele recebeu o dinheiro todo, soma a nosso favor. */
+  recebidoPeloParceiro: number;
   saldo: number; aFavorDe: 'NOS' | 'PARCEIRO' | null;
 }
 
@@ -59,16 +62,19 @@ export interface LinhaVendaParceiro {
   quantidade: number; valorVenda: number; frete: number; taxa: number; base: number; comissao: number; repasse: number; custoParceiro: number;
 }
 export interface LinhaMercadoria { sku: string; nome: string; quantidade: number; valor: number }
-/** Prestação de contas do mês com o parceiro. */
+/** Prestação de contas do período (semana ou mês) com o parceiro. */
 export interface PrestacaoContas {
-  parceiro: Parceiro; mes: string; inicio: string; fim: string;
+  /** mes: AAAA-MM quando o período é um mês; null quando é um intervalo (ex.: a semana). */
+  parceiro: Parceiro; mes: string | null; inicio: string; fim: string;
   vendas: { linhas: LinhaVendaParceiro[]; totais: { valorVenda: number; frete: number; taxa: number; base: number; comissao: number; repasse: number } };
   repasse: { entrouNoMes: number; pendenteAPrazo: number };
+  /** Vendas pagas na conta dele no período. */
+  recebidoPeloParceiro: { total: number; vendas: Array<{ dia: string; idVenda: number; valor: number }> };
   /** ajustes: diferenças de inventário/ajuste na parte dele (negativa = falta, positiva = sobra), pelo custo dele. */
   mercadoria: { recebida: LinhaMercadoria[]; devolvida: LinhaMercadoria[]; ajustes: LinhaMercadoria[] };
   trocas: Troca[];
   pagamentos: Array<{ id: number; data: string; direcao: DirecaoAcerto; valor: number; forma: string; observacao: string | null }>;
-  conta: { saldoFimDoMes: number; saldoHoje: number; aFavorDeHoje: 'NOS' | 'PARCEIRO' | null };
+  conta: { saldoInicio: number; saldoFimDoMes: number; saldoHoje: number; aFavorDeHoje: 'NOS' | 'PARCEIRO' | null };
   estoqueHoje: { itens: number; quantidade: number; valor: number };
 }
 export interface CategoriaPosicao { categoria: string; itens: number; qtdNosso: number; valorNosso: number; qtdParceiro: number; valorParceiro: number }
@@ -102,8 +108,9 @@ export const consignacaoApi = {
   registrarAcerto: async (idParceiro: number, d: { data: string; direcao: DirecaoAcerto; valor: number; forma: string; observacao: string }) =>
     pedir<{ id: number }>(`${API}/parceiros/${idParceiro}/acertos`, enviar('POST', d), 'Erro ao registrar o pagamento.'),
   estornarAcerto: async (idAcerto: number) => pedir<any>(`${API}/acertos/${idAcerto}/estornar`, enviar('PUT', {}), 'Erro ao estornar o pagamento.'),
-  prestacao: async (idParceiro: number, mes: string) =>
-    pedir<PrestacaoContas>(`${API}/parceiros/${idParceiro}/prestacao?mes=${mes}`, undefined, 'Erro ao montar a prestação de contas.'),
+  /** Período: { inicio, fim } (AAAA-MM-DD, ex.: a semana do acerto). */
+  prestacao: async (idParceiro: number, periodo: { inicio: string; fim: string }) =>
+    pedir<PrestacaoContas>(`${API}/parceiros/${idParceiro}/prestacao?inicio=${periodo.inicio}&fim=${periodo.fim}`, undefined, 'Erro ao montar a prestação de contas.'),
   posicao: async (idParceiro: number) => pedir<PosicaoDono>(`${API}/posicao?idParceiro=${idParceiro}`, undefined, 'Erro ao montar a posição por dono.'),
 };
 

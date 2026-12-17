@@ -24,6 +24,7 @@ import { operadorAtual } from '../../caixa/caixaApi';
 import { conexaoStore } from '../offline/conexaoStore';
 import { filaStore } from '../offline/filaStore';
 import { formasForaDoOffline, htmlViasFiado, novoCodigo, numeroOffline } from '../offline/filaVendas';
+import { FORMAS_NA_CONTA_DO_PARCEIRO, nomeCurto, useParceirosRecebedores } from '../services/parceirosRecebedores';
 
 export interface ItemVenda {
     id: string | number;
@@ -89,6 +90,9 @@ export interface Pagamento {
     acrescimo?: number;
     // Sinal usado (forma ADIANTAMENTO)
     idAdiantamento?: number;
+    // Entrou na conta do parceiro (PIX ou maquininha dele), não na da loja
+    idParceiroRecebedor?: number;
+    recebedor?: string;
     status: PaymentStatus;
     createdAt: Date;
 }
@@ -156,6 +160,9 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
     // Sinais em aberto (do cliente e da origem), usados como forma de pagamento "Sinal"
     const adiantamentos = useAdiantamentosAbertos(clienteId, adiantamentosOrigem);
     const [adiantamentoEscolhido, setAdiantamentoEscolhido] = useState<number | null>(null);
+    // Conta em que o pagamento entra: da loja (null) ou do parceiro da consignação (PIX/maquininha dele)
+    const parceirosRecebedores = useParceirosRecebedores();
+    const [recebedor, setRecebedor] = useState<number | null>(null);
     const [pedidoAutorizacao, setPedidoAutorizacao] = useState<PedidoAutorizacao | null>(null);
     const [formAutorizacao] = Form.useForm<AutorizacaoVenda>();
     // Apoio da finalização
@@ -246,6 +253,7 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                 parcelas: p.parcelas,
                 ...(p.metodo === 'store_credit' ? { intervaloDias: p.intervaloDias, primeiroVencimento: p.primeiroVencimento, semPrazo: !!p.semPrazo } : {}),
                 ...(p.idAdiantamento ? { idAdiantamento: p.idAdiantamento } : {}),
+                ...(p.idParceiroRecebedor ? { idParceiroRecebedor: p.idParceiroRecebedor } : {}),
             })),
         };
 
@@ -399,6 +407,7 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
         setMetodoSelecionado(m);
         setUsuarioInteragiu(false);
         setParcelasInput(1);
+        setRecebedor(null);
         if (!m) setValorInput('');
         else setTimeout(() => valorRef.current?.focus({ cursor: 'all' }), 50);
     };
@@ -469,6 +478,7 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
         if (metodoSelecionado === 'store_credit' && !clienteId) { message.warning('Para vender a prazo, identifique o cliente (F4: dá para cadastrar só com nome e telefone).'); return; }
 
         const parcelasDoPagamento = metodoSelecionado === 'credit_card' ? parcelasInput : 1;
+        const naContaDe = podeIrParaParceiro ? parceirosRecebedores.find(x => x.id === recebedor) : undefined;
         const acrescimo = acrescimoDoCredito(FORMA_POR_METODO[metodoSelecionado], parcelasDoPagamento, valorNumerico);
         setPagamentos(atual => [...atual, {
             id: crypto.randomUUID(),
@@ -476,6 +486,7 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
             valor: Math.round((valorNumerico + acrescimo) * 100) / 100,
             ...(acrescimo > 0 ? { acrescimo } : {}),
             ...(metodoSelecionado === 'advance' && adiantamentoEscolhido ? { idAdiantamento: adiantamentoEscolhido } : {}),
+            ...(naContaDe ? { idParceiroRecebedor: naContaDe.id, recebedor: naContaDe.nome } : {}),
             parcelas: metodoSelecionado === 'credit_card' || (metodoSelecionado === 'store_credit' && !semPrazo) ? parcelasInput : 1,
             ...(metodoSelecionado === 'store_credit'
                 ? semPrazo ? { semPrazo: true } : { intervaloDias: intervaloPrazo, primeiroVencimento: primeiroVencimento || undefined }
@@ -505,6 +516,9 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
     const removerPagamento = (id: string) => setPagamentos(atual => atual.filter(p => p.id !== id));
 
     const valorDigitado = numero(valorInput);
+    // PIX, cartão ou transferência podem entrar na conta do parceiro (com parceiro ativo cadastrado)
+    const podeIrParaParceiro = !!metodoSelecionado && parceirosRecebedores.length > 0
+        && FORMAS_NA_CONTA_DO_PARCEIRO.includes(FORMA_POR_METODO[metodoSelecionado]);
     const etapaAtual = !metodoSelecionado ? 0 : valorDigitado <= 0 ? 1 : 2;
     const metodos = (Object.keys(PAYMENT_METHOD_DETAILS) as PaymentMethodType[]).filter(m => m !== 'advance' || adiantamentos.length > 0);
 
@@ -676,6 +690,18 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                                         <Button block size="small" onClick={() => inserirValor(saldoRestante / 2)}>Metade</Button>
                                     </Flex>
                                     {opcoesDaForma()}
+                                    {podeIrParaParceiro && (
+                                        <Flex vertical gap={2}>
+                                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>Recebido na conta</Typography.Text>
+                                            <Segmented size="small" block value={recebedor ?? 0} onChange={v => setRecebedor(Number(v) || null)}
+                                                options={[{ value: 0, label: 'Loja' }, ...parceirosRecebedores.map(x => ({ value: x.id, label: nomeCurto(x.nome) }))]} />
+                                            {recebedor !== null && (
+                                                <Typography.Text type="warning" style={{ fontSize: 12 }}>
+                                                    Não entra no caixa da loja: fica na conta corrente do parceiro (ele nos deve a comissão e o que for nosso).
+                                                </Typography.Text>
+                                            )}
+                                        </Flex>
+                                    )}
                                 </Flex>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 44px)', gap: 4 }}>
                                     {['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', 'C'].map(t => (
@@ -709,6 +735,7 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                                                         : p.metodo === 'advance' ? `Sinal Nº ${p.idAdiantamento}`
                                                             : p.metodo === 'store_credit' ? (p.semPrazo ? 'sem data (paga quando puder)' : `${p.parcelas}x a cada ${p.intervaloDias || 30} dias${p.primeiroVencimento ? `, 1ª em ${dataBr(p.primeiroVencimento)}` : ''}`)
                                                                 : 'À vista'}
+                                                    {p.recebedor && <> · <b>na conta de {nomeCurto(p.recebedor)}</b></>}
                                                 </Typography.Text>
                                             </Flex>
                                         </Flex>

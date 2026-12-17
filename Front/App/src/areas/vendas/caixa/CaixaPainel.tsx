@@ -108,6 +108,7 @@ export const imprimirFechamento = (caixa: Caixa, resumo: ResumoCaixa, conferenci
     ${resumo.vendas.canceladas ? linha('Canceladas', String(resumo.vendas.canceladas)) : ''}</table><hr/>
     ${(resumo.consignacao || []).length ? `<table>${(resumo.consignacao || []).map(c => linha(`Parceiro ${c.parceiro}`, `vendido ${c.vendido.toFixed(2)}`)
       + linha('&nbsp;&nbsp;comissão / repasse', `${c.comissao.toFixed(2)} / ${c.repasse.toFixed(2)}`)).join('')}</table><hr/>` : ''}
+    ${(resumo.naContaDoParceiro || []).length ? `<table>${(resumo.naContaDoParceiro || []).map(c => linha(`Na conta de ${c.parceiro} (${ROTULO_FORMA[c.forma] || c.forma})`, c.valor.toFixed(2))).join('')}</table><hr/>` : ''}
     <table><tr><td><b>Forma</b></td><td style="text-align:right"><b>Esperado</b></td><td style="text-align:right"><b>Contado</b></td><td style="text-align:right"><b>Dif.</b></td></tr>
     ${conferencia.map(c => `<tr><td>${ROTULO_FORMA[c.forma] || c.forma}</td><td style="text-align:right">${c.esperado.toFixed(2)}</td><td style="text-align:right">${c.informado.toFixed(2)}</td><td style="text-align:right">${c.diferenca.toFixed(2)}</td></tr>`).join('')}
     </table><hr/>
@@ -356,6 +357,15 @@ const DrawerResumo: React.FC = () => {
                 <div key={c.idParceiro}>
                   <b>{c.parceiro}</b>: vendido {brl(c.vendido)} · nossa comissão {brl(c.comissao)} · <b>repasse a ele {brl(c.repasse)}</b>
                   {c.repasseAPrazo > 0.004 ? ` (${brl(c.repasseAPrazo)} a prazo: só quando o cliente pagar)` : ''}
+                </div>
+              ))} />
+          )}
+          {!!resumo.naContaDoParceiro?.length && (
+            <Alert type="warning" showIcon
+              title={<Text strong>Recebido na conta do parceiro (não está na gaveta nem no banco da loja)</Text>}
+              description={resumo.naContaDoParceiro.map(c => (
+                <div key={`${c.idParceiro}-${c.forma}`}>
+                  <b>{c.parceiro}</b> · {ROTULO_FORMA[c.forma] || c.forma}: {brl(c.valor)} ({c.vendas} {c.vendas === 1 ? 'venda' : 'vendas'}) · entra na conta corrente com ele
                 </div>
               ))} />
           )}

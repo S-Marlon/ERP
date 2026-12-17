@@ -80,6 +80,15 @@ export const calcularTaxas = (cfg: ConfigTaxas, pagamentos: PagamentoComTaxa[]) 
 };
 
 /**
+ * Pagamentos que entraram na conta de outra pessoa (o parceiro, na maquininha ou no PIX dele) não pagam a nossa taxa:
+ * a taxa é dele. Zera a taxa dessas linhas e refaz os totais.
+ */
+export const semTaxaNasLinhas = <T extends ReturnType<typeof calcularTaxas>>(r: T, semTaxa: (indice: number) => boolean): T => {
+  const linhas = r.linhas.map((l, i) => (semTaxa(i) ? { ...l, taxaPercentual: 0, taxaValor: 0, liquido: r2(Number(l.valor) - Number(l.troco || 0)) } : l));
+  return { ...r, linhas, totalTaxas: r2(linhas.reduce((a, l) => a + l.taxaValor, 0)), totalLiquido: r2(linhas.reduce((a, l) => a + l.liquido, 0)) };
+};
+
+/**
  * Desconto efetivo da venda descontando o que a forma de pagamento permite: compara o líquido recebido
  * com o líquido que o preço de tabela daria na forma de referência. PIX a 95% da tabela com referência
  * de 5% = 0% efetivo (a margem não mudou).

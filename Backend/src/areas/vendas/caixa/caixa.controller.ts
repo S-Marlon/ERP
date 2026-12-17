@@ -36,7 +36,17 @@ export const montarResumo = async (conn: Conn, tenant: number, caixa: any) => {
     `SELECT p.forma, p.valor, p.troco
      FROM vendas_pedidos_pagamentos p
      INNER JOIN vendas_pedidos v ON v.id_venda = p.id_venda
-     WHERE v.tenant_id = ? AND v.id_caixa = ? AND v.status = 'CONCLUIDA'`,
+     WHERE v.tenant_id = ? AND v.id_caixa = ? AND v.status = 'CONCLUIDA' AND p.id_parceiro_recebedor IS NULL`,
+    [tenant, idCaixa]
+  );
+  // Pagamentos que entraram na conta do parceiro (PIX/maquininha dele): não estão na gaveta nem no nosso banco
+  const [naContaDoParceiro]: any = await conn.execute(
+    `SELECT p.id_parceiro_recebedor AS id_parceiro, cp.nome, p.forma, SUM(p.valor - p.troco) AS valor, COUNT(DISTINCT p.id_venda) AS vendas
+     FROM vendas_pedidos_pagamentos p
+     INNER JOIN vendas_pedidos v ON v.id_venda = p.id_venda
+     JOIN estoque_consignacao_parceiros cp ON cp.id_parceiro = p.id_parceiro_recebedor
+     WHERE v.tenant_id = ? AND v.id_caixa = ? AND v.status = 'CONCLUIDA' AND p.id_parceiro_recebedor IS NOT NULL
+     GROUP BY p.id_parceiro_recebedor, cp.nome, p.forma ORDER BY cp.nome, p.forma`,
     [tenant, idCaixa]
   );
   const [movimentos]: any = await conn.execute(
@@ -83,6 +93,9 @@ export const montarResumo = async (conn: Conn, tenant: number, caixa: any) => {
       idParceiro: Number(c.id_parceiro), parceiro: c.nome, vendido: Number(c.vendido) || 0, comissao: Number(c.comissao) || 0,
       repasse: Number(c.repasse) || 0, repasseAPrazo: Math.round((Number(c.repasse_prazo) || 0) * 100) / 100,
     })).filter((c: any) => Math.abs(c.vendido) > 0.004 || Math.abs(c.repasse) > 0.004),
+    naContaDoParceiro: naContaDoParceiro.map((r: any) => ({
+      idParceiro: Number(r.id_parceiro), parceiro: r.nome, forma: r.forma, valor: Math.round((Number(r.valor) || 0) * 100) / 100, vendas: Number(r.vendas) || 0,
+    })),
     movimentos: movimentos.map((m: any) => ({
       idMovimento: Number(m.id_movimento), tipo: m.tipo, forma: m.forma, valor: Number(m.valor),
       idOrigem: m.id_origem ? Number(m.id_origem) : null, motivo: m.motivo, operador: m.operador, criadoEm: m.created_at,

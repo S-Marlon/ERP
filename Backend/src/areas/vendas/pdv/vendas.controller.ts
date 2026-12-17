@@ -17,7 +17,8 @@ import { ErroReceber } from '../../financeiro/receber/receber';
 import { carregarRegras } from '../regras/regrasVenda.controller';
 import { avaliarRegras, conferirSenha } from '../regras/regrasVenda';
 import { carregarConfigTaxas } from '../taxas/taxas.controller';
-import { calcularTaxas, descontoEfetivoPct, liquidoParaRegra, taxaPara } from '../taxas/taxas';
+import { calcularTaxas, descontoEfetivoPct, liquidoParaRegra, semTaxaNasLinhas, taxaPara } from '../taxas/taxas';
+import { recebedorDoPagamento } from '../../estoque/consignacao/consignacao';
 import { condicaoDaLinha, lerCondicao, pagamentoMaisCaro } from '../negociacao/condicaoPagamento';
 import { reservasPorItem } from '../pedidos/pedidosFaturados.controller';
 import { carregarDadosComponentes, saidasDoKitNaVenda } from '../../catalogo/kits/kitsBanco';
@@ -303,7 +304,16 @@ export const registrarVenda = async (req: Request, res: Response) => {
     // Taxas dos meios de pagamento: gravadas em cada pagamento (margem líquida) e, com o desconto da forma
     // automático, o desconto que a forma permite (PIX/débito) não conta para o limite
     const cfgTaxas = await carregarConfigTaxas(connection as any, tenant);
-    const taxas = calcularTaxas(cfgTaxas, pagamentosOk.map(p => ({ forma: p.forma, valor: p.valor, parcelas: p.parcelas, troco: p.troco })));
+    // Conta que recebeu cada pagamento: da loja (padrão) ou do parceiro (PIX/maquininha dele). Na conta dele a taxa é dele.
+    const recebedores = pagamentosOk.map((p, i) => recebedorDoPagamento(p.forma, (pagamentos as any[])[i]?.idParceiroRecebedor));
+    for (const id of new Set(recebedores.filter((x): x is number => x !== null))) {
+      const [[parc]]: any = await connection.execute(
+        `SELECT ativo FROM estoque_consignacao_parceiros WHERE id_parceiro = ? AND tenant_id = ?`, [id, tenant]);
+      if (!parc || !Number(parc.ativo)) throw new ErroVenda('O parceiro escolhido como recebedor do pagamento não está ativo.');
+    }
+    const taxas = semTaxaNasLinhas(
+      calcularTaxas(cfgTaxas, pagamentosOk.map(p => ({ forma: p.forma, valor: p.valor, parcelas: p.parcelas, troco: p.troco }))),
+      i => recebedores[i] !== null);
     const percentualEfetivo = cfgTaxas.descontoFormaAutomatico
       ? descontoEfetivoPct(cfgTaxas, venda.totalBruto, liquidoParaRegra(cfgTaxas, pagamentosOk.map(p => ({ forma: p.forma, valor: p.valor, parcelas: p.parcelas, troco: p.troco }))) - frete)
       : undefined;
@@ -457,9 +467,9 @@ export const registrarVenda = async (req: Request, res: Response) => {
     for (const [indice, p] of taxas.linhas.entries()) {
       const uso = usosAdiantamento.find(u => u.indice === indice);
       await connection.execute(
-        `INSERT INTO vendas_pedidos_pagamentos (tenant_id, id_venda, forma, valor, parcelas, troco, taxa_percentual, taxa_valor, id_adiantamento)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [tenant, idVenda, p.forma, f4(p.valor), p.parcelas, f4(p.troco), f4(p.taxaPercentual), f4(p.taxaValor), uso ? uso.id : null]
+        `INSERT INTO vendas_pedidos_pagamentos (tenant_id, id_venda, forma, valor, parcelas, troco, taxa_percentual, taxa_valor, id_adiantamento, id_parceiro_recebedor)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [tenant, idVenda, p.forma, f4(p.valor), p.parcelas, f4(p.troco), f4(p.taxaPercentual), f4(p.taxaValor), uso ? uso.id : null, recebedores[indice]]
       );
     }
     for (const u of usosAdiantamento) {
@@ -554,7 +564,8 @@ export const cancelarVenda = async (req: Request, res: Response) => {
     const mesmoCaixa = caixaAberto && venda.id_caixa && Number(venda.id_caixa) === Number(caixaAberto.id_caixa);
     if (venda.id_caixa && !mesmoCaixa) {
       const [pags]: any = await connection.execute(
-        `SELECT forma, valor, troco FROM vendas_pedidos_pagamentos WHERE id_venda = ? AND tenant_id = ?`, [idVenda, tenant]
+        // o que entrou na conta do parceiro não passou pelo nosso caixa: quem devolve ao cliente é ele
+        `SELECT forma, valor, troco FROM vendas_pedidos_pagamentos WHERE id_venda = ? AND tenant_id = ? AND id_parceiro_recebedor IS NULL`, [idVenda, tenant]
       );
       const estornos = estornoDaVenda(pags.map((p: any) => ({ forma: p.forma, valor: Number(p.valor), troco: Number(p.troco) })));
       if (estornos.length > 0 && !caixaAberto) {

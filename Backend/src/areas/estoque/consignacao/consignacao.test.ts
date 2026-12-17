@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   conferirTipoTroca, custoMedioAposEntrada, dividirAjuste, dadosDoXmlParaDono, sugerirDonoDaNota, donoDaCategoria, donoDoItem, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
-  partesDoItem, posicaoPorCategoria, repassesDasVendas,
+  partesDoItem, periodoDaPrestacao, posicaoPorCategoria, recebedorDoPagamento, recebidosPeloParceiro, repassesDasVendas,
 } from './consignacao';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -170,4 +170,39 @@ teste('dono do item: marcado no item vence a categoria; sem nada é nosso', () =
   assert.deepStrictEqual(donoDoItem(4, arvore, donos, 2), { idParceiro: 4, origem: 'ITEM' });
   assert.deepStrictEqual(donoDoItem(null, arvore, donos, 9), { idParceiro: null, origem: null });
   assert.deepStrictEqual(donoDoItem(undefined, arvore, donos, null), { idParceiro: null, origem: null });
+});
+
+teste('pagamento na conta do parceiro: só PIX, cartão ou transferência', () => {
+  assert.strictEqual(recebedorDoPagamento('PIX', 4), 4);
+  assert.strictEqual(recebedorDoPagamento('credito', '4'), 4);
+  assert.strictEqual(recebedorDoPagamento('DINHEIRO', null), null);
+  assert.strictEqual(recebedorDoPagamento('PIX', 0), null);
+  erro(() => recebedorDoPagamento('DINHEIRO', 4), 'Só PIX');
+  erro(() => recebedorDoPagamento('PRAZO', 4), 'Só PIX');
+});
+
+teste('conta: venda paga na conta do parceiro vira os 8% a nosso favor', () => {
+  const rec = recebidosPeloParceiro([
+    { idVenda: 10, dia: '2026-12-18 10:00', valor: 60 }, { idVenda: 10, dia: '2026-12-18 10:00', valor: 40 },
+    { idVenda: 11, dia: '2026-12-19', valor: 50 }, { idVenda: 12, dia: '2026-12-19', valor: 0 },
+  ]);
+  assert.deepStrictEqual(rec, [
+    { dia: '2026-12-18', valor: 100, vendas: [{ idVenda: 10, valor: 100 }] },
+    { dia: '2026-12-19', valor: 50, vendas: [{ idVenda: 11, valor: 50 }] },
+  ]);
+  const l = (chave: string, data: string, origem: any, direcao: string, valor: number) => ({ chave, data, origem, tipo: origem, direcao, valor, valido: true });
+  // venda de R$ 100 só de itens dele no PIX dele: recebido +100, repasse −92 → ele nos deve 8
+  const so = extratoDaConta([l('r1', '2026-12-18 23:59', 'RECEBIDO', 'RECEBIDO', 100), l('v1', '2026-12-18 23:59', 'VENDA', 'REPASSE', 92)]);
+  assert.deepStrictEqual([so.saldo, so.aFavorDe, so.recebidoPeloParceiro, so.repasses], [8, 'NOS', 100, 92]);
+  // venda mista (R$ 100 dele + R$ 30 nossos) no PIX dele: ele nos deve 8 + 30
+  assert.strictEqual(extratoDaConta([l('r1', '2026-12-18', 'RECEBIDO', 'RECEBIDO', 130), l('v1', '2026-12-18', 'VENDA', 'REPASSE', 92)]).saldo, 38);
+  // na nossa conta: só o repasse → devemos 92
+  assert.deepStrictEqual([extratoDaConta([l('v1', '2026-12-18', 'VENDA', 'REPASSE', 92)]).saldo], [-92]);
+});
+
+teste('período da prestação: semana ou mês', () => {
+  assert.deepStrictEqual(periodoDaPrestacao({ inicio: '2026-12-14', fim: '2026-12-20' }, '2026-12-17'), { inicio: '2026-12-14', fim: '2026-12-20', mes: null });
+  assert.deepStrictEqual(periodoDaPrestacao({ mes: '2026-02' }, '2026-12-17'), { inicio: '2026-02-01', fim: '2026-02-28', mes: '2026-02' });
+  assert.deepStrictEqual(periodoDaPrestacao({}, '2026-12-17'), { inicio: '2026-12-01', fim: '2026-12-31', mes: '2026-12' });
+  erro(() => periodoDaPrestacao({ inicio: '2026-12-20', fim: '2026-12-14' }, '2026-12-17'), 'antes do início');
 });

@@ -29,7 +29,7 @@ export interface VendaPdvPayload {
     idOrcamento?: number;
     manterPrecoOrcamento?: boolean;
     itens: VendaPdvItemPayload[];
-    pagamentos: { forma: FormaPagamentoPdv; valor: number; parcelas?: number; intervaloDias?: number; primeiroVencimento?: string; idAdiantamento?: number }[];
+    pagamentos: { forma: FormaPagamentoPdv; valor: number; parcelas?: number; intervaloDias?: number; primeiroVencimento?: string; idAdiantamento?: number; idParceiroRecebedor?: number }[];
 }
 
 export interface VendaPdvResposta {
