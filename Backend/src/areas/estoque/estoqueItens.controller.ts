@@ -4,7 +4,7 @@ import pool from '../../infra/db';
 import { carregarArvore } from '../catalogo/categorias/herancaCategorias';
 import { calcularAjuste, ErroAjuste, ORIGENS_AJUSTE, OrigemAjuste, situacaoSaldo, TipoAjuste } from './ajusteEstoque';
 import { Deposito, depositoOuPadrao, ehDeposito, lancarMovimentoEstoque, ROTULO_DEPOSITO } from './depositos';
-import { lancarAjusteComDono, nossoNoDeposito } from './consignacao/consignacaoBanco';
+import { lancarAjusteComDono, donoDaLinhaDoItem, nossoNoDeposito } from './consignacao/consignacaoBanco';
 import { ErroConsignacao } from './consignacao/consignacao';
 import { tenantDe } from '../../infra/requisicao';
 import { f4 } from '../../infra/numeros';
@@ -374,7 +374,9 @@ export const lancarAjustes = async (req: Request, res: Response) => {
         continue;
       }
       // Consignação: item com mercadoria de parceiro no depósito de venda divide a diferença entre nós e ele
-      if (deposito === 'VENDA' && (await nossoNoDeposito(connection as any, tenant, p.idItem)).parceiros > 0) {
+      // (e contagem com sobra em item da linha de um parceiro: a sobra entra em nome dele)
+      if (deposito === 'VENDA' && ((await nossoNoDeposito(connection as any, tenant, p.idItem)).parceiros > 0
+        || (p.tipo === 'CONTAGEM' && r.tipoMovimento === 'ENTRADA' && (await donoDaLinhaDoItem(connection as any, tenant, p.idItem)) !== null))) {
         await lancarAjusteComDono(connection as any, {
           tenant, idItem: p.idItem, deposito, tipo: r.tipoMovimento, origem, idOrigem: lote, documento, tipoRecurso: item.tipo_recurso || 'PRODUTO',
           quantidade: r.quantidade, custoUnitario: r.custoUnitario,

@@ -314,6 +314,8 @@ export const repassesDasVendas = (vendas: VendaComRepasse[]) => {
 export const dividirAjuste = (p: {
   total: number; parceiros: Array<{ idParceiro: number; quantidade: number }>; tipo: 'ENTRADA' | 'SAIDA'; quantidade: number;
   contagem: boolean; somenteNosso?: boolean;
+  /** Parceiro dono da linha (marcado no item ou pela categoria): a sobra da contagem é dele, mesmo sem saldo dele ainda. */
+  donoDaLinha?: number | null;
 }) => {
   const parceiros = p.parceiros.filter(x => x.quantidade > 0).map(x => ({ ...x })).sort((a, b) => b.quantidade - a.quantidade);
   const acerto: Array<{ idParceiro: number; quantidade: number }> = [];
@@ -346,7 +348,8 @@ export const dividirAjuste = (p: {
       if (meu) meu.quantidade = r4(meu.quantidade + resta); else pecas.unshift({ idParceiro: null, quantidade: resta });
     }
   } else if (q > 0) {
-    const dele = p.contagem && nosso <= 0 && somaParceiros > 0 ? parceiros.find(x => x.quantidade > 0) : null;
+    const dele = p.contagem && p.donoDaLinha ? { idParceiro: p.donoDaLinha }
+      : p.contagem && nosso <= 0 && somaParceiros > 0 ? parceiros.find(x => x.quantidade > 0) : null;
     pecas.push({ idParceiro: dele ? dele.idParceiro : null, quantidade: q });
   }
   return { acerto, pecas };

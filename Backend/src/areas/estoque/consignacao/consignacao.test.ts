@@ -149,6 +149,10 @@ teste('ajuste com dono: falta do nosso primeiro, sobra de item só dele é dele,
   // sobra numa contagem de item só dele: é dele; num item misto: nossa
   assert.deepStrictEqual(dividirAjuste({ total: 5, parceiros: parc(5), tipo: 'ENTRADA', quantidade: 1, contagem: true }).pecas, [{ idParceiro: 7, quantidade: 1 }]);
   assert.deepStrictEqual(dividirAjuste({ total: 9, parceiros: parc(5), tipo: 'ENTRADA', quantidade: 1, contagem: true }).pecas, [{ idParceiro: null, quantidade: 1 }]);
+  // linha do parceiro (pela categoria ou marcada no item): a sobra da contagem é dele, mesmo sem saldo dele ou com parte nossa
+  assert.deepStrictEqual(dividirAjuste({ total: 0, parceiros: [], tipo: 'ENTRADA', quantidade: 4, contagem: true, donoDaLinha: 4 }).pecas, [{ idParceiro: 4, quantidade: 4 }]);
+  assert.deepStrictEqual(dividirAjuste({ total: 9, parceiros: parc(5), tipo: 'ENTRADA', quantidade: 1, contagem: true, donoDaLinha: 7 }).pecas, [{ idParceiro: 7, quantidade: 1 }]);
+  assert.deepStrictEqual(dividirAjuste({ total: 0, parceiros: [], tipo: 'ENTRADA', quantidade: 4, contagem: false, donoDaLinha: 4 }).pecas, [{ idParceiro: null, quantidade: 4 }]);
   // entrada manual (não é contagem): nossa
   assert.deepStrictEqual(dividirAjuste({ total: 5, parceiros: parc(5), tipo: 'ENTRADA', quantidade: 1, contagem: false }).pecas, [{ idParceiro: null, quantidade: 1 }]);
   // contagem com a parte dele acima do físico (2 na prateleira, ele com 5): acerta 3 dele; a falta de 1 sai dele (nada nosso)

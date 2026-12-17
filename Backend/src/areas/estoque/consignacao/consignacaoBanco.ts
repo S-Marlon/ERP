@@ -42,14 +42,16 @@ export const lancarAjusteComDono = async (conn: Conn, l: LancamentoEstoque & { c
   const [parceiros]: any = await conn.execute(
     `SELECT id_parceiro, quantidade, custo_medio FROM estoque_consignacao_saldos
      WHERE tenant_id = ? AND id_item = ? AND deposito = ? AND quantidade > 0 ORDER BY id_parceiro FOR UPDATE`, [l.tenant, l.idItem, DEPOSITO]);
-  if (!parceiros.length) return (await lancarMovimentoEstoque(conn, l)).idMovimento;
+  // Sobra na contagem de item da linha de um parceiro: entra em nome dele (ex.: mercadoria do parceiro cadastrada sem estoque)
+  const donoDaLinha = l.contagem && l.tipo === 'ENTRADA' ? await donoDaLinhaDoItem(conn, l.tenant, l.idItem) : null;
+  if (!parceiros.length && !donoDaLinha) return (await lancarMovimentoEstoque(conn, l)).idMovimento;
   const [[saldo]]: any = await conn.execute(
     `SELECT quantidade_atual FROM estoque_saldos_itens WHERE tenant_id = ? AND id_item = ? AND deposito = ? FOR UPDATE`, [l.tenant, l.idItem, DEPOSITO]);
   const total = n(saldo?.quantidade_atual);
   const custoDe = new Map<number, number>(parceiros.map((x: any) => [Number(x.id_parceiro), n(x.custo_medio)]));
   const { acerto, pecas } = dividirAjuste({
     total, parceiros: parceiros.map((x: any) => ({ idParceiro: Number(x.id_parceiro), quantidade: n(x.quantidade) })),
-    tipo: l.tipo, quantidade: l.quantidade, contagem: l.contagem, somenteNosso: l.somenteNosso,
+    tipo: l.tipo, quantidade: l.quantidade, contagem: l.contagem, somenteNosso: l.somenteNosso, donoDaLinha,
   });
   // acerto: a parte do parceiro acima do físico sai dele (perda dele no relatório); o físico não muda
   for (const a of acerto) {
@@ -77,7 +79,7 @@ export const lancarAjusteComDono = async (conn: Conn, l: LancamentoEstoque & { c
       registrarUltimoCusto: doParceiro ? false : l.registrarUltimoCusto,
       observacao: `${l.observacao || ''}${doParceiro ? ' · parte do parceiro' : ''}`.slice(0, 255),
     });
-    if (doParceiro) await moverParteParceiro(conn, l.tenant, p.idParceiro!, l.idItem, l.tipo === 'ENTRADA' ? p.quantidade : -p.quantidade, custoDe.get(p.idParceiro!) || 0);
+    if (doParceiro) await moverParteParceiro(conn, l.tenant, p.idParceiro!, l.idItem, l.tipo === 'ENTRADA' ? p.quantidade : -p.quantidade, custoDe.get(p.idParceiro!) || l.custoUnitario || 0);
     primeiro = primeiro ?? r.idMovimento;
   }
   return primeiro;
@@ -149,4 +151,14 @@ export const donosDosItens = async (conn: Conn, tenant: number, itens: Array<{ i
     });
   }
   return resultado;
+};
+
+/** Parceiro dono da linha do item (marcado no item ou herdado da categoria); null = linha nossa. */
+export const donoDaLinhaDoItem = async (conn: Conn, tenant: number, idItem: number): Promise<number | null> => {
+  const [[r]]: any = await conn.execute(
+    `SELECT COALESCE(f.categoria_id, cpd.categoria_id) AS categoria_id FROM comercial_produtos_dados cpd
+     LEFT JOIN comercial_familias f ON f.id = cpd.familia_id WHERE cpd.id_item = ? AND cpd.tenant_id = ?`, [idItem, tenant]);
+  const idCategoria = r?.categoria_id !== null && r?.categoria_id !== undefined ? Number(r.categoria_id) : null;
+  const d = (await donosDosItens(conn, tenant, [{ idItem, idCategoria }])).get(idItem);
+  return d?.dono?.idParceiro ?? null;
 };
