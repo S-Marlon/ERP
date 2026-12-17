@@ -87,6 +87,19 @@ export const donoDaCategoria = (
   return { idParceiro: null, herdado: false, deCategoria: null };
 };
 
+/**
+ * Dono da linha do item: o marcado no próprio item (item do parceiro numa categoria nossa) ou, sem ele, o da categoria
+ * (herdado das categorias de cima). null = nosso. Não depende de estoque: vale para item ainda sem saldo.
+ */
+export const donoDoItem = (
+  donoMarcado: number | null | undefined,
+  arvore: Array<{ id: string; pai: string | null }>, donosCategoria: Map<string, number>, idCategoria: string | number | null | undefined,
+): { idParceiro: number | null; origem: 'ITEM' | 'CATEGORIA' | null } => {
+  if (donoMarcado) return { idParceiro: Number(donoMarcado), origem: 'ITEM' };
+  const c = donoDaCategoria(arvore, donosCategoria, idCategoria);
+  return c.idParceiro ? { idParceiro: c.idParceiro, origem: 'CATEGORIA' } : { idParceiro: null, origem: null };
+};
+
 /** Partes do item: o total físico, quanto é dos parceiros e quanto é nosso. Parceiro acima do físico = inconsistente. */
 export const partesDoItem = (total: number, parceiros: Array<{ quantidade: number }>) => {
   const doParceiro = r4(parceiros.reduce((a, p) => a + (Number(p.quantidade) || 0), 0));

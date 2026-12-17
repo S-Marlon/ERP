@@ -1,6 +1,6 @@
 // Consignação no banco, usado pela própria tela e por quem lança estoque do parceiro (entrada de NF, correção de NF):
 // a parte do parceiro em estoque_consignacao_saldos e o quanto do item é nosso.
-import { custoMedioAposEntrada, dividirAjuste } from './consignacao';
+import { custoMedioAposEntrada, dividirAjuste, donoDoItem } from './consignacao';
 import { lancarMovimentoEstoque, LancamentoEstoque } from '../depositos';
 import { f4 } from '../../../infra/numeros';
 
@@ -91,4 +91,62 @@ export const nossoNoDeposito = async (conn: Conn, tenant: number, idItem: number
             COALESCE((SELECT SUM(quantidade) FROM estoque_consignacao_saldos WHERE tenant_id = ? AND id_item = ? AND deposito = 'VENDA' AND quantidade > 0), 0) AS parceiros`,
     [tenant, idItem, tenant, idItem, tenant, idItem]);
   return { nosso: Math.max(0, n(r?.nosso)), parceiros: n(r?.parceiros) };
+};
+
+// Dono marcado por item (estoque_consignacao_itens): enquanto o script da tabela não roda, vale só a categoria e o saldo.
+let temDonoPorItem = false;
+export const temTabelaDonoPorItem = async (conn: Conn): Promise<boolean> => {
+  if (temDonoPorItem) return true;
+  try {
+    const [r] = await conn.execute(`SHOW TABLES LIKE 'estoque_consignacao_itens'`);
+    temDonoPorItem = (r as unknown[]).length > 0;
+  } catch {
+    temDonoPorItem = false;
+  }
+  return temDonoPorItem;
+};
+
+export interface DonoNoCatalogo {
+  dono: { idParceiro: number; nome: string; origem: 'ITEM' | 'CATEGORIA' } | null;
+  partes: Array<{ idParceiro: number; nome: string; quantidade: number }>;
+}
+
+/**
+ * Para a lista do catálogo: de quem é a linha de cada item (marcado no item ou pela categoria) e quanto do saldo é de
+ * cada parceiro. Só volta os itens que têm alguma das duas coisas.
+ */
+export const donosDosItens = async (conn: Conn, tenant: number, itens: Array<{ idItem: number; idCategoria: number | null }>) => {
+  const resultado = new Map<number, DonoNoCatalogo>();
+  const [parceiros] = await conn.execute(`SELECT id_parceiro, nome FROM estoque_consignacao_parceiros WHERE tenant_id = ?`, [tenant]);
+  if (!(parceiros as any[]).length) return resultado;
+  const nomes = new Map<number, string>((parceiros as any[]).map(p => [Number(p.id_parceiro), String(p.nome)]));
+  const [[cats], [donosCat], [saldos], marcados] = await Promise.all([
+    conn.execute(`SELECT id, categoria_pai_id FROM comercial_categorias WHERE tenant_id = ?`, [tenant]),
+    conn.execute(`SELECT id_categoria, id_parceiro FROM estoque_consignacao_categorias WHERE tenant_id = ?`, [tenant]),
+    conn.execute(
+      `SELECT id_item, id_parceiro, SUM(quantidade) AS quantidade FROM estoque_consignacao_saldos
+       WHERE tenant_id = ? AND quantidade > 0 GROUP BY id_item, id_parceiro`, [tenant]),
+    temTabelaDonoPorItem(conn).then(async tem => (tem
+      ? (await conn.execute(`SELECT id_item, id_parceiro FROM estoque_consignacao_itens WHERE tenant_id = ?`, [tenant]))[0] as any[]
+      : [])),
+  ]);
+  const arvore = (cats as any[]).map(c => ({ id: String(c.id), pai: c.categoria_pai_id === null ? null : String(c.categoria_pai_id) }));
+  const donos = new Map<string, number>((donosCat as any[]).map(d => [String(d.id_categoria), Number(d.id_parceiro)]));
+  const marcadoDo = new Map<number, number>((marcados as any[]).map(m => [Number(m.id_item), Number(m.id_parceiro)]));
+  const partesDo = new Map<number, DonoNoCatalogo['partes']>();
+  for (const s of saldos as any[]) {
+    const lista = partesDo.get(Number(s.id_item)) || [];
+    lista.push({ idParceiro: Number(s.id_parceiro), nome: nomes.get(Number(s.id_parceiro)) || `Parceiro ${s.id_parceiro}`, quantidade: n(s.quantidade) });
+    partesDo.set(Number(s.id_item), lista);
+  }
+  for (const i of itens) {
+    const d = donoDoItem(marcadoDo.get(i.idItem), arvore, donos, i.idCategoria);
+    const partes = partesDo.get(i.idItem) || [];
+    if (!d.idParceiro && !partes.length) continue;
+    resultado.set(i.idItem, {
+      dono: d.idParceiro ? { idParceiro: d.idParceiro, nome: nomes.get(d.idParceiro) || `Parceiro ${d.idParceiro}`, origem: d.origem! } : null,
+      partes,
+    });
+  }
+  return resultado;
 };

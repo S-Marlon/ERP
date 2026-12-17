@@ -1,4 +1,4 @@
-import { agruparPorFamilia, contarSituacoes, ehDaVisao, filtrarLinhas, itensDasLinhas, visaoDoTipo } from './catalogoVisoes';
+import { agruparPorFamilia, contarSituacoes, ehDaVisao, filtrarLinhas, itensDasLinhas, parceirosDaLinha, visaoDoTipo } from './catalogoVisoes';
 import type { ItemParentType } from './CatalogSku.types';
 
 const ok = (cond: unknown, msg: string) => { if (!cond) throw new Error(`catalogoVisoes: ${msg}`); };
@@ -44,3 +44,17 @@ console.log('filtros: ok');
 const sel = itensDasLinhas([linhas[0]]);
 ok(sel.length === 2 && sel[0].idItem === 1 && sel[0].nome === 'Item 1' && sel[1].sku === 'S2', 'família selecionada vira as variações');
 console.log('seleção: ok');
+
+{
+  // Dono: linha do parceiro (marcada ou pela categoria) ou com parte dele no saldo
+  const doJs = item(50, {}); doJs.skus[0].dono_parceiro = { idParceiro: 4, nome: 'JS', origem: 'ITEM' };
+  const comParte = item(51, {}); comParte.skus[0].partes_parceiros = [{ idParceiro: 4, nome: 'JS', quantidade: 3 }];
+  const nosso = item(52, {});
+  const linhas = agruparPorFamilia([doJs, comParte, nosso]);
+  const base = { busca: '', categoriaId: null, marca: null, situacao: 'TODAS' as const, estrutura: 'TODAS' as const };
+  ok(filtrarLinhas(linhas, { ...base, dono: 4 }).map(l => l.id_item).join() === '50,51', 'filtro do parceiro');
+  ok(filtrarLinhas(linhas, { ...base, dono: 'NOSSO' }).map(l => l.id_item).join() === '52', 'só nossos');
+  ok(filtrarLinhas(linhas, { ...base, dono: null }).length === 3, 'sem filtro de dono');
+  ok(parceirosDaLinha(linhas[0]).get(4) === 'JS', 'nome do parceiro');
+  console.log('dono: ok');
+}

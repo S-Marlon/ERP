@@ -64,6 +64,8 @@ export const getProdutos = async (tenantId: number = 1): Promise<ItemParentType[
       fornecedores: Array.isArray(item.fornecedores)
         ? (item.fornecedores as { id: unknown; nome: unknown }[]).map(f => ({ id: toNumber(f.id, 0), nome: String(f.nome ?? '') })).filter(f => f.id > 0)
         : [],
+      dono_parceiro: (item.dono_parceiro as SkuChildType['dono_parceiro']) ?? null,
+      partes_parceiros: Array.isArray(item.partes_parceiros) ? item.partes_parceiros as SkuChildType['partes_parceiros'] : [],
     }];
 
     return {

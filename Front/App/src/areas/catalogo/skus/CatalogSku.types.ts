@@ -24,6 +24,9 @@ export interface SkuChildType {
   motivos_publicacao?: string[];
   // Fornecedores do item (vínculo da entrada de NF)
   fornecedores?: { id: number; nome: string }[];
+  // Parceiro de consignação: dono da linha (marcado no item ou pela categoria) e a parte dele no saldo
+  dono_parceiro?: { idParceiro: number; nome: string; origem: 'ITEM' | 'CATEGORIA' } | null;
+  partes_parceiros?: { idParceiro: number; nome: string; quantidade: number }[];
 }
 
 export interface ItemParentType {

@@ -24,7 +24,7 @@ import { useListaTrabalho } from '../../../shared/core/listaTrabalho/ListaTrabal
 import { ListaTrabalhoDrawer } from '../../../shared/core/listaTrabalho/ListaTrabalhoDrawer';
 import { TAGS_LISTA, TagLista } from '../../../shared/core/listaTrabalho/listaTrabalho';
 import {
-  agruparPorFamilia, contarSituacoes, ehDaVisao, Filtros, filtrarLinhas, itensDasLinhas, Linha, ROTULO_SITUACAO, Situacao, Visao, VISOES, visaoDoTipo,
+  agruparPorFamilia, contarSituacoes, ehDaVisao, Filtros, filtrarLinhas, itensDasLinhas, Linha, parceirosDaLinha, ROTULO_SITUACAO, Situacao, Visao, VISOES, visaoDoTipo,
 } from './catalogoVisoes';
 import { brl } from '../../../shared/utils/formatar';
 
@@ -45,7 +45,7 @@ const lerVisao = (): Visao => {
   try { return (localStorage.getItem('erp.catalogo.visao') as Visao) || 'VENDA'; } catch { return 'VENDA'; }
 };
 
-const FILTROS_INICIAIS: Filtros = { busca: '', categoriaId: null, marca: null, fornecedorId: null, situacao: 'TODAS', estrutura: 'TODAS' };
+const FILTROS_INICIAIS: Filtros = { busca: '', categoriaId: null, marca: null, fornecedorId: null, situacao: 'TODAS', estrutura: 'TODAS', dono: null };
 
 export default function CatalogSku() {
   const { token } = theme.useToken();
@@ -124,6 +124,14 @@ export default function CatalogSku() {
   const linhas = useMemo(() => filtrarLinhas(linhasDaVisao, filtros), [linhasDaVisao, filtros]);
   const contagem = useMemo(() => contarSituacoes(linhasDaVisao), [linhasDaVisao]);
   const ehVenda = visao === 'VENDA' || visao === 'TODOS';
+
+  // Dono: "Nossos" e os parceiros de consignação que aparecem na visão
+  const donos = useMemo(() => {
+    const m = new Map<number, string>();
+    linhasDaVisao.forEach(l => parceirosDaLinha(l).forEach((nome, id) => m.set(id, nome)));
+    return [{ value: 'NOSSO' as const, label: 'Dono: nossos' },
+      ...[...m].map(([id, nome]) => ({ value: id, label: `Dono: ${nome}` })).sort((a, b) => a.label.localeCompare(b.label))];
+  }, [linhasDaVisao]);
 
   // Opções de filtro a partir do que existe na visão (nada fixo no código)
   const categorias = useMemo(() => {
@@ -241,6 +249,13 @@ export default function CatalogSku() {
             <Text strong>{l.nome_item}</Text>
             {l.familiaReal && <Tag color="purple" icon={<ClusterOutlined />} style={{ margin: 0 }}>Família · {l.skus.length}</Tag>}
             {visao === 'TODOS' && <Tag color={ROTULO_TIPO[String(l.tipo_recurso).toUpperCase()]?.color} style={{ margin: 0 }}>{ROTULO_TIPO[String(l.tipo_recurso).toUpperCase()]?.label || l.tipo_recurso}</Tag>}
+            {[...parceirosDaLinha(l)].map(([id, nome]) => {
+              const s = l.skus.find(x => x.dono_parceiro?.idParceiro === id);
+              const parte = l.skus.reduce((a, x) => a + (x.partes_parceiros || []).filter(p => p.idParceiro === id).reduce((b, p) => b + p.quantidade, 0), 0);
+              const dica = [s?.dono_parceiro ? (s.dono_parceiro.origem === 'ITEM' ? 'Linha dele (marcada no item)' : 'Linha dele (pela categoria)') : 'Linha nossa com mercadoria dele',
+                parte > 0 ? `${parte.toLocaleString('pt-BR')} no estoque é dele` : 'Sem estoque dele'].join(' · ');
+              return <Tooltip key={id} title={dica}><Tag color="gold" style={{ margin: 0 }}>{nome}</Tag></Tooltip>;
+            })}
             {naListaDeTrabalho(l) && <Tooltip title="Na lista de trabalho"><Tag icon={<UnorderedListOutlined />} style={{ margin: 0 }}>lista</Tag></Tooltip>}
           </Flex>
           <Text type="secondary" style={{ fontSize: 11 }}>
@@ -352,7 +367,7 @@ export default function CatalogSku() {
     </Col>
   );
 
-  const temFiltro = filtros.busca || filtros.categoriaId || filtros.marca || filtros.fornecedorId || filtros.situacao !== 'TODAS' || filtros.estrutura !== 'TODAS';
+  const temFiltro = filtros.busca || filtros.categoriaId || filtros.marca || filtros.fornecedorId || filtros.situacao !== 'TODAS' || filtros.estrutura !== 'TODAS' || filtros.dono;
 
   return (
     <div style={{ padding: 16 }}>
@@ -399,6 +414,12 @@ export default function CatalogSku() {
               notFoundContent="Nenhum fornecedor ligado aos itens" popupMatchSelectWidth={false}
               value={filtros.fornecedorId ?? undefined} onChange={v => filtrar({ fornecedorId: v ?? null })} />
           </Tooltip>
+          {donos.length > 1 && (
+            <Tooltip title="Itens de parceiro de consignação: linha dele (no item ou pela categoria) ou com estoque dele">
+              <Select allowClear placeholder="Dono" style={{ width: 200 }} options={donos} popupMatchSelectWidth={false}
+                value={filtros.dono ?? undefined} onChange={v => filtrar({ dono: v ?? null })} />
+            </Tooltip>
+          )}
           <Select style={{ width: 190 }} value={filtros.situacao} onChange={v => filtrar({ situacao: v })}
             options={(Object.keys(ROTULO_SITUACAO) as Situacao[])
               .filter(s => ehVenda || (s !== 'SEM_PRECO' && s !== 'NAO_PUBLICAVEL'))

@@ -1,6 +1,6 @@
 import assert from 'assert';
 import {
-  conferirTipoTroca, custoMedioAposEntrada, dividirAjuste, dadosDoXmlParaDono, sugerirDonoDaNota, donoDaCategoria, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
+  conferirTipoTroca, custoMedioAposEntrada, dividirAjuste, dadosDoXmlParaDono, sugerirDonoDaNota, donoDaCategoria, donoDoItem, ErroConsignacao, extratoDaConta, juntarLinhas, lerAcerto, lerParceiro, linhasDaTroca,
   partesDoItem, posicaoPorCategoria, repassesDasVendas,
 } from './consignacao';
 
@@ -156,4 +156,14 @@ teste('ajuste com dono: falta do nosso primeiro, sobra de item só dele é dele,
     { acerto: [{ idParceiro: 7, quantidade: 3 }], pecas: [{ idParceiro: 7, quantidade: 1 }] });
   // consumo interno só do nosso
   erro(() => dividirAjuste({ total: 9, parceiros: parc(5), tipo: 'SAIDA', quantidade: 5, contagem: false, somenteNosso: true }), 'Só 4 é nosso');
+});
+
+teste('dono do item: marcado no item vence a categoria; sem nada é nosso', () => {
+  const arvore = [{ id: '1', pai: null }, { id: '2', pai: '1' }, { id: '9', pai: null }];
+  const donos = new Map([['1', 7]]);
+  assert.deepStrictEqual(donoDoItem(null, arvore, donos, 2), { idParceiro: 7, origem: 'CATEGORIA' });
+  assert.deepStrictEqual(donoDoItem(4, arvore, donos, 9), { idParceiro: 4, origem: 'ITEM' });
+  assert.deepStrictEqual(donoDoItem(4, arvore, donos, 2), { idParceiro: 4, origem: 'ITEM' });
+  assert.deepStrictEqual(donoDoItem(null, arvore, donos, 9), { idParceiro: null, origem: null });
+  assert.deepStrictEqual(donoDoItem(undefined, arvore, donos, null), { idParceiro: null, origem: null });
 });

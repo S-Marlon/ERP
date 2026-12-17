@@ -5,6 +5,7 @@ import pool from '../../../infra/db';
 import { avaliarPublicacaoItens } from './publicacaoProdutos';
 import { memoriaPorCarimbo } from '../../../infra/memoriaCatalogo';
 import { responderErro } from '../../../infra/erros';
+import { donosDosItens } from '../../estoque/consignacao/consignacaoBanco';
 
 /**
  * 📍 [READ] GET /produtos/search
@@ -175,6 +176,9 @@ export const getProdutos = async (req: Request, res: Response) => {
     if (itens.length === 0) {
       return res.json([]);
     }
+    // Dono da linha (parceiro de consignação) e parte dele no saldo: fora da memória, muda sem mexer no catálogo
+    const donos = await donosDosItens(pool as any, tenantId,
+      itens.map((i: any) => ({ idItem: Number(i.id_item), idCategoria: i.categoria_id === null ? null : Number(i.categoria_id) })));
 
     const skus = itens.map((item: any) => {
       const nomeItem = item.nome_comercial || item.nome_item || 'Produto sem nome';
@@ -230,6 +234,8 @@ export const getProdutos = async (req: Request, res: Response) => {
           const [id, ...nome] = f.split('\t');
           return { id: Number(id), nome: nome.join(' ') };
         }),
+        dono_parceiro: donos.get(Number(item.id_item))?.dono ?? null,
+        partes_parceiros: donos.get(Number(item.id_item))?.partes ?? [],
       };
     });
 
