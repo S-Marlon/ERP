@@ -115,6 +115,7 @@ export const MENU_CONFIGURACOES: ItemMenu = {
     { key: '/configuracoes/empresa', label: 'Dados da Empresa' },
     { key: '/configuracoes/preferencias', label: 'Preferências do Sistema' },
     { key: '/configuracoes/notificacoes', label: 'Central de Notificações' },
+    { key: '/configuracoes/usuarios', label: 'Usuários' },
     { key: '/configuracoes/computador', label: 'Este computador' },
     { key: '/configuracoes/modulos', label: 'Módulos' },
     { key: '/configuracoes/certificado', label: 'Certificado digital' },

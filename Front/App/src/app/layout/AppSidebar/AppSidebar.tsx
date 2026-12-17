@@ -14,6 +14,7 @@ import {
   QuestionCircleOutlined,
   SafetyCertificateOutlined,
   DesktopOutlined,
+  TeamOutlined,
   LockOutlined,
   UnlockOutlined,
 } from "@ant-design/icons";
@@ -121,6 +122,7 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
         Notificações {novas.length > 0 && <Badge count={novas.length} size="small" style={{ marginLeft: 6 }} />}
       </Button>}
       {ve('/configuracoes/certificado') && <Button type="text" icon={<SafetyCertificateOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/certificado')}>Certificado digital</Button>}
+      {ve('/configuracoes/usuarios') && <Button type="text" icon={<TeamOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/usuarios')}>Usuários</Button>}
       <Button type="text" icon={<DesktopOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/computador')}>Este computador</Button>
       <Button type="text" icon={<QuestionCircleOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/ajuda')}>Ajuda e Suporte</Button>
       <div style={{ height: 1, background: 'rgba(0, 0, 0, 0.06)', margin: '6px 0' }} />

@@ -15,6 +15,8 @@ import { ListaTrabalhoBotao } from "../../../shared/core/listaTrabalho/ListaTrab
 import { MENU_CONFIGURACOES, MENU_PRINCIPAL, tituloDaRota } from "../menuRotas";
 import { telaLiberada } from "../../../shared/core/estacao/estacao";
 import { useEstacao } from "../../../shared/core/estacao/estacaoStore";
+import { useUsuarios } from "../../../shared/core/usuarios/usuarioStore";
+import { SeletorUsuario } from "../../../shared/core/usuarios/TrocarUsuario";
 import styles from "./AppHeader.module.css";
 
 interface AppHeaderProps {
@@ -37,7 +39,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
   const [sinoAberto, setSinoAberto] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const safeUser = { name: config.perfil.nome || "Usuário", role: config.perfil.cargo || "" };
+  const { atual: usuarioAtual } = useUsuarios();
+  const safeUser = usuarioAtual
+    ? { name: usuarioAtual.nome, role: usuarioAtual.cargo }
+    : { name: config.perfil.nome || "Usuário", role: config.perfil.cargo || "" };
 
   // Título da tela atual (vem do mapa do menu)
   const titulo = tituloDaRota(location.pathname) || title || "ERP";
@@ -148,12 +153,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
 
         <span className={styles.divider} />
 
-        <div className={styles.user}>
-          <Avatar size="small" icon={<UserOutlined />} style={{ backgroundColor: "#1890ff", marginRight: "8px" }}>
-            {getUserInitials(safeUser.name)}
-          </Avatar>
-          <span className={styles.userName}>{safeUser.role}</span> - <span className={styles.userName}>{safeUser.name}</span>
-        </div>
+        <SeletorUsuario>
+          <div className={styles.user}>
+            <Avatar size="small" icon={<UserOutlined />} style={{ backgroundColor: "#1890ff", marginRight: "8px" }}>
+              {getUserInitials(safeUser.name)}
+            </Avatar>
+            <span className={styles.userName}>{safeUser.role}</span> - <span className={styles.userName}>{safeUser.name}</span>
+          </div>
+        </SeletorUsuario>
       </div>
     </header>
   );

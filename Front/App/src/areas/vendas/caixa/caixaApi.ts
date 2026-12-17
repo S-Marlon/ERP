@@ -1,15 +1,15 @@
 // API do caixa do PDV (/api/vendas/caixa e /api/vendas/caixas)
 import { API_URL } from '../../../shared/api/config';
+import { nomeDoOperador } from '../../../shared/core/usuarios/usuarios';
+import { usuarioStore } from '../../../shared/core/usuarios/usuarioStore';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
 import { pedir } from '../../../shared/api/cliente';
 
 const API = `${API_URL}/api/vendas`;
 
 // Sem login: o operador é o nome de Configurações › Meu Perfil (padrão ADM)
-export const operadorAtual = (): string => {
-  const nome = String(lerConfiguracoes().perfil.nome || '').trim();
-  return nome && nome !== 'Usuário' ? nome.slice(0, 60) : 'ADM';
-};
+/** Quem está usando: o usuário escolhido neste computador; sem ele, o nome do perfil; sem nada, ADM. */
+export const operadorAtual = (): string => nomeDoOperador(usuarioStore.estado().atual, lerConfiguracoes().perfil.nome);
 
 export interface Caixa {
   idCaixa: number;

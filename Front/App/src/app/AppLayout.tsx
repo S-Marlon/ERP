@@ -36,6 +36,7 @@ const MeuPerfil = tela(() => import('../areas/configuracoes/Configuracoes'), 'Me
 const PreferenciasSistema = tela(() => import('../areas/configuracoes/Configuracoes'), 'PreferenciasSistema');
 const CertificadoDigital = tela(() => import('../areas/configuracoes/CertificadoDigital'));
 const EsteComputador = tela(() => import('../areas/configuracoes/EsteComputador'));
+const Usuarios = tela(() => import('../areas/configuracoes/usuarios/Usuarios'));
 const SaldoEstoque = tela(() => import('../areas/estoque/saldo/SaldoEstoque'));
 const Movimentacoes = tela(() => import('../areas/estoque/movimentacoes/Movimentacoes'));
 const Etiquetagem = tela(() => import('../areas/estoque/etiquetagem/Etiquetagem'));
@@ -222,6 +223,7 @@ export default function AppLayout() {
             <Route path="/configuracoes/modulos" element={<ModulosSistema />} />
             <Route path="/configuracoes/certificado" element={<CertificadoDigital />} />
             <Route path="/configuracoes/computador" element={<EsteComputador />} />
+            <Route path="/configuracoes/usuarios" element={<Usuarios />} />
             {rotasDosModulos(modulosAtivos).map(r => (
               <Route key={r.path} path={r.path} element={r.element} />
             ))}

@@ -6,6 +6,8 @@ import { ListaTrabalhoBotao } from "../../../shared/core/listaTrabalho/ListaTrab
 import styles from "./PDVHeader.module.css";
 import { CaixaIndicador, CaixaPaineis } from "../../../areas/vendas/caixa/CaixaPainel";
 import { operadorAtual } from "../../../areas/vendas/caixa/caixaApi";
+import { PerguntaQuemVende, SeletorUsuario } from "../../../shared/core/usuarios/TrocarUsuario";
+import { useUsuarios } from "../../../shared/core/usuarios/usuarioStore";
 
 interface PDVHeaderProps {
   isDarkMode: boolean;
@@ -14,6 +16,7 @@ interface PDVHeaderProps {
 
 const PDVHeader: React.FC<PDVHeaderProps> = ({ isDarkMode, onThemeToggle }) => {
   const [agora, setAgora] = useState(new Date());
+  useUsuarios(); // redesenha o nome do operador quando trocar
 
   useEffect(() => {
     const timer = setInterval(() => setAgora(new Date()), 1000);
@@ -53,12 +56,15 @@ const PDVHeader: React.FC<PDVHeaderProps> = ({ isDarkMode, onThemeToggle }) => {
         {telas.md && <span className={styles.clock}>{agora.toLocaleTimeString("pt-BR")}</span>}
         {telas.md && <div className={styles.divider} />}
 
-        <div className={styles.block}>
-          <span className={styles.label}>Operador</span>
-          <span className={styles.value}>{operadorAtual()}</span>
-        </div>
+        <SeletorUsuario>
+          <div className={styles.block}>
+            <span className={styles.label}>Operador ▾</span>
+            <span className={styles.value}>{operadorAtual()}</span>
+          </div>
+        </SeletorUsuario>
       </div>
       <CaixaPaineis />
+      <PerguntaQuemVende />
     </header>
   );
 };
