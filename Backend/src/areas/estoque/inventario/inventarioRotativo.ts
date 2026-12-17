@@ -67,7 +67,7 @@ export type Curva = 'A' | 'B' | 'C';  // classe de venda (Estoque › Curva ABC)
 export const diasEntre = (de: string, ate: string) =>
   Math.round((new Date(`${ate}T12:00:00`).getTime() - new Date(`${de}T12:00:00`).getTime()) / 86400000);
 
-export type Motivo = 'PEDIDO' | 'PROBLEMA' | 'NUNCA_CONTADO' | 'CURVA_A' | 'CURVA_B' | 'CURVA_C';
+export type Motivo = 'PEDIDO' | 'PROBLEMA' | 'NUNCA_CONTADO' | 'CURVA_A' | 'CURVA_B' | 'CURVA_C' | 'FILTRO';
 
 export interface Candidato {
   idItem: number; grupo: string; nome: string; categoria: string | null; curva: Curva;
@@ -131,3 +131,62 @@ export const avaliarDivergencia = (contado: number, saldoNaContagem: number, cus
   return { diferenca, valor, pct, exigeSenha };
 };
 
+
+// ------------------------------------------------------------------ lista por filtro (o operador escolhe o que contar)
+
+export type SituacaoFiltro = 'TODOS' | 'SEM_SALDO' | 'COM_SALDO' | 'NEGATIVO' | 'NUNCA_CONTADO';
+export interface FiltroLista { categoria: number | null; busca: string; dono: 'NOSSO' | number | null; situacao: SituacaoFiltro }
+export const MAX_ITENS_FILTRO = 300;
+const SITUACOES: SituacaoFiltro[] = ['TODOS', 'SEM_SALDO', 'COM_SALDO', 'NEGATIVO', 'NUNCA_CONTADO'];
+const ROTULO_SITUACAO: Record<SituacaoFiltro, string> = {
+  TODOS: '', SEM_SALDO: 'sem estoque', COM_SALDO: 'com estoque', NEGATIVO: 'saldo negativo', NUNCA_CONTADO: 'nunca contados',
+};
+
+/** Lê o filtro da requisição; pede ao menos um critério para não gerar a loja inteira por engano. */
+export const lerFiltroLista = (c: any): FiltroLista => {
+  const categoria = Number(c?.categoria) > 0 ? Number(c.categoria) : null;
+  const busca = String(c?.busca ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const dono = c?.dono === 'NOSSO' ? 'NOSSO' : Number(c?.dono) > 0 ? Number(c.dono) : null;
+  const situacao = SITUACOES.includes(c?.situacao) ? c.situacao as SituacaoFiltro : 'TODOS';
+  if (categoria === null && !busca && dono === null && situacao === 'TODOS') throw new ErroInventario('Escolha ao menos um filtro (categoria, busca, dono ou situação).');
+  return { categoria, busca, dono, situacao };
+};
+
+/** A categoria e todas as que estão abaixo dela. */
+export const categoriaComFilhas = (raiz: number, pais: Map<number, number | null>) => {
+  const dentro = new Set<number>([raiz]);
+  let cresceu = true;
+  while (cresceu) {
+    cresceu = false;
+    for (const [id, pai] of pais) if (pai !== null && dentro.has(pai) && !dentro.has(id)) { dentro.add(id); cresceu = true; }
+  }
+  return dentro;
+};
+
+const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export interface ItemFiltro {
+  idItem: number; nome: string; sku: string; idCategoria: number | null; saldo: number; ultimaContagem: string | null;
+  parceiros: number[];  // dono da linha e quem tem parte no saldo (vazio = nosso)
+}
+
+/** O item entra na lista? `categorias` = a categoria escolhida com as filhas (null = qualquer). */
+export const passaNoFiltro = (i: ItemFiltro, f: FiltroLista, categorias: Set<number> | null) => {
+  if (categorias && (i.idCategoria === null || !categorias.has(i.idCategoria))) return false;
+  if (f.busca) {
+    const texto = normalizar(`${i.nome} ${i.sku}`);
+    if (!normalizar(f.busca).split(' ').every(p => texto.includes(p))) return false;
+  }
+  if (f.dono === 'NOSSO' && i.parceiros.length) return false;
+  if (typeof f.dono === 'number' && !i.parceiros.includes(f.dono)) return false;
+  if (f.situacao === 'SEM_SALDO' && i.saldo !== 0) return false;
+  if (f.situacao === 'COM_SALDO' && !(i.saldo > 0)) return false;
+  if (f.situacao === 'NEGATIVO' && !(i.saldo < 0)) return false;
+  if (f.situacao === 'NUNCA_CONTADO' && i.ultimaContagem) return false;
+  return true;
+};
+
+/** Texto do filtro para o cabeçalho da folha (ex.: "Filtro · Poços · JS Poços · sem estoque"). */
+export const descreverFiltro = (f: FiltroLista, nomeCategoria: string | null, nomeDono: string | null) =>
+  ['Filtro', nomeCategoria, f.busca ? `"${f.busca}"` : null, f.dono === 'NOSSO' ? 'só nossos' : nomeDono, ROTULO_SITUACAO[f.situacao] || null]
+    .filter(Boolean).join(' · ');

@@ -17,7 +17,17 @@ export interface PainelInventario {
   abertas: Array<{ id: number; area: string; criada: string; itens: number; operador: string }>;
   pedidos: Array<{ idItem: number; nome: string; sku: string; motivo: string | null; pedida: string }>;
   indicadores: { listas: number; contados: number; certos: number; valorAjustado: number; saldoAjustado: number };
+  parceiros: Array<{ id: number; nome: string }>;
 }
+export type SituacaoFiltro = 'TODOS' | 'SEM_SALDO' | 'COM_SALDO' | 'NEGATIVO' | 'NUNCA_CONTADO';
+/** Lista por filtro: o operador escolhe o que contar (categoria com as filhas, texto, dono da mercadoria, situação do saldo). */
+export interface FiltroLista { categoria: number | null; busca: string; dono: 'NOSSO' | number | null; situacao: SituacaoFiltro }
+export interface PreviaFiltro {
+  total: number; limite: number;
+  itens: Array<{ idItem: number; sku: string; nome: string; categoria: string | null; unidade: string | null; saldo: number; dono: string | null }>;
+}
+export const filtroVazio = (f: FiltroLista) => f.categoria === null && !f.busca.trim() && f.dono === null && f.situacao === 'TODOS';
+const consulta = (f: FiltroLista) => new URLSearchParams(Object.entries(f).filter(([, v]) => v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString();
 export interface ItemLista {
   idItem: number; sku: string; nome: string; unidade: string | null; categoria: string | null; localizacao: string | null; motivo: string; detalheMotivo: string | null;
   saldoImpresso: number; saldoAtual: number; custo: number; contado: number | null; saldoNaContagem: number | null; diferenca: number | null; situacao: string;
@@ -42,6 +52,9 @@ const enviar = (metodo: string, corpo: unknown = {}) => ({
 export const inventarioApi = {
   painel: () => pedir<PainelInventario>(API, undefined, 'Erro ao carregar o inventário.'),
   gerar: (grupo?: string | null) => pedir<{ id: number; grupo: string; itens: number }>(`${API}/listas`, enviar('POST', { grupo: grupo || undefined }), 'Erro ao gerar a lista.'),
+  previaFiltro: (f: FiltroLista) => pedir<PreviaFiltro>(`${API}/filtro?${consulta(f)}`, undefined, 'Erro ao buscar os itens do filtro.'),
+  gerarPorFiltro: (f: FiltroLista, excluir: number[]) =>
+    pedir<{ id: number; grupo: string; itens: number }>(`${API}/listas/filtro`, enviar('POST', { ...f, excluir }), 'Erro ao gerar a lista.'),
   historico: () => pedir<ListaHistorico[]>(`${API}/listas`, undefined, 'Erro ao listar.'),
   lista: (id: number) => pedir<ListaInventario>(`${API}/listas/${id}`, undefined, 'Erro ao abrir a lista.'),
   lancar: (id: number, d: { conferente: string; contadoEm: string; itens: Array<{ idItem: number; contado: number | null }>; autorizacao?: { senha: string; nome: string } }) =>
@@ -56,7 +69,7 @@ export const inventarioApi = {
 };
 
 export const ROTULO_MOTIVO: Record<string, string> = {
-  PEDIDO: 'Pedido', PROBLEMA: 'Problema', NUNCA_CONTADO: 'Nunca contado', CURVA_A: 'Curva A', CURVA_B: 'Curva B', CURVA_C: 'Curva C',
+  PEDIDO: 'Pedido', PROBLEMA: 'Problema', NUNCA_CONTADO: 'Nunca contado', CURVA_A: 'Curva A', CURVA_B: 'Curva B', CURVA_C: 'Curva C', FILTRO: 'Filtro',
 };
 
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });

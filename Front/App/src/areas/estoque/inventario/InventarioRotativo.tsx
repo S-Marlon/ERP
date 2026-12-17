@@ -8,7 +8,8 @@ import dayjs from 'dayjs';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { getSaldos } from '../api/estoqueItensApi';
 import {
-  AreaInventario, ConfigInventario, ErroInventario, htmlFolha, inventarioApi, ListaHistorico, ListaInventario, PainelInventario, ROTULO_MOTIVO,
+  AreaInventario, ConfigInventario, ErroInventario, FiltroLista, filtroVazio, htmlFolha, inventarioApi, ListaHistorico, ListaInventario, PainelInventario,
+  PreviaFiltro, ROTULO_MOTIVO, SituacaoFiltro,
 } from './inventarioApi';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { brl } from '../../../shared/utils/formatar';
@@ -16,7 +17,12 @@ import { brl } from '../../../shared/utils/formatar';
 const { Text, Title } = Typography;
 const qtd = (v: number | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 }));
 const dataHora = (s?: string | null) => (s ? `${s.slice(0, 10).split('-').reverse().join('/')}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : '—');
-const COR_MOTIVO: Record<string, string> = { PEDIDO: 'magenta', PROBLEMA: 'red', NUNCA_CONTADO: 'blue', CURVA_A: 'gold', CURVA_B: 'cyan', CURVA_C: 'default' };
+const COR_MOTIVO: Record<string, string> = { FILTRO: 'purple', PEDIDO: 'magenta', PROBLEMA: 'red', NUNCA_CONTADO: 'blue', CURVA_A: 'gold', CURVA_B: 'cyan', CURVA_C: 'default' };
+
+const arvoreCategorias = (cats: PainelInventario['categorias']) => {
+  const filhos = (pai: number | null): any[] => cats.filter(c => c.pai === pai).map(c => ({ value: c.id, title: c.nome, children: filhos(c.id) }));
+  return filhos(null);
+};
 
 const imprimirLista = async (id: number) => {
   try { await imprimirHtml(htmlFolha(await inventarioApi.lista(id))); } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao imprimir.'); }
@@ -143,10 +149,7 @@ const LancarLista: React.FC<{ id: number | null; onFechar: () => void; onLancado
 
 const AbaAreas: React.FC<{ p: PainelInventario; onMudou: () => void }> = ({ p, onMudou }) => {
   const [edicao, setEdicao] = useState<Record<number, AreaInventario>>({});
-  const arvore = useMemo(() => {
-    const filhos = (pai: number | null): any[] => p.categorias.filter(c => c.pai === pai).map(c => ({ value: c.id, title: c.nome, children: filhos(c.id) }));
-    return filhos(null);
-  }, [p.categorias]);
+  const arvore = useMemo(() => arvoreCategorias(p.categorias), [p.categorias]);
   const areaDe = (idCat: number) => p.areas.find(a => a.categorias.includes(idCat));
   const salvar = async (a: AreaInventario) => {
     try { await inventarioApi.salvarArea(a); message.success('Área salva.'); setEdicao(e => { const x = { ...e }; delete x[a.id]; return x; }); onMudou(); } catch (e) { message.error(e instanceof Error ? e.message : 'Erro.'); }
@@ -183,6 +186,88 @@ const AbaAreas: React.FC<{ p: PainelInventario; onMudou: () => void }> = ({ p, o
       <Button icon={<PlusOutlined />} onClick={() => inventarioApi.criarArea({ nome: 'Nova área', ordem: (p.areas.slice(-1)[0]?.ordem ?? 0) + 1, contar: true, categorias: [] })
         .then(onMudou).catch(e => message.error(e.message))}>Nova área</Button>
     </Space>
+  );
+};
+
+// ------------------------------------------------------------------ lista por filtro
+
+const SITUACOES: Array<{ value: SituacaoFiltro; label: string }> = [
+  { value: 'TODOS', label: 'Qualquer saldo' }, { value: 'SEM_SALDO', label: 'Sem estoque (zerado)' }, { value: 'COM_SALDO', label: 'Com estoque' },
+  { value: 'NEGATIVO', label: 'Saldo negativo' }, { value: 'NUNCA_CONTADO', label: 'Nunca contados' },
+];
+const FILTRO_INICIAL: FiltroLista = { categoria: null, busca: '', dono: null, situacao: 'TODOS' };
+
+/** O operador escolhe o que contar (ex.: itens do parceiro que chegaram sem estoque); a folha sai e se lança como as do dia. */
+const ListaPorFiltro: React.FC<{ p: PainelInventario; onGerada: (id: number) => void }> = ({ p, onGerada }) => {
+  const [f, setF] = useState<FiltroLista>(FILTRO_INICIAL);
+  const [previa, setPrevia] = useState<PreviaFiltro | null>(null);
+  const [marcados, setMarcados] = useState<number[]>([]);
+  const [buscando, setBuscando] = useState(false);
+  const [gerando, setGerando] = useState(false);
+  const arvore = useMemo(() => arvoreCategorias(p.categorias), [p.categorias]);
+  const mudar = (x: Partial<FiltroLista>) => setF({ ...f, ...x });
+
+  useEffect(() => {
+    if (filtroVazio(f)) { setPrevia(null); setMarcados([]); return; }
+    const timer = setTimeout(() => {
+      setBuscando(true);
+      inventarioApi.previaFiltro({ ...f, busca: f.busca.trim() })
+        .then(r => { setPrevia(r); setMarcados(r.itens.map(i => i.idItem)); })
+        .catch(e => message.error(e instanceof Error ? e.message : 'Erro ao buscar os itens do filtro.'))
+        .finally(() => setBuscando(false));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [f]);
+
+  const gerar = async () => {
+    if (!previa) return;
+    setGerando(true);
+    try {
+      const fora = previa.itens.filter(i => !marcados.includes(i.idItem)).map(i => i.idItem);
+      const r = await inventarioApi.gerarPorFiltro({ ...f, busca: f.busca.trim() }, fora);
+      message.success(`Lista Nº ${r.id} · ${r.itens} itens.`);
+      setF(FILTRO_INICIAL);
+      onGerada(r.id);
+    } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao gerar a lista.'); } finally { setGerando(false); }
+  };
+
+  const demais = !!previa && previa.total > previa.limite;
+  return (
+    <Card size="small" title="Lista por filtro" extra={<Text type="secondary" style={{ fontSize: 12 }}>você escolhe o que contar; a contagem acerta o estoque</Text>}>
+      <Space direction="vertical" style={{ width: '100%' }} size={10}>
+        <Flex gap={8} wrap>
+          <TreeSelect style={{ flex: '1 1 240px' }} treeData={arvore} showSearch treeNodeFilterProp="title" placeholder="Categoria (com as subcategorias)"
+            value={f.categoria ?? undefined} onChange={v => mudar({ categoria: v ?? null })} popupMatchSelectWidth={false} allowClear />
+          <Input style={{ flex: '1 1 200px' }} placeholder="Nome ou código" value={f.busca} maxLength={80} allowClear onChange={e => mudar({ busca: e.target.value })} />
+          {(p.parceiros ?? []).length > 0 && (
+            <Select style={{ width: 220 }} placeholder="Dono: todos" allowClear value={f.dono ?? undefined} onChange={v => mudar({ dono: v ?? null })}
+              options={[{ value: 'NOSSO', label: 'Dono: nossos' }, ...(p.parceiros ?? []).map(x => ({ value: x.id, label: `Dono: ${x.nome}` }))]} />
+          )}
+          <Select style={{ width: 200 }} value={f.situacao} onChange={v => mudar({ situacao: v })} options={SITUACOES} />
+        </Flex>
+        {filtroVazio(f) ? <Text type="secondary">Escolha ao menos um filtro para ver os itens. Item que já está numa lista aberta não aparece.</Text> : (
+          <>
+            {demais && <Alert type="warning" showIcon title={`O filtro pegou ${previa!.total} itens; o máximo por lista é ${previa!.limite}. Refine o filtro.`} />}
+            <Table size="small" rowKey="idItem" loading={buscando} dataSource={previa?.itens || []} pagination={false} scroll={{ y: 360 }}
+              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum item neste filtro." /> }}
+              rowSelection={{ selectedRowKeys: marcados, onChange: k => setMarcados(k as number[]) }}
+              columns={[
+                { title: 'Item', key: 'i', render: (_, i) => <>
+                  <Text strong style={{ fontSize: 13 }}>{i.nome}</Text>
+                  <div><Text type="secondary" style={{ fontSize: 11 }}>{i.sku} · {i.categoria || 'sem categoria'}</Text>
+                    {i.dono && <Tag color="gold" style={{ fontSize: 10, lineHeight: '16px', marginInlineStart: 6 }}>{i.dono}</Tag>}</div>
+                </> },
+                { title: 'Sistema', key: 's', align: 'right' as const, width: 110, render: (_, i) => <>{qtd(i.saldo)} <Text type="secondary" style={{ fontSize: 11 }}>{i.unidade}</Text></> },
+              ]} />
+            <Flex justify="space-between" align="center" wrap gap={8}>
+              <Text type="secondary">{previa ? `${marcados.length} de ${previa.total} item(ns) marcados` : ''}</Text>
+              <Button type="primary" icon={<PrinterOutlined />} loading={gerando} disabled={!marcados.length || demais} onClick={gerar}>
+                Gerar e imprimir ({marcados.length} itens)</Button>
+            </Flex>
+          </>
+        )}
+      </Space>
+    </Card>
   );
 };
 
@@ -265,6 +350,8 @@ const InventarioRotativo: React.FC = () => {
                   </Flex>
                   {!p.grupos.length && <Text type="secondary">Tudo em dia.</Text>}
                 </Card>
+
+                <ListaPorFiltro p={p} onGerada={async id => { await carregar(); imprimirLista(id); }} />
 
                 <Card size="small" title={`Listas abertas (${p.abertas.length})`}>
                   {p.abertas.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma folha em campo." /> : (

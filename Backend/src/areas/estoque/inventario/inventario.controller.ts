@@ -2,13 +2,13 @@
 // conferente e a hora, e ajusta o estoque pela diferença em relação ao saldo daquela hora. Regras em inventarioRotativo.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { lancarAjusteComDono } from '../consignacao/consignacaoBanco';
+import { donosDosItens, lancarAjusteComDono } from '../consignacao/consignacaoBanco';
 import { ErroConsignacao } from '../consignacao/consignacao';
 import { carregarRegras } from '../../vendas/regras/regrasVenda.controller';
 import { conferirSenha } from '../../vendas/regras/regrasVenda';
 import {
-  areaDaCategoria, avaliarDivergencia, Candidato, categoriaDoTopo, CONFIG_PADRAO, ConfigInventario, ErroInventario, escolherLista,
-  motivoDoItem, saldoNaHora, Selecao, validarConfig,
+  areaDaCategoria, avaliarDivergencia, Candidato, categoriaComFilhas, categoriaDoTopo, CONFIG_PADRAO, ConfigInventario, descreverFiltro, ErroInventario,
+  escolherLista, FiltroLista, ItemFiltro, lerFiltroLista, MAX_ITENS_FILTRO, motivoDoItem, passaNoFiltro, saldoNaHora, Selecao, validarConfig,
 } from './inventarioRotativo';
 import { classesDeVenda } from '../curvaAbc/curvaAbc.controller';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
@@ -122,8 +122,10 @@ export const painelInventario = async (req: Request, res: Response) => {
               COALESCE(SUM(x.diferenca * x.custo_unitario), 0) AS saldo_ajustado
        FROM estoque_inventarios i INNER JOIN estoque_inventarios_itens x ON x.id_inventario = i.id_inventario AND x.situacao IN ('OK', 'AJUSTADO')
        WHERE i.tenant_id = ? AND i.status = 'LANCADA' AND i.lancado_em >= NOW() - INTERVAL 30 DAY`, [tenant]);
+    const [parceiros]: any = await pool.execute(`SELECT id_parceiro, nome FROM estoque_consignacao_parceiros WHERE tenant_id = ? ORDER BY nome`, [tenant]);
     return res.json({
       config: cfg, areas: base.areas, categorias: base.categorias, grupos: porGrupo,
+      parceiros: parceiros.map((x: any) => ({ id: Number(x.id_parceiro), nome: x.nome })),
       abertas: abertas.map((a: any) => ({ id: Number(a.id_inventario), area: a.area || a.observacao || 'Sem área', criada: a.criada, itens: Number(a.itens), operador: a.operador })),
       pedidos: pedidos.map((p: any) => ({ idItem: Number(p.id_item), nome: p.nome, sku: p.sku, motivo: p.conferencia_motivo, pedida: p.pedida })),
       indicadores: { listas: Number(ind?.listas) || 0, contados: Number(ind?.contados) || 0, certos: Number(ind?.certos) || 0,
@@ -161,6 +163,97 @@ export const gerarLista = async (req: Request, res: Response) => {
     }
     await conn.commit();
     return res.status(201).json({ success: true, id, grupo: g.nome, itens: itens.length });
+  } catch (error) {
+    await conn.rollback().catch(() => undefined);
+    return responderErro(res, error, 'Erro ao gerar a lista.');
+  } finally {
+    conn.release();
+  }
+};
+
+// ------------------------------------------------------------------ lista por filtro
+
+const limparNomeCat = (s: unknown) => (s ? String(s).replace(/^[^\p{L}\p{N}]+/u, '').trim() : null);
+
+/** Itens que passam no filtro: produto ativo, sem kit, fora de lista aberta, com ou sem saldo (item novo ainda sem estoque entra). */
+const itensDoFiltro = async (conn: any, tenant: number, filtro: FiltroLista) => {
+  const base = await carregarAreas(conn, tenant);
+  const [rows]: any = await conn.execute(
+    `SELECT ic.id_item, COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome, COALESCE(NULLIF(TRIM(cpd.sku_customizado), ''), ic.sku) AS sku,
+            COALESCE(f.categoria_id, cpd.categoria_id) AS categoria_id, cat.nome AS categoria, um.sigla AS unidade,
+            COALESCE(es.quantidade_atual, 0) AS saldo, DATE_FORMAT(es.ultima_contagem_em, '%Y-%m-%d') AS ultima
+     FROM itens_core ic
+     LEFT JOIN estoque_saldos_itens es ON es.id_item = ic.id_item AND es.tenant_id = ic.tenant_id AND es.deposito = 'VENDA'
+     LEFT JOIN itens_unidades_medida um ON um.id_unidade = ic.id_unidade
+     LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
+     LEFT JOIN comercial_familias f ON f.id = cpd.familia_id
+     LEFT JOIN comercial_categorias cat ON cat.id = COALESCE(f.categoria_id, cpd.categoria_id)
+     WHERE ic.tenant_id = ? AND ic.status = 'ATIVO' AND UPPER(COALESCE(ic.tipo_recurso, 'PRODUTO')) = 'PRODUTO'
+       AND NOT EXISTS (SELECT 1 FROM itens_composicoes k WHERE k.id_item_pai = ic.id_item AND k.tenant_id = ic.tenant_id)
+       AND NOT EXISTS (SELECT 1 FROM estoque_inventarios_itens ii INNER JOIN estoque_inventarios li ON li.id_inventario = ii.id_inventario
+                       WHERE ii.id_item = ic.id_item AND li.status = 'ABERTA' AND li.tenant_id = ic.tenant_id)`,
+    [tenant]
+  );
+  const donos = await donosDosItens(conn, tenant, rows.map((r: any) => ({ idItem: Number(r.id_item), idCategoria: r.categoria_id !== null ? Number(r.categoria_id) : null })));
+  const categorias = filtro.categoria ? categoriaComFilhas(filtro.categoria, base.pais) : null;
+  const itens = rows.map((r: any) => {
+    const d = donos.get(Number(r.id_item));
+    const parceiros = [...new Set([...(d?.dono ? [d.dono.idParceiro] : []), ...(d?.partes || []).map(p => p.idParceiro)])];
+    const item: ItemFiltro & { categoria: string | null; unidade: string | null; dono: string | null } = {
+      idItem: Number(r.id_item), nome: r.nome, sku: r.sku, idCategoria: r.categoria_id !== null ? Number(r.categoria_id) : null, saldo: n(r.saldo),
+      ultimaContagem: r.ultima, parceiros, categoria: limparNomeCat(r.categoria), unidade: r.unidade,
+      dono: d?.dono?.nome || d?.partes[0]?.nome || null,
+    };
+    return item;
+  }).filter((i: ItemFiltro) => passaNoFiltro(i, filtro, categorias))
+    .sort((a: any, b: any) => String(a.categoria || '~').localeCompare(String(b.categoria || '~'), 'pt-BR') || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+  return { itens, base };
+};
+
+/** GET /api/estoque/inventario/filtro?categoria=&busca=&dono=NOSSO|id&situacao= — prévia dos itens que a lista teria. */
+export const previaFiltro = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const filtro = lerFiltroLista(req.query);
+    const { itens } = await itensDoFiltro(pool, tenant, filtro);
+    return res.json({
+      total: itens.length, limite: MAX_ITENS_FILTRO,
+      itens: itens.slice(0, MAX_ITENS_FILTRO).map((i: any) => ({ idItem: i.idItem, sku: i.sku, nome: i.nome, categoria: i.categoria, unidade: i.unidade, saldo: i.saldo, dono: i.dono })),
+    });
+  } catch (error) {
+    return responderErro(res, error, 'Erro ao buscar os itens do filtro.');
+  }
+};
+
+/** POST /api/estoque/inventario/listas/filtro { categoria?, busca?, dono?, situacao?, excluir?: idItem[] } — lista com os itens escolhidos. */
+export const gerarListaPorFiltro = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  const conn: any = await pool.getConnection();
+  try {
+    const filtro = lerFiltroLista(req.body);
+    const excluir = new Set<number>((Array.isArray(req.body?.excluir) ? req.body.excluir : []).map(Number));
+    await conn.beginTransaction();
+    const { itens: todos, base } = await itensDoFiltro(conn, tenant, filtro);
+    const itens = todos.filter((i: any) => !excluir.has(i.idItem));
+    if (!itens.length) throw new ErroInventario('Nenhum item neste filtro (ou todos já estão numa lista aberta).', 409);
+    if (itens.length > MAX_ITENS_FILTRO) throw new ErroInventario(`O filtro pegou ${itens.length} itens; o máximo por lista é ${MAX_ITENS_FILTRO}. Refine o filtro.`, 409);
+    const nomeCat = filtro.categoria ? base.categorias.find((c: any) => c.id === filtro.categoria)?.nome || null : null;
+    const [[parceiro]]: any = typeof filtro.dono === 'number'
+      ? await conn.execute(`SELECT nome FROM estoque_consignacao_parceiros WHERE tenant_id = ? AND id_parceiro = ?`, [tenant, filtro.dono]) : [[null]];
+    const descricao = descreverFiltro(filtro, nomeCat, parceiro?.nome || null);
+    const [cab]: any = await conn.execute(
+      `INSERT INTO estoque_inventarios (tenant_id, id_area, deposito, status, observacao, operador) VALUES (?, NULL, 'VENDA', 'ABERTA', ?, ?)`,
+      [tenant, descricao.slice(0, 255), operadorDe(req)]
+    );
+    const id = Number(cab.insertId);
+    for (const i of itens) {
+      await conn.execute(
+        `INSERT INTO estoque_inventarios_itens (tenant_id, id_inventario, id_item, motivo, detalhe_motivo, saldo_impresso) VALUES (?, ?, ?, 'FILTRO', ?, ?)`,
+        [tenant, id, i.idItem, descricao.slice(0, 150), f4(i.saldo)]
+      );
+    }
+    await conn.commit();
+    return res.status(201).json({ success: true, id, grupo: descricao, itens: itens.length });
   } catch (error) {
     await conn.rollback().catch(() => undefined);
     return responderErro(res, error, 'Erro ao gerar a lista.');

@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { lancarAjustes, listarMovimentos, listarSaldos, salvarParametros, transferirEstoque } from './estoqueItens.controller';
 import { etiquetasDesatualizadas, registrarImpressas } from './etiquetas/etiquetasGondola.controller';
 import {
-  atualizarArea, cancelarLista, criarArea, detalheLista, excluirArea, gerarLista, lancarLista, listarListas, painelInventario, pedirConferencia,
+  atualizarArea, cancelarLista, criarArea, detalheLista, excluirArea, gerarLista, gerarListaPorFiltro, lancarLista, listarListas, painelInventario, pedirConferencia,
+  previaFiltro,
   retirarPedidoConferencia, salvarConfig,
 } from './inventario/inventario.controller';
 import { curvaAbcItens, ondeFocarRelatorio } from './curvaAbc/curvaAbc.controller';
@@ -31,6 +32,8 @@ router.put('/itens/:idItem/decisao-compra', gravarDecisaoCompra);
 // Inventário rotativo: lista do dia por área, folha impressa, lançamento da contagem
 router.get('/inventario', painelInventario);
 router.post('/inventario/listas', gerarLista);
+router.get('/inventario/filtro', previaFiltro);
+router.post('/inventario/listas/filtro', gerarListaPorFiltro);
 router.get('/inventario/listas', listarListas);
 router.get('/inventario/listas/:id', detalheLista);
 router.post('/inventario/listas/:id/lancar', lancarLista);

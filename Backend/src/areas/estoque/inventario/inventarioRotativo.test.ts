@@ -1,6 +1,7 @@
 import assert from 'assert';
 import {
-  areaDaCategoria, avaliarDivergencia, Candidato, categoriaDoTopo, CONFIG_PADRAO, escolherLista, motivoDoItem, saldoNaHora, validarConfig,
+  areaDaCategoria, avaliarDivergencia, Candidato, categoriaComFilhas, categoriaDoTopo, CONFIG_PADRAO, descreverFiltro, escolherLista, FiltroLista,
+  ItemFiltro, lerFiltroLista, motivoDoItem, passaNoFiltro, saldoNaHora, validarConfig,
 } from './inventarioRotativo';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -60,4 +61,26 @@ teste('inventário: configuração', () => {
   assert.deepStrictEqual(validarConfig({ ...CONFIG_PADRAO, itensPorDia: '25' }).itensPorDia, 25);
   assert.throws(() => validarConfig({ ...CONFIG_PADRAO, itensPorDia: 0 }), /Itens por lista/);
   assert.throws(() => validarConfig({ ...CONFIG_PADRAO, limiteDivergenciaPct: 2 }), /%/);
+});
+
+teste('inventário: lista por filtro', () => {
+  assert.throws(() => lerFiltroLista({}), /ao menos um filtro/);
+  assert.deepStrictEqual(lerFiltroLista({ dono: '4', situacao: 'SEM_SALDO', busca: '  tubo   edutor ' }), { categoria: null, busca: 'tubo edutor', dono: 4, situacao: 'SEM_SALDO' });
+  assert.strictEqual(lerFiltroLista({ situacao: 'xx', categoria: 61 }).situacao, 'TODOS');
+  const pais = new Map<number, number | null>([[61, null], [92, 61], [200, 92], [1, null]]);
+  assert.deepStrictEqual([...categoriaComFilhas(61, pais)].sort((a, b) => a - b), [61, 92, 200]);
+  const item = (x: Partial<ItemFiltro>): ItemFiltro => ({ idItem: 1, nome: 'Tubo Edutor 1"', sku: 'JS-010', idCategoria: 200, saldo: 0, ultimaContagem: null, parceiros: [4], ...x });
+  const f = (x: Partial<FiltroLista>): FiltroLista => ({ categoria: null, busca: '', dono: null, situacao: 'TODOS', ...x });
+  const cats = categoriaComFilhas(61, pais);
+  assert.strictEqual(passaNoFiltro(item({}), f({ categoria: 61 }), cats), true);
+  assert.strictEqual(passaNoFiltro(item({ idCategoria: 1 }), f({ categoria: 61 }), cats), false);
+  assert.strictEqual(passaNoFiltro(item({}), f({ busca: 'edutor js-01' }), null), true);           // sem acento/caixa, nome + código
+  assert.strictEqual(passaNoFiltro(item({}), f({ busca: 'éDUTOR aço' }), null), false);
+  assert.strictEqual(passaNoFiltro(item({}), f({ dono: 4 }), null), true);
+  assert.strictEqual(passaNoFiltro(item({}), f({ dono: 'NOSSO' }), null), false);
+  assert.strictEqual(passaNoFiltro(item({ parceiros: [] }), f({ dono: 'NOSSO' }), null), true);
+  assert.strictEqual(passaNoFiltro(item({ saldo: 3 }), f({ situacao: 'SEM_SALDO' }), null), false);
+  assert.strictEqual(passaNoFiltro(item({ saldo: -1 }), f({ situacao: 'NEGATIVO' }), null), true);
+  assert.strictEqual(passaNoFiltro(item({ ultimaContagem: '2026-12-01' }), f({ situacao: 'NUNCA_CONTADO' }), null), false);
+  assert.strictEqual(descreverFiltro(f({ dono: 4, situacao: 'SEM_SALDO' }), 'Poços', 'JS Poços'), 'Filtro · Poços · JS Poços · sem estoque');
 });
