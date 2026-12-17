@@ -1,0 +1,35 @@
+// Usuários e cargos (regras puras). Por enquanto sem login: o usuário é escolhido no computador (troca sem PIN) e o nome
+// dele vai para o "operador" da venda, do caixa etc. Ver docs/plano-usuarios.md.
+
+export class ErroUsuario extends Error {
+  constructor(message: string, public status = 400) { super(message); }
+}
+
+/** Nível do ADM: tem tudo e não pode ficar sem nenhum usuário ativo. */
+export const NIVEL_ADM = 100;
+
+export interface DadosUsuario { nome: string; idCargo: number }
+
+/** Nome como vai para o registro da venda: sem espaços sobrando, até 60 letras (tamanho das colunas "operador"). */
+export const limparNome = (nome: unknown) => String(nome ?? '').replace(/\s+/g, ' ').trim();
+
+export const lerUsuario = (corpo: any): DadosUsuario => {
+  const nome = limparNome(corpo?.nome);
+  if (nome.length < 2) throw new ErroUsuario('Informe o nome do usuário (pelo menos 2 letras).');
+  if (nome.length > 60) throw new ErroUsuario('O nome pode ter no máximo 60 letras (é o que vai no registro da venda).');
+  const idCargo = Number(corpo?.idCargo);
+  if (!Number.isInteger(idCargo) || idCargo <= 0) throw new ErroUsuario('Escolha o cargo do usuário.');
+  return { nome, idCargo };
+};
+
+export interface UsuarioComNivel { id: number; ativo: boolean; nivel: number }
+
+/**
+ * A mudança deixaria a loja sem nenhum ADM ativo? (desativar o último ADM ou trocar o cargo dele por um menor)
+ * `depois` é o usuário como ficaria.
+ */
+export const ficariaSemAdm = (usuarios: UsuarioComNivel[], depois: UsuarioComNivel): boolean => {
+  const lista = usuarios.map(u => (u.id === depois.id ? depois : u));
+  const antes = usuarios.some(u => u.ativo && u.nivel >= NIVEL_ADM);
+  return antes && !lista.some(u => u.ativo && u.nivel >= NIVEL_ADM);
+};

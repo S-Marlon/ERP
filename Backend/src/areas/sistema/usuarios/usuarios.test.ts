@@ -1,0 +1,26 @@
+import assert from 'assert';
+import { ErroUsuario, ficariaSemAdm, limparNome, lerUsuario } from './usuarios';
+
+const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
+const erro = (f: () => unknown, trecho: string) => {
+  try { f(); } catch (e) { assert.ok(e instanceof ErroUsuario && e.message.includes(trecho), `esperava "${trecho}", veio ${(e as Error).message}`); return; }
+  assert.fail(`esperava erro "${trecho}"`);
+};
+
+teste('nome limpo e dados do usuário conferidos', () => {
+  assert.strictEqual(limparNome('  João   da  Silva '), 'João da Silva');
+  assert.deepStrictEqual(lerUsuario({ nome: ' Ana ', idCargo: '6' }), { nome: 'Ana', idCargo: 6 });
+  erro(() => lerUsuario({ nome: 'A', idCargo: 1 }), 'pelo menos 2');
+  erro(() => lerUsuario({ nome: 'x'.repeat(61), idCargo: 1 }), 'no máximo 60');
+  erro(() => lerUsuario({ nome: 'Ana' }), 'cargo');
+});
+
+teste('não deixa a loja sem ADM ativo', () => {
+  const us = [{ id: 1, ativo: true, nivel: 100 }, { id: 2, ativo: true, nivel: 40 }];
+  assert.strictEqual(ficariaSemAdm(us, { id: 1, ativo: false, nivel: 100 }), true);
+  assert.strictEqual(ficariaSemAdm(us, { id: 1, ativo: true, nivel: 80 }), true);
+  assert.strictEqual(ficariaSemAdm(us, { id: 2, ativo: false, nivel: 40 }), false);
+  assert.strictEqual(ficariaSemAdm([...us, { id: 3, ativo: true, nivel: 100 }], { id: 1, ativo: false, nivel: 100 }), false);
+  // loja que ainda não tem ADM (carga não rodou): não trava
+  assert.strictEqual(ficariaSemAdm([{ id: 2, ativo: true, nivel: 40 }], { id: 2, ativo: false, nivel: 40 }), false);
+});
