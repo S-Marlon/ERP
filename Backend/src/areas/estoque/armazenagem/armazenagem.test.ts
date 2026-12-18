@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -534,6 +534,26 @@ teste('adaptadores nas estantes de bins: rosca principal, estante de várias ros
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>
   Array.from({ length: q }, (_, c) => ({ linha: i + 1, coluna: c + 1, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null })));
+
+teste('estante de bins com par: pequenos pela bitola enquanto couberem, peça antes da vaga, o resto na prateleira', () => {
+  let id = 300;
+  const ad = (n: number, valor: string) => Array.from({ length: n }, () => classificar(adaptador(id++, 'NIPLE DUPLO JIC', [['JIC', valor], ['JIC', valor]])));
+  const itens = [...ad(2, '7/16"-20'), ...ad(3, '9/16"-18'), ...ad(3, '3/4"-16')];
+  const vaga = (c: ReturnType<typeof classificar>, cod: string) => ({ codigo: cod, descricao: `vaga ${cod}`, familia: 'niple', forma: c.forma, lados: c.roscas });
+  const vagas = [vaga(itens[0], 'V4'), vaga(itens[5], 'V8')];
+  const doPar = () => true;
+  // 2 linhas de 3: o −4 (2 peças + a vaga) e o −6 cabem; o −8 não: fica na prateleira, e a vaga do −8 também
+  const r = cortarPelaEstante(estanteJic, itens, grade([3, 3]), vagas, doPar);
+  assert.deepStrictEqual([r.corte, r.itens.length, r.vagas.map(v => v.codigo)], [6, 5, ['V4']]);
+  // 2 + 3: com a vaga do −4 o −6 não caberia; a vaga sai e as peças ficam
+  const s2 = cortarPelaEstante(estanteJic, itens, grade([2, 3]), vagas, doPar);
+  assert.deepStrictEqual([s2.corte, s2.itens.length, s2.vagas.length], [6, 5, 0]);
+  // nem a menor bitola cabe: tudo na prateleira
+  assert.strictEqual(cortarPelaEstante(estanteJic, itens, grade([1]), [], doPar).corte, null);
+  // a prateleira fica com o pequeno que passou do corte
+  assert.ok(ficaPeloCorte({ JIC: 6 }, itens[5]) && !ficaPeloCorte({ JIC: 6 }, itens[2]) && ficaPeloCorte({ JIC: null }, itens[0]));
+  assert.ok(!ficaPeloCorte({ BSP: 6 }, itens[5]));
+});
 
 teste('estante: bitola em linha nova, divide a linha só se couber, transborda para a seguinte', () => {
   let id = 100;

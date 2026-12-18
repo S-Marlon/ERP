@@ -848,6 +848,44 @@ export const restoDaSequencia = (anteriores: Array<{ movel: RegraMovel; grade: P
   return { itens: resto, vagas: vagasResto };
 };
 
+/** Estante de bins com par (prateleira da mesma rosca, 2026-12-18): os adaptadores pequenos da rosca do par entram nos
+ *  bins pela bitola, da menor para a maior, enquanto couberem inteiras (uma bitola não fica dividida entre os bins e a
+ *  prateleira); o que passar do corte volta para a prateleira. A peça que existe vem antes da vaga do catálogo: a vaga
+ *  só fica com o bin que sobrar (vaga de bitola cortada que não coube não é reservada; a peça nova ganha o bin livre).
+ *  `cortavel` = peça da rosca do par (as outras, como ORB, métrica e bujões, entram sempre). Devolve o que entra e o
+ *  corte (a maior bitola que ficou nos bins; null = nenhuma). */
+export const cortarPelaEstante = (m: RegraMovel, itens: ItemClassificado[], grade: PosicaoExistente[], vagas: VagaAdaptador[],
+  cortavel: (lados: Array<{ rosca: string }>) => boolean) => {
+  const bitolaI = (c: ItemClassificado) => bitolaDaPeca(c) ?? 0;
+  const bitolaV = (v: VagaAdaptador) => bitolaDaPeca({ tipo: 'ADAPTADOR', roscas: v.lados }) ?? 0;
+  const fixosI = itens.filter(c => !cortavel(c.roscas)), cortI = itens.filter(c => cortavel(c.roscas));
+  const fixosV = vagas.filter(v => !cortavel(v.lados)), cortV = vagas.filter(v => cortavel(v.lados));
+  const naoCoube = (p: Plano) => p.sobras.some(s => s.idItem && /não coube/.test(s.motivo) && !/^vaga/.test(s.motivo));
+  let corte: number | null = null;
+  for (const d of [...new Set(cortI.map(bitolaI))].sort((a, b) => a - b)) {
+    if (naoCoube(montarEstante(m, [...fixosI, ...cortI.filter(c => bitolaI(c) <= d)], grade, fixosV))) break;
+    corte = d;
+  }
+  const entram = [...fixosI, ...(corte === null ? [] : cortI.filter(c => bitolaI(c) <= corte!))];
+  // vagas: as das bitolas que ficaram, saindo da maior para a menor até todas as peças caberem
+  let vagasEntram = [...fixosV, ...(corte === null ? [] : cortV.filter(v => bitolaV(v) <= corte!))];
+  const ordemSaida = [...vagasEntram].sort((a, b) => Number(fixosV.includes(a)) - Number(fixosV.includes(b)) || bitolaV(b) - bitolaV(a));
+  while (vagasEntram.length && naoCoube(montarEstante(m, entram, grade, vagasEntram))) {
+    const sai = ordemSaida.shift()!;
+    vagasEntram = vagasEntram.filter(v => v !== sai);
+  }
+  return { itens: entram, vagas: vagasEntram, corte };
+};
+
+/** Prateleira com par: o adaptador pequeno da rosca do par fica na prateleira quando passa do corte da estante. */
+export const ficaPeloCorte = (corte: Record<string, number | null>,
+  c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) => {
+  const r = roscaPrincipal(c.roscas) ?? '';
+  if (c.tipo === 'TERMINAL' || !(r in corte)) return false;
+  const limite = corte[r];
+  return limite === null || (bitolaDaPeca(c) ?? 0) > limite;
+};
+
 /** Enche a grade física com os grupos em ordem (a regra da estante, para qualquer conteúdo). */
 export const encherGrade = (grupos: GrupoGrade[], grade: PosicaoExistente[]): Plano => {
   const sobras: SobraPlano[] = [];

@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../../infra/db';
 import {
-  aceitaItem, ehBin5, ehBin8, ehGavetaGrande, ehMovelDeTampoes, ficaPeloTampao, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
+  aceitaItem, cortarPelaEstante, ehTampao, ficaPeloCorte, ehBin5, ehBin8, ehGavetaGrande, ehMovelDeTampoes, ficaPeloTampao, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
   montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscaPrincipal, roscasDoMovel, VagaAdaptador, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
@@ -401,84 +401,11 @@ export const montarMovel = async (req: Request, res: Response) => {
     const movel = await carregarMovel(tenant, Number(req.params.id));
     if (movel.situacao === 'DESATIVADO') throw new ErroArmazenagem('Móvel desativado: ative antes de montar.');
     if (ehRolamentos(movel)) return res.json(await montarMovelRolamentos(tenant, operador, movel, !!req.body?.aplicar));
-    const [posicoes, itens, lugares] = await Promise.all([carregarPosicoes(movel.idMovel), carregarItens(tenant), lugaresDosItens(tenant)]);
-    const classificados = [...itens.values()].map(classificar);
-    for (const c of classificados) if (c.tipo === 'ADAPTADOR') c.familia = familiaDoItem(c);
-    // vagas do catálogo de adaptadores (as famílias que a loja já trabalha), na rosca principal do móvel
-    const roscasMovel = roscasDoMovel(movel.rosca);
-    // (o móvel misto, como o de flanges, recebe as vagas dos terminais e dos adaptadores da linha)
-    let vagas: VagaAdaptador[] = movel.conteudo === 'ADAPTADORES' || movel.conteudo === 'MISTO'
-      ? vagasDoCatalogo(classificados).filter(v => !movel.exclusivo || !roscasMovel.length || roscasMovel.includes(roscaPrincipal(v.lados) ?? '')) : [];
-    const foraDaqui: Array<{ idItem: number; nome: string; sku: string; motivo: string }> = [];
-    // estante de bins com prateleira mista da mesma rosca: o volumoso fica na prateleira e o resto nos bins
-    const par = await roscasDoPar(tenant, movel);
-    // os outros móveis ativos: as linhas que têm prateleira de bitolas grandes e as que têm móvel próprio
-    const [outrosBanco]: any = await pool.execute(
-      `SELECT * FROM estoque_armazenagem_moveis WHERE tenant_id = ? AND situacao <> 'DESATIVADO' AND id_movel <> ? AND conteudo <> 'ROLAMENTOS'`, [tenant, movel.idMovel]);
-    const outros = (outrosBanco as any[]).map(movelDaLinha);
-    const grande = ehMovelDeBitolasGrandes(movel);
-    const deTampoes = ehMovelDeTampoes(movel), existeTampoes = outros.some(ehMovelDeTampoes);
-    const linhasGrandes = outros.filter(ehMovelDeBitolasGrandes).flatMap(o => roscasDoMovel(o.rosca));
-    const semLinha = !roscasMovel.length;
-    const linhasComMovel = (tipo: 'TERMINAL' | 'ADAPTADOR') => outros
-      .filter(o => o.conteudo === 'MISTO' || o.conteudo === (tipo === 'TERMINAL' ? 'TERMINAIS' : 'ADAPTADORES')).flatMap(o => roscasDoMovel(o.rosca));
-    const linhasT = linhasComMovel('TERMINAL'), linhasA = linhasComMovel('ADAPTADOR');
-    // o banjo vai para o móvel de terminais sem rosca (linha pequena), se ele existir; senão fica na prateleira da linha
-    const movelSemLinha = (o: MovelBanco) => !roscasDoMovel(o.rosca).length && !ehMovelDeTampoes(o) && (o.conteudo === 'TERMINAIS' || o.conteudo === 'MISTO');
-    const existeSemLinha = outros.some(movelSemLinha);
-    const fica = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) =>
-      deTampoes ? ficaPeloTampao(true, false, c) : (ficaPeloTampao(false, existeTampoes, c)
-      && ficaNoMovelDoPar(movel.tipo, par, c) && ficaPelaBitola(grande, linhasGrandes, c)
-      && !(!semLinha && existeSemLinha && vaiParaOsBins(c))
-      && (!semLinha || ficaNoMovelSemLinha(c.tipo === 'TERMINAL' ? linhasT : linhasA, c)));
-    vagas = vagas.filter(v => fica({ tipo: 'ADAPTADOR', forma: v.forma, roscas: v.lados }));
-    // móvel de terminais sem rosca (linha pequena): as vagas do catálogo do banjo (de todas as linhas) ficam reservadas nele
-    if (movelSemLinha(movel)) {
-      const temBanjo = new Set(classificados.filter(c => c.tipo === 'TERMINAL' && c.forma === 'BANJO').map(c => `${linhaDoTerminal(c)}|${c.dashMangueira}|${c.roscas[0]?.dash ?? ''}`));
-      vagas = [...vagas, ...referenciasDaRosca(ROSCAS.join(',')).filter(r => r.forma === 'BANJO' && !temBanjo.has(`${r.rosca}|${r.dashMangueira}|${r.dashRosca}`))
-        .map(r => ({ codigo: r.codigo, descricao: descricaoReferencia(r), familia: 'banjo', forma: r.forma, lados: [{ rosca: r.rosca, valor: '', dash: r.dashMangueira, ordem: 1 }] }))];
-    }
-    let entram = classificados.filter(c => {
-      if (!aceitaItem(movel, c).ok) return false;       // de outra rosca / conteúdo: nem aparece
-      if (!fica(c)) return false;   // é do par, da prateleira de bitolas grandes (ou o contrário) ou de linha com móvel próprio   // é do par (fica na lista dele)
-      const outro = (lugares.get(c.idItem) || []).find(l => l.idMovel !== movel.idMovel && l.montado);
-      if (movel.situacao === 'MONTADO' && outro) { foraDaqui.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: `já está em ${outro.texto}` }); return false; }
-      return true;
-    });
-    // estantes da mesma rosca em sequência: o que cabe nas anteriores (pela ordem do móvel) não entra nesta; o anexo
-    // da mesma rosca fica com o que não coube em nenhuma estante
-    let seguinte: string | null = null;
-    if (movel.tipo === 'ESTANTE' || movel.tipo === 'ANEXO') {
-      const sequencia = await estantesDaSequencia(tenant, movel);
-      const antes = (a: MovelBanco) => a.tipo === 'ESTANTE' && (movel.tipo === 'ANEXO' || a.ordem < movel.ordem || (a.ordem === movel.ordem && a.idMovel < movel.idMovel));
-      const anteriores = sequencia.filter(antes);
-      if (movel.tipo === 'ESTANTE') seguinte = sequencia.find(a => a.idMovel !== movel.idMovel && !antes(a))?.nome ?? null;
-      const grades = await Promise.all(anteriores.map(a => carregarPosicoes(a.idMovel)));
-      const resto = restoDaSequencia(anteriores.map((a, i) => ({ movel: a, grade: grades[i].map(gradeSemVagas) })), entram, vagas);
-      entram = resto.itens; vagas = resto.vagas;
-    }
-    // a vaga do catálogo de referência é refeita a cada montagem; a reservada à mão fica onde está
-    // (na prateleira a gaveta some e nasce de novo; na estante a gaveta é física e volta a ficar livre)
-    const existentes: PosicaoExistente[] = movel.tipo === 'ESTANTE' ? posicoes.map(gradeSemVagas) : posicoes.filter(p => !doCatalogo(p)).map(paraExistente);
-    const fixas = existentes.filter(p => p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA');
-    if (movel.tipo === 'ESTANTE' && !existentes.length) throw new ErroArmazenagem('A estante ainda não tem gavetas: acrescente as linhas (quantas gavetas e de que modelo) antes de montar.');
-    // bins nº 8 no pé da prateleira de uma linha (modelo de gaveta "Bin nº 8"): as peças grandes dela
-    const [recs]: any = await pool.execute(`SELECT id_recipiente, nome FROM estoque_armazenagem_recipientes WHERE tenant_id = ? AND ativo = 1`, [tenant]);
-    const nomeDoRecipiente = new Map<number, string>((recs as any[]).map(r => [Number(r.id_recipiente), String(r.nome)]));
-    const bins8 = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehBin8(r.nome))?.id_recipiente) || null : null;
-    const bin5 = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehBin5(r.nome))?.id_recipiente) || null : null;
-    const torreGrande = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehGavetaGrande(r.nome))?.id_recipiente) || null : null;
-    // a prateleira gera as gavetas: usa o modelo mais comum que ela já tem (fora os bins nº 8 do pé)
-    const contagem = new Map<number, number>();
-    for (const p of existentes) if (p.idRecipiente && p.idRecipiente !== bins8 && p.idRecipiente !== bin5 && p.idRecipiente !== torreGrande) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);
-    const recipientePadrao = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (Number(req.body?.idRecipiente) || null);
-    const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(movel, entram, existentes, vagas) : montarPrateleira(movel, entram, fixas, recipientePadrao,
-        (movel.conteudo === 'TERMINAIS' || movel.conteudo === 'MISTO' ? referenciasDaRosca(movel.rosca) : [])
-          .filter(r => fica({ tipo: 'TERMINAL', forma: r.forma, roscas: [{ rosca: r.rosca, dash: r.dashRosca }], dashMangueira: r.dashMangueira })), vagas, bins8, bin5, torreGrande);
+    const { posicoes, itens, classificados, existentes, fixas, plano, foraDaqui, seguinte, nomeDoRecipiente } =
+      await planejarMovel(tenant, movel, Number(req.body?.idRecipiente) || null);
     const porId = new Map(classificados.map(c => [c.idItem, c]));
     const antes = new Map(existentes.filter(p => p.idItem).map(p => [p.idItem!, `${p.linha}.${p.coluna}.${p.andar}`]));
     const mudam = plano.posicoes.filter(p => p.idItem && antes.get(p.idItem) !== `${p.linha}.${p.coluna}.${p.andar}`).length;
-
     if (req.body?.aplicar) {
       const capacidade = new Map(posicoes.filter(p => p.id_item && p.capacidade !== null).map(p => [Number(p.id_item), Number(p.capacidade)]));
       await emTransacao(async conn => {
@@ -519,6 +446,112 @@ export const montarMovel = async (req: Request, res: Response) => {
   } catch (e) {
     return responderErro(res, e, 'Erro ao montar o móvel.');
   }
+};
+
+/** O plano da montagem de um móvel de terminais/adaptadores (sem gravar). A prateleira com par pergunta à estante do
+ *  par até que bitola os adaptadores pequenos couberam nos bins (o resto fica na prateleira). */
+const planejarMovel = async (tenant: number, movel: MovelBanco, idRecipienteBody: number | null) => {
+    const [posicoes, itens, lugares] = await Promise.all([carregarPosicoes(movel.idMovel), carregarItens(tenant), lugaresDosItens(tenant)]);
+    const classificados = [...itens.values()].map(classificar);
+    for (const c of classificados) if (c.tipo === 'ADAPTADOR') c.familia = familiaDoItem(c);
+    // vagas do catálogo de adaptadores (as famílias que a loja já trabalha), na rosca principal do móvel
+    const roscasMovel = roscasDoMovel(movel.rosca);
+    // (o móvel misto, como o de flanges, recebe as vagas dos terminais e dos adaptadores da linha)
+    let vagas: VagaAdaptador[] = movel.conteudo === 'ADAPTADORES' || movel.conteudo === 'MISTO'
+      ? vagasDoCatalogo(classificados).filter(v => !movel.exclusivo || !roscasMovel.length || roscasMovel.includes(roscaPrincipal(v.lados) ?? '')) : [];
+    const foraDaqui: Array<{ idItem: number; nome: string; sku: string; motivo: string }> = [];
+    // estante de bins com prateleira mista da mesma rosca: o volumoso fica na prateleira e o resto nos bins
+    const par = await roscasDoPar(tenant, movel);
+    // prateleira com par: até que bitola os adaptadores pequenos de cada rosca couberam nos bins (acima, ficam aqui)
+    const corte: Record<string, number | null> = {};
+    if (movel.tipo === 'PRATELEIRA' && par.length) {
+      const [ests]: any = await pool.execute(
+        `SELECT * FROM estoque_armazenagem_moveis WHERE tenant_id = ? AND situacao <> 'DESATIVADO' AND tipo = 'ESTANTE' AND conteudo = 'ADAPTADORES'`, [tenant]);
+      for (const est of (ests as any[]).map(movelDaLinha)) {
+        const delas = roscasDoMovel(est.rosca).filter(r => par.includes(r));
+        if (!delas.length) continue;
+        const c = await planejarMovel(tenant, est, null).then(x => x.corte[delas[0]] ?? null).catch(() => null);
+        for (const r of delas) corte[r] = corte[r] === undefined || corte[r] === null ? c : c === null ? corte[r] : Math.max(corte[r]!, c);
+      }
+    }
+    // os outros móveis ativos: as linhas que têm prateleira de bitolas grandes e as que têm móvel próprio
+    const [outrosBanco]: any = await pool.execute(
+      `SELECT * FROM estoque_armazenagem_moveis WHERE tenant_id = ? AND situacao <> 'DESATIVADO' AND id_movel <> ? AND conteudo <> 'ROLAMENTOS'`, [tenant, movel.idMovel]);
+    const outros = (outrosBanco as any[]).map(movelDaLinha);
+    const grande = ehMovelDeBitolasGrandes(movel);
+    const deTampoes = ehMovelDeTampoes(movel), existeTampoes = outros.some(ehMovelDeTampoes);
+    const linhasGrandes = outros.filter(ehMovelDeBitolasGrandes).flatMap(o => roscasDoMovel(o.rosca));
+    const semLinha = !roscasMovel.length;
+    const linhasComMovel = (tipo: 'TERMINAL' | 'ADAPTADOR') => outros
+      .filter(o => o.conteudo === 'MISTO' || o.conteudo === (tipo === 'TERMINAL' ? 'TERMINAIS' : 'ADAPTADORES')).flatMap(o => roscasDoMovel(o.rosca));
+    const linhasT = linhasComMovel('TERMINAL'), linhasA = linhasComMovel('ADAPTADOR');
+    // o banjo vai para o móvel de terminais sem rosca (linha pequena), se ele existir; senão fica na prateleira da linha
+    const movelSemLinha = (o: MovelBanco) => !roscasDoMovel(o.rosca).length && !ehMovelDeTampoes(o) && (o.conteudo === 'TERMINAIS' || o.conteudo === 'MISTO');
+    const existeSemLinha = outros.some(movelSemLinha);
+    // móvel de bujões com rosca (2026-12-18: bujões e tampões + adaptadores NPT pequenos na mesma estante): os bujões
+    // de todas as roscas e, da rosca dele, os adaptadores como num móvel comum
+    const regraComum = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) =>
+      ficaPeloTampao(false, existeTampoes || deTampoes, c)
+      && (ficaNoMovelDoPar(movel.tipo, par, c) || (movel.tipo === 'PRATELEIRA' && ficaPeloCorte(corte, c))) && ficaPelaBitola(grande, linhasGrandes, c)
+      && !(!semLinha && existeSemLinha && vaiParaOsBins(c))
+      && (!semLinha || ficaNoMovelSemLinha(c.tipo === 'TERMINAL' ? linhasT : linhasA, c));
+    const fica = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) =>
+      deTampoes ? ficaPeloTampao(true, false, c) || (!semLinha && regraComum(c)) : regraComum(c);
+    vagas = vagas.filter(v => fica({ tipo: 'ADAPTADOR', forma: v.forma, roscas: v.lados }));
+    // móvel de terminais sem rosca (linha pequena): as vagas do catálogo do banjo (de todas as linhas) ficam reservadas nele
+    if (movelSemLinha(movel)) {
+      const temBanjo = new Set(classificados.filter(c => c.tipo === 'TERMINAL' && c.forma === 'BANJO').map(c => `${linhaDoTerminal(c)}|${c.dashMangueira}|${c.roscas[0]?.dash ?? ''}`));
+      vagas = [...vagas, ...referenciasDaRosca(ROSCAS.join(',')).filter(r => r.forma === 'BANJO' && !temBanjo.has(`${r.rosca}|${r.dashMangueira}|${r.dashRosca}`))
+        .map(r => ({ codigo: r.codigo, descricao: descricaoReferencia(r), familia: 'banjo', forma: r.forma, lados: [{ rosca: r.rosca, valor: '', dash: r.dashMangueira, ordem: 1 }] }))];
+    }
+    let entram = classificados.filter(c => {
+      // (no móvel de bujões, o bujão de qualquer rosca)
+      if (!aceitaItem(deTampoes && ehTampao(c) ? { ...movel, rosca: null } : movel, c).ok) return false;       // de outra rosca / conteúdo: nem aparece
+      if (!fica(c)) return false;   // é do par, da prateleira de bitolas grandes (ou o contrário) ou de linha com móvel próprio   // é do par (fica na lista dele)
+      const outro = (lugares.get(c.idItem) || []).find(l => l.idMovel !== movel.idMovel && l.montado);
+      if (movel.situacao === 'MONTADO' && outro) { foraDaqui.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: `já está em ${outro.texto}` }); return false; }
+      return true;
+    });
+    // estantes da mesma rosca em sequência: o que cabe nas anteriores (pela ordem do móvel) não entra nesta; o anexo
+    // da mesma rosca fica com o que não coube em nenhuma estante
+    let seguinte: string | null = null;
+    if (movel.tipo === 'ESTANTE' || movel.tipo === 'ANEXO') {
+      const sequencia = await estantesDaSequencia(tenant, movel);
+      const antes = (a: MovelBanco) => a.tipo === 'ESTANTE' && (movel.tipo === 'ANEXO' || a.ordem < movel.ordem || (a.ordem === movel.ordem && a.idMovel < movel.idMovel));
+      const anteriores = sequencia.filter(antes);
+      if (movel.tipo === 'ESTANTE') seguinte = sequencia.find(a => a.idMovel !== movel.idMovel && !antes(a))?.nome ?? null;
+      const grades = await Promise.all(anteriores.map(a => carregarPosicoes(a.idMovel)));
+      const resto = restoDaSequencia(anteriores.map((a, i) => ({ movel: a, grade: grades[i].map(gradeSemVagas) })), entram, vagas);
+      entram = resto.itens; vagas = resto.vagas;
+    }
+    // estante de bins com par: os pequenos da rosca do par entram pela bitola enquanto couberem (o resto, na prateleira)
+    // na grade, o móvel de bujões com rosca aceita o bujão de qualquer rosca (a escolha do que entra já foi feita acima)
+    const regraGrade: MovelBanco = deTampoes && !semLinha ? { ...movel, rosca: null, exclusivo: false } : movel;
+    if (movel.tipo === 'ESTANTE' && par.length) {
+      const grade = posicoes.map(gradeSemVagas);
+      const r = cortarPelaEstante(regraGrade, entram, grade, vagas, lados => par.includes(roscaPrincipal(lados) ?? ''));
+      entram = r.itens; vagas = r.vagas;
+      for (const x of par) corte[x] = r.corte;
+    }
+    // a vaga do catálogo de referência é refeita a cada montagem; a reservada à mão fica onde está
+    // (na prateleira a gaveta some e nasce de novo; na estante a gaveta é física e volta a ficar livre)
+    const existentes: PosicaoExistente[] = movel.tipo === 'ESTANTE' ? posicoes.map(gradeSemVagas) : posicoes.filter(p => !doCatalogo(p)).map(paraExistente);
+    const fixas = existentes.filter(p => p.situacao === 'RESERVADA' || p.situacao === 'BLOQUEADA');
+    if (movel.tipo === 'ESTANTE' && !existentes.length) throw new ErroArmazenagem('A estante ainda não tem gavetas: acrescente as linhas (quantas gavetas e de que modelo) antes de montar.');
+    // bins nº 8 no pé da prateleira de uma linha (modelo de gaveta "Bin nº 8"): as peças grandes dela
+    const [recs]: any = await pool.execute(`SELECT id_recipiente, nome FROM estoque_armazenagem_recipientes WHERE tenant_id = ? AND ativo = 1`, [tenant]);
+    const nomeDoRecipiente = new Map<number, string>((recs as any[]).map(r => [Number(r.id_recipiente), String(r.nome)]));
+    const bins8 = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehBin8(r.nome))?.id_recipiente) || null : null;
+    const bin5 = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehBin5(r.nome))?.id_recipiente) || null : null;
+    const torreGrande = movel.tipo === 'PRATELEIRA' && !grande ? Number((recs as any[]).find(r => ehGavetaGrande(r.nome))?.id_recipiente) || null : null;
+    // a prateleira gera as gavetas: usa o modelo mais comum que ela já tem (fora os bins nº 8 do pé)
+    const contagem = new Map<number, number>();
+    for (const p of existentes) if (p.idRecipiente && p.idRecipiente !== bins8 && p.idRecipiente !== bin5 && p.idRecipiente !== torreGrande) contagem.set(p.idRecipiente, (contagem.get(p.idRecipiente) || 0) + 1);
+    const recipientePadrao = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? idRecipienteBody;
+    const plano: Plano = movel.tipo === 'ESTANTE' ? montarEstante(regraGrade, entram, existentes, vagas) : montarPrateleira(movel, entram, fixas, recipientePadrao,
+        (movel.conteudo === 'TERMINAIS' || movel.conteudo === 'MISTO' ? referenciasDaRosca(movel.rosca) : [])
+          .filter(r => fica({ tipo: 'TERMINAL', forma: r.forma, roscas: [{ rosca: r.rosca, dash: r.dashRosca }], dashMangueira: r.dashMangueira })), vagas, bins8, bin5, torreGrande);
+    return { posicoes, itens, classificados, existentes, fixas, plano, foraDaqui, seguinte, nomeDoRecipiente, corte };
 };
 
 /** Montar o móvel de rolamentos: caixa por código, níveis pelo arranjo do móvel. Igual ao dos terminais: prévia e, com

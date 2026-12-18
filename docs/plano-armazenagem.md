@@ -205,6 +205,14 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   não vale e a prateleira mista fica com tudo. Ficou 62 itens em 96 gavetas, 6 níveis, 5 torres por nível, nada de
   fora (só o nível #01 junta duas formas numa torre). A estante de bins 1 ficou livre (as torres da linha pequena
   continuam em cima dela).
+  **Três estantes de bins de novo** (2026-12-18, dono): bins 1 (24) virou **Estante adaptadores JIC** e bins 3 (26)
+  virou **Estante bujões, tampões e adaptadores NPT** (móvel de bujões com rosca: os bujões de todas as roscas e, da
+  rosca dele, os adaptadores como num móvel comum). Regra nova da estante com par (`cortarPelaEstante`/`ficaPeloCorte`):
+  os adaptadores pequenos da rosca do par entram nos bins **pela bitola, da menor para a maior, enquanto couberem
+  inteiras**; a peça que existe vem antes da vaga do catálogo (vaga sem bin não é reservada); o que passa do corte fica
+  na prateleira. Ficou: adaptadores JIC 98 peças nos bins (+1 vaga, 9 livres) e a prateleira 29 de 257 para 96 gavetas
+  (35 furos); bujões 52 + NPT pequenos 22 (+12 vagas, 22 livres) e a Prateleira NPT 71 gavetas (38 furos); BSP (9) e
+  ORFS (10) remontadas sem mudança (32 e 38 furos), estante 25 com 50 bins livres.
   **Altura em furos** (2026-12-15, o dono contou): a coluna da prateleira de aço tem 40 furos; cada bandeja ocupa 1 e
   cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
   O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje
