@@ -21,7 +21,12 @@ teste('envio: a mais antiga primeiro; para sem conexão ou caixa fechado, segue 
   assert.ok(!pararEnvio(400) && !pararEnvio(409));
 });
 
-teste('fiado offline: duas vias com assinatura e os itens', () => {
+const dadosVia = () => ({
+  numero: '1', feitaEm: '2026-12-16T14:00:00', operador: 'ADM', total: 10, valorFiado: 10, cliente: { nome: 'Ana' },
+  itens: [{ codigo: 'X', nome: 'ITEM', quantidade: 1, unidade: 'UN', preco: 10 }],
+});
+
+teste('fiado: duas vias com assinatura e os itens (nota de offline só na venda sem conexão)', () => {
   const h = htmlViasFiado({
     numero: 'OFF-1B4E28BA', feitaEm: '2026-12-16T14:00:00', operador: 'ADM', total: 30, valorFiado: 30,
     cliente: { nome: 'João <Silva>', documento: '123.456.789-09', telefone: '(35) 99999-1234' },
@@ -30,6 +35,8 @@ teste('fiado offline: duas vias com assinatura e os itens', () => {
   assert.strictEqual(h.match(/Assinatura do cliente/g)!.length, 2);
   assert.ok(h.includes('1ª via · fica na loja') && h.includes('2ª via · cliente'));
   assert.ok(h.includes('João &lt;Silva&gt;') && h.includes('TERMINAL JIC') && h.includes('R$\u00a030,00'));
+  assert.ok(!h.includes('sem conexão'));
+  assert.ok(htmlViasFiado({ ...dadosVia(), offline: true }).includes('Feita sem conexão'));
 });
 
 teste('sangria/suprimento sem conexão entra na mesma fila, na ordem', () => {

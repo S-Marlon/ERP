@@ -373,7 +373,14 @@ const PDVContent: React.FC = () => {
 
   // Sem caixa aberto não se vende: F2/finalizar abrem o painel de abertura
   const { caixa, carregado: caixaCarregado } = useCaixa();
-  const irParaPagamento = useCallback(() => {
+  // "Pendurar": cliente leva e paga depois (a venda inteira na conta dele); cada aumento pede à finalização
+  const [pedidoPendurar, setPedidoPendurar] = useState(0);
+  const irParaPagamento = useCallback((pendurar = false) => {
+    if (pendurar && !clienteId) {
+      message.warning('Para pendurar, identifique o cliente (dá para cadastrar só com nome e telefone).');
+      setMostrarModalCliente(true);
+      return;
+    }
     // Item sem estoque fica no carrinho para orçamento, mas não vende: oferece salvar como orçamento
     const semEstoque = linhasSemEstoque(cart);
     if (semEstoque.length > 0) {
@@ -402,8 +409,9 @@ const PDVContent: React.FC = () => {
     }
     // sem conexão não dá para saber do caixa: a venda vai para a fila e entra no caixa aberto quando subir
     if (caixaCarregado && !caixa && !conexaoStore.estaOffline()) { caixaStore.mostrar('abrir'); return; }
+    if (pendurar) { setPedidoPendurar(n => n + 1); return; }
     setEstagio('PAGAMENTO');
-  }, [cart, caixa, caixaCarregado]);
+  }, [cart, caixa, caixaCarregado, clienteId]);
 
   useEffect(() => {
     let acumulado = '';
@@ -458,6 +466,7 @@ const PDVContent: React.FC = () => {
       removeItem={removeItem}
       onFinalizar={() => { setGavetaCarrinho(false); irParaPagamento(); }}
       onSuspender={suspender}
+      onPendurar={() => { setGavetaCarrinho(false); irParaPagamento(true); }}
       onOrcamento={() => setModalOrcamento(true)}
       onNegociar={() => setNegociando({
         itens: itensParaSalvar().map(i => ({ idItem: i.idItem, quantidade: i.quantidade, idUnidade: i.idUnidade, componentes: (i as any).componentes })),
@@ -656,6 +665,8 @@ const PDVContent: React.FC = () => {
           total={total}
           cliente={cliente}
           clienteId={clienteId}
+          clienteDocumento={clienteDocumento}
+          pedidoPendurar={pedidoPendurar}
           itens={cart as any}
         />
       </div>

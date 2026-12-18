@@ -21,6 +21,8 @@ export interface VendaPdvPayload {
     idCliente?: number | null;
     /** Só na venda offline: cliente rápido cadastrado sem conexão (o servidor procura pelo telefone ou cadastra). */
     clienteNovo?: { nome: string; telefone: string };
+    /** "Pendurar": cliente leva e paga depois; passar do limite de crédito vira aviso (não recusa). */
+    pendurado?: boolean;
     observacao?: string;
     descontoGeral?: number;
     // Frete cobrado do cliente (fora do preço dos itens; soma no total)
@@ -31,7 +33,7 @@ export interface VendaPdvPayload {
     idOrcamento?: number;
     manterPrecoOrcamento?: boolean;
     itens: VendaPdvItemPayload[];
-    pagamentos: { forma: FormaPagamentoPdv; valor: number; parcelas?: number; intervaloDias?: number; primeiroVencimento?: string; idAdiantamento?: number; idParceiroRecebedor?: number }[];
+    pagamentos: { forma: FormaPagamentoPdv; valor: number; parcelas?: number; intervaloDias?: number; primeiroVencimento?: string; semPrazo?: boolean; idAdiantamento?: number; idParceiroRecebedor?: number }[];
 }
 
 export interface VendaPdvResposta {
@@ -45,6 +47,8 @@ export interface VendaPdvResposta {
     troco: number;
     // Venda offline: o que o servidor anotou para conferir (estoque negativo, crédito, desconto sem senha)
     conferir?: string | null;
+    /** Avisos da venda (ex.: pendurada acima do limite de crédito). */
+    avisos?: string[];
     jaRecebida?: boolean;
     // Venda a prazo: parcelas geradas em contas a receber
     parcelas?: { parcela: number; totalParcelas: number; vencimento: string; valor: number }[];

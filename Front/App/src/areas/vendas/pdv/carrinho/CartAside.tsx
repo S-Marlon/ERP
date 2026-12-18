@@ -24,6 +24,8 @@ interface CartAsideProps {
     onFinalizar: () => void;
     // Guardar o carrinho sem vender: venda suspensa (retoma depois) ou orçamento (preço congelado)
     onSuspender?: () => void;
+    // Pendurar: o cliente leva agora e paga depois (fica na conta dele, sem data)
+    onPendurar?: () => void;
     onOrcamento?: () => void;
     /** Orçamento de negociação (margens, faixas, condição). */
     onNegociar?: () => void;
@@ -57,7 +59,7 @@ export const CartAside: React.FC<CartAsideProps> = props => (
 );
 
 const CarrinhoConteudo: React.FC<CartAsideProps> = ({
-    cart, cliente, total, money, updateQuantity, changeUnit, removeItem, onFinalizar, onSuspender, onOrcamento, onNegociar,
+    cart, cliente, total, money, updateQuantity, changeUnit, removeItem, onFinalizar, onSuspender, onPendurar, onOrcamento, onNegociar,
     salvandoPedido, estagio, onBack, applyIndividualDiscount, onEditarKit, aplicarAtacado, onEquivalente, negociado, style,
 }) => {
     const { token } = theme.useToken();
@@ -304,10 +306,15 @@ const CarrinhoConteudo: React.FC<CartAsideProps> = ({
                 {/* À vista x parcelado: o que o cliente paga em cada forma (com as taxas) */}
                 {!emPagamento && !negociado && <PrecosPorFormaPainel total={total} money={money} />}
 
-                {!emPagamento && (onSuspender || onOrcamento) && (
+                {!emPagamento && (onSuspender || onOrcamento || onPendurar) && (
                     <Flex gap={6} style={{ marginTop: 8 }}>
+                        {onPendurar && (
+                            <Tooltip title="O cliente leva agora e paga depois: a venda fica na conta dele (sem data) e saem duas vias para ele assinar">
+                                <Button block disabled={cart.length === 0} onClick={onPendurar}>Pendurar</Button>
+                            </Tooltip>
+                        )}
                         {onSuspender && (
-                            <Tooltip title="Guarda o carrinho e libera o PDV para o próximo cliente">
+                            <Tooltip title="Guarda o carrinho sem vender (o cliente ainda não levou) e libera o PDV para o próximo">
                                 <Button block disabled={cart.length === 0} loading={salvandoPedido} onClick={onSuspender}>Suspender</Button>
                             </Tooltip>
                         )}

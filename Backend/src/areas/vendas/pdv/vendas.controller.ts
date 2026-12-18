@@ -145,6 +145,7 @@ export const calcularItensDoPedido = async (
  *   pagamentos: [{ forma: DINHEIRO|PIX|DEBITO|CREDITO|PRAZO|TRANSFERENCIA, valor, parcelas?,
  *                  intervaloDias?, primeiroVencimento?, semPrazo? (só PRAZO: gera as parcelas em contas a receber;
  *                  semPrazo = um título sem vencimento, "paga quando puder") }] }
+ * pendurado? = "Pendurar" (cliente leva e paga depois): passar do limite de crédito vira `avisos` na resposta, sem recusar.
  * O preço de tabela é recalculado aqui; precoUnitario é o preço praticado (desconto individual).
  * Desconto acima do limite / abaixo do custo: 403 AUTORIZACAO_NECESSARIA até vir
  *   autorizacao: { senha, nome, motivo } (vendas_configuracoes).
@@ -169,6 +170,8 @@ export const registrarVenda = async (req: Request, res: Response) => {
     // Venda feita no modo offline: o código dela já subiu (envio repetido)? devolve a mesma venda, sem gravar de novo
     const offline = lerVendaOffline(req.body);
     const conferir: string[] = [];
+    const pendurado = Boolean(req.body?.pendurado);
+    const avisos: string[] = [];
     if (offline) {
       const [[ja]]: any = await connection.execute(
         `SELECT id_venda, total_bruto, total_desconto, total_liquido FROM vendas_pedidos WHERE tenant_id = ? AND codigo_offline = ?`, [tenant, offline.codigo]);
@@ -284,7 +287,9 @@ export const registrarVenda = async (req: Request, res: Response) => {
       .filter((p: any) => String(p?.forma || '').toUpperCase() === 'PRAZO')
       .map((p: any) => ({ valor: Number(p.valor), parcelas: p.parcelas, intervaloDias: p.intervaloDias, primeiroVencimento: p.primeiroVencimento, semPrazo: Boolean(p.semPrazo) }));
     const parcelasPrazo = await planejarPrazo(connection as any, tenant, idCliente ? Number(idCliente) : null, String(clienteNome || '').trim(), prazos,
-      offline ? { aoPassarDoCredito: aviso => conferir.push(`Fiado: ${aviso}`), dataBase: new Date(offline.feitaEm.replace(' ', 'T')) } : {});
+      offline ? { aoPassarDoCredito: aviso => conferir.push(`Fiado: ${aviso}`), dataBase: new Date(offline.feitaEm.replace(' ', 'T')) }
+        // Pendurar (cliente leva e paga depois): passar do limite de crédito só avisa, não recusa
+        : pendurado ? { aoPassarDoCredito: aviso => avisos.push(aviso), soLimite: true } : {});
 
     // Adiantamento (sinal): cada pagamento ADIANTAMENTO aponta para um sinal em aberto com saldo suficiente
     const usosAdiantamento: Array<{ indice: number; id: number; valor: number }> = [];
@@ -519,6 +524,7 @@ export const registrarVenda = async (req: Request, res: Response) => {
       success: true,
       idVenda,
       ...(offline ? { conferir: textoConferir(conferir) } : {}),
+      ...(avisos.length ? { avisos } : {}),
       parcelas: parcelasPrazo,
       totalBruto: venda.totalBruto,
       totalDesconto: venda.totalDesconto,

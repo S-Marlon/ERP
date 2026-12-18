@@ -68,11 +68,13 @@ export interface DadosViaFiado {
   total: number;
   valorFiado: number;
   operador: string;
+  /** Feita sem conexão (a nota no pé diz que entra no sistema quando a conexão voltar). */
+  offline?: boolean;
 }
 
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-/** Duas vias (loja e cliente) da compra fiado feita offline, em 80 mm, com espaço para assinar. */
+/** Duas vias (loja e cliente) da compra a prazo (fiado/pendurado), em 80 mm, com espaço para assinar. */
 export const htmlViasFiado = (d: DadosViaFiado) => {
   const linhas = d.itens.map(i => `<tr><td class="q">${esc(i.quantidade.toLocaleString('pt-BR'))} ${esc(i.unidade)}</td>`
     + `<td>${esc(i.nome)}<div class="cod">${esc(i.codigo)} · ${esc(brl(i.preco))}</div></td><td class="v">${esc(brl(Math.round(i.preco * i.quantidade * 100) / 100))}</td></tr>`).join('');
@@ -85,7 +87,7 @@ export const htmlViasFiado = (d: DadosViaFiado) => {
     <div class="f"><span>TOTAL</span><b>${esc(brl(d.total))}</b></div>
     <div class="f"><span>A PRAZO (FIADO)</span><b>${esc(brl(d.valorFiado))}</b></div>
     <div class="ass">________________________________<br>Assinatura do cliente</div>
-    <div class="nota">Reconheço a compra dos itens acima. Atendente: ${esc(d.operador)}. Feita sem conexão com o sistema; lançada quando a conexão voltar.</div>
+    <div class="nota">Reconheço a compra dos itens acima. Atendente: ${esc(d.operador)}.${d.offline ? ' Feita sem conexão com o sistema; lançada quando a conexão voltar.' : ''}</div>
     <div class="corte"></div></section>`;
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
     *{margin:0;padding:0;box-sizing:border-box}@page{size:80mm auto;margin:0}

@@ -27,6 +27,7 @@ import { formasForaDoOffline, htmlViasFiado, novoCodigo, numeroOffline } from '.
 import { FORMAS_NA_CONTA_DO_PARCEIRO, nomeCurto, useParceirosRecebedores } from '../services/parceirosRecebedores';
 import { clientesOffline } from '../offline/clientesOffline';
 import { cadastrarClienteRapido } from '../services/api/products';
+import { formatarDocumento } from '../../../../shared/formularios/documentos';
 
 export interface ItemVenda {
     id: string | number;
@@ -117,6 +118,10 @@ interface FinalizarVendaProps {
     // Sinais de uma origem (ex.: OS sendo entregue), além dos do cliente
     adiantamentosOrigem?: { origem: string; idOrigem: number } | null;
     itens: ItemVenda[];
+    /** CPF/CNPJ do cliente (sai nas vias do fiado). */
+    clienteDocumento?: string;
+    /** "Pendurar" pedido no carrinho (contador: cada aumento pede uma vez): o cliente leva e paga depois. */
+    pedidoPendurar?: number;
 }
 
 const brl = (v: number) => `R$ ${(Number(v) || 0).toFixed(2)}`;
@@ -143,6 +148,7 @@ interface PedidoAutorizacao { motivos: string[]; senhaIncorreta?: boolean; resol
 
 export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
     onBack, onVendaConcluida, ativo = true, total, cliente, clienteId, itens, idOrcamento, manterPrecoOrcamento, adiantamentosOrigem, negociacao,
+    clienteDocumento, pedidoPendurar = 0,
 }) => {
     const { token } = theme.useToken();
     const [isEnviando, setIsEnviando] = useState(false);
@@ -219,7 +225,8 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
         else onBack();
     };
 
-    const handleFinalizarVenda = async (autorizacao?: AutorizacaoVenda) => {
+    // pendurado = "Pendurar": a venda inteira fica na conta do cliente (a prazo sem data); limite de crédito só avisa
+    const handleFinalizarVenda = async (autorizacao?: AutorizacaoVenda, pendurado = false) => {
         if (isEnviando) return;
         let tentarDeNovo: AutorizacaoVenda | null = null;
 
@@ -249,7 +256,10 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                 // Kit configurável: o servidor confere as escolhas e recalcula a diferença
                 ...(item.kitEscolhas ? { componentes: item.kitEscolhas } : {}),
             })),
-            pagamentos: pagamentosAtivos.map(p => ({
+            ...(pendurado ? { pendurado: true } : {}),
+            pagamentos: pendurado
+                ? [{ forma: 'PRAZO', valor: Math.round(totalLiquido * 100) / 100, parcelas: 1, semPrazo: true }]
+                : pagamentosAtivos.map(p => ({
                 forma: FORMA_POR_METODO[p.metodo],
                 valor: Number(p.valor),
                 parcelas: p.parcelas,
@@ -261,6 +271,14 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
 
         // Cliente cadastrado sem conexão (id negativo): offline sobe junto com a venda; online é cadastrado antes de vender
         const clienteLocal = clientesOffline.doId(clienteId);
+        // Pagamentos como saem no comprovante (no pendurado, o total a prazo)
+        const pagamentosComprovante = pendurado
+            ? [{ metodo: 'A prazo (pendurado)', valor: Math.round(totalLiquido * 100) / 100, parcelas: 1 }]
+            : pagamentosAtivos.map(p => ({ metodo: PAYMENT_METHOD_DETAILS[p.metodo].label, valor: p.valor, parcelas: p.parcelas }));
+        const linhasDasVias = () => itensCarrinho.map(item => ({
+            codigo: String(item.sku || item.id), nome: item.kitResumo ? `${item.name} [${item.kitResumo}]` : item.name,
+            quantidade: Number(item.quantity), unidade: item.unitOfMeasure || item.unidade || 'UN', preco: Number(item.price ?? item.salePrice ?? 0),
+        }));
 
         // Sem conexão: a venda não para. Vai para a fila deste computador com o preço que o cliente pagou e sobe sozinha
         // quando a conexão voltar (modo offline, docs/plano-pdv-offline.md)
@@ -284,15 +302,12 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                 codigo, feitaEm, operador: operadorAtual(), payload: payloadOffline, situacao: 'PENDENTE', tentativas: 0,
                 resumo: { cliente: payload.clienteNome || 'CONSUMIDOR', total: totalVenda, itens: itensCarrinho.length, formas: payload.pagamentos.map(p => p.forma) },
             });
-            const linhas = itensCarrinho.map(item => ({
-                codigo: String(item.sku || item.id), nome: item.kitResumo ? `${item.name} [${item.kitResumo}]` : item.name,
-                quantidade: Number(item.quantity), unidade: item.unitOfMeasure || item.unidade || 'UN', preco: Number(item.price ?? item.salePrice ?? 0),
-            }));
+            const linhas = linhasDasVias();
             const comprovante = {
                 cliente: payload.clienteNome || 'CONSUMIDOR', cpf: '', numero,
                 itens: linhas.map(l => ({ codigo: l.codigo, name: l.nome, quantity: l.quantidade, price: l.preco, desconto: 0, unidade: l.unidade })),
                 total: totalVenda,
-                pagamentos: pagamentosAtivos.map(p => ({ metodo: PAYMENT_METHOD_DETAILS[p.metodo].label, valor: p.valor, parcelas: p.parcelas })),
+                pagamentos: pagamentosComprovante,
                 troco: Math.round(troco * 100) / 100,
             };
             guardarUltimoComprovante(comprovante);
@@ -302,7 +317,7 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
             if (fiado > 0) {
                 const c = conexaoStore.pacote()?.clientes.find(x => x.id === clienteId);
                 await imprimirHtml(htmlViasFiado({
-                    numero, feitaEm, operador: operadorAtual(), total: totalVenda, valorFiado: Math.round(fiado * 100) / 100, itens: linhas,
+                    offline: true, numero, feitaEm, operador: operadorAtual(), total: totalVenda, valorFiado: Math.round(fiado * 100) / 100, itens: linhas,
                     cliente: { nome: payload.clienteNome || 'CONSUMIDOR', documento: c?.documento, telefone: c?.telefone ?? clienteLocal?.telefone },
                 }));
             }
@@ -355,20 +370,31 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                     unidade: item.unitOfMeasure || item.unidade || 'UN',
                 })),
                 total: resposta.totalLiquido,
-                pagamentos: pagamentosAtivos.map(p => ({ metodo: PAYMENT_METHOD_DETAILS[p.metodo].label, valor: p.valor, parcelas: p.parcelas })),
+                pagamentos: pagamentosComprovante,
                 troco: resposta.troco,
             };
             guardarUltimoComprovante(comprovante);
             if (preferencias.impressaoAutomatica) imprimirExtratoElgin(comprovante);
+            // A prazo (fiado/pendurado): sempre as duas vias com os itens para o cliente assinar (uma fica na loja)
+            const fiado = Math.round(payload.pagamentos.filter(p => p.forma === 'PRAZO').reduce((a, p) => a + p.valor, 0) * 100) / 100;
+            if (fiado > 0) {
+                await imprimirHtml(htmlViasFiado({
+                    numero: String(resposta.idVenda), feitaEm: new Date().toISOString(), operador: operadorAtual(),
+                    total: resposta.totalLiquido, valorFiado: fiado, itens: linhasDasVias(),
+                    cliente: { nome: payload.clienteNome || 'CONSUMIDOR', documento: clienteDocumento ? formatarDocumento(clienteDocumento) : undefined, telefone: clienteLocal?.telefone },
+                })).catch(() => message.warning('Não saíram as vias para assinar: confira a impressora.'));
+            }
             if (preferencias.somConfirmacao) bipConfirmacao();
 
             await new Promise<void>(fechar => Modal.success({
-                title: `Venda ${resposta.idVenda} finalizada!`,
+                title: pendurado ? `Venda ${resposta.idVenda} pendurada` : `Venda ${resposta.idVenda} finalizada!`,
                 content: (
                     <div>
                         Total: <b>{brl(resposta.totalLiquido)}</b>
+                        {resposta.avisos?.map(a => <Alert key={a} type="warning" showIcon style={{ marginTop: 8 }} title={a} />)}
+                        {fiado > 0 && <div style={{ marginTop: 8 }}>Saíram as duas vias para o cliente assinar; guarde a da loja.</div>}
                         {resposta.troco > 0 && <div>Troco: <b>{brl(resposta.troco)}</b></div>}
-                        {resposta.parcelas?.length ? (
+                        {resposta.parcelas?.length && !pendurado ? (
                             <div style={{ marginTop: 8 }}>
                                 <b>A prazo:</b>
                                 {resposta.parcelas.map(p => <div key={p.parcela}>{p.parcela}/{p.totalParcelas} · {dataBr(p.vencimento)} · {brl(p.valor)}</div>)}
@@ -397,9 +423,32 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
         } finally {
             setIsEnviando(false);
             // Autorizado: reenvia a mesma venda com a autorização (fora do try, já liberado o envio)
-            if (tentarDeNovo) setTimeout(() => handleFinalizarVenda(tentarDeNovo!), 0);
+            if (tentarDeNovo) setTimeout(() => handleFinalizarVenda(tentarDeNovo!, pendurado), 0);
         }
     };
+
+    // "Pendurar" pedido no carrinho: confirma e grava a venda inteira na conta do cliente (paga quando puder)
+    const pendurarRef = useRef(pedidoPendurar);
+    useEffect(() => {
+        if (pedidoPendurar === pendurarRef.current) return;
+        pendurarRef.current = pedidoPendurar;
+        if (!clienteId) { message.warning('Para pendurar, identifique o cliente (F4: dá para cadastrar só com nome e telefone).'); return; }
+        const valor = Math.round(totalLiquido * 100) / 100;
+        Modal.confirm({
+            title: `Pendurar ${brl(valor)} na conta de ${cliente}?`,
+            content: (
+                <div>
+                    O cliente leva os itens agora e paga quando puder (a prazo, sem data).
+                    {situacaoCliente && situacaoCliente.emAberto > 0 && <div style={{ marginTop: 8 }}>Já deve <b>{brl(situacaoCliente.emAberto)}</b>.</div>}
+                    <div style={{ marginTop: 8 }}>Saem duas vias com os itens para ele assinar.</div>
+                </div>
+            ),
+            okText: 'Pendurar',
+            cancelText: 'Voltar',
+            onOk: () => { void handleFinalizarVenda(undefined, true); },
+        });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pedidoPendurar]);
 
     // Valor sugerido = saldo restante, até o operador mexer
     const valorRef = useRef<InputRef>(null);

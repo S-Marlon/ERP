@@ -48,14 +48,16 @@ export interface PrazoDaVenda { valor: number; parcelas?: number; intervaloDias?
  *  Venda feita offline (já aconteceu no balcão): `aoPassarDoCredito` recebe o aviso em vez de recusar, e as parcelas
  *  contam da data em que foi feita (`dataBase`). */
 export const planejarPrazo = async (conn: Conn, tenant: number, idCliente: number | null, nomeCliente: string, prazos: PrazoDaVenda[],
-  opcoes: { aoPassarDoCredito?: (aviso: string) => void; dataBase?: Date } = {}) => {
+  // aoPassarDoCredito: não recusa, só avisa (soLimite: só o limite excedido; cliente bloqueado continua recusado)
+  opcoes: { aoPassarDoCredito?: (aviso: string) => void; soLimite?: boolean; dataBase?: Date } = {}) => {
   if (prazos.length === 0) return [];
   if (!idCliente) throw new ErroReceber('Venda a prazo precisa do cliente identificado (F4).', 400, { codigo: 'PRAZO_SEM_CLIENTE' });
   const total = prazos.reduce((a, p) => a + Number(p.valor), 0);
   try {
     validarCredito(await carregarCredito(conn, tenant, idCliente), (await saldoDevedor(conn, tenant, idCliente)).aberto, total, nomeCliente || 'O cliente');
   } catch (e) {
-    if (!(opcoes.aoPassarDoCredito && e instanceof ErroReceber)) throw e;
+    const soAvisa = e instanceof ErroReceber && (!opcoes.soLimite || (e.detalhes as any)?.codigo === 'LIMITE_EXCEDIDO');
+    if (!(opcoes.aoPassarDoCredito && soAvisa)) throw e;
     opcoes.aoPassarDoCredito(e.message);
   }
   return prazos.flatMap(p => (p.semPrazo
