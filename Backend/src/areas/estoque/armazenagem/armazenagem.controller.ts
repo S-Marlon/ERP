@@ -529,7 +529,8 @@ const planejarMovel = async (tenant: number, movel: MovelBanco, idRecipienteBody
     const regraGrade: MovelBanco = deTampoes && !semLinha ? { ...movel, rosca: null, exclusivo: false } : movel;
     if (movel.tipo === 'ESTANTE' && par.length) {
       const grade = posicoes.map(gradeSemVagas);
-      const r = cortarPelaEstante(regraGrade, entram, grade, vagas, lados => par.includes(roscaPrincipal(lados) ?? ''));
+      // (o bujão/tampão no móvel deles não é cortado: todos ficam aqui, de qualquer bitola)
+      const r = cortarPelaEstante(regraGrade, entram, grade, vagas, (lados, forma) => !(deTampoes && forma === 'TAMPAO') && par.includes(roscaPrincipal(lados) ?? ''));
       entram = r.itens; vagas = r.vagas;
       for (const x of par) corte[x] = r.corte;
     }

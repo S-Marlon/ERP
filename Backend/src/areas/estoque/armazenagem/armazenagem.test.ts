@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte, formasQueJuntam,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte, formasQueJuntam, descricaoReferencia,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -339,7 +339,8 @@ teste('prateleira BSP com o catálogo da Hylik: rosca nominal, 1/8" na #01 e a t
 
 teste('catálogo ORFS da Hylik: rosca pela tabela da ORFS', () => {
   const refs = referenciasDaRosca('ORFS');
-  assert.strictEqual(refs.length, 78);
+  assert.strictEqual(refs.length, 80);   // 78 da Hylik + 2 da Multiconexões que a Hylik não tem
+  assert.strictEqual(descricaoReferencia(refs.find(r => r.codigo === '145FO-08-10')!), 'Multiconexões 145FO-08-10 · Fêmea 45° ORFS 13/16 × mang. 5/8 — a comprar');
   const prateleiraOrfs: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'ORFS', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null };
   const tem = classificar(terminal(40, 'TERMINAL PRENSÁVEL ORFS FÊMEA GIRATÓRIA RETA', '1/4"', 'ORFS', '11/16"-16'));   // = HFP0604
   const p = montarPrateleira(prateleiraOrfs, [tem], [], null, refs);
@@ -513,12 +514,12 @@ teste('bitolas grandes numa prateleira só e a estante das linhas sem móvel pr�
   // o banjo vai para os bins da estante sem rosca mesmo com prateleira da linha
   const banjo = classificar(terminal(6, 'TERMINAL BANJO BSP', '1/4"', 'BSP', '1/4"'));
   assert.deepStrictEqual([banjo.forma, vaiParaOsBins(banjo), ficaNoMovelSemLinha(['BSP'], banjo), vaiParaOsBins(j1)], ['BANJO', true, true, false]);
-  // bujões e tampões até 1" no móvel deles (pelo nome); o de 1.1/4" fica na de bitolas grandes
+  // bujões e tampões de todas as bitolas no móvel deles (pelo nome; 2026-12-18 também o de 1.1/4")
   const tp = classificar(adaptador(7, 'BUJÃO NPT', [['NPT', '1/2"']]));
   const tpGrande = classificar(adaptador(8, 'BUJÃO NPT', [['NPT', '1.1/4"']]));
   assert.ok(ehMovelDeTampoes({ nome: 'Estante bujões e tampões (12x9)' }) && !ehMovelDeTampoes({ nome: 'Estante adaptadores NPT' }));
-  assert.deepStrictEqual([tp, tpGrande, niple].map(c => ficaPeloTampao(true, false, c)), [true, false, false]);
-  assert.deepStrictEqual([tp, tpGrande, niple].map(c => ficaPeloTampao(false, true, c)), [false, true, true]);
+  assert.deepStrictEqual([tp, tpGrande, niple].map(c => ficaPeloTampao(true, false, c)), [true, true, false]);
+  assert.deepStrictEqual([tp, tpGrande, niple].map(c => ficaPeloTampao(false, true, c)), [false, false, true]);
   assert.deepStrictEqual([tp, tpGrande, niple].map(c => ficaPeloTampao(false, false, c)), [true, true, true]);   // sem o móvel: fica onde estava
 });
 

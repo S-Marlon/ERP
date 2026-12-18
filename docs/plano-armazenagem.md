@@ -223,6 +223,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   prateleira passar da altura, ela é a primeira a sair. BSP 28 → 31 furos (4 vagas), flanges SAE 29 → 34 (9), JIC e
   NPT sem mudar a altura (já tinham bin nº 8). ORFS não tem mangueira 2" (nem Hylik nem Multiconexões; a rosca 2"-12
   é da mangueira 1.1/2", no nível do bin nº 5).
+  **Todos os bujões na estante deles + ORFS da Multiconexões** (2026-12-18, dono): bujão/tampão de qualquer bitola fica
+  na estante de bujões (26), inclusive os de 1.1/4" para cima que estavam no bin nº 8 das prateleiras, e não é cortado
+  pela bitola junto com os adaptadores NPT. Estante 26: 81 itens (+7 tampões NPT), 15 bins livres; ORFS 33 → 30 furos.
+  O catálogo ganhou as 2 ORFS que só a Multiconexões tem (145FO-08-10 e 190FO-12-08), como vaga "a comprar". As vagas
+  −20/−24 da BSP e da ORFS ficam: a loja vai comprar.
   **Altura em furos** (2026-12-15, o dono contou): a coluna da prateleira de aço tem 40 furos; cada bandeja ocupa 1 e
   cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
   O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje

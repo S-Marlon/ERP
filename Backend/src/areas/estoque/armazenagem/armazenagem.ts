@@ -401,16 +401,15 @@ export const ficaNoMovelDoPar = (tipo: TipoMovel, roscasDoPar: string[],
 export const BITOLA_GRANDE = 20;
 export const ehMovelDeBitolasGrandes = (m: { nome?: string }) => /BITOLAS?\s+GRANDES?/.test(semAcento(m.nome || ''));
 /** Móvel de bujões e tampões (pelo nome, 2026-12-09: estante de bins na frente da loja): fica com o bujão/tampão de
- *  todas as roscas até 1"; do 1.1/4" para cima continua na prateleira de bitolas grandes. */
+ *  todas as roscas e bitolas (2026-12-18: também os de 1.1/4" para cima, que antes iam para o bin nº 8 da prateleira). */
 export const ehMovelDeTampoes = (m: { nome?: string }) => /BUJ(AO|OES)|TAMP(AO|OES)/.test(semAcento(m.nome || ''));
 export const ehTampao = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma }) => c.tipo === 'ADAPTADOR' && c.forma === 'TAMPAO';
-/** A peça fica neste móvel pela regra dos tampões? No móvel de tampões, só o tampão pequeno; nos outros, o tampão
- *  pequeno sai quando existe o móvel de tampões. */
+/** A peça fica neste móvel pela regra dos tampões? No móvel de tampões, só o tampão (de qualquer bitola); nos outros,
+ *  o tampão sai quando existe o móvel de tampões. */
 export const ficaPeloTampao = (ehDeTampoes: boolean, existeMovelDeTampoes: boolean,
-  c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) => {
-  const b = bitolaDaPeca(c);
-  const pequeno = ehTampao(c) && !(b !== null && b >= BITOLA_GRANDE);
-  return ehDeTampoes ? pequeno : !(existeMovelDeTampoes && pequeno);
+  c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma }) => {
+  const tampao = ehTampao(c);
+  return ehDeTampoes ? tampao : !(existeMovelDeTampoes && tampao);
 };
 /** Linha da peça: terminal pela prateleira da rosca dele; adaptador pela rosca principal. */
 export const linhaDaPeca = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string }> }) =>
@@ -893,11 +892,11 @@ export const restoDaSequencia = (anteriores: Array<{ movel: RegraMovel; grade: P
  *  `cortavel` = peça da rosca do par (as outras, como ORB, métrica e bujões, entram sempre). Devolve o que entra e o
  *  corte (a maior bitola que ficou nos bins; null = nenhuma). */
 export const cortarPelaEstante = (m: RegraMovel, itens: ItemClassificado[], grade: PosicaoExistente[], vagas: VagaAdaptador[],
-  cortavel: (lados: Array<{ rosca: string }>) => boolean) => {
+  cortavel: (lados: Array<{ rosca: string }>, forma: Forma) => boolean) => {
   const bitolaI = (c: ItemClassificado) => bitolaDaPeca(c) ?? 0;
   const bitolaV = (v: VagaAdaptador) => bitolaDaPeca({ tipo: 'ADAPTADOR', roscas: v.lados }) ?? 0;
-  const fixosI = itens.filter(c => !cortavel(c.roscas)), cortI = itens.filter(c => cortavel(c.roscas));
-  const fixosV = vagas.filter(v => !cortavel(v.lados)), cortV = vagas.filter(v => cortavel(v.lados));
+  const fixosI = itens.filter(c => !cortavel(c.roscas, c.forma)), cortI = itens.filter(c => cortavel(c.roscas, c.forma));
+  const fixosV = vagas.filter(v => !cortavel(v.lados, v.forma)), cortV = vagas.filter(v => cortavel(v.lados, v.forma));
   const naoCoube = (p: Plano) => p.sobras.some(s => s.idItem && /não coube/.test(s.motivo) && !/^vaga/.test(s.motivo));
   let corte: number | null = null;
   for (const d of [...new Set(cortI.map(bitolaI))].sort((a, b) => a - b)) {

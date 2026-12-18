@@ -36,6 +36,13 @@ const HYLIK_ORFS: typeof HYLIK_JIC = [
   { forma: 'FEMEA_90', prefixo: 'HFP90', finais: '0404 0406 0604 0606 0608 0806 0808 0810 1008 1010 1012 1210 1212 1216 1612 1616 2016 2020 2420 2424' },
 ];
 
+// Multiconexões (site conferido em 2026-12-18): só as ORFS que a Hylik não tem. Código "145FO-08-10" = fêmea 45°,
+// rosca ORFS −08 (13/16") e mangueira −10 (5/8"); "190FO-12-08" = fêmea 90°, rosca −12 (1.3/16") e mangueira −08 (1/2").
+const MULTI_ORFS: Array<{ forma: Forma; rosca: string; itens: string }> = [
+  { forma: 'FEMEA_45', rosca: 'ORFS', itens: '145FO-08-10 08 10' },
+  { forma: 'FEMEA_90', rosca: 'ORFS', itens: '190FO-12-08 12 08' },
+];
+
 // NPT(F): rosca nominal (HMN0604 = rosca 3/8" e mangueira 1/4"). A fêmea fixa só tem o HFF0204 confiável: a página
 // do HFF0504 traz a rosca "1/2 · −5" e o texto do ORFS, então ficou de fora até conferir com o fornecedor.
 const HYLIK_NPT: typeof HYLIK_JIC = [
@@ -119,7 +126,7 @@ const expandir = (fornecedor: string, rosca: string, linhas: typeof HYLIK_JIC): 
   })));
 
 const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), ...expandir('Hylik', 'BSP', HYLIK_BSP), ...expandir('Hylik', 'ORFS', HYLIK_ORFS), ...expandir('Hylik', 'NPT', HYLIK_NPT), ...expandir('Hylik', 'JIS_BSP', HYLIK_JIS_BSP), ...expandir('Hylik', 'JIS_METRICA', HYLIK_JIS_METRICA),
-  ...expandirTriplas('Hylik', HYLIK_DKO), ...expandirLista('Hylik', HYLIK_FLANGE), ...expandirLista('Hylik', HYLIK_LISTAS)];
+  ...expandirTriplas('Hylik', HYLIK_DKO), ...expandirLista('Hylik', HYLIK_FLANGE), ...expandirLista('Hylik', HYLIK_LISTAS), ...expandirLista('Multiconexões', MULTI_ORFS)];
 
 /** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
 // "Conversor": vaga de adaptador de outro fornecedor (catalogoAdaptadores.ts), também refeita pela montagem
