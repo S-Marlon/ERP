@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { EntradaFila, formasForaDoOffline, htmlViasFiado, novoCodigo, numeroOffline, ordemDeEnvio, pararEnvio } from './filaVendas';
+import { EntradaFila, ehMovimento, entradaMovimento, formasForaDoOffline, htmlViasFiado, novoCodigo, numeroOffline, ordemDeEnvio, pararEnvio } from './filaVendas';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
 
@@ -30,4 +30,13 @@ teste('fiado offline: duas vias com assinatura e os itens', () => {
   assert.strictEqual(h.match(/Assinatura do cliente/g)!.length, 2);
   assert.ok(h.includes('1ª via · fica na loja') && h.includes('2ª via · cliente'));
   assert.ok(h.includes('João &lt;Silva&gt;') && h.includes('TERMINAL JIC') && h.includes('R$\u00a030,00'));
+});
+
+teste('sangria/suprimento sem conexão entra na mesma fila, na ordem', () => {
+  const m = entradaMovimento('SANGRIA', 50.456, '  depósito  ', 'Ana', '11111111-1111-4111-8111-111111111111', new Date('2026-12-18T10:00:00Z'));
+  assert.deepStrictEqual([m.tipo, m.movimento, m.resumo.cliente, m.resumo.total, m.situacao], ['MOVIMENTO', { tipo: 'SANGRIA', valor: 50.46, motivo: 'depósito' }, 'Sangria', 50.46, 'PENDENTE']);
+  assert.ok(ehMovimento(m));
+  const venda = { codigo: 'v', feitaEm: '2026-12-18T09:00:00Z' } as EntradaFila;
+  assert.ok(!ehMovimento(venda));                       // vendas guardadas antes não têm tipo
+  assert.deepStrictEqual(ordemDeEnvio([m, venda]).map(e => e.codigo), ['v', m.codigo]);
 });

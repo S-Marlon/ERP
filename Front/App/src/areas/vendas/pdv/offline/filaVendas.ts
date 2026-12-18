@@ -4,18 +4,36 @@
 import { brl, esc } from '../../../../shared/utils/formatar';
 import type { FormaPagamentoPdv, VendaPdvPayload } from '../services/salesService';
 
-export interface EntradaFila {
+interface BaseFila {
   codigo: string;
-  /** hora em que a venda foi feita no balcão (ISO) */
+  /** hora em que foi feita no balcão (ISO) */
   feitaEm: string;
   operador: string;
-  payload: VendaPdvPayload;
   resumo: { cliente: string; total: number; itens: number; formas: string[] };
   /** PENDENTE = esperando conexão; ERRO = o servidor recusou (fica para o operador ver) */
   situacao: 'PENDENTE' | 'ERRO';
   erro?: string;
   tentativas: number;
 }
+/** Venda feita sem conexão (as guardadas antes da etapa 3 não têm `tipo`). */
+export interface EntradaVenda extends BaseFila { tipo?: 'VENDA'; payload: VendaPdvPayload }
+export type TipoMovimentoOffline = 'SANGRIA' | 'SUPRIMENTO';
+/** Sangria ou suprimento feito sem conexão: sobe para o caixa aberto, na ordem, junto com as vendas. */
+export interface EntradaMovimento extends BaseFila { tipo: 'MOVIMENTO'; movimento: { tipo: TipoMovimentoOffline; valor: number; motivo: string } }
+export type EntradaFila = EntradaVenda | EntradaMovimento;
+
+export const ehMovimento = (e: EntradaFila): e is EntradaMovimento => e.tipo === 'MOVIMENTO';
+export const ROTULO_MOVIMENTO_OFFLINE: Record<TipoMovimentoOffline, string> = { SANGRIA: 'Sangria', SUPRIMENTO: 'Suprimento' };
+
+/** Monta a entrada da fila de uma sangria/suprimento feito sem conexão (o valor em reais, arredondado). */
+export const entradaMovimento = (tipo: TipoMovimentoOffline, valor: number, motivo: string, operador: string, codigo: string, agora: Date): EntradaMovimento => {
+  const v = Math.round((Number(valor) || 0) * 100) / 100;
+  return {
+    tipo: 'MOVIMENTO', codigo, feitaEm: agora.toISOString(), operador, situacao: 'PENDENTE', tentativas: 0,
+    movimento: { tipo, valor: v, motivo: String(motivo || '').trim().slice(0, 255) },
+    resumo: { cliente: ROTULO_MOVIMENTO_OFFLINE[tipo], total: v, itens: 0, formas: ['DINHEIRO'] },
+  };
+};
 
 /** O que dá para receber sem conexão: dinheiro, Pix, cartão (maquininha), transferência e fiado. Sinal não (o saldo
  *  dele está no servidor). */

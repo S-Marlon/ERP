@@ -79,3 +79,19 @@ assert(estornoDaVenda([{ forma: 'ADIANTAMENTO', valor: 50, troco: 0 }]).length =
 assert(calcularResumoCaixa(100, [], [{ tipo: 'DEVOLUCAO_VENDA', forma: 'DINHEIRO', valor: 30 }]).dinheiroEsperado === 70, 'devolução de venda');
 
 console.log('caixa: ok');
+
+// Sangria feita sem conexão: o dinheiro já saiu, não recusa; fica o que conferir
+{
+  const ok = validarMovimentoManual('SANGRIA', 50, 100, 'depósito', true);
+  assert(ok.valor === 50 && ok.conferir === null, 'sangria offline normal não tem o que conferir');
+  const passou = validarMovimentoManual('SANGRIA', 150, 100, '', true);
+  assert(passou.tipo === 'SANGRIA' && passou.valor === 150 && /sem motivo/.test(passou.conferir || '') && /passa do dinheiro esperado/.test(passou.conferir || ''),
+    'sangria offline acima do esperado e sem motivo grava e marca para conferir');
+  let recusou = false;
+  try { validarMovimentoManual('SANGRIA', 150, 100, 'x'); } catch { recusou = true; }
+  assert(recusou, 'online continua recusando sangria acima do esperado');
+  let tipoRuim = false;
+  try { validarMovimentoManual('OUTRO', 10, 100, 'x', true); } catch { tipoRuim = true; }
+  assert(tipoRuim, 'offline ainda recusa tipo inválido');
+  console.log('caixa: sangria/suprimento feito sem conexão: ok');
+}

@@ -1,6 +1,8 @@
 // Caixa do PDV: indicador no cabeçalho e os painéis (abrir, resumo, sangria/suprimento, fechar).
 // Os painéis ficam montados no cabeçalho do PDV; qualquer tela abre um deles por caixaStore.mostrar(...).
 import { filaStore } from '../pdv/offline/filaStore';
+import { conexaoStore } from '../pdv/offline/conexaoStore';
+import { entradaMovimento, novoCodigo } from '../pdv/offline/filaVendas';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Descriptions, Drawer, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { MinusCircleOutlined, PlusCircleOutlined, PrinterOutlined, LockOutlined, UnlockOutlined } from '@ant-design/icons';
@@ -164,15 +166,30 @@ const ModalMovimento: React.FC = () => {
   const [salvando, setSalvando] = useState(false);
   useEffect(() => { setValor(null); setMotivo(''); }, [tipo]);
 
+  // Sem conexão: vai para a fila do PDV (sobe para o caixa aberto quando a conexão voltar)
+  const guardarSemConexao = async () => {
+    if (!tipo) return;
+    await filaStore.guardar(entradaMovimento(tipo, Number(valor) || 0, motivo, operadorAtual(), novoCodigo(), new Date()));
+    caixaStore.mostrar('resumo');
+    message.warning(`${tipo === 'SANGRIA' ? 'Sangria' : 'Suprimento'} guardado sem conexão: sobe para o caixa quando a conexão voltar.`, 5);
+  };
+
   const salvar = async () => {
     if (!tipo) return;
     setSalvando(true);
     try {
+      if (conexaoStore.estaOffline()) { await guardarSemConexao(); return; }
       const r = await caixaApi.movimento(tipo, Number(valor) || 0, motivo);
       caixaStore.aplicar(r.caixa, r.resumo);
       caixaStore.mostrar('resumo');
       message.success(tipo === 'SANGRIA' ? 'Sangria registrada.' : 'Suprimento registrado.');
-    } catch (e) {
+    } catch (e: any) {
+      // caiu a conexão (ou o servidor não alcança o banco): confere e, se for isso, guarda na fila
+      const status = typeof e?.status === 'number' ? e.status : 0;
+      if (status === 0 || status >= 500) {
+        await conexaoStore.verificar();
+        if (conexaoStore.estaOffline()) { await guardarSemConexao(); return; }
+      }
       message.error(erroDe(e, 'Erro ao lançar o movimento.'));
     } finally {
       setSalvando(false);
@@ -185,6 +202,7 @@ const ModalMovimento: React.FC = () => {
       okButtonProps={{ disabled: !(Number(valor) > 0) || (tipo === 'SANGRIA' && !motivo.trim()) }} width={400} destroyOnHidden>
       <Space direction="vertical" style={{ width: '100%' }}>
         {tipo === 'SANGRIA' && <Text type="secondary">Dinheiro esperado na gaveta: <b>{brl(resumo?.dinheiroEsperado || 0)}</b></Text>}
+        {conexaoStore.estaOffline() && <Text type="warning">Sem conexão: fica guardado neste computador e sobe para o caixa quando a conexão voltar.</Text>}
         <CampoDinheiro autoFocus min={0} precision={2} style={{ width: '100%' }} size="large" value={valor} onChange={setValor} />
         <Input placeholder={tipo === 'SANGRIA' ? 'Motivo (obrigatório): depósito, pagamento de frete...' : 'Motivo (opcional)'}
           value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={255} onPressEnter={salvar} />

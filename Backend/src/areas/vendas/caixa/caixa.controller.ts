@@ -3,6 +3,7 @@
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularResumoCaixa, conferirFechamento, ErroCaixa, validarMovimentoManual } from './caixa';
+import { lerVendaOffline } from '../pdv/vendaOffline';
 import { operadorDe, tenantDe } from '../../../infra/requisicao';
 import { f4 } from '../../../infra/numeros';
 import { responderErro } from '../../../infra/erros';
@@ -141,16 +142,26 @@ export const lancarMovimento = async (req: Request, res: Response) => {
     await connection.beginTransaction();
     const caixa = await carregarCaixaAberto(connection, tenant, 'FOR UPDATE');
     if (!caixa) throw new ErroCaixa('Não há caixa aberto.', 409);
+    // Feito sem conexão no PDV (fila): o mesmo código já subiu? devolve o que existe, sem lançar de novo
+    const offline = lerVendaOffline(req.body);
+    if (offline) {
+      const [[ja]]: any = await connection.execute(
+        `SELECT id_movimento, conferir_offline FROM vendas_caixas_movimentos WHERE tenant_id = ? AND codigo_offline = ?`, [tenant, offline.codigo]);
+      if (ja) {
+        await connection.rollback();
+        return res.json({ jaRecebido: true, idMovimento: Number(ja.id_movimento), conferir: ja.conferir_offline, caixa: formatarCaixa(caixa), resumo: await montarResumo(pool as any, tenant, caixa) });
+      }
+    }
     const resumo = await montarResumo(connection, tenant, caixa);
     const motivo = String(req.body?.motivo || '').trim().slice(0, 255);
-    const mov = validarMovimentoManual(req.body?.tipo, Number(req.body?.valor), resumo.dinheiroEsperado, motivo);
-    await connection.execute(
-      `INSERT INTO vendas_caixas_movimentos (tenant_id, id_caixa, tipo, forma, valor, motivo, operador)
-       VALUES (?, ?, ?, 'DINHEIRO', ?, ?, ?)`,
-      [tenant, caixa.id_caixa, mov.tipo, f4(mov.valor), motivo || null, operadorDe(req)]
+    const mov = validarMovimentoManual(req.body?.tipo, Number(req.body?.valor), resumo.dinheiroEsperado, motivo, Boolean(offline));
+    const [ins]: any = await connection.execute(
+      `INSERT INTO vendas_caixas_movimentos (tenant_id, id_caixa, tipo, forma, valor, motivo, operador, codigo_offline, feita_em, conferir_offline)
+       VALUES (?, ?, ?, 'DINHEIRO', ?, ?, ?, ?, ?, ?)`,
+      [tenant, caixa.id_caixa, mov.tipo, f4(mov.valor), motivo || null, operadorDe(req), offline?.codigo ?? null, offline?.feitaEm ?? null, mov.conferir]
     );
     await connection.commit();
-    return res.status(201).json({ caixa: formatarCaixa(caixa), resumo: await montarResumo(pool as any, tenant, caixa) });
+    return res.status(201).json({ idMovimento: Number(ins.insertId), conferir: mov.conferir, caixa: formatarCaixa(caixa), resumo: await montarResumo(pool as any, tenant, caixa) });
   } catch (error) {
     await connection.rollback().catch(() => undefined);
     return responderErro(res, error, 'Erro ao lançar o movimento do caixa.');

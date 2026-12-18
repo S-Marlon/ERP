@@ -1,7 +1,7 @@
 import { API_URL } from '../../../../shared/api/config';
 import { operadorAtual } from '../../caixa/caixaApi';
 import { json, pedir as pedirApi } from '../../../../shared/api/cliente';
-import type { EntradaFila } from '../offline/filaVendas';
+import type { EntradaVenda } from '../offline/filaVendas';
 
 const apiBase = `${API_URL}/api/vendas/pdv`;
 
@@ -88,7 +88,7 @@ export const salesService = {
     },
 
     /** Venda feita no modo offline: sobe com o código único, a hora em que foi feita e quem vendeu. */
-    async enviarVendaOffline(e: EntradaFila): Promise<VendaPdvResposta> {
+    async enviarVendaOffline(e: EntradaVenda): Promise<VendaPdvResposta> {
         return pedir(`${apiBase}/vendas`, json('POST', { ...e.payload, operador: e.operador, offline: { codigo: e.codigo, feitaEm: e.feitaEm } }),
             'Erro ao enviar a venda feita sem conexão.');
     },

@@ -81,17 +81,26 @@ export const calcularResumoCaixa = (
   };
 };
 
-/** Valida um movimento manual (sangria/suprimento). Sangria não pode passar do dinheiro esperado na gaveta. */
-export const validarMovimentoManual = (tipo: string, valor: number, dinheiroEsperado: number, motivo: string) => {
+/**
+ * Valida um movimento manual (sangria/suprimento). Sangria não pode passar do dinheiro esperado na gaveta.
+ * Feito sem conexão (`offline`): o dinheiro já saiu, então não recusa; o que passou fica em `conferir`.
+ */
+export const validarMovimentoManual = (tipo: string, valor: number, dinheiroEsperado: number, motivo: string, offline = false) => {
   const t = String(tipo || '').toUpperCase();
   if (t !== 'SANGRIA' && t !== 'SUPRIMENTO') throw new ErroCaixa('Tipo de movimento inválido (use SANGRIA ou SUPRIMENTO).');
   const v = c(valor);
   if (!Number.isFinite(v) || v <= 0) throw new ErroCaixa('Informe um valor maior que zero.');
-  if (t === 'SANGRIA' && !String(motivo || '').trim()) throw new ErroCaixa('Informe o motivo da sangria.');
-  if (t === 'SANGRIA' && v > c(dinheiroEsperado)) {
-    throw new ErroCaixa(`A sangria (R$ ${r(v).toFixed(2)}) passa do dinheiro esperado na gaveta (R$ ${dinheiroEsperado.toFixed(2)}).`);
+  const avisos: string[] = [];
+  if (t === 'SANGRIA' && !String(motivo || '').trim()) {
+    if (!offline) throw new ErroCaixa('Informe o motivo da sangria.');
+    avisos.push('Sangria sem motivo');
   }
-  return { tipo: t as TipoMovimentoCaixa, valor: r(v) };
+  if (t === 'SANGRIA' && v > c(dinheiroEsperado)) {
+    const texto = `A sangria (R$ ${r(v).toFixed(2)}) passa do dinheiro esperado na gaveta (R$ ${dinheiroEsperado.toFixed(2)})`;
+    if (!offline) throw new ErroCaixa(`${texto}.`);
+    avisos.push(texto);
+  }
+  return { tipo: t as TipoMovimentoCaixa, valor: r(v), conferir: avisos.length ? avisos.join(' | ').slice(0, 255) : null };
 };
 
 /** Conferência do fechamento: esperado x informado por forma (forma não informada conta como zero; prazo fica fora). */

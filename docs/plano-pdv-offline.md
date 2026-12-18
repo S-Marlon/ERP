@@ -28,7 +28,10 @@ Cada computador tem a sua cópia e a sua fila.
    grava e anota em `conferir_offline` (regras em `pdv/vendaOffline.ts`). Recusa de verdade (ex.: caixa fechado) fica na
    fila com o erro; a faixa do PDV mostra a fila, o que subiu e o que conferir. O caixa não fecha com venda na fila
    deste computador. Sinal (adiantamento) não vale offline.
-3. Caixa offline (sangria/suprimento na fila) e cliente rápido offline (o fiado offline hoje precisa de cliente que já está na cópia).
+3. **Feita (2026-12-18).** Cliente rápido offline: fica só neste computador (id negativo) e sobe junto com a venda;
+   o mesmo telefone não duplica. Sangria/suprimento offline: entram na mesma fila das vendas e sobem para o caixa aberto
+   com `codigo_offline`/`feita_em`/`conferir_offline` em `vendas_caixas_movimentos` (envio repetido não lança de novo);
+   sem motivo ou acima do dinheiro esperado não é recusado, fica anotado para conferir.
 4. NFC-e em contingência (depende do certificado A1).
 
 ## Regras combinadas para a venda offline (etapa 2)

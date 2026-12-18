@@ -71,6 +71,12 @@ export const caixaApi = {
     pedir<{ caixa: Caixa; resumo: ResumoCaixa }>(`${API}/caixa/abrir`, post({ valorAbertura }), 'Erro ao abrir o caixa.'),
   movimento: (tipo: 'SANGRIA' | 'SUPRIMENTO', valor: number, motivo: string) =>
     pedir<{ caixa: Caixa; resumo: ResumoCaixa }>(`${API}/caixa/movimentos`, post({ tipo, valor, motivo }), 'Erro ao lançar o movimento.'),
+  /** Sangria/suprimento feito sem conexão (fila do PDV): o mesmo código não lança duas vezes. */
+  movimentoOffline: (e: { codigo: string; feitaEm: string; operador: string; movimento: { tipo: string; valor: number; motivo: string } }) =>
+    pedir<{ caixa: Caixa; resumo: ResumoCaixa; idMovimento: number; conferir: string | null }>(`${API}/caixa/movimentos`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...e.movimento, operador: e.operador, offline: { codigo: e.codigo, feitaEm: e.feitaEm } }),
+    }, 'Erro ao enviar o movimento feito sem conexão.'),
   fechar: (contagem: Record<string, number>, observacao: string) =>
     pedir<{ idCaixa: number; conferencia: LinhaConferencia[]; diferencaTotal: number; resumo: ResumoCaixa }>(
       `${API}/caixa/fechar`, post({ contagem, observacao }), 'Erro ao fechar o caixa.'),

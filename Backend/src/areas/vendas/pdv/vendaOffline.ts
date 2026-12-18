@@ -12,9 +12,9 @@ export const lerVendaOffline = (corpo: any, agora = new Date()): VendaOffline | 
   const o = corpo?.offline;
   if (!o) return null;
   const codigo = String(o.codigo || '').trim().toLowerCase();
-  if (!UUID.test(codigo)) throw new ErroVenda('Venda offline sem código válido.');
+  if (!UUID.test(codigo)) throw new ErroVenda('Registro feito sem conexão chegou sem código válido.');
   const d = new Date(String(o.feitaEm || ''));
-  if (Number.isNaN(d.getTime())) throw new ErroVenda('Venda offline sem a hora em que foi feita.');
+  if (Number.isNaN(d.getTime())) throw new ErroVenda('Registro feito sem conexão chegou sem a hora em que foi feito.');
   // relógio do computador adiantado: não deixa a venda no futuro
   const quando = d.getTime() > agora.getTime() ? agora : d;
   const p = (n: number) => String(n).padStart(2, '0');
