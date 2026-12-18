@@ -218,6 +218,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   (cotovelo + tee) e fêmea com fêmea primeiro, terminal com conexão depois, macho com fêmea só em último caso; no
   empate, a dupla que deixa a torre mais baixa. BSP 32 → 28 furos, ORFS 38 → 33; nenhuma prateleira mistura macho e
   fêmea (só as torres de nível único sobre os bins 1, quase cheias).
+  **Vaga do terminal de 2" no bin nº 8** (2026-12-18, o dono conferiu a BSP 2" na Multiconexões): a vaga do catálogo do
+  terminal de mangueira 2" passa a ficar reservada no bin nº 8 do pé (a das conexões grandes continua sem vaga); se a
+  prateleira passar da altura, ela é a primeira a sair. BSP 28 → 31 furos (4 vagas), flanges SAE 29 → 34 (9), JIC e
+  NPT sem mudar a altura (já tinham bin nº 8). ORFS não tem mangueira 2" (nem Hylik nem Multiconexões; a rosca 2"-12
+  é da mangueira 1.1/2", no nível do bin nº 5).
   **Altura em furos** (2026-12-15, o dono contou): a coluna da prateleira de aço tem 40 furos; cada bandeja ocupa 1 e
   cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
   O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje

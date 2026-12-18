@@ -157,6 +157,16 @@ teste('torres de um nível só (em cima dos bins): as bitolas seguem nas mesmas 
   assert.deepStrictEqual(apertado.sobras.map(x => [x.idItem, x.motivo]), [[12, 'não coube nas 1 torres de 2 gavetas'], [10, 'não coube nas 1 torres de 2 gavetas']]);
 });
 
+teste('terminal de 2" do catálogo: vaga reservada no bin nº 8 do pé (sai primeiro se passar da altura)', () => {
+  const bsp: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'BSP', conteudo: 'TERMINAIS', exclusivo: true, ordemFormas: null, porTorre: 8, porLinha: 5 };
+  const itens = [classificar(terminal(1, 'TERMINAL BSP FÊMEA RETA', '1/2"', 'BSP', '1/2"'))];
+  const dois = referenciasDaRosca('BSP').filter(r => r.dashMangueira === 32);
+  const p = montarPrateleira(bsp, itens, [], null, dois, [], 99);
+  const bins = p.posicoes.filter(x => x.idRecipiente === 99);
+  assert.ok(bins.length === dois.length && bins.every(x => x.situacao === 'RESERVADA' && x.vagaDescricao && x.dash === 32));
+  assert.ok(p.linhas[p.linhas.length - 1].rotulo.startsWith('Bins nº 8 · −32'));
+});
+
 teste('bins nº 8 no pé da prateleira: as conexões de 1.1/4" a 2" da linha, várias por bin; terminal fica na gavetinha', () => {
   const reto = (id: number, rosca: string) => classificar(adaptador(id, 'ADAPTADOR RETO MACHO JIC X MACHO JIC', [['JIC', rosca], ['JIC', rosca]]));
   const itens = [

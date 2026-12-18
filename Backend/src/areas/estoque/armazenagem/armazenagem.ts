@@ -619,13 +619,14 @@ const montarPrateleiraCom = (
   }
 
   // bins nº 8 no pé da prateleira (2026-12-15): as conexões (adaptadores) grandes da linha (1.1/4" a 2") e o terminal de
-  // 2", várias peças em cada bin; as vagas do catálogo delas não entram (a peça grande que chegar vai para o bin).
-  // Terminal até 1.1/2" fica nas gavetinhas.
+  // 2", várias peças em cada bin; as vagas do catálogo das conexões não entram (a peça grande que chegar vai para o bin).
+  // A vaga do terminal de 2" entra (o dono, 2026-12-18: "o do BSP tem, faz aparecer a vaga reservada"), mas é a primeira
+  // a sair se a prateleira passar da altura. Terminal até 1.1/2" fica nas gavetinhas.
   const usaBins8 = idBins8 !== null && !nivelUnico && !deEspeciais;
   // (o dono, no mesmo dia: o terminal de 2" também não cabe na gavetinha de 1 furo, só no bin nº 8)
   const ehGrandeNoBin = (u: Unidade) => usaBins8 && u.dashMangueira <= MAIOR_MANGUEIRA_PRATELEIRA
     && u.dashMangueira >= (u.adaptador ? BITOLA_GRANDE : TERMINAL_SO_NO_BIN);
-  const grandes = unidades.filter(u => ehGrandeNoBin(u) && u.idItem);
+  let grandes = unidades.filter(u => ehGrandeNoBin(u) && (u.idItem || (!u.adaptador && u.dashMangueira >= TERMINAL_SO_NO_BIN)));
   // terminal de 1.1/2": gaveta bin nº 5 (2 furos cada), num nível só dele
   const usaBin5 = idBin5 !== null && !nivelUnico && !deEspeciais;
   const noBin5 = (u: Unidade) => usaBin5 && !u.adaptador && DASHES_BIN_5.includes(u.dashMangueira);
@@ -749,17 +750,17 @@ const montarPrateleiraCom = (
   if (grandes.length) {
     // embaixo de tudo: os bins nº 8 (um ou dois, um em cima do outro); o primeiro com as bitolas menores, as peças listadas uma por "andar"
     const ordenadas = [...grandes].sort((a, b) => a.dashMangueira - b.dashMangueira || ordem.indexOf(a.forma) - ordem.indexOf(b.forma)
-      || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca || a.nome.localeCompare(b.nome, 'pt-BR'));
+      || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
     // uma caixa enquanto couber; a segunda fica embaixo da primeira (coluna 1 = a de cima)
     const caixas = Math.min(BINS_8_POR_PRATELEIRA, Math.ceil(ordenadas.length / PECAS_POR_BIN_8));
     const metade = Math.ceil(ordenadas.length / caixas);
     const linhaBins = linha + 1;
     ordenadas.forEach((u, i) => posicoes.push({
-      linha: linhaBins, coluna: Math.floor(i / metade) + 1, andar: (i % metade) + 1, situacao: 'ITEM', idItem: u.idItem, idFamilia: null,
-      dash: u.dashMangueira, forma: u.forma, idRecipiente: idBins8, vagaDescricao: null,
+      linha: linhaBins, coluna: Math.floor(i / metade) + 1, andar: (i % metade) + 1, situacao: u.idItem ? 'ITEM' : 'RESERVADA', idItem: u.idItem, idFamilia: null,
+      dash: u.dashMangueira, forma: u.forma, idRecipiente: idBins8, vagaDescricao: u.vaga,
     }));
     const dashes = [...new Set(ordenadas.map(u => u.dashMangueira))];
-    linhas.push({ linha: linhaBins, dash: dashes[dashes.length - 1], rotulo: `Bins nº 8 · ${dashes.map(rotuloDash).join(' + ')}`, capacidade: null, usadas: ordenadas.length });
+    linhas.push({ linha: linhaBins, dash: dashes[dashes.length - 1], rotulo: `Bins nº 8 · ${dashes.map(rotuloDash).join(' + ')}`, capacidade: null, usadas: ordenadas.filter(u => u.idItem).length });
   }
   return { posicoes, sobras: [...sobras], linhas };
   };
@@ -813,6 +814,8 @@ const montarPrateleiraCom = (
     return cabe(melhor) ? melhor : inicial;
   };
   let melhor = ajustar(niveis);
+  // passou da altura: primeiro saem as vagas do terminal de 2" no bin nº 8 (antes das vagas dos níveis)
+  if (limitaAltura && !cabe(melhor) && grandes.some(u => !u.idItem)) { grandes = grandes.filter(u => u.idItem); melhor = ajustar(niveis); }
   if (limitaAltura && !cabe(melhor)) {
     // nem juntando coube: tira as vagas do catálogo a partir da bitola maior (a peça que a loja tem sempre fica)
     const cortes = [...new Set([...niveis.values()].flat().filter(u => !u.idItem).map(u => u.dashMangueira))].sort((a, b) => b - a);
