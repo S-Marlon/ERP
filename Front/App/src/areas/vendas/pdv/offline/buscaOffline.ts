@@ -80,9 +80,11 @@ export const buscarItensOffline = (pacote: PacoteOffline, f: ProductFilters = {}
   const limit = Math.min(500, Math.max(1, f.limit || 20));
   const status = f.onlyActive ? 'Ativo' : f.status;
   const cats = f.category && f.category !== 'Todas' ? categoriasDe(pacote, f.category) : null;
+  const daLinha = f.linhas?.length ? new Set(f.linhas.flatMap(id => [...categoriasDe(pacote, String(id))])) : null;
   let lista = pacote.itens.filter(i => {
     if (!casaBusca(i, busca)) return false;
     if (cats && !(i.categoryId != null && cats.has(i.categoryId))) return false;
+    if (daLinha && !(i.categoryId != null && daLinha.has(i.categoryId))) return false;
     if (f.brand && f.brand !== 'Todos' && i.brand !== f.brand) return false;
     if (status === 'Ativo' && i.status !== 'Ativo') return false;
     if (status === 'Inativo' && i.status === 'Ativo') return false;

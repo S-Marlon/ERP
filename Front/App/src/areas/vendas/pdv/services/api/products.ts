@@ -48,6 +48,8 @@ export interface ProductFilters {
   minStock?: number;
   status?: string;
   brand?: string;
+  /** Linha (filtro rápido): ids das categorias de cima; vale com as de baixo. */
+  linhas?: number[];
   sort?: string;
   onlyInStock?: boolean;
   onlyActive?: boolean;
@@ -68,6 +70,7 @@ export const getPdvProducts = async (filters: ProductFilters = {}): Promise<Prod
     if (filters.onlyActive) params.append('status', 'Ativo');
     else if (filters.status && filters.status !== 'Todos') params.append('status', filters.status);
     if (filters.brand && filters.brand !== 'Todos') params.append('brand', filters.brand);
+    if (filters.linhas?.length) params.append('linhas', filters.linhas.join(','));
     if (filters.sort) params.append('sort', filters.sort);
     if (filters.onlyInStock) params.append('onlyInStock', 'true');
     if (filters.incluirNaoPublicaveis) params.append('incluirNaoPublicaveis', 'true');

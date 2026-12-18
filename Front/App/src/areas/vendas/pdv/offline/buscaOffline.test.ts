@@ -63,6 +63,10 @@ teste('filtros: categoria com as de baixo, marca, ativo, com estoque, publicáve
   const p = buscarItensOffline(pacote, { limit: 2, page: 2, incluirNaoPublicaveis: true });
   assert.deepStrictEqual([p.pagination.total, p.pagination.totalPages, p.data.length, p.pagination.hasPrevPage], [5, 3, 2, true]);
   assert.deepStrictEqual(ids({ sort: 'price_desc', brand: 'SKF' }), [2, 3]);
+  // linha (filtro rápido): categorias de cima com as de baixo; várias somam
+  assert.deepStrictEqual(ids({ linhas: [10] }), [5, 1]);
+  assert.deepStrictEqual(ids({ linhas: [10, 20] }).sort(), [1, 2, 3, 5]);
+  assert.deepStrictEqual(ids({ linhas: [20], brand: 'SKF', onlyActive: true }), [2]);
 });
 
 teste('clientes: nome sem acento, CPF e telefone pelos números', () => {

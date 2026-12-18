@@ -219,6 +219,8 @@ export const listarItensPdv = async (req: Request, res: Response) => {
   try {
     const busca = String(req.query.query || '').trim();
     const categoria = String(req.query.category || '').trim();
+    // Linha (filtro rápido do PDV): ids das categorias de cima, separados por vírgula; vale com as de baixo
+    const linhas = String(req.query.linhas || '').split(',').map(x => x.trim()).filter(x => /^\d+$/.test(x));
     const marca = String(req.query.brand || '').trim();
     const status = String(req.query.status || '').trim();
     const minStock = numero(req.query.minStock);
@@ -254,6 +256,17 @@ export const listarItensPdv = async (req: Request, res: Response) => {
         }
       }
       if (ids.size === 0) return res.json({ data: [], pagination: { page, limit, total: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false } });
+      where.push(`COALESCE(f.categoria_id, cpd.categoria_id) IN (${[...ids].map(() => '?').join(',')})`);
+      params.push(...ids);
+    }
+    if (linhas.length) {
+      const ids = new Set(linhas);
+      for (let cresceu = true; cresceu;) {
+        cresceu = false;
+        for (const c of catalogo.arvore) {
+          if (c.pai !== null && ids.has(String(c.pai)) && !ids.has(String(c.id))) { ids.add(String(c.id)); cresceu = true; }
+        }
+      }
       where.push(`COALESCE(f.categoria_id, cpd.categoria_id) IN (${[...ids].map(() => '?').join(',')})`);
       params.push(...ids);
     }

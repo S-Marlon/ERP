@@ -2,7 +2,7 @@
 // cliente do cadastro e carrinho/pagamento. A OS fica fora até existir no modelo novo.
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Badge, Button, Drawer, Flex, FloatButton, Grid, Input, Modal, Select, Space, Switch, Tag, Tooltip, TreeSelect, Typography, message, theme } from 'antd';
+import { Alert, Badge, Button, Drawer, Flex, FloatButton, Grid, Input, Modal, Segmented, Select, Space, Switch, Tag, Tooltip, TreeSelect, Typography, message, theme } from 'antd';
 import { SearchOutlined, ShoppingCartOutlined, UserOutlined } from '@ant-design/icons';
 import { Product } from './types/product.types';
 import {
@@ -23,6 +23,7 @@ import { ItemPdvDrawer } from './components/ItemPdvDrawer';
 import KitConfiguradorModal from './components/KitConfiguradorModal';
 import { idItemDaLinha } from './types/cart.types';
 import { linhasSemEstoque } from './utils/estoqueCarrinho';
+import { idsDaArvore, linhasDisponiveis } from './utils/linhasPdv';
 import { AvisoCaixaFechado } from '../caixa/CaixaPainel';
 import { caixaStore, useCaixa } from '../caixa/caixaStore';
 import { useSituacaoCliente } from '../../financeiro/receber/receberApi';
@@ -95,6 +96,10 @@ const PDVContent: React.FC = () => {
   const [totalItens, setTotalItens] = useState(0);
   const [carregando, setCarregando] = useState(false);
   const [arvoreCategorias, setArvoreCategorias] = useState<CategoriaNo[]>([]);
+  // Filtro rápido por linha (industrial x predial x pneumática): a mesma palavra existe nas duas hidráulicas
+  const [linha, setLinha] = useState<string>('TODAS');
+  const linhas = useMemo(() => linhasDisponiveis(idsDaArvore(arvoreCategorias as any)), [arvoreCategorias]);
+  const categoriasDaLinha = linhas.find(l => l.chave === linha)?.categorias;
   const [marcas, setMarcas] = useState<string[]>(['Todos']);
   const [itemDetalhe, setItemDetalhe] = useState<number | null>(null);
   const buscaRef = useRef<any>(null);
@@ -293,13 +298,14 @@ const PDVContent: React.FC = () => {
     searchTerm: buscaDebounce || undefined,
     category: selectedCategory && selectedCategory !== 'Todas' ? selectedCategory : undefined,
     brand: brand !== 'Todos' ? brand : undefined,
+    linhas: categoriasDaLinha,
     sort: sortOrder || undefined,
     page: currentPage,
     limit: itemsPerPage,
     onlyInStock,
     onlyActive: true,
     incluirNaoPublicaveis: mostrarNaoPublicaveis,
-  }), [buscaDebounce, selectedCategory, brand, sortOrder, currentPage, itemsPerPage, onlyInStock, mostrarNaoPublicaveis, recarga]);
+  }), [buscaDebounce, selectedCategory, brand, categoriasDaLinha, sortOrder, currentPage, itemsPerPage, onlyInStock, mostrarNaoPublicaveis, recarga]);
 
   useEffect(() => {
     let ativo = true;
@@ -311,10 +317,10 @@ const PDVContent: React.FC = () => {
   }, [filtros]);
 
   // Filtro mudou: volta para a 1ª página
-  useEffect(() => { setCurrentPage(1); }, [buscaDebounce, selectedCategory, brand, onlyInStock, mostrarNaoPublicaveis]);
+  useEffect(() => { setCurrentPage(1); }, [buscaDebounce, selectedCategory, brand, linha, onlyInStock, mostrarNaoPublicaveis]);
 
-  const temFiltros = (selectedCategory && selectedCategory !== 'Todas') || brand !== 'Todos' || !!searchTerm;
-  const limparFiltros = () => { setSearchTerm(''); setSelectedCategory('Todas'); setBrand('Todos'); };
+  const temFiltros = (selectedCategory && selectedCategory !== 'Todas') || brand !== 'Todos' || !!searchTerm || linha !== 'TODAS';
+  const limparFiltros = () => { setSearchTerm(''); setSelectedCategory('Todas'); setBrand('Todos'); setLinha('TODAS'); };
 
   // Total da venda: só itens (mão de obra/OS ficam para o módulo de OS)
   const total = useMemo(() => cart.reduce((acc, i) => acc + i.price * i.quantity, 0), [cart]);
@@ -552,6 +558,10 @@ const PDVContent: React.FC = () => {
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
           />
+          {linhas.length > 0 && (
+            <Segmented block value={linha} onChange={v => setLinha(String(v))}
+              options={[{ value: 'TODAS', label: 'Tudo' }, ...linhas.map(l => ({ value: l.chave, label: <Tooltip title={l.dica}>{l.rotulo}</Tooltip> }))]} />
+          )}
 
           <Flex gap={8} wrap align="center">
             <TreeSelect
