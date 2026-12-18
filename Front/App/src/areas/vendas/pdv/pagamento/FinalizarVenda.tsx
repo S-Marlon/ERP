@@ -25,6 +25,8 @@ import { conexaoStore } from '../offline/conexaoStore';
 import { filaStore } from '../offline/filaStore';
 import { formasForaDoOffline, htmlViasFiado, novoCodigo, numeroOffline } from '../offline/filaVendas';
 import { FORMAS_NA_CONTA_DO_PARCEIRO, nomeCurto, useParceirosRecebedores } from '../services/parceirosRecebedores';
+import { clientesOffline } from '../offline/clientesOffline';
+import { cadastrarClienteRapido } from '../services/api/products';
 
 export interface ItemVenda {
     id: string | number;
@@ -257,6 +259,9 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
             })),
         };
 
+        // Cliente cadastrado sem conexão (id negativo): offline sobe junto com a venda; online é cadastrado antes de vender
+        const clienteLocal = clientesOffline.doId(clienteId);
+
         // Sem conexão: a venda não para. Vai para a fila deste computador com o preço que o cliente pagou e sobe sozinha
         // quando a conexão voltar (modo offline, docs/plano-pdv-offline.md)
         const guardarSemConexao = async () => {
@@ -271,6 +276,7 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
             const totalVenda = Math.round(totalLiquido * 100) / 100;
             const payloadOffline: VendaPdvPayload = {
                 ...payload,
+                ...(clienteLocal ? { idCliente: null, clienteNovo: { nome: clienteLocal.nome, telefone: clienteLocal.telefone } } : {}),
                 // vale o preço que o cliente pagou (o servidor pode estar com outra tabela quando a venda subir)
                 itens: payload.itens.map((it, i) => ({ ...it, precoUnitario: Number(itensCarrinho[i]?.price ?? it.precoUnitario ?? 0) })),
             };
@@ -297,7 +303,7 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
                 const c = conexaoStore.pacote()?.clientes.find(x => x.id === clienteId);
                 await imprimirHtml(htmlViasFiado({
                     numero, feitaEm, operador: operadorAtual(), total: totalVenda, valorFiado: Math.round(fiado * 100) / 100, itens: linhas,
-                    cliente: { nome: payload.clienteNome || 'CONSUMIDOR', documento: c?.documento, telefone: c?.telefone },
+                    cliente: { nome: payload.clienteNome || 'CONSUMIDOR', documento: c?.documento, telefone: c?.telefone ?? clienteLocal?.telefone },
                 }));
             }
             if (preferencias.somConfirmacao) bipConfirmacao();
@@ -320,9 +326,20 @@ export const FinalizarVenda: React.FC<FinalizarVendaProps> = ({
 
         setIsEnviando(true);
         try {
+            if (clienteLocal) {
+                // a conexão voltou: cadastra agora (o mesmo telefone já cadastrado vira esse cliente) e vende com o id de verdade
+                const r = await cadastrarClienteRapido(clienteLocal.nome, clienteLocal.telefone, false);
+                const id = r.ok ? r.cliente.id : r.cliente?.id;
+                if (!id) {
+                    await conexaoStore.verificar();
+                    if (conexaoStore.estaOffline()) { await guardarSemConexao(); return; }
+                    throw new Error(r.ok ? 'Erro ao cadastrar o cliente.' : r.erro);
+                }
+                payload.idCliente = id;
+            }
             const resposta = await salesService.saveVenda(payload, autorizacao);
             caixaStore.recarregar();
-            window.dispatchEvent(new CustomEvent('erp:venda-concluida', { detail: { idVenda: resposta.idVenda, idCliente: clienteId ?? null } }));
+            window.dispatchEvent(new CustomEvent('erp:venda-concluida', { detail: { idVenda: resposta.idVenda, idCliente: payload.idCliente ?? null } }));
 
             // Comprovante só depois de gravada, com o número real da venda (fica guardado para reimprimir/enviar)
             const comprovante = {

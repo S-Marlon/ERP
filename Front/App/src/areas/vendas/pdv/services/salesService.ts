@@ -19,6 +19,8 @@ export interface VendaPdvItemPayload {
 export interface VendaPdvPayload {
     clienteNome?: string;
     idCliente?: number | null;
+    /** Só na venda offline: cliente rápido cadastrado sem conexão (o servidor procura pelo telefone ou cadastra). */
+    clienteNovo?: { nome: string; telefone: string };
     observacao?: string;
     descontoGeral?: number;
     // Frete cobrado do cliente (fora do preço dos itens; soma no total)

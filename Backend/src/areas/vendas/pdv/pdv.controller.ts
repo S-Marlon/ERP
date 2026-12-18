@@ -582,6 +582,41 @@ export const buscarClientesPdv = async (req: Request, res: Response) => {
   }
 };
 
+/** Cliente que já tem este telefone (só números), ou null. */
+export const clientePorTelefone = async (conn: Conn, tenant: number, digitos: string) => {
+  const [[existe]]: any = await conn.execute(
+    `SELECT c.id_pessoa, COALESCE(pf.nome, pj.nome_fantasia, pj.razao_social) AS nome, c.tipo_pessoa, COALESCE(pf.cpf, pj.cnpj, '') AS documento, ct.telefone
+     FROM pessoas_contatos ct
+     INNER JOIN pessoas_core c ON c.id_pessoa = ct.id_cliente AND c.tenant_id = ? AND c.deleted_at IS NULL
+     LEFT JOIN pessoas_pf pf ON pf.id_cliente = c.id_pessoa
+     LEFT JOIN pessoas_pj pj ON pj.id_cliente = c.id_pessoa
+     WHERE ct.deleted_at IS NULL AND REPLACE(REPLACE(REPLACE(REPLACE(ct.telefone, '(', ''), ')', ''), '-', ''), ' ', '') = ?
+     LIMIT 1`,
+    [tenant, digitos]
+  );
+  return existe
+    ? { id: Number(existe.id_pessoa), nome: String(existe.nome || ''), tipo: existe.tipo_pessoa, documento: existe.documento || '', telefone: existe.telefone }
+    : null;
+};
+
+/** Grava o cliente rápido (PF com nome e telefone, papel consumidor). Dentro da transação de quem chama. */
+export const gravarClienteRapido = async (conn: Conn, tenant: number, c: ReturnType<typeof validarClienteRapido>, observacao = 'Cadastro rápido no PDV (só nome e telefone)') => {
+  const [[papel]]: any = await conn.execute(`SELECT id_cliente_papel FROM pessoas_papeis_definicao WHERE codigo = 'CONSUMIDOR' LIMIT 1`);
+  const [ins]: any = await conn.execute(
+    `INSERT INTO pessoas_core (tenant_id, tipo_pessoa, status, observacoes) VALUES (?, 'PF', 'ATIVO', ?)`, [tenant, observacao]);
+  const id = Number(ins.insertId);
+  await conn.execute(`INSERT INTO pessoas_pf (id_cliente, tenant_id, nome, cpf, created_at) VALUES (?, ?, ?, NULL, NOW())`, [id, tenant, c.nome]);
+  await conn.execute(
+    `INSERT INTO pessoas_contatos (id_cliente, tenant_id, nome_contato, tipo, telefone, principal, whatsapp, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, NOW())`,
+    [id, tenant, c.nome, c.celular ? 'CELULAR' : 'FIXO', c.digitos, c.celular ? 1 : 0]
+  );
+  await conn.execute(
+    `INSERT INTO pessoas_papeis_atribuido (tenant_id, id_cliente, id_cliente_papel, created_at) VALUES (?, ?, ?, NOW())`,
+    [tenant, id, Number(papel?.id_cliente_papel) || 1]
+  );
+  return { id, nome: c.nome, tipo: 'PF', documento: '', telefone: c.telefone };
+};
+
 /**
  * POST /api/vendas/pdv/clientes { nome, telefone } — cliente do balcão só com nome e telefone (para vender a prazo).
  * Telefone já cadastrado em outro cliente: 409 com esse cliente, para usar o mesmo em vez de duplicar.
@@ -591,40 +626,14 @@ export const cadastrarClienteRapido = async (req: Request, res: Response) => {
   const conn: any = await pool.getConnection();
   try {
     const c = validarClienteRapido(req.body);
-    const [[existe]]: any = await conn.execute(
-      `SELECT c.id_pessoa, COALESCE(pf.nome, pj.nome_fantasia, pj.razao_social) AS nome, c.tipo_pessoa, COALESCE(pf.cpf, pj.cnpj, '') AS documento, ct.telefone
-       FROM pessoas_contatos ct
-       INNER JOIN pessoas_core c ON c.id_pessoa = ct.id_cliente AND c.tenant_id = ? AND c.deleted_at IS NULL
-       LEFT JOIN pessoas_pf pf ON pf.id_cliente = c.id_pessoa
-       LEFT JOIN pessoas_pj pj ON pj.id_cliente = c.id_pessoa
-       WHERE ct.deleted_at IS NULL AND REPLACE(REPLACE(REPLACE(REPLACE(ct.telefone, '(', ''), ')', ''), '-', ''), ' ', '') = ?
-       LIMIT 1`,
-      [tenant, c.digitos]
-    );
+    const existe = await clientePorTelefone(conn, tenant, c.digitos);
     if (existe) {
-      return res.status(409).json({
-        error: `Este telefone já é do cliente ${existe.nome}.`, codigo: 'TELEFONE_CADASTRADO',
-        cliente: { id: Number(existe.id_pessoa), nome: existe.nome, tipo: existe.tipo_pessoa, documento: existe.documento || '', telefone: existe.telefone },
-      });
+      return res.status(409).json({ error: `Este telefone já é do cliente ${existe.nome}.`, codigo: 'TELEFONE_CADASTRADO', cliente: existe });
     }
-    const [[papel]]: any = await conn.execute(`SELECT id_cliente_papel FROM pessoas_papeis_definicao WHERE codigo = 'CONSUMIDOR' LIMIT 1`);
     await conn.beginTransaction();
-    const [ins]: any = await conn.execute(
-      `INSERT INTO pessoas_core (tenant_id, tipo_pessoa, status, observacoes) VALUES (?, 'PF', 'ATIVO', ?)`,
-      [tenant, 'Cadastro rápido no PDV (só nome e telefone)']
-    );
-    const id = Number(ins.insertId);
-    await conn.execute(`INSERT INTO pessoas_pf (id_cliente, tenant_id, nome, cpf, created_at) VALUES (?, ?, ?, NULL, NOW())`, [id, tenant, c.nome]);
-    await conn.execute(
-      `INSERT INTO pessoas_contatos (id_cliente, tenant_id, nome_contato, tipo, telefone, principal, whatsapp, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, NOW())`,
-      [id, tenant, c.nome, c.celular ? 'CELULAR' : 'FIXO', c.digitos, c.celular ? 1 : 0]
-    );
-    await conn.execute(
-      `INSERT INTO pessoas_papeis_atribuido (tenant_id, id_cliente, id_cliente_papel, created_at) VALUES (?, ?, ?, NOW())`,
-      [tenant, id, Number(papel?.id_cliente_papel) || 1]
-    );
+    const novo = await gravarClienteRapido(conn, tenant, c);
     await conn.commit();
-    return res.status(201).json({ id, nome: c.nome, tipo: 'PF', documento: '', telefone: c.telefone });
+    return res.status(201).json(novo);
   } catch (error: any) {
     await conn.rollback().catch(() => undefined);
     if (error instanceof ErroVenda) return res.status(error.status).json({ error: error.message });

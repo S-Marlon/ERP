@@ -1,7 +1,7 @@
 // Identificação do cliente da venda: busca no cadastro (nome, razão social, CPF/CNPJ ou telefone), consumidor final ou
 // cadastro rápido só com nome e telefone (cliente do balcão que compra a prazo).
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Empty, Flex, Input, List, Modal, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Empty, Flex, Input, List, Modal, Space, Tag, Typography, message } from 'antd';
 import type { InputRef } from 'antd';
 import { PhoneOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
 import { buscarClientesPdv, cadastrarClienteRapido, ClienteBusca } from '../services/api/products';
@@ -60,7 +60,11 @@ export const ClientePdvModal: React.FC<Props> = ({ open, buscaInicial, titulo, o
     setErroNovo(null);
     const r = await cadastrarClienteRapido(novo.nome, novo.telefone);
     setSalvando(false);
-    if (r.ok) { escolher(r.cliente); return; }
+    if (r.ok) {
+      if (r.cliente.offline) message.info('Sem conexão: o cliente ficou guardado neste computador e é cadastrado quando a venda subir.');
+      escolher(r.cliente);
+      return;
+    }
     setErroNovo({ texto: r.erro, cliente: r.cliente });
   };
 
@@ -141,7 +145,7 @@ export const ClientePdvModal: React.FC<Props> = ({ open, buscaInicial, titulo, o
                     {c.telefone && <div style={{ fontSize: 11, color: '#64748b' }}><PhoneOutlined /> {formatarTelefone(c.telefone)}</div>}
                   </div>
                   <Space>
-                    <Tag>{c.tipo}</Tag>
+                    <Tag>{c.tipo}</Tag>{c.offline && <Tag color="orange">só neste computador</Tag>}
                     {c.documento ? <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{formatarDocumento(c.documento)}</span> : <Typography.Text type="secondary" style={{ fontSize: 11 }}>sem CPF</Typography.Text>}
                   </Space>
                 </Flex>

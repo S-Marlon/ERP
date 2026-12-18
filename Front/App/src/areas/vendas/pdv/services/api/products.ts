@@ -5,6 +5,7 @@ import { API_URL } from '../../../../../shared/api/config';
 import { ErroApi, json, pedir } from '../../../../../shared/api/cliente';
 import { conexaoStore } from '../../offline/conexaoStore';
 import { buscarClientesOffline, buscarItensOffline, marcasOffline, PacoteOffline } from '../../offline/buscaOffline';
+import { clientesOffline } from '../../offline/clientesOffline';
 
 /** Falhou por falta de conexão (sem resposta) ou o servidor não alcançou o banco (5xx)? */
 const semServidor = (e: unknown) => e instanceof ErroApi && (e.status === 0 || e.status >= 500);
@@ -124,15 +125,25 @@ export interface ClienteBusca {
   razaoSocial: string | null;
   documento: string;
   telefone?: string | null;
+  /** Cadastrado sem conexão: só neste computador até subir com a venda (id negativo). */
+  offline?: boolean;
 }
 
 /** Cliente do balcão só com nome e telefone. 409 = telefone de outro cliente (vem em `cliente`, para usar o mesmo). */
-export const cadastrarClienteRapido = async (nome: string, telefone: string): Promise<{ ok: true; cliente: ClienteBusca } | { ok: false; erro: string; cliente?: ClienteBusca }> => {
+export const cadastrarClienteRapido = async (nome: string, telefone: string, podeGuardarLocal = true): Promise<{ ok: true; cliente: ClienteBusca } | { ok: false; erro: string; cliente?: ClienteBusca }> => {
+  // sem conexão: guarda neste computador (sobe com a venda; o servidor procura pelo telefone ou cadastra)
+  const local = () => {
+    const r = clientesOffline.incluir(nome, telefone);
+    return 'erro' in r ? { ok: false as const, erro: String(r.erro) }
+      : { ok: true as const, cliente: { id: r.cliente.id, tipo: 'PF', nome: r.cliente.nome, razaoSocial: null, documento: '', telefone: r.cliente.telefone, offline: true } };
+  };
+  if (podeGuardarLocal && conexaoStore.estaOffline()) return local();
   try {
     const d = await pedir<any>(`${PDV_URL}/clientes`, json('POST', { nome, telefone }), 'Erro ao cadastrar o cliente.',
       (m, s, det, corpo) => Object.assign(new ErroApi(m, s, det), { cliente: corpo?.cliente }));
     return { ok: true, cliente: { razaoSocial: null, ...d } };
   } catch (e: any) {
+    if (podeGuardarLocal && semServidor(e)) { conexaoStore.marcarSemConexao(); return local(); }
     return { ok: false, erro: e.message, cliente: e.cliente ? { razaoSocial: null, ...e.cliente } : undefined };
   }
 };
@@ -140,7 +151,7 @@ export const cadastrarClienteRapido = async (nome: string, telefone: string): Pr
 export const buscarClientesPdv = async (busca: string): Promise<ClienteBusca[]> => {
   try {
     return await comCopia(() => pedir<ClienteBusca[]>(`${PDV_URL}/clientes?busca=${encodeURIComponent(busca)}`, undefined, 'Erro ao buscar clientes.'),
-      p => buscarClientesOffline(p, busca));
+      p => [...clientesOffline.buscar(busca).map(c => ({ ...c, offline: true })), ...buscarClientesOffline(p, busca)].slice(0, 20));
   } catch {
     return [];
   }

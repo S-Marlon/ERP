@@ -109,7 +109,8 @@ export const receberApi = {
 export const useSituacaoCliente = (idCliente: number | null | undefined) => {
   const [situacao, setSituacao] = useState<SituacaoCliente | null>(null);
   useEffect(() => {
-    if (!idCliente) { setSituacao(null); return; }
+    // id negativo = cliente cadastrado sem conexão (ainda não existe no servidor)
+    if (!idCliente || idCliente < 0) { setSituacao(null); return; }
     let ativo = true;
     receberApi.cliente(idCliente).then(s => { if (ativo) setSituacao(s); }).catch(() => { if (ativo) setSituacao(null); });
     return () => { ativo = false; };

@@ -1,10 +1,11 @@
 // Registro, consulta e cancelamento de vendas do PDV no modelo novo.
 // Venda -> vendas_pedidos (+itens, +pagamentos); saída de estoque -> estoque_movimentos + estoque_saldos_itens.
 import { lerVendaOffline, textoConferir } from './vendaOffline';
+import { validarClienteRapido } from './clienteRapido';
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { calcularCustoMedio } from '../../compras/staging/penteFino';
-import { carregarPrecos, SELECT_ITENS } from './pdv.controller';
+import { carregarPrecos, clientePorTelefone, gravarClienteRapido, SELECT_ITENS } from './pdv.controller';
 import { precosDoGrupo } from '../gruposPreco/gruposPreco.controller';
 import { pisoDoGrupo, precoComGrupo } from '../gruposPreco/gruposPreco';
 import { calcularLinha, conferirEstoque, ErroVenda, fecharVenda, LinhaPedido, validarPagamentos } from './vendaPdv';
@@ -150,7 +151,9 @@ export const calcularItensDoPedido = async (
  */
 export const registrarVenda = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
-  const { itens, pagamentos, descontoGeral, acrescimoGeral, clienteNome, idCliente, observacao } = req.body || {};
+  const { itens, pagamentos, descontoGeral, acrescimoGeral, observacao } = req.body || {};
+  // Cliente: o da venda ou, na venda offline, o cliente rápido cadastrado sem conexão (resolvido abaixo)
+  let { clienteNome, idCliente } = req.body || {};
   // Orçamento convertido em venda (manterPrecoOrcamento: usa os preços do orçamento se ainda válido)
   const idOrcamento = Number(req.body?.idOrcamento) || null;
   if (!Array.isArray(itens) || itens.length === 0) return res.status(400).json({ error: 'A venda não tem itens.' });
@@ -173,6 +176,15 @@ export const registrarVenda = async (req: Request, res: Response) => {
         await connection.rollback();
         return res.json({ success: true, jaRecebida: true, idVenda: Number(ja.id_venda), totalBruto: Number(ja.total_bruto), totalDesconto: Number(ja.total_desconto),
           totalLiquido: Number(ja.total_liquido), troco: 0, parcelas: [] });
+      }
+      // Cliente rápido cadastrado sem conexão: o mesmo telefone já cadastrado vira esse cliente; senão grava agora
+      if (req.body?.clienteNovo) {
+        const c = validarClienteRapido(req.body.clienteNovo);
+        const existe = await clientePorTelefone(connection as any, tenant, c.digitos);
+        const cli = existe ?? await gravarClienteRapido(connection as any, tenant, c, 'Cadastro rápido no PDV sem conexão (só nome e telefone)');
+        idCliente = cli.id;
+        clienteNome = cli.nome;
+        conferir.push(existe ? `Cliente novo do offline já existia pelo telefone: usou ${cli.nome}` : `Cliente cadastrado sem conexão: ${cli.nome} (completar o cadastro)`);
       }
     }
 
