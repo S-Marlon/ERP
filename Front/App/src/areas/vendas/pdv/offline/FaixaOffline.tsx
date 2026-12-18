@@ -1,9 +1,10 @@
 // PDV · modo offline: o aviso no topo quando o servidor (ou o banco) não responde, e a fila de vendas feitas sem
 // conexão (quantas faltam subir, as que deram erro e as que já subiram, com o que conferir).
 import React, { useState } from 'react';
-import { Alert, Button, Drawer, Empty, Flex, List, Modal, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Drawer, Empty, Flex, Modal, Space, Tag, Typography } from 'antd';
 import { CloudUploadOutlined } from '@ant-design/icons';
 import { brl } from '../../../../shared/utils/formatar';
+import ListaSimples from '../../../../shared/components/ListaSimples';
 import { useConexao } from './conexaoStore';
 import { filaStore, useFila } from './filaStore';
 import { ehMovimento, numeroOffline } from './filaVendas';
@@ -30,30 +31,26 @@ const FilaDrawer: React.FC<{ aberto: boolean; onFechar: () => void }> = ({ abert
         </Space>
         <Text strong>Na fila ({f.fila.length})</Text>
         {f.fila.length ? (
-          <List size="small" bordered dataSource={f.fila} renderItem={e => (
-            <List.Item actions={[<Button key="d" size="small" danger type="link" onClick={() => descartar(e.codigo, ehMovimento(e) ? `a ${e.resumo.cliente.toLowerCase()}` : 'a venda')}>Descartar</Button>]}>
-              <List.Item.Meta
-                title={<Space>{numeroOffline(e.codigo)}<Text type="secondary">{quando(e.feitaEm)}</Text>{e.situacao === 'ERRO' ? <Tag color="red">recusada</Tag> : <Tag color="gold">esperando</Tag>}</Space>}
-                description={<>
-                  {ehMovimento(e)
-                    ? <div><Tag color="purple">{e.resumo.cliente}</Tag><b>{brl(e.resumo.total)}</b>{e.movimento.motivo ? ` · ${e.movimento.motivo}` : ''} · {e.operador}</div>
-                    : <div>{e.resumo.cliente} · {e.resumo.itens} {e.resumo.itens === 1 ? 'item' : 'itens'} · <b>{brl(e.resumo.total)}</b> · {e.resumo.formas.join(', ')} · {e.operador}</div>}
-                  {e.erro && <Text type="danger">{e.erro}</Text>}
-                </>} />
-            </List.Item>
-          )} />
+          <ListaSimples itens={f.fila} chave={e => e.codigo} linha={e => ({
+            titulo: <Space>{numeroOffline(e.codigo)}<Text type="secondary">{quando(e.feitaEm)}</Text>{e.situacao === 'ERRO' ? <Tag color="red">recusada</Tag> : <Tag color="gold">esperando</Tag>}</Space>,
+            descricao: <>
+              {ehMovimento(e)
+                ? <div><Tag color="purple">{e.resumo.cliente}</Tag><b>{brl(e.resumo.total)}</b>{e.movimento.motivo ? ` · ${e.movimento.motivo}` : ''} · {e.operador}</div>
+                : <div>{e.resumo.cliente} · {e.resumo.itens} {e.resumo.itens === 1 ? 'item' : 'itens'} · <b>{brl(e.resumo.total)}</b> · {e.resumo.formas.join(', ')} · {e.operador}</div>}
+              {e.erro && <Text type="danger">{e.erro}</Text>}
+            </>,
+            acoes: <Button size="small" danger type="link" onClick={() => descartar(e.codigo, ehMovimento(e) ? `a ${e.resumo.cliente.toLowerCase()}` : 'a venda')}>Descartar</Button>,
+          })} />
         ) : <Empty description="Nada esperando." image={Empty.PRESENTED_IMAGE_SIMPLE} />}
         {f.enviadas.length > 0 && <>
           <Text strong>Já subiram</Text>
-          <List size="small" bordered dataSource={f.enviadas} renderItem={v => (
-            <List.Item>
-              <List.Item.Meta title={`${numeroOffline(v.codigo)} → ${v.movimento ? `${v.cliente.toLowerCase()} lançada no caixa` : `venda ${v.idVenda}`}`}
-                description={<>
-                  <div>{v.cliente} · <b>{brl(v.total)}</b></div>
-                  {v.conferir && <Text type="warning">Conferir: {v.conferir}</Text>}
-                </>} />
-            </List.Item>
-          )} />
+          <ListaSimples itens={f.enviadas} chave={v => v.codigo} linha={v => ({
+            titulo: `${numeroOffline(v.codigo)} → ${v.movimento ? `${v.cliente.toLowerCase()} lançada no caixa` : `venda ${v.idVenda}`}`,
+            descricao: <>
+              <div>{v.cliente} · <b>{brl(v.total)}</b></div>
+              {v.conferir && <Text type="warning">Conferir: {v.conferir}</Text>}
+            </>,
+          })} />
         </>}
       </Flex>
     </Drawer>
