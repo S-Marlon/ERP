@@ -560,7 +560,10 @@ const PDVContent: React.FC = () => {
           />
           {linhas.length > 0 && (
             <Segmented block value={linha} onChange={v => setLinha(String(v))}
-              options={[{ value: 'TODAS', label: 'Tudo' }, ...linhas.map(l => ({ value: l.chave, label: <Tooltip title={l.dica}>{l.rotulo}</Tooltip> }))]} />
+              options={[
+                { value: 'TODAS', label: <span><span style={{ marginRight: 6 }}>🔎</span>Tudo</span> },
+                ...linhas.map(l => ({ value: l.chave, label: <Tooltip title={l.dica}><span><span style={{ marginRight: 6, fontSize: 15 }}>{l.icone}</span>{l.rotulo}</span></Tooltip> })),
+              ]} />
           )}
 
           <Flex gap={8} wrap align="center">
