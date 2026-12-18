@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte, formasQueJuntam,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -117,12 +117,12 @@ teste('prateleira: nível por bitola, torre por forma, gavetas pela mangueira e 
   // com gavetas por torre: uma forma por torre enquanto couber nas torres do nível (não mistura macho e fêmea à toa)
   const emT = (plano: ReturnType<typeof montarPrateleira>) => (id: number) => { const q = plano.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
   assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 3, porLinha: 5 }, itens, []))), ['2.1.1', '2.2.1', '2.3.1']);
-  // o nível precisa de 3 torres e só tem 2: junta só uma forma (a fêmea reta cabe inteira na torre do macho)
-  assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 3, porLinha: 2 }, itens, []))), ['2.1.1', '2.1.2', '2.2.1']);
+  // o nível precisa de 3 torres e só tem 2: junta só uma forma, fêmea com fêmea (a 90° sobe na torre da reta; macho sozinho)
+  assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 3, porLinha: 2 }, itens, []))), ['2.1.1', '2.2.1', '2.2.2']);
   // só 1 torre: junta as três
   assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 3, porLinha: 1 }, itens, []))), ['2.1.1', '2.1.2', '2.1.3']);
-  // a fêmea 90° não cabe na torre de 2: torre ao lado
-  assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 2, porLinha: 1 }, itens, []))), ['2.1.1', '2.1.2', '3.1.1']);
+  // torre de 2: as duas fêmeas juntas na torre seguinte (no nível de baixo), o macho sozinho
+  assert.deepStrictEqual([11, 12, 10].map(emT(montarPrateleira({ ...prateleiraJic, porTorre: 2, porLinha: 1 }, itens, []))), ['2.1.1', '3.1.1', '3.1.2']);
   // torres por nível (largura do móvel): a terceira torre da bitola 3/8 continua no nível de baixo
   const estreita = montarPrateleira({ ...prateleiraJic, porLinha: 2 }, itens, []);
   const emE = (id: number) => { const q = estreita.posicoes.find(x => x.idItem === id)!; return `${q.linha}.${q.coluna}.${q.andar}`; };
@@ -534,6 +534,22 @@ teste('adaptadores nas estantes de bins: rosca principal, estante de várias ros
 
 const grade = (linhas: number[]): PosicaoExistente[] => linhas.flatMap((q, i) =>
   Array.from({ length: q }, (_, c) => ({ linha: i + 1, coluna: c + 1, andar: 1, situacao: 'LIVRE' as const, idItem: null, idRecipiente: null })));
+
+teste('nível com mais formas que torres: junta as parecidas (cotovelo + tee), macho e fêmea só em último caso', () => {
+  // ORFS 1/2" (o print do dono): M, F, F45, F90, C90, T em 5 torres de 8
+  const nivel = [
+    { forma: 'MACHO' as const, n: 3, adaptador: false }, { forma: 'FEMEA_RETA' as const, n: 4, adaptador: false },
+    { forma: 'FEMEA_45' as const, n: 3, adaptador: false }, { forma: 'FEMEA_90' as const, n: 3, adaptador: false },
+    { forma: 'COTOVELO_90' as const, n: 2, adaptador: true }, { forma: 'TEE' as const, n: 1, adaptador: true },
+  ];
+  assert.deepStrictEqual([...formasQueJuntam(nivel, 8, 1)], ['TEE']);
+  // faltando duas torres: depois das conexões, fêmea com fêmea, a dupla mais baixa (45° + 90°); nunca o macho
+  assert.deepStrictEqual([...formasQueJuntam(nivel, 8, 2)].sort(), ['FEMEA_90', 'TEE']);
+  // só macho e fêmea cabem juntos: aí junta (último caso)
+  assert.deepStrictEqual([...formasQueJuntam([{ forma: 'MACHO', n: 2, adaptador: false }, { forma: 'FEMEA_RETA', n: 2, adaptador: false }], 8, 1)], ['FEMEA_RETA']);
+  // não cabe na torre: não junta
+  assert.strictEqual(formasQueJuntam([{ forma: 'COTOVELO_90', n: 6, adaptador: true }, { forma: 'TEE', n: 3, adaptador: true }], 8, 1).size, 0);
+});
 
 teste('estante de bins com par: pequenos pela bitola enquanto couberem, peça antes da vaga, o resto na prateleira', () => {
   let id = 300;

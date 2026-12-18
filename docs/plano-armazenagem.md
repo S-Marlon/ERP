@@ -213,6 +213,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   na prateleira. Ficou: adaptadores JIC 98 peças nos bins (+1 vaga, 9 livres) e a prateleira 29 de 257 para 96 gavetas
   (35 furos); bujões 52 + NPT pequenos 22 (+12 vagas, 22 livres) e a Prateleira NPT 71 gavetas (38 furos); BSP (9) e
   ORFS (10) remontadas sem mudança (32 e 38 furos), estante 25 com 50 bins livres.
+  **Junta as parecidas** (2026-12-18, o dono no print da ORFS 1/2": "macho e fêmea um sobre o outro?"): quando o nível
+  tem mais formas que torres, a junção não pega mais o primeiro par que cabe (`formasQueJuntam`): conexão com conexão
+  (cotovelo + tee) e fêmea com fêmea primeiro, terminal com conexão depois, macho com fêmea só em último caso; no
+  empate, a dupla que deixa a torre mais baixa. BSP 32 → 28 furos, ORFS 38 → 33; nenhuma prateleira mistura macho e
+  fêmea (só as torres de nível único sobre os bins 1, quase cheias).
   **Altura em furos** (2026-12-15, o dono contou): a coluna da prateleira de aço tem 40 furos; cada bandeja ocupa 1 e
   cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
   O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje

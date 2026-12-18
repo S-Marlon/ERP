@@ -76,6 +76,36 @@ export const ORDEM_PADRAO: Record<'TERMINAIS' | 'ADAPTADORES', Forma[]> = {
   ADAPTADORES: ['RETO', 'REDUCAO', 'COTOVELO_90', 'COTOVELO_45', 'TEE', 'TAMPAO'],
 };
 
+/** Quando o nível tem mais formas que torres: quais formas sobem na torre da forma anterior (2026-12-18, o dono: macho e
+ *  fêmea um sobre o outro não). Junta primeiro as mais parecidas: conexão com conexão (cotovelo + tee), fêmea com fêmea
+ *  (reta + 45°); depois terminal com conexão; macho com fêmea só em último caso; no empate, a torre que fica mais baixa.
+ *  Cada junção economiza uma torre e só
+ *  vale se tudo couber na torre (`porTorre`). `formas` na ordem das torres; devolve as que vão na torre anterior. */
+export const formasQueJuntam = (formas: Array<{ forma: Forma; n: number; adaptador: boolean }>, porTorre: number, excesso: number) => {
+  const classe = (f: { forma: Forma; adaptador: boolean }) => (f.adaptador ? 'A' : /^MACHO/.test(f.forma) ? 'M' : /^FEMEA/.test(f.forma) ? 'F' : 'O');
+  const custo = (a: string, b: string) => (a === b ? 0 : (a === 'M' && b === 'F') || (a === 'F' && b === 'M') ? 3 : a === 'A' || b === 'A' ? 2 : 1);
+  // cadeias de formas na mesma torre; cheio = gavetas usadas na última torre da cadeia
+  type Cadeia = { formas: typeof formas; cheio: number; inteira: boolean };
+  let cadeias: Cadeia[] = formas.map(f => ({ formas: [f], cheio: f.n % porTorre || porTorre, inteira: f.n <= porTorre }));
+  const juntam = new Set<Forma>();
+  for (let k = 0; k < excesso; k++) {
+    let melhor = -1, melhorCusto = Infinity;
+    for (let i = 0; i + 1 < cadeias.length; i++) {
+      const a = cadeias[i], b = cadeias[i + 1];
+      // a cadeia de cima precisa caber inteira no que sobra da última torre da de baixo
+      if (!b.inteira || a.cheio + b.cheio > porTorre) continue;
+      // empate: a torre que fica mais baixa (a altura do nível é a da torre mais alta: conta nos furos)
+      const c = Math.max(...a.formas.flatMap(x => b.formas.map(y => custo(classe(x), classe(y))))) * 100 + a.cheio + b.cheio;
+      if (c < melhorCusto) { melhor = i; melhorCusto = c; }
+    }
+    if (melhor < 0) break;
+    const a = cadeias[melhor], b = cadeias[melhor + 1];
+    juntam.add(b.formas[0].forma);
+    cadeias = [...cadeias.slice(0, melhor), { formas: [...a.formas, ...b.formas], cheio: a.cheio + b.cheio, inteira: a.inteira }, ...cadeias.slice(melhor + 2)];
+  }
+  return juntam;
+};
+
 /** Ordem das formas do móvel: a gravada (lista separada por vírgula) ou a padrão do conteúdo; o que faltar vai no fim. */
 export const ordemDasFormas = (gravada: string | null | undefined, conteudo: Conteudo): Forma[] => {
   const validas = new Set(Object.keys(FORMAS));
@@ -673,6 +703,10 @@ const montarPrateleiraCom = (
       }
       for (const f of qtd.keys()) limiteDaForma.set(f, altura(f));
     }
+    // nível comum: as formas que sobem na torre da anterior, escolhidas antes (as mais parecidas juntas)
+    const juntam = nivelUnico || !Number.isFinite(porTorre) || excesso <= 0 ? null : formasQueJuntam(
+      ordem.filter(f => lista.some(u => u.forma === f)).map(f => ({ forma: f, n: lista.filter(u => u.forma === f).length, adaptador: lista.some(u => u.forma === f && u.adaptador) })),
+      porTorre, excesso);
     let cheio = false;
     const novaTorre = () => { coluna++; andar = 0; if (coluna > porNivel) { if (nivelUnico) cheio = true; else { linha++; coluna = 1; } } };
     for (const forma of ordem) {
@@ -680,7 +714,8 @@ const montarPrateleiraCom = (
         .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
           || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
       if (!daTorre.length) continue;
-      const cabe = excesso > 0 && coluna > 0 && Number.isFinite(porTorre) && andar + daTorre.length <= porTorre;
+      const cabe = juntam ? juntam.has(forma) && coluna > 0 && andar + daTorre.length <= porTorre
+        : excesso > 0 && coluna > 0 && Number.isFinite(porTorre) && andar + daTorre.length <= porTorre;
       if (cabe) excesso--; else novaTorre();
       for (const u of daTorre) {
         do {
