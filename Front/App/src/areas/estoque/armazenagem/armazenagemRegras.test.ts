@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { colunaDeFuros, ehBin5, ehBin8, furosDaTorreGrande, endereco, formasDoMovel, furosDaPrateleira, gradeEf82, montarMapa, rotuloDash } from './armazenagemRegras';
+import { colunaDeFuros, ehBin5, ehBin8, furosDaTorreGrande, endereco, formasDoMovel, furosDaPrateleira, gradeEf82, montarMapa, moverNaLista, rotuloDash } from './armazenagemRegras';
 import type { Gaveta, Recipiente } from './armazenagemApi';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
@@ -77,4 +77,13 @@ teste('coluna de furos de cima para baixo: bandeja do topo (torre em cima), torr
   assert.deepStrictEqual(c5.trechos.slice(3, 5), [{ tipo: 'BIN5', furos: 2, linha: 3 }, { tipo: 'BANDEJA', furos: 1, linha: 3 }]);
   assert.deepStrictEqual([c5.torre, c5.bin5, c5.total], [4, 2, 9]);
   assert.strictEqual(colunaDeFuros([1, 2, 3, 4, 5, 6].map(l => g(l, 8))).passou, 8);   // 1 + 5 × 9 = 46 de 38
+});
+
+teste('ordem dos modelos: subir, descer e mandar para o topo', () => {
+  const l = ['a', 'b', 'c', 'd'];
+  assert.deepStrictEqual(moverNaLista(l, 2, 1), ['a', 'c', 'b', 'd']);
+  assert.deepStrictEqual(moverNaLista(l, 0, 1), ['b', 'a', 'c', 'd']);
+  assert.deepStrictEqual(moverNaLista(l, 3, 0), ['d', 'a', 'b', 'c']);
+  assert.strictEqual(moverNaLista(l, 0, -1), l);   // já no topo: não muda
+  assert.deepStrictEqual(moverNaLista(l, 1, 99), ['a', 'c', 'd', 'b']);
 });

@@ -1,11 +1,11 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte, formasQueJuntam, descricaoReferencia, ladosDoNome,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte, formasQueJuntam, descricaoReferencia, ladosDoNome, modeloDoItem, modeloPeloNome, validarOrdemModelos,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
-import { vagasDoCatalogo } from './referenciaAdaptadores';
+import { familiaDoItem, vagasDoCatalogo } from './referenciaAdaptadores';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -441,6 +441,7 @@ teste('prateleira de flanges: terminais e adaptadores da linha juntos (misto), c
   const r62 = fl(3, 'TERMINAL PRENSÁVEL FLANGE SAE 6000 PSI - RETO - 41.3 MM (3/4") - 3/4" - 12', '3/4"', 'RETO');
   const super9000 = fl(4, 'TERMINAL FLANGE 9000 LBS SUPER CAT - RETO - (3/4") - 3/4" - 12', '3/4"', 'RETO');
   const ad = classificar(adaptador(5, 'COTOVELO 90° MACHO JIC X FLANGE SAE 3000', [['JIC', '1.1/16"'], ['SAE61', '3/4"']]));
+  ad.familia = familiaDoItem(ad);   // (o controller preenche a família do catálogo)
   assert.deepStrictEqual([linhaDoTerminal(r62), linhaDoTerminal(super9000), roscaPrincipal(ad.roscas), ad.forma], ['SAE62', 'DIVERSOS', 'SAE61', 'COTOVELO_90']);
   const movel: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'SAE61,SAE62', conteudo: 'MISTO', exclusivo: true, ordemFormas: null, porTorre: 8 };
   assert.strictEqual(validarMovel({ nome: 'Prateleira de flanges', tipo: 'PRATELEIRA', rosca: ['SAE61', 'SAE62'], conteudo: 'MISTO' }).rosca, 'SAE61,SAE62');
@@ -566,7 +567,7 @@ teste('estante de bins com par: pequenos pela bitola enquanto couberem, peça an
   let id = 300;
   const ad = (n: number, valor: string) => Array.from({ length: n }, () => classificar(adaptador(id++, 'NIPLE DUPLO JIC', [['JIC', valor], ['JIC', valor]])));
   const itens = [...ad(2, '7/16"-20'), ...ad(3, '9/16"-18'), ...ad(3, '3/4"-16')];
-  const vaga = (c: ReturnType<typeof classificar>, cod: string) => ({ codigo: cod, descricao: `vaga ${cod}`, familia: 'niple', forma: c.forma, lados: c.roscas });
+  const vaga = (c: ReturnType<typeof classificar>, cod: string) => ({ codigo: cod, descricao: `vaga ${cod}`, familia: 'NIPLE DUPLO JIC', forma: c.forma, lados: c.roscas });
   const vagas = [vaga(itens[0], 'V4'), vaga(itens[5], 'V8')];
   const doPar = () => true;
   // 2 linhas de 3: o −4 (2 peças + a vaga) e o −6 cabem; o −8 não: fica na prateleira, e a vaga do −8 também
@@ -586,7 +587,8 @@ teste('estante: bitola em linha nova, divide a linha só se couber, transborda p
   let id = 100;
   const ad = (n: number, valor: string) => Array.from({ length: n }, () => adaptador(id++, 'NIPLE DUPLO JIC', [['JIC', valor], ['JIC', valor]]));
   const itens = [...ad(3, '7/16"-20'), ...ad(5, '9/16"-18'), ...ad(1, '3/4"-16'), ...ad(3, '7/8"-14')].map(classificar);
-  const p = montarEstante(estanteJic, itens, grade([4, 4, 4]));
+  // (estante mista: uma bitola por linha; a de adaptadores vai modelo por modelo, teste abaixo)
+  const p = montarEstante({ ...estanteJic, conteudo: 'MISTO' }, itens, grade([4, 4, 4]));
   const linhaDe = (dash: number) => [...new Set(p.posicoes.filter(q => q.dash === dash).map(q => q.linha))];
   assert.deepStrictEqual(linhaDe(4), [1]);           // 3 na linha 1 (sobra 1)
   assert.deepStrictEqual(linhaDe(6), [2, 3]);        // 5 não cabem no resto da linha 1: começa na 2 e continua na 3
@@ -690,4 +692,34 @@ teste('macho ou fêmea de cada lado do adaptador, pelo nome', () => {
   // na ordem das roscas do item (a da medida): JIC 7/16 primeiro → macho × fêmea
   assert.strictEqual(ladosDoNome(nomes[2], ['JIC', 'NPT']), 'M×F');
   assert.strictEqual(ladosDoNome(nomes[2], ['NPT', 'JIC']), 'F×M');
+});
+
+teste('estante de adaptadores: modelo por modelo na ordem do dono, a redução macho × macho junto dos niples', () => {
+  let id = 700;
+  const ad = (nome: string, a: string, b: string) => classificar(adaptador(id++, nome, [['JIC', a], ['JIC', b]]));
+  const n6 = ad('NIPLE DUPLO JIC', '9/16"-18', '9/16"-18'), n4 = ad('NIPLE DUPLO JIC', '7/16"-20', '7/16"-20');
+  const red = ad('NIPLE DUPLO JIC', '9/16"-18', '7/16"-20');
+  const mf4 = ad('ADAPTADOR RETO MACHO JIC X FÊMEA JIC GIRATÓRIA', '7/16"-20', '7/16"-20');
+  const mf6 = ad('ADAPTADOR RETO MACHO JIC X FÊMEA JIC GIRATÓRIA', '9/16"-18', '9/16"-18');
+  for (const c of [n6, n4, red, mf4, mf6]) c.familia = familiaDoItem(c);
+  assert.deepStrictEqual([red.forma, modeloDoItem(red), modeloPeloNome('ADAPTADORES - BUJAO METRICO - M12')], ['REDUCAO', 'Niple duplo JIC', 'BUJAO METRICO']);
+  const ordemDe = (p: ReturnType<typeof montarEstante>) => p.posicoes.filter(q => q.idItem).sort((a, b) => a.linha - b.linha || a.coluna - b.coluna).map(q => q.idItem);
+  // sem lista: pela forma (os dois são retos) e pelo nome; dentro do modelo pela bitola; o modelo segue de linha em linha
+  const p = montarEstante(estanteJic, [mf6, n6, red, mf4, n4], grade([3, 3]));
+  assert.deepStrictEqual(ordemDe(p), [mf4.idItem, mf6.idItem, n4.idItem, red.idItem, n6.idItem]);
+  // a lista do dono manda (sem acento nem caixa)
+  const q = montarEstante({ ...estanteJic, ordemModelos: ['niple duplo jic'] }, [mf6, n6, red, mf4, n4], grade([3, 3]));
+  assert.deepStrictEqual(ordemDe(q), [n4.idItem, red.idItem, n6.idItem, mf4.idItem, mf6.idItem]);
+  // na prateleira, cada modelo é uma torre (os niples com a redução na mesma torre)
+  const prat: RegraMovel = { tipo: 'PRATELEIRA', rosca: 'JIC', conteudo: 'ADAPTADORES', exclusivo: true, ordemFormas: null, porTorre: 8 };
+  const r = montarPrateleira(prat, [mf6, n6, red, mf4, n4], []);
+  const torreDe = (c: { idItem: number }) => { const x = r.posicoes.find(y => y.idItem === c.idItem)!; return `${x.linha}.${x.coluna}`; };
+  assert.deepStrictEqual([torreDe(n6), torreDe(red), torreDe(mf6)], ['2.2', '2.2', '2.1']);   // (sem lista: o reto M×F antes)
+});
+
+teste('lista de modelos da tela: rosca conhecida, sem repetir (sem acento nem caixa)', () => {
+  assert.deepStrictEqual(validarOrdemModelos({ rosca: 'jic', modelos: [' Niple duplo  JIC ', 'NIPLE DUPLO JIC', '', 'Adaptador reto macho JIC × fêmea JIC giratória'] }),
+    { rosca: 'JIC', modelos: ['Niple duplo JIC', 'Adaptador reto macho JIC × fêmea JIC giratória'] });
+  assert.throws(() => validarOrdemModelos({ rosca: 'XYZ', modelos: [] }), /linha/);
+  assert.throws(() => validarOrdemModelos({ rosca: 'JIC' }), /lista/);
 });

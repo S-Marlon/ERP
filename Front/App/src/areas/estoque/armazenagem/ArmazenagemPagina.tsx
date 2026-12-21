@@ -4,11 +4,11 @@
 // para o estoque (PDV e inventário). Ver docs/plano-armazenagem.md.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, Empty, Flex, Popconfirm, Row, Segmented, Space, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
-import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, OrderedListOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { armazenagemApi, DetalheMovel, Gaveta, MovelResumo, Painel, PlanoMontagem, Vaga } from './armazenagemApi';
 import { ARRANJOS, FORMAS, rotuloRosca, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
-import { GavetaModal, MovelModal, RecipientesModal } from './ArmazenagemModais';
+import { GavetaModal, MovelModal, OrdemModelosModal, RecipientesModal } from './ArmazenagemModais';
 import { PlantaArmazenagem } from './PlantaArmazenagem';
 import { CHAVE_PLANTA, EVENTO_PLANTA, faceNaPlanta, lerPlanta, modulosDasTorres, mudarTipoNaPlanta, TipoModulo } from './plantaRegras';
 
@@ -166,6 +166,7 @@ const ArmazenagemPagina: React.FC = () => {
   const [aberto, setAberto] = useState<number | null>(null);
   const [editando, setEditando] = useState<'NOVO' | number | null>(null);
   const [modelos, setModelos] = useState(false);
+  const [ordemModelos, setOrdemModelos] = useState(false);
   const [versao, setVersao] = useState(0);   // muda quando o móvel é editado, para o mapa recarregar
   const carregar = useCallback(() => armazenagemApi.painel().then(r => {
     setP(r);
@@ -183,6 +184,7 @@ const ArmazenagemPagina: React.FC = () => {
         </div>
         <Space>
           <Tooltip title="Atualizar"><Button icon={<ReloadOutlined />} onClick={carregar} /></Tooltip>
+          <Button icon={<OrderedListOutlined />} onClick={() => setOrdemModelos(true)}>Ordem dos adaptadores</Button>
           <Button icon={<AppstoreOutlined />} onClick={() => setModelos(true)}>Modelos de gaveta ({p.recipientes.length})</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditando('NOVO')}>Novo móvel</Button>
         </Space>
@@ -215,6 +217,7 @@ const ArmazenagemPagina: React.FC = () => {
       <MovelModal aberto={editando !== null} movel={movelEditado} recipientes={p.recipientes} onFechar={() => setEditando(null)}
         onSalvo={id => { setEditando(null); setAberto(id); setVersao(v => v + 1); carregar(); }} />
       <RecipientesModal aberto={modelos} recipientes={p.recipientes} onFechar={() => setModelos(false)} onMudou={carregar} />
+      <OrdemModelosModal aberto={ordemModelos} roscaInicial={p.moveis.find(m => m.idMovel === aberto)?.rosca} onFechar={() => setOrdemModelos(false)} />
     </div>
   );
 };

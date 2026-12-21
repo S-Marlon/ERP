@@ -46,6 +46,9 @@ export interface Sobra { idItem: number; nome: string; sku: string; motivo: stri
 export interface PlanoMontagem { aplicado: boolean; mudam: number; posicoes: Gaveta[]; fixas: Gaveta[]; linhas: LinhaPlano[]; sobras: Sobra[]; refeitas?: number[] }
 export interface Painel { moveis: MovelResumo[]; recipientes: Recipiente[]; vagas: Vaga[] }
 export interface LinhaGrade { quantidade: number; idRecipiente: number | null }
+/** Modelo de adaptador de uma linha, na ordem que a montagem usa (a lista do dono primeiro). */
+export interface ModeloAdaptador { modelo: string; naLista: boolean; itens: number; vagas: number }
+export interface ListaModelos { rosca: string; definida: boolean; modelos: ModeloAdaptador[] }
 
 const pedir = <T,>(url: string, init?: RequestInit, erro = 'Erro na armazenagem.') => pedirApi<T>(url, init, erro);
 const corpo = (metodo: string, dados: unknown): RequestInit => ({
@@ -54,6 +57,8 @@ const corpo = (metodo: string, dados: unknown): RequestInit => ({
 
 export const armazenagemApi = {
   painel: () => pedir<Painel>(API),
+  modelos: (rosca: string) => pedir<ListaModelos>(`${API}/modelos?rosca=${encodeURIComponent(rosca)}`, undefined, 'Erro ao carregar os modelos.'),
+  salvarModelos: (rosca: string, modelos: string[]) => pedir(`${API}/modelos`, corpo('PUT', { rosca, modelos }), 'Erro ao gravar a ordem dos modelos.'),
   movel: (id: number) => pedir<DetalheMovel>(`${API}/moveis/${id}`),
   criarMovel: (m: Partial<Movel> & { grade?: LinhaGrade[] }) => pedir<{ idMovel: number }>(`${API}/moveis`, corpo('POST', m), 'Erro ao criar o móvel.'),
   salvarMovel: (id: number, m: Partial<Movel> & { acrescentarLinhas?: LinhaGrade[] }) => pedir(`${API}/moveis/${id}`, corpo('PUT', m), 'Erro ao salvar o móvel.'),

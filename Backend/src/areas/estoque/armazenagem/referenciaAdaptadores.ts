@@ -1,7 +1,7 @@
 // Vagas do catálogo para os adaptadores (combinado com o dono em 2026-12-09): o catálogo de adaptadores da Hylik é grande
 // demais para reservar tudo, então entra só o que completa o que a loja já trabalha. Filtro: a família (pelo nome do
-// item no cadastro), a faixa de medida que a loja já tem nela (da menor à maior peça) e a combinação de roscas e medidas
-// que a loja ainda não tem. Regra pura; os dados ficam em catalogoAdaptadores.ts.
+// item no cadastro) e a combinação de roscas e medidas que a loja ainda não tem (2026-12-21: todas as medidas da família,
+// não só a faixa da loja). Regra pura; os dados ficam em catalogoAdaptadores.ts.
 import { ADAPTADORES_HYLIK, FamiliaHylik } from './catalogoAdaptadores';
 import { dashDaRosca, Forma, ItemClassificado, LadoRosca, medidaBase, METRICA_BASE, rotuloRosca, semAcento, VagaAdaptador } from './armazenagem';
 
@@ -39,20 +39,18 @@ export const linhasDaFamilia = (f: FamiliaHylik, fornecedor = f.fornecedor ?? 'H
     return { fornecedor, codigo, familia: f.nome, forma: formaDaFamilia(f, lados), lados, tamanho: tamanhoDaPeca(lados) };
   });
 
-/** Referências que viram vaga: das famílias que a loja tem, na faixa de tamanho dela e com a combinação que falta (a
- *  família de linha nova entra inteira). */
+/** Referências que viram vaga: todas as medidas das famílias que a loja tem (2026-12-21, o dono: "não parece estar com
+ *  todas"; antes só a faixa de tamanho da loja), com a combinação que falta; a família de linha nova entra inteira. O que
+ *  não couber nos bins vai para a prateleira da linha. */
 export const referenciasAdaptadores = (itens: ItemClassificado[], familias: FamiliaHylik[] = ADAPTADORES_HYLIK): ReferenciaAdaptador[] => {
   const saida: ReferenciaAdaptador[] = [];
   for (const f of familias) {
     const daLoja = itens.filter(c => c.tipo === 'ADAPTADOR' && f.doItem.test(semAcento(c.nome)));
     if (!daLoja.length && !f.linhaNova) continue;
-    // linha nova sem nada na loja: todas as medidas
-    const tamanhos = daLoja.map(c => tamanhoDaPeca(c.roscas));
-    const menor = tamanhos.length && !f.linhaNova ? Math.min(...tamanhos) : 0, maior = tamanhos.length && !f.linhaNova ? Math.max(...tamanhos) : Infinity;
     const tem = new Set(daLoja.map(c => chaveDosLados(c.roscas)));
     for (const r of linhasDaFamilia(f)) {
       const chave = chaveDosLados(r.lados);
-      if (r.lados.some(l => l.dash === null) || tem.has(chave) || r.tamanho < menor || r.tamanho > maior) continue;
+      if (r.lados.some(l => l.dash === null) || tem.has(chave)) continue;
       tem.add(chave);   // o site repete a mesma peça com as pontas trocadas
       saida.push(r);
     }

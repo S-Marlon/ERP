@@ -1,13 +1,13 @@
 // Armazenagem: janelas do móvel (criar/editar, com a grade da estante), da gaveta (item, vaga reservada, livre,
 // bloqueada) e dos modelos de gaveta.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Col, Flex, Input, Modal, Popconfirm, Radio, Row, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { Button, Col, Flex, Input, Modal, Popconfirm, Radio, Row, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined, VerticalAlignTopOutlined } from '@ant-design/icons';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import {
-  Arranjo, armazenagemApi, Candidato, Conteudo, Forma, Gaveta, LinhaGrade, Movel, Recipiente, SituacaoGaveta, SituacaoMovel, TipoMovel,
+  Arranjo, armazenagemApi, Candidato, Conteudo, Forma, Gaveta, LinhaGrade, ModeloAdaptador, Movel, Recipiente, SituacaoGaveta, SituacaoMovel, TipoMovel,
 } from './armazenagemApi';
-import { ARRANJOS, CONTEUDOS, endereco, FORMAS, formasDoMovel, gradeEf82, ROSCAS, rotuloDash, rotuloRosca, TIPOS } from './armazenagemRegras';
+import { ARRANJOS, CONTEUDOS, endereco, FORMAS, formasDoMovel, gradeEf82, moverNaLista, ROSCAS, ROSCAS_DE_ADAPTADOR, rotuloDash, rotuloRosca, TIPOS } from './armazenagemRegras';
 
 const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
@@ -278,3 +278,78 @@ export const RecipientesModal: React.FC<{ aberto: boolean; recipientes: Recipien
   );
 };
 
+
+/** Ordem dos modelos de adaptador de uma linha (2026-12-21, o dono: "um modelo que eu defina a prioridade"): a estante de
+ *  bins e a prateleira da linha arrumam modelo por modelo nessa ordem (todos os niples, depois os retos macho × fêmea…)
+ *  e, dentro do modelo, pela bitola. Vale na próxima montagem ("Montar pela regra"). */
+export const OrdemModelosModal: React.FC<{ aberto: boolean; roscaInicial?: string | null; onFechar: () => void }> = ({ aberto, roscaInicial, onFechar }) => {
+  const [rosca, setRosca] = useState('JIC');
+  const [lista, setLista] = useState<ModeloAdaptador[]>([]);
+  const [definida, setDefinida] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [mudou, setMudou] = useState(false);
+  useEffect(() => {
+    if (!aberto) return;
+    const inicial = (roscaInicial || '').split(',')[0];
+    setRosca(ROSCAS_DE_ADAPTADOR.includes(inicial) ? inicial : 'JIC');
+  }, [aberto, roscaInicial]);
+  useEffect(() => {
+    if (!aberto) return;
+    let vivo = true;
+    setCarregando(true);
+    armazenagemApi.modelos(rosca)
+      .then(r => { if (vivo) { setLista(r.modelos); setDefinida(r.definida); setMudou(false); } })
+      .catch(erro).finally(() => { if (vivo) setCarregando(false); });
+    return () => { vivo = false; };
+  }, [aberto, rosca]);
+  const mover = (de: number, para: number) => { setLista(l => moverNaLista(l, de, para)); setMudou(true); };
+  const salvar = async () => {
+    setSalvando(true);
+    try {
+      await armazenagemApi.salvarModelos(rosca, lista.map(m => m.modelo));
+      setMudou(false); setDefinida(true);
+      message.success(`Ordem da ${rotuloRosca(rosca)} gravada. Monte de novo a estante e a prateleira da linha para arrumar.`);
+    } catch (e) { erro(e); } finally { setSalvando(false); }
+  };
+  const trocarRosca = (r: string) => {
+    if (!mudou) { setRosca(r); return; }
+    Modal.confirm({ title: 'Trocar de linha sem gravar?', content: 'A ordem que você mudou nesta linha se perde.', okText: 'Trocar', cancelText: 'Continuar aqui', onOk: () => setRosca(r) });
+  };
+  return (
+    <Modal open={aberto} onCancel={onFechar} width={760} destroyOnHidden title="Ordem dos modelos de adaptador"
+      footer={<Space><Button onClick={onFechar}>Fechar</Button><Button type="primary" loading={salvando} disabled={!mudou || !lista.length} onClick={salvar}>Gravar a ordem</Button></Space>}>
+      <Flex vertical gap={8}>
+        <Flex gap={8} align="center" wrap>
+          <Text>Linha</Text>
+          <Select style={{ width: 200 }} value={rosca} onChange={trocarRosca} options={ROSCAS_DE_ADAPTADOR.map(r => ({ value: r, label: rotuloRosca(r) }))} />
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {definida ? 'Ordem definida por você.' : 'Ainda sem ordem: mostrando a padrão (pela forma e pelo nome).'}
+          </Text>
+        </Flex>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          A estante de bins e a prateleira da linha guardam todos os itens de um modelo (da menor à maior bitola) antes de passar
+          para o seguinte. Vale na próxima vez que você usar "Montar pela regra".
+        </Text>
+        <Table<ModeloAdaptador & { pos: number }> size="small" rowKey="modelo" loading={carregando} pagination={false} scroll={{ y: 460 }}
+          dataSource={lista.map((m, pos) => ({ ...m, pos }))}
+          locale={{ emptyText: 'Nenhum adaptador desta linha na loja nem no catálogo.' }}
+          columns={[
+            { title: '#', dataIndex: 'pos', width: 48, render: (p: number) => p + 1 },
+            { title: 'Modelo', dataIndex: 'modelo' },
+            { title: 'Na loja', dataIndex: 'itens', width: 80, align: 'right' },
+            { title: 'Vagas', dataIndex: 'vagas', width: 70, align: 'right', render: (v: number) => (v ? <Tooltip title="Medidas do catálogo que a loja ainda não tem"><span>{v}</span></Tooltip> : '—') },
+            {
+              title: '', key: 'mover', width: 120, render: (_, r) => (
+                <Space size={2}>
+                  <Tooltip title="Para o topo"><Button size="small" type="text" icon={<VerticalAlignTopOutlined />} disabled={r.pos === 0} onClick={() => mover(r.pos, 0)} aria-label="Para o topo" /></Tooltip>
+                  <Tooltip title="Subir"><Button size="small" type="text" icon={<ArrowUpOutlined />} disabled={r.pos === 0} onClick={() => mover(r.pos, r.pos - 1)} aria-label="Subir" /></Tooltip>
+                  <Tooltip title="Descer"><Button size="small" type="text" icon={<ArrowDownOutlined />} disabled={r.pos === lista.length - 1} onClick={() => mover(r.pos, r.pos + 1)} aria-label="Descer" /></Tooltip>
+                </Space>
+              ),
+            },
+          ]} />
+      </Flex>
+    </Modal>
+  );
+};

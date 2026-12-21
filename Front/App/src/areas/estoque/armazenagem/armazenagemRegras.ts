@@ -171,3 +171,17 @@ export const formasDoMovel = (gravada: string | null | undefined, conteudo: stri
   if (lista.length) return lista;
   return conteudo === 'ADAPTADORES' ? ORDEM_PADRAO.ADAPTADORES : conteudo === 'TERMINAIS' ? ORDEM_PADRAO.TERMINAIS : [...ORDEM_PADRAO.TERMINAIS, ...ORDEM_PADRAO.ADAPTADORES];
 };
+
+/** Ordem dos modelos (tela): move o item da posição `de` para `para` (vale para subir, descer e mandar para o topo). */
+export const moverNaLista = <T,>(lista: T[], de: number, para: number): T[] => {
+  if (de < 0 || de >= lista.length) return lista;
+  const alvo = Math.max(0, Math.min(lista.length - 1, para));
+  if (alvo === de) return lista;
+  const nova = [...lista];
+  const [x] = nova.splice(de, 1);
+  nova.splice(alvo, 0, x);
+  return nova;
+};
+
+/** Linhas que têm adaptadores para ordenar (a rosca principal da peça). */
+export const ROSCAS_DE_ADAPTADOR = ['JIC', 'NPT', 'BSP', 'ORFS', 'ORB', 'METRICA', 'DKO_L', 'DKO_S', 'SAE61', 'SAE62'];

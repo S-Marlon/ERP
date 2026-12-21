@@ -231,6 +231,16 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   **Macho/fêmea e fotos no mapa** (2026-12-21, dono: "cadê os retos macho × macho, fêmea × macho"): a gaveta do
   adaptador mostra os lados pelo nome (`ladosDoNome`: "R M×F", "RED M×M", "tubo×M"), na ordem da medida do rótulo. A
   chave "Fotos nas gavetas" (guardada no navegador) põe a foto do item ou, sem ela, a 1ª da família; a dica mostra maior.
+  **Modelo por modelo, na ordem do dono** (2026-12-21, dono: "um modelo que eu defina a prioridade… todos os niple
+  macho × macho antes de trocar; a redução macho × macho é niple"). Modelo = família do catálogo de adaptadores (o
+  "Niple duplo JIC" já junta as reduções) ou, sem família, o nome sem a medida (`modeloDoItem`). Decisões dele:
+  - uma lista por linha (rosca), na tabela `estoque_armazenagem_modelos` (tela "Ordem dos adaptadores"); a estante e a
+    prateleira da linha seguem a mesma lista; sem lista, a ordem padrão (forma, combinação de roscas, nome);
+  - modelo primeiro, depois bitola: na estante os modelos seguem um depois do outro de linha em linha, sem buraco; na
+    prateleira continua um nível por bitola e cada torre é um modelo (terminais seguem por forma);
+  - todas as variações do catálogo dos modelos que a loja trabalha viram vaga (antes só a faixa de tamanho da loja); o
+    que não couber nos bins vai para a prateleira da linha, e a vaga de adaptador não sai por altura (pode passar dos 38
+    furos). Simulação: estante JIC 106 itens + 2 vagas, cheia; prateleira de adaptadores JIC 43 itens + 262 vagas, 56 furos.
   **Altura em furos** (2026-12-15, o dono contou): a coluna da prateleira de aço tem 40 furos; cada bandeja ocupa 1 e
   cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
   O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje

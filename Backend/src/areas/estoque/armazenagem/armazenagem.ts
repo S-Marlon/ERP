@@ -81,13 +81,13 @@ export const ORDEM_PADRAO: Record<'TERMINAIS' | 'ADAPTADORES', Forma[]> = {
  *  (reta + 45°); depois terminal com conexão; macho com fêmea só em último caso; no empate, a torre que fica mais baixa.
  *  Cada junção economiza uma torre e só
  *  vale se tudo couber na torre (`porTorre`). `formas` na ordem das torres; devolve as que vão na torre anterior. */
-export const formasQueJuntam = (formas: Array<{ forma: Forma; n: number; adaptador: boolean }>, porTorre: number, excesso: number) => {
-  const classe = (f: { forma: Forma; adaptador: boolean }) => (f.adaptador ? 'A' : /^MACHO/.test(f.forma) ? 'M' : /^FEMEA/.test(f.forma) ? 'F' : 'O');
+export const formasQueJuntam = (formas: Array<{ forma: string; n: number; adaptador: boolean }>, porTorre: number, excesso: number) => {
+  const classe = (f: { forma: string; adaptador: boolean }) => (f.adaptador ? 'A' : /^MACHO/.test(f.forma) ? 'M' : /^FEMEA/.test(f.forma) ? 'F' : 'O');
   const custo = (a: string, b: string) => (a === b ? 0 : (a === 'M' && b === 'F') || (a === 'F' && b === 'M') ? 3 : a === 'A' || b === 'A' ? 2 : 1);
   // cadeias de formas na mesma torre; cheio = gavetas usadas na última torre da cadeia
   type Cadeia = { formas: typeof formas; cheio: number; inteira: boolean };
   let cadeias: Cadeia[] = formas.map(f => ({ formas: [f], cheio: f.n % porTorre || porTorre, inteira: f.n <= porTorre }));
-  const juntam = new Set<Forma>();
+  const juntam = new Set<string>();
   for (let k = 0; k < excesso; k++) {
     let melhor = -1, melhorCusto = Infinity;
     for (let i = 0; i + 1 < cadeias.length; i++) {
@@ -104,6 +104,44 @@ export const formasQueJuntam = (formas: Array<{ forma: Forma; n: number; adaptad
     cadeias = [...cadeias.slice(0, melhor), { formas: [...a.formas, ...b.formas], cheio: a.cheio + b.cheio, inteira: a.inteira }, ...cadeias.slice(melhor + 2)];
   }
   return juntam;
+};
+
+/** Modelo do adaptador (2026-12-21, o dono: "todos os niple macho × macho antes de trocar; a redução macho × macho é
+ *  niple"): a família do catálogo ("Niple duplo JIC" já junta as reduções) ou, sem família, o nome sem a medida. */
+export const modeloPeloNome = (nome: string) =>
+  String(nome || '').replace(/^\s*ADAPTADORES?\s+-\s+/i, '').split(/\s+-\s+/)[0].replace(/\s+/g, ' ').trim();
+export const modeloDoItem = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; nome: string; familia?: string }) =>
+  (c.tipo === 'ADAPTADOR' ? c.familia || modeloPeloNome(c.nome) : null);
+const chaveModelo = (s: string) => semAcento(s).replace(/\s+/g, ' ').trim();
+
+/** Ordem dos modelos: os da lista do dono primeiro, na ordem dela (sem acento nem caixa); os outros depois, pela forma
+ *  (reto, redução, cotovelo…), pela combinação de roscas (uma rosca só antes das mistas) e pelo nome. */
+export const ordenarModelos = (pecas: Array<{ modelo: string; forma: Forma; combo: string }>, lista: string[] | null | undefined, ordemFormas: Forma[]): string[] => {
+  const naLista = new Map((lista || []).map((x, i) => [chaveModelo(x), i]));
+  const info = new Map<string, { forma: number; combo: string }>();
+  for (const p of pecas) {
+    const f = ordemFormas.indexOf(p.forma), atual = info.get(p.modelo);
+    if (!atual) info.set(p.modelo, { forma: f, combo: p.combo });
+    else if (f < atual.forma) atual.forma = f;
+  }
+  const pos = (m: string) => naLista.get(chaveModelo(m)) ?? Infinity;
+  return [...info.keys()].sort((a, b) => pos(a) - pos(b) || (pos(a) === Infinity
+    ? info.get(a)!.forma - info.get(b)!.forma || info.get(a)!.combo.localeCompare(info.get(b)!.combo, 'pt-BR') || a.localeCompare(b, 'pt-BR') : 0));
+};
+
+/** Lista de modelos enviada pela tela (uma linha por vez): rosca conhecida, nomes sem repetir, até 120 letras cada. */
+export const validarOrdemModelos = (b: any): { rosca: string; modelos: string[] } => {
+  const rosca = String(b?.rosca || '').trim().toUpperCase();
+  if (!(ROSCAS as readonly string[]).includes(rosca)) throw new ErroArmazenagem('Escolha a linha (rosca) da lista de modelos.');
+  if (!Array.isArray(b?.modelos)) throw new ErroArmazenagem('Mande a lista de modelos na ordem.');
+  const vistos = new Set<string>(), modelos: string[] = [];
+  for (const x of b.modelos) {
+    const nome = String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!nome || vistos.has(chaveModelo(nome))) continue;
+    vistos.add(chaveModelo(nome)); modelos.push(nome);
+  }
+  if (modelos.length > 500) throw new ErroArmazenagem('Lista de modelos grande demais (até 500).');
+  return { rosca, modelos };
 };
 
 /** Ordem das formas do móvel: a gravada (lista separada por vírgula) ou a padrão do conteúdo; o que faltar vai no fim. */
@@ -359,6 +397,8 @@ export interface RegraMovel {
   nome?: string; porTorre?: number | null;
   /** prateleira: torres lado a lado por nível (5 por módulo de 92 cm); o que passar continua no nível de baixo */
   porLinha?: number | null;
+  /** adaptadores: a ordem dos modelos definida pelo dono para as linhas do móvel (estoque_armazenagem_modelos) */
+  ordemModelos?: string[] | null;
 }
 /** Torres de um nível só (pelo nome começando com "Torres", ex.: "Torres sobre os bins 1 · ..."): em cima das estantes
  *  de bins cabem 5 torres de 8 gavetas lado a lado (combinado com o dono em 2026-12-15). Em vez de um nível por bitola,
@@ -511,7 +551,7 @@ const outraPonta = (m: RegraMovel, lados: LadoRosca[]) => {
 };
 
 /** O que vai para uma gaveta, já com a ordem: linha (dash), forma, combinação de roscas e família, a medida da outra ponta. */
-interface Entrada { dash: number; forma: Forma; grupo: string; sec: number; idItem: number | null; nome: string; sku: string; vaga: string | null }
+interface Entrada { dash: number; forma: Forma; grupo: string; sec: number; idItem: number | null; nome: string; sku: string; vaga: string | null; modelo: string | null }
 const ordemEntrada = (ordem: Forma[]) => (a: Entrada, b: Entrada) =>
   ordem.indexOf(a.forma) - ordem.indexOf(b.forma) || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.sec - b.sec
   || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR');
@@ -521,21 +561,33 @@ const grupoDoItem = (c: ItemClassificado) => (c.tipo === 'ADAPTADOR' ? `${comboD
 const secDoItem = (m: RegraMovel, c: ItemClassificado) => (c.tipo === 'ADAPTADOR' && c.roscas.length ? outraPonta(m, c.roscas) : medidaParaOrdem(m, c));
 
 /** Itens e vagas do móvel, por linha (dash) em ordem crescente, cada linha ordenada pela forma, a combinação de roscas, a
- *  família e a medida (a vaga logo depois do item da mesma medida). */
+ *  família e a medida (a vaga logo depois do item da mesma medida). Estante de adaptadores (2026-12-21): modelo primeiro,
+ *  na ordem do dono, e dentro do modelo pela bitola (todos os niples, depois todos os retos macho × fêmea…). */
 const agrupar = (m: RegraMovel, itens: ItemClassificado[], sobras: SobraPlano[], vagas: VagaAdaptador[] = []) => {
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
   const entradas: Entrada[] = [];
+  let soAdaptadores = true;
   for (const c of itens) {
     const aceito = aceitaItem(m, c);
     if (!aceito.ok) { sobras.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: aceito.motivo! }); continue; }
     const d = dashNoMovel(m, c);
     if (d === null) { sobras.push({ idItem: c.idItem, nome: c.nome, sku: c.sku, motivo: 'sem medida (bitola ou rosca) para achar a linha' }); continue; }
-    entradas.push({ dash: d, forma: c.forma, grupo: grupoDoItem(c), sec: secDoItem(m, c), idItem: c.idItem, nome: c.nome, sku: c.sku, vaga: null });
+    if (c.tipo !== 'ADAPTADOR') soAdaptadores = false;
+    entradas.push({ dash: d, forma: c.forma, grupo: grupoDoItem(c), sec: secDoItem(m, c), idItem: c.idItem, nome: c.nome, sku: c.sku, vaga: null, modelo: modeloDoItem(c) });
   }
   for (const v of vagas) {
     const d = dashDoMovel(m, v.lados);
     if (d === null) continue;
-    entradas.push({ dash: d, forma: v.forma, grupo: `${comboDasRoscas(v.lados)}|${v.familia}`, sec: outraPonta(m, v.lados), idItem: null, nome: v.codigo, sku: v.codigo, vaga: v.descricao });
+    entradas.push({ dash: d, forma: v.forma, grupo: `${comboDasRoscas(v.lados)}|${v.familia}`, sec: outraPonta(m, v.lados), idItem: null, nome: v.codigo, sku: v.codigo, vaga: v.descricao, modelo: v.familia });
+  }
+  if (soAdaptadores && m.conteudo === 'ADAPTADORES') {
+    const modelos = ordenarModelos(entradas.map(e => ({ modelo: e.modelo!, forma: e.forma, combo: e.grupo.split('|')[0] })), m.ordemModelos, ordem);
+    const blocos = modelos.map(modelo => ({
+      dash: null as number | null, rotulo: modelo,
+      lista: entradas.filter(e => e.modelo === modelo).sort((a, b) => a.dash - b.dash || a.sec - b.sec
+        || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR')),
+    }));
+    return { ordem, blocos };
   }
   const grupos = new Map<number, Entrada[]>();
   for (const e of entradas) {
@@ -543,7 +595,7 @@ const agrupar = (m: RegraMovel, itens: ItemClassificado[], sobras: SobraPlano[],
     grupos.get(e.dash)!.push(e);
   }
   for (const lista of grupos.values()) lista.sort(ordemEntrada(ordem));
-  return { ordem, grupos: [...grupos.entries()].sort((a, b) => a[0] - b[0]) };
+  return { ordem, blocos: [...grupos.entries()].sort((a, b) => a[0] - b[0]).map(([dash, lista]) => ({ dash: dash as number | null, rotulo: rotuloDash(dash), lista })) };
 };
 
 /** Nível da prateleira de uma mangueira: 3/16, 1/4 e 5/16 juntas (os terminais pequenos ocupam pouco); as outras, cada
@@ -608,7 +660,8 @@ const montarPrateleiraCom = (
   const sobras: SobraPlano[] = [];
   const ordem = ordemDasFormas(m.ordemFormas, m.conteudo);
   const deEspeciais = ehMovelDeEspeciais(m);
-  type Unidade = { forma: Forma; dashMangueira: number; grupo: string; dashRosca: number; nome: string; idItem: number | null; vaga: string | null; adaptador: boolean };
+  // torre: a forma do terminal; o modelo do adaptador (2026-12-21: todos os niples, depois os retos macho × fêmea…)
+  type Unidade = { forma: Forma; dashMangueira: number; grupo: string; dashRosca: number; nome: string; idItem: number | null; vaga: string | null; adaptador: boolean; torre: string };
   const unidades: Unidade[] = [];
   const temItem = new Set<string>();
   for (const c of itens) {
@@ -622,7 +675,8 @@ const montarPrateleiraCom = (
     if (d === null) { sobra('sem medida (bitola ou rosca) para achar o nível'); continue; }
     if (d > MAIOR_MANGUEIRA_PRATELEIRA && d < METRICA_BASE && !deEspeciais) { sobra(`mangueira de ${polDoDash(d)}": peça grande, vai para o anexo`); continue; }
     const dashRosca = medidaParaOrdem(m, c);
-    unidades.push({ forma: c.forma, dashMangueira: d, grupo: grupoDoItem(c), dashRosca: secDoItem(m, c), nome: c.nome, idItem: c.idItem, vaga: null, adaptador: c.tipo === 'ADAPTADOR' });
+    unidades.push({ forma: c.forma, dashMangueira: d, grupo: grupoDoItem(c), dashRosca: secDoItem(m, c), nome: c.nome, idItem: c.idItem, vaga: null, adaptador: c.tipo === 'ADAPTADOR',
+      torre: c.tipo === 'ADAPTADOR' ? `MOD:${modeloDoItem(c)}` : c.forma });
     if (c.tipo === 'TERMINAL') temItem.add(chaveReferencia(linhaDoTerminal(c), c.forma, dashRosca, d));
   }
   const nivelUnico = ehMovelDeNivelUnico(m);
@@ -630,15 +684,18 @@ const montarPrateleiraCom = (
     for (const r of referencias) {
       if (r.dashMangueira > MAIOR_MANGUEIRA_PRATELEIRA || !ordem.includes(r.forma)) continue;
       if (temItem.has(chaveReferencia(r.rosca, r.forma, r.dashRosca, r.dashMangueira))) continue;
-      unidades.push({ forma: r.forma, dashMangueira: r.dashMangueira, grupo: r.rosca, dashRosca: r.dashRosca, nome: r.codigo, idItem: null, vaga: descricaoReferencia(r), adaptador: false });
+      unidades.push({ forma: r.forma, dashMangueira: r.dashMangueira, grupo: r.rosca, dashRosca: r.dashRosca, nome: r.codigo, idItem: null, vaga: descricaoReferencia(r), adaptador: false, torre: r.forma });
     }
     for (const v of vagasAdaptador) {
       const d = dashDoMovel(m, v.lados);
       // a rosca métrica (100 + mm) não tem o limite de 2" da mangueira
       if (d === null || (d > MAIOR_MANGUEIRA_PRATELEIRA && d < METRICA_BASE) || !ordem.includes(v.forma)) continue;
-      unidades.push({ forma: v.forma, dashMangueira: d, grupo: `${comboDasRoscas(v.lados)}|${v.familia}`, dashRosca: outraPonta(m, v.lados), nome: v.codigo, idItem: null, vaga: v.descricao, adaptador: true });
+      unidades.push({ forma: v.forma, dashMangueira: d, grupo: `${comboDasRoscas(v.lados)}|${v.familia}`, dashRosca: outraPonta(m, v.lados), nome: v.codigo, idItem: null, vaga: v.descricao, adaptador: true, torre: `MOD:${v.familia}` });
     }
   }
+  // ordem das torres: os terminais pela forma; depois os modelos de adaptador na ordem do dono
+  const modelosOrdenados = ordenarModelos(unidades.filter(u => u.adaptador).map(u => ({ modelo: u.torre.slice(4), forma: u.forma, combo: u.grupo.split('|')[0] })), m.ordemModelos, ordem);
+  const ordemT: string[] = [...ordem.filter(f => unidades.some(u => !u.adaptador && u.torre === f)), ...modelosOrdenados.map(x => `MOD:${x}`)];
 
   // bins nº 8 no pé da prateleira (2026-12-15): as conexões (adaptadores) grandes da linha (1.1/4" a 2") e o terminal de
   // 2", várias peças em cada bin; as vagas do catálogo das conexões não entram (a peça grande que chegar vai para o bin).
@@ -673,7 +730,7 @@ const montarPrateleiraCom = (
   // uma forma por torre; juntar duas formas na mesma torre só quando o nível não cabe nas torres dele, e só quantas
   // torres faltarem (o dono não quer macho e fêmea misturados à toa; 2026-12-15)
   const torresSemJuntar = (lista: Unidade[]) => (Number.isFinite(porTorre)
-    ? ordem.reduce((t, f) => t + Math.ceil(lista.filter(u => u.forma === f).length / porTorre), 0) : 0);
+    ? ordemT.reduce((t, k) => t + Math.ceil(lista.filter(u => u.torre === k).length / porTorre), 0) : 0);
   const sobrasAntes = sobras.length;
   /** Arruma os grupos de bitolas (cada grupo é um nível) nas torres. */
   const dispor = (grupos: Unidade[][], espalhar: ReadonlySet<number> = new Set()): Plano => {
@@ -713,12 +770,12 @@ const montarPrateleiraCom = (
     // (largura do móvel): a bitola continua no nível de baixo; no nível único, fica de fora.
     // nível "espalhado" (só quando falta furo; o dono, 2026-12-15): as torres que sobram na bandeja vão para a forma mais
     // alta, que se divide em torres lado a lado (sem misturar formas), e o nível fica mais baixo
-    const limiteDaForma = new Map<Forma, number>();
+    const limiteDaForma = new Map<string, number>();
     const livres = porNivel - torresSemJuntar(lista);
     if (espalhar.has(gi) && !nivelUnico && Number.isFinite(porTorre) && Number.isFinite(livres) && livres > 0) {
-      const qtd = new Map(ordem.map(f => [f, lista.filter(u => u.forma === f).length] as [Forma, number]).filter(([, n]) => n > 0));
-      const torresDa = new Map([...qtd].map(([f, n]) => [f, Math.ceil(n / porTorre)] as [Forma, number]));
-      const altura = (f: Forma) => Math.ceil(qtd.get(f)! / torresDa.get(f)!);
+      const qtd = new Map(ordemT.map(k => [k, lista.filter(u => u.torre === k).length] as [string, number]).filter(([, n]) => n > 0));
+      const torresDa = new Map([...qtd].map(([k, n]) => [k, Math.ceil(n / porTorre)] as [string, number]));
+      const altura = (f: string) => Math.ceil(qtd.get(f)! / torresDa.get(f)!);
       for (let k = 0; k < livres; k++) {
         const maior = [...qtd.keys()].sort((a, b) => altura(b) - altura(a))[0];
         if (!maior || altura(maior) <= 1) break;
@@ -728,12 +785,12 @@ const montarPrateleiraCom = (
     }
     // nível comum: as formas que sobem na torre da anterior, escolhidas antes (as mais parecidas juntas)
     const juntam = nivelUnico || !Number.isFinite(porTorre) || excesso <= 0 ? null : formasQueJuntam(
-      ordem.filter(f => lista.some(u => u.forma === f)).map(f => ({ forma: f, n: lista.filter(u => u.forma === f).length, adaptador: lista.some(u => u.forma === f && u.adaptador) })),
+      ordemT.filter(k => lista.some(u => u.torre === k)).map(k => ({ forma: k, n: lista.filter(u => u.torre === k).length, adaptador: lista.some(u => u.torre === k && u.adaptador) })),
       porTorre, excesso);
     let cheio = false;
     const novaTorre = () => { coluna++; andar = 0; if (coluna > porNivel) { if (nivelUnico) cheio = true; else { linha++; coluna = 1; } } };
-    for (const forma of ordem) {
-      const daTorre = lista.filter(u => u.forma === forma)
+    for (const forma of ordemT) {
+      const daTorre = lista.filter(u => u.torre === forma)
         .sort((a, b) => a.dashMangueira - b.dashMangueira || a.grupo.localeCompare(b.grupo, 'pt-BR') || a.dashRosca - b.dashRosca
           || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
       if (!daTorre.length) continue;
@@ -839,10 +896,11 @@ const montarPrateleiraCom = (
   // passou da altura: primeiro saem as vagas do terminal de 2" no bin nº 8 (antes das vagas dos níveis)
   if (limitaAltura && !cabe(melhor) && grandes.some(u => !u.idItem)) { grandes = grandes.filter(u => u.idItem); melhor = ajustar(niveis); }
   if (limitaAltura && !cabe(melhor)) {
-    // nem juntando coube: tira as vagas do catálogo a partir da bitola maior (a peça que a loja tem sempre fica)
-    const cortes = [...new Set([...niveis.values()].flat().filter(u => !u.idItem).map(u => u.dashMangueira))].sort((a, b) => b - a);
+    // nem juntando coube: tira as vagas do catálogo dos terminais a partir da bitola maior (a peça que a loja tem sempre
+    // fica; a vaga de adaptador também: o dono, 2026-12-21, quer todas as variações, mesmo passando da altura)
+    const cortes = [...new Set([...niveis.values()].flat().filter(u => !u.idItem && !u.adaptador).map(u => u.dashMangueira))].sort((a, b) => b - a);
     for (const corte of cortes) {
-      const nv = new Map([...niveis.entries()].map(([k, l]) => [k, l.filter(u => u.idItem || u.dashMangueira < corte)] as [number, Unidade[]]).filter(([, l]) => l.length));
+      const nv = new Map([...niveis.entries()].map(([k, l]) => [k, l.filter(u => u.idItem || u.adaptador || u.dashMangueira < corte)] as [number, Unidade[]]).filter(([, l]) => l.length));
       const p = ajustar(nv);
       if (cabe(p)) { melhor = p; break; }
     }
@@ -878,18 +936,21 @@ export interface UnidadeGrade {
   idItem: number | null; idFamilia: number | null; forma: Forma | null; nome: string; sku: string; idSobra: number;
   /** vaga reservada do catálogo (descrição) */
   vaga?: string | null;
+  /** bitola da peça (estante por modelo: o grupo é o modelo, cada peça tem a sua) */
+  dash?: number | null;
 }
-export interface GrupoGrade { dash: number | null; rotulo: string; unidades: UnidadeGrade[] }
+export interface GrupoGrade { dash: number | null; rotulo: string; unidades: UnidadeGrade[]; /** continua na gaveta seguinte, sem pular para linha nova (estante por modelo) */ continua?: boolean }
 
 /** Estante de bins (grade física): as bitolas ocupam as linhas de cima para baixo. Uma bitola começa numa linha nova; se
  *  sobrar espaço numa linha, a próxima bitola só divide a linha quando cabe inteira nela; bitola maior que a linha
  *  continua na linha seguinte. O que não couber vira sobra (vai para um anexo). Gavetas reservadas e bloqueadas ficam. */
 export const montarEstante = (m: RegraMovel, itens: ItemClassificado[], grade: PosicaoExistente[], vagas: VagaAdaptador[] = []): Plano => {
   const sobras: SobraPlano[] = [];
-  const { grupos } = agrupar(m, itens, sobras, vagas);
-  const plano = encherGrade(grupos.map(([dash, lista]) => ({
-    dash, rotulo: rotuloDash(dash),
-    unidades: lista.map(e => ({ idItem: e.idItem, idFamilia: null, forma: e.forma, nome: e.vaga ?? e.nome, sku: e.sku, idSobra: e.idItem ?? 0, vaga: e.vaga })),
+  const { blocos } = agrupar(m, itens, sobras, vagas);
+  // por modelo, um modelo continua logo depois do outro (sem buraco no fim da linha, que tiraria peças dos bins)
+  const plano = encherGrade(blocos.map(({ dash, rotulo, lista }) => ({
+    dash, rotulo, continua: dash === null,
+    unidades: lista.map(e => ({ idItem: e.idItem, idFamilia: null, forma: e.forma, nome: e.vaga ?? e.nome, sku: e.sku, idSobra: e.idItem ?? 0, vaga: e.vaga, dash: e.dash })),
   })), grade);
   return { ...plano, sobras: [...sobras, ...plano.sobras] };
 };
@@ -964,23 +1025,23 @@ export const encherGrade = (grupos: GrupoGrade[], grade: PosicaoExistente[]): Pl
   const dashDaLinha = new Map<number, number | null>();
   const posicoes: PosicaoPlano[] = [];
   let atual = 0;   // índice da linha em uso
-  for (const { dash, rotulo, unidades } of grupos) {
+  for (const { dash, rotulo, unidades, continua } of grupos) {
     const resto = [...unidades];
     // a bitola começa numa linha nova, a não ser que caiba inteira no que sobrou da linha em uso
-    if (atual < numLinhas.length && (ocupa.get(numLinhas[atual]) || 0) > 0 && filas.get(numLinhas[atual])!.length < resto.length) atual++;
+    if (!continua && atual < numLinhas.length && (ocupa.get(numLinhas[atual]) || 0) > 0 && filas.get(numLinhas[atual])!.length < resto.length) atual++;
     while (resto.length && atual < numLinhas.length) {
       const l = numLinhas[atual], fila = filas.get(l)!;
       if (!fila.length) { atual++; continue; }
       while (resto.length && fila.length) {
         const lugar = fila.shift()!, c = resto.shift()!;
         posicoes.push({
-          linha: l, coluna: lugar.coluna, andar: lugar.andar, situacao: c.vaga ? 'RESERVADA' : 'ITEM', idItem: c.idItem, idFamilia: c.idFamilia, dash, forma: c.forma,
+          linha: l, coluna: lugar.coluna, andar: lugar.andar, situacao: c.vaga ? 'RESERVADA' : 'ITEM', idItem: c.idItem, idFamilia: c.idFamilia, dash: c.dash !== undefined ? c.dash : dash, forma: c.forma,
           idRecipiente: lugar.idRecipiente, ...(c.vaga ? { vagaDescricao: c.vaga } : {}),
         });
         if (!c.vaga) usadas.set(l, (usadas.get(l) || 0) + 1);
         ocupa.set(l, (ocupa.get(l) || 0) + 1);
         rotulosDaLinha.set(l, [...new Set([...(rotulosDaLinha.get(l) || []), rotulo])]);
-        if (!dashDaLinha.has(l)) dashDaLinha.set(l, dash);
+        if (!dashDaLinha.has(l)) dashDaLinha.set(l, c.dash !== undefined ? c.dash : dash);
       }
       if (!fila.length) atual++;
     }

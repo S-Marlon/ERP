@@ -6,7 +6,7 @@ import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../../infra/db';
 import {
   aceitaItem, cortarPelaEstante, ladosDoNome, ehTampao, ficaPeloCorte, ehBin5, ehBin8, ehGavetaGrande, ehMovelDeTampoes, ficaPeloTampao, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
-  montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscaPrincipal, roscasDoMovel, VagaAdaptador, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
+  montarEstante, montarPrateleira, modeloDoItem, ordemDasFormas, ordenarModelos, validarOrdemModelos, comboDasRoscas, Plano, restoDaSequencia, roscaPrincipal, roscasDoMovel, VagaAdaptador, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -454,10 +454,76 @@ export const montarMovel = async (req: Request, res: Response) => {
   }
 };
 
+/** Ordem dos modelos de adaptador das linhas do móvel, definida pelo dono (2026-12-21), uma lista por linha, na ordem
+ *  das roscas do móvel. Sem a tabela (script ainda não rodado) ou sem lista: vazio, e a montagem usa a ordem padrão. */
+const ordemDosModelos = async (tenant: number, roscas: string[]): Promise<string[]> => {
+  if (!roscas.length) return [];
+  try {
+    const [linhas]: any = await pool.query(
+      `SELECT rosca, modelo FROM estoque_armazenagem_modelos WHERE tenant_id = ? AND rosca IN (?) ORDER BY ordem, id_modelo`, [tenant, roscas]);
+    return roscas.flatMap(r => (linhas as any[]).filter(l => l.rosca === r).map(l => String(l.modelo)));
+  } catch (e: any) {
+    if (e?.code === 'ER_NO_SUCH_TABLE') return [];
+    throw e;
+  }
+};
+
+// ---------- ordem dos modelos de adaptador (por linha) ----------
+
+/** GET /api/estoque/armazenagem/modelos?rosca=JIC — os modelos de adaptador da linha (os da loja e os do catálogo), na
+ *  ordem em que a montagem usa: a lista do dono primeiro, os outros pela ordem padrão; com quantos itens e vagas cada. */
+export const listarModelos = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const { rosca } = validarOrdemModelos({ rosca: req.query.rosca, modelos: [] });
+    const [itens, lista] = await Promise.all([carregarItens(tenant), ordemDosModelos(tenant, [rosca])]);
+    const classificados = [...itens.values()].map(classificar).filter(c => c.tipo === 'ADAPTADOR');
+    for (const c of classificados) c.familia = familiaDoItem(c);
+    const daLinha = classificados.filter(c => roscaPrincipal(c.roscas) === rosca);
+    const vagas = vagasDoCatalogo(classificados).filter(v => roscaPrincipal(v.lados) === rosca);
+    const pecas = [
+      ...daLinha.map(c => ({ modelo: modeloDoItem(c)!, forma: c.forma, combo: comboDasRoscas(c.roscas), item: true })),
+      ...vagas.map(v => ({ modelo: v.familia, forma: v.forma, combo: comboDasRoscas(v.lados), item: false })),
+    ];
+    const ordem = ordenarModelos(pecas, lista, ordemDasFormas(null, 'ADAPTADORES'));
+    const naLista = new Set(lista.map(x => x.toUpperCase()));
+    return res.json({
+      rosca, definida: lista.length > 0,
+      modelos: ordem.map(modelo => ({
+        modelo, naLista: naLista.has(modelo.toUpperCase()),
+        itens: pecas.filter(p => p.item && p.modelo === modelo).length, vagas: pecas.filter(p => !p.item && p.modelo === modelo).length,
+      })),
+    });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao carregar os modelos.');
+  }
+};
+
+/** PUT /api/estoque/armazenagem/modelos { rosca, modelos } — grava a ordem da linha (troca a lista inteira). Vale na
+ *  próxima montagem da estante e da prateleira da linha. */
+export const salvarModelos = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req), operador = operadorDe(req);
+  try {
+    const { rosca, modelos } = validarOrdemModelos(req.body);
+    await emTransacao(async conn => {
+      await conn.execute(`DELETE FROM estoque_armazenagem_modelos WHERE tenant_id = ? AND rosca = ?`, [tenant, rosca]);
+      for (const [i, modelo] of modelos.entries()) {
+        await conn.execute(`INSERT INTO estoque_armazenagem_modelos (tenant_id, rosca, modelo, ordem, operador) VALUES (?, ?, ?, ?, ?)`,
+          [tenant, rosca, modelo, i + 1, operador]);
+      }
+    });
+    return res.json({ success: true, rosca, total: modelos.length });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao gravar a ordem dos modelos.');
+  }
+};
+
 /** O plano da montagem de um móvel de terminais/adaptadores (sem gravar). A prateleira com par pergunta à estante do
  *  par até que bitola os adaptadores pequenos couberam nos bins (o resto fica na prateleira). */
-const planejarMovel = async (tenant: number, movel: MovelBanco, idRecipienteBody: number | null) => {
-    const [posicoes, itens, lugares] = await Promise.all([carregarPosicoes(movel.idMovel), carregarItens(tenant), lugaresDosItens(tenant)]);
+const planejarMovel = async (tenant: number, movelBanco: MovelBanco, idRecipienteBody: number | null) => {
+    const [posicoes, itens, lugares, ordemModelos] = await Promise.all([carregarPosicoes(movelBanco.idMovel), carregarItens(tenant), lugaresDosItens(tenant),
+      ordemDosModelos(tenant, roscasDoMovel(movelBanco.rosca))]);
+    const movel: MovelBanco = { ...movelBanco, ordemModelos };
     const classificados = [...itens.values()].map(classificar);
     for (const c of classificados) if (c.tipo === 'ADAPTADOR') c.familia = familiaDoItem(c);
     // vagas do catálogo de adaptadores (as famílias que a loja já trabalha), na rosca principal do móvel
@@ -470,13 +536,17 @@ const planejarMovel = async (tenant: number, movel: MovelBanco, idRecipienteBody
     const par = await roscasDoPar(tenant, movel);
     // prateleira com par: até que bitola os adaptadores pequenos de cada rosca couberam nos bins (acima, ficam aqui)
     const corte: Record<string, number | null> = {};
+    // e as vagas do catálogo que a estante guardou (as que não couberam nos bins vêm para a prateleira; 2026-12-21)
+    let naEstante: Set<string> | null = null;
     if (movel.tipo === 'PRATELEIRA' && par.length) {
       const [ests]: any = await pool.execute(
         `SELECT * FROM estoque_armazenagem_moveis WHERE tenant_id = ? AND situacao <> 'DESATIVADO' AND tipo = 'ESTANTE' AND conteudo = 'ADAPTADORES'`, [tenant]);
       for (const est of (ests as any[]).map(movelDaLinha)) {
         const delas = roscasDoMovel(est.rosca).filter(r => par.includes(r));
         if (!delas.length) continue;
-        const c = await planejarMovel(tenant, est, null).then(x => x.corte[delas[0]] ?? null).catch(() => null);
+        const x = await planejarMovel(tenant, est, null).catch(() => null);
+        const c = x?.corte[delas[0]] ?? null;
+        if (x) { naEstante = naEstante ?? new Set(); for (const p of x.plano.posicoes) if (p.vagaDescricao) naEstante.add(p.vagaDescricao); }
         for (const r of delas) corte[r] = corte[r] === undefined || corte[r] === null ? c : c === null ? corte[r] : Math.max(corte[r]!, c);
       }
     }
@@ -503,7 +573,11 @@ const planejarMovel = async (tenant: number, movel: MovelBanco, idRecipienteBody
       && (!semLinha || ficaNoMovelSemLinha(c.tipo === 'TERMINAL' ? linhasT : linhasA, c));
     const fica = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) =>
       deTampoes ? ficaPeloTampao(true, false, c) || (!semLinha && regraComum(c)) : regraComum(c);
-    vagas = vagas.filter(v => fica({ tipo: 'ADAPTADOR', forma: v.forma, roscas: v.lados }));
+    const sobrouDaEstante = (v: VagaAdaptador) => naEstante !== null && par.includes(roscaPrincipal(v.lados) ?? '') && !naEstante.has(v.descricao);
+    vagas = vagas.filter(v => {
+      const c = { tipo: 'ADAPTADOR' as const, forma: v.forma, roscas: v.lados };
+      return fica(c) || (sobrouDaEstante(v) && ficaPeloTampao(false, existeTampoes || deTampoes, c) && ficaPelaBitola(grande, linhasGrandes, c));
+    });
     // móvel de terminais sem rosca (linha pequena): as vagas do catálogo do banjo (de todas as linhas) ficam reservadas nele
     if (movelSemLinha(movel)) {
       const temBanjo = new Set(classificados.filter(c => c.tipo === 'TERMINAL' && c.forma === 'BANJO').map(c => `${linhaDoTerminal(c)}|${c.dashMangueira}|${c.roscas[0]?.dash ?? ''}`));
