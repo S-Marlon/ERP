@@ -195,7 +195,7 @@ export const rotuloDash = (dash: number | null) => (dash === null ? 'sem medida'
 
 // ---------- o item ----------
 export interface AtributoItem { codigo: string | null; nome: string; valor: string | null }
-export interface ItemArmazenagem { idItem: number; sku: string; nome: string; categoria: string | null; atributos: AtributoItem[]; estoque?: number }
+export interface ItemArmazenagem { idItem: number; sku: string; nome: string; categoria: string | null; atributos: AtributoItem[]; estoque?: number; foto?: string | null }
 export interface LadoRosca { rosca: Rosca | string; valor: string; dash: number | null; ordem: number }
 export interface ItemClassificado {
   idItem: number; sku: string; nome: string; tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma;
@@ -251,6 +251,29 @@ export const formaDoItem = (nome: string, tipo: 'TERMINAL' | 'ADAPTADOR', angulo
   if (/COTOVELO|CURVA/.test(n)) return tem45 ? 'COTOVELO_45' : 'COTOVELO_90';
   if (/REDUCAO/.test(n) || ladosDiferentes) return 'REDUCAO';
   return 'RETO';
+};
+
+/** Macho ou fêmea de cada lado do adaptador, pelo nome (2026-12-21, o dono: "cadê os retos macho × macho, fêmea ×
+ *  macho"): "ADAPTADOR RETO MACHO ORB X FÊMEA JIC GIRATÓRIA - …" → "M×F"; niple e união sem gênero no nome são
+ *  macho × macho; "PARA SOLDA" vira o lado "solda". Vazio quando o nome não diz. */
+export const ladosDoNome = (nome: string, roscas: string[] = []): string => {
+  const n = semAcento(nome).split(/\s+-\s+/)[0];
+  if (/^LUVA\b/.test(n)) return 'F×F';
+  if (/^BUCHA/.test(n)) return 'M×F';                                     // rosca macho por fora, fêmea por dentro
+  if (/^(CONECTOR|COTOVELO)\s+MACHO\s+\d+\s+X\b/.test(n)) return 'tubo×M';  // "CONECTOR MACHO 08 X 1/4 BSP": tubo 8 mm × macho
+  const roscaDe = (t: string) => (/SEDE\s+PLANA|ORFS/.test(t) ? 'ORFS' : /METRIC/.test(t) ? 'METRICA' : (t.match(/\b(JIC|NPT|BSP|ORB)\b/) || [])[1] ?? null);
+  let partes = n.split(/\s+X\s+/).map(t => ({ genero: /FEMEA/.test(t) ? 'F' : /MACHO/.test(t) ? 'M' : null as string | null, rosca: roscaDe(t) }));
+  // na ordem das roscas do item (a mesma da medida no rótulo): "FÊMEA NPT X MACHO JIC" com o JIC primeiro vira "M×F"
+  if (roscas.length >= 2 && partes.length === roscas.length && partes.every(p => p.rosca)) {
+    const sobra = [...partes], ordenadas: typeof partes = [];
+    for (const r of roscas) { const i = sobra.findIndex(p => p.rosca === r); if (i < 0) break; ordenadas.push(sobra.splice(i, 1)[0]); }
+    if (ordenadas.length === partes.length) partes = ordenadas;
+  }
+  let lados = partes.map(p => p.genero);
+  if (/PARA\s+SOLDA/.test(n)) lados = [...lados.filter(Boolean), 'solda'];
+  if (/NIPLE|UNIAO/.test(n) && (!lados.some(Boolean) || (lados.length === 1 && lados[0] === 'M'))) return 'M×M';
+  if (!lados.some(Boolean)) return '';
+  return lados.map(l => l ?? '?').join('×');
 };
 
 /** Classifica o item: terminal (tem bitola de mangueira) ou adaptador, roscas com o dash de cada lado e a forma. */

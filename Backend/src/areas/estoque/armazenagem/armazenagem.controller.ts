@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 import type { PoolConnection } from 'mysql2/promise';
 import pool from '../../../infra/db';
 import {
-  aceitaItem, cortarPelaEstante, ehTampao, ficaPeloCorte, ehBin5, ehBin8, ehGavetaGrande, ehMovelDeTampoes, ficaPeloTampao, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
+  aceitaItem, cortarPelaEstante, ladosDoNome, ehTampao, ficaPeloCorte, ehBin5, ehBin8, ehGavetaGrande, ehMovelDeTampoes, ficaPeloTampao, descricaoReferencia, linhaDoTerminal, ROSCAS, vaiParaOsBins, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, Arranjo, CaixaRolamento, classificar, Conteudo, lerCodigoRolamento, lerSeries, montarRolamentos, rotuloNivelRolamentos, dashNoMovel, enderecoTexto, ErroArmazenagem, FORMAS, Forma, ItemArmazenagem, ItemClassificado,
   montarEstante, montarPrateleira, ordemDasFormas, Plano, restoDaSequencia, roscaPrincipal, roscasDoMovel, VagaAdaptador, PosicaoExistente, RegraMovel, rotuloDash, SITUACOES_POSICAO, SituacaoPosicao,
   TipoMovel, validarGrade, validarMovel,
 } from './armazenagem';
@@ -38,7 +38,12 @@ const carregarItens = async (tenant: number): Promise<Map<number, ItemArmazenage
   const [[linhas], [atributos]]: any = await Promise.all([
     pool.execute(
       `SELECT ic.id_item, COALESCE(NULLIF(cpd.sku_customizado, ''), ic.sku) AS sku, COALESCE(NULLIF(cpd.nome_comercial, ''), ic.nome_item) AS nome,
-              cat.nome AS categoria, COALESCE(es.quantidade_atual, 0) AS estoque
+              cat.nome AS categoria, COALESCE(es.quantidade_atual, 0) AS estoque,
+              -- foto para ver rápido no mapa: a do item; senão a 1ª da família (quase todos os terminais têm)
+              COALESCE((SELECT x.url_anexo FROM itens_anexos x WHERE x.tenant_id = ic.tenant_id AND x.id_item = ic.id_item AND x.tipo_anexo IN ('IMAGEM_PRINCIPAL', 'FOTO_GALERIA')
+                         ORDER BY (x.tipo_anexo = 'IMAGEM_PRINCIPAL') DESC, x.ordem, x.id_anexo LIMIT 1),
+                       (SELECT ff.url_foto FROM comercial_familias_fotos ff WHERE ff.tenant_id = ic.tenant_id AND ff.id_familia = f.id ORDER BY ff.ordem, ff.id_foto LIMIT 1),
+                       NULLIF(TRIM(f.imagem), '')) AS foto
        FROM itens_core ic
        LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
        LEFT JOIN comercial_familias f ON f.id = cpd.familia_id
@@ -59,7 +64,7 @@ const carregarItens = async (tenant: number): Promise<Map<number, ItemArmazenage
       [tenant]),
   ]);
   const itens = new Map<number, ItemArmazenagem>();
-  for (const r of linhas) itens.set(Number(r.id_item), { idItem: Number(r.id_item), sku: r.sku, nome: r.nome, categoria: r.categoria, atributos: [], estoque: Number(r.estoque) || 0 });
+  for (const r of linhas) itens.set(Number(r.id_item), { idItem: Number(r.id_item), sku: r.sku, nome: r.nome, categoria: r.categoria, atributos: [], estoque: Number(r.estoque) || 0, foto: r.foto || null });
   for (const a of atributos) itens.get(Number(a.id_entidade))?.atributos.push({ codigo: a.codigo, nome: a.nome, valor: a.valor === null ? null : String(a.valor) });
   return itens;
 };
@@ -121,8 +126,9 @@ const lugaresDosItens = async (tenant: number, coluna: 'id_item' | 'id_familia' 
   return mapa;
 };
 
-const itemDaPosicao = (c: ItemClassificado | undefined, estoque?: number) =>
-  c ? { idItem: c.idItem, sku: c.sku, nome: c.nome, rotulo: c.rotulo, forma: c.forma, tipo: c.tipo, estoque: estoque ?? 0 } : null;
+const itemDaPosicao = (c: ItemClassificado | undefined, item?: ItemArmazenagem) =>
+  c ? { idItem: c.idItem, sku: c.sku, nome: c.nome, rotulo: c.rotulo, forma: c.forma, tipo: c.tipo, estoque: item?.estoque ?? 0,
+    foto: item?.foto ?? null, ...(c.tipo === 'ADAPTADOR' ? { lados: ladosDoNome(c.nome, c.roscas.map(r => String(r.rosca))) } : {}) } : null;
 
 /** Grava (ou limpa) o endereço dos itens do móvel em estoque_saldos_itens.localizacao. Só móvel MONTADO escreve; os
  *  endereços antigos deste móvel (que começam com "NOME ·") são limpos antes. */
@@ -214,7 +220,7 @@ export const detalheMovel = async (req: Request, res: Response) => {
     const [posicoes, itens, lugares] = await Promise.all([carregarPosicoes(movel.idMovel), carregarItens(tenant), lugaresDosItens(tenant)]);
     const classificados = new Map([...itens.values()].map(i => [i.idItem, classificar(i)]));
     const candidatos = [...classificados.values()].filter(c => aceitaItem(movel, c).ok).map(c => ({
-      ...itemDaPosicao(c, itens.get(c.idItem)?.estoque)!, dash: dashNoMovel(movel, c),
+      ...itemDaPosicao(c, itens.get(c.idItem))!, dash: dashNoMovel(movel, c),
       outroLugar: (lugares.get(c.idItem) || []).filter(l => l.idMovel !== movel.idMovel).map(l => l.texto).join(' · ') || null,
     }));
     return res.json({
@@ -222,7 +228,7 @@ export const detalheMovel = async (req: Request, res: Response) => {
       posicoes: posicoes.map(p => ({
         idPosicao: Number(p.id_posicao), linha: p.linha, coluna: p.coluna, andar: p.andar, dash: p.dash, forma: p.forma, situacao: p.situacao,
         idRecipiente: p.id_recipiente ? Number(p.id_recipiente) : null, recipiente: p.recipiente, vagaDescricao: p.vaga_descricao, capacidade: p.capacidade,
-        item: p.id_item ? itemDaPosicao(classificados.get(Number(p.id_item)), itens.get(Number(p.id_item))?.estoque)
+        item: p.id_item ? itemDaPosicao(classificados.get(Number(p.id_item)), itens.get(Number(p.id_item)))
           ?? { idItem: Number(p.id_item), sku: '', nome: `Item ${p.id_item} (fora da regra)`, rotulo: '?', forma: 'OUTRO', tipo: 'ADAPTADOR', estoque: 0 } : null,
       })),
       candidatos,
@@ -437,7 +443,7 @@ export const montarMovel = async (req: Request, res: Response) => {
     }
     return res.json({
       aplicado: !!req.body?.aplicar, mudam,
-      posicoes: plano.posicoes.map(p => ({ ...p, recipiente: nomeDoRecipiente.get(p.idRecipiente ?? 0) ?? null, item: p.idItem ? itemDaPosicao(porId.get(p.idItem), itens.get(p.idItem)?.estoque) : null })),
+      posicoes: plano.posicoes.map(p => ({ ...p, recipiente: nomeDoRecipiente.get(p.idRecipiente ?? 0) ?? null, item: p.idItem ? itemDaPosicao(porId.get(p.idItem), itens.get(p.idItem)) : null })),
       fixas, linhas: plano.linhas,
       sobras: [...plano.sobras.map(s => (seguinte && /^não coube/.test(s.motivo) ? { ...s, motivo: `${s.motivo}: segue para ${seguinte}` } : s)), ...foraDaqui],
       // vagas do catálogo que a montagem refaz (a prévia mostra as novas no lugar delas)

@@ -1,8 +1,9 @@
 // Armazenagem › mapa de um móvel: a grade como ela é na loja. Estante: linhas de gavetas lado a lado. Prateleira e
 // anexo: cada nível com as torres de gavetinhas (andar 1 em cima). Cada gaveta mostra a forma e a medida; vaga
 // reservada tracejada em laranja, livre tracejada em cinza. Na prévia da montagem, as gavetas que mudam ficam marcadas.
-import React from 'react';
-import { Flex, Tooltip, Typography } from 'antd';
+// A chave "Fotos" põe a foto do item (ou da família) em cada gaveta; a dica sempre mostra a foto maior.
+import React, { useState } from 'react';
+import { Flex, Switch, Tooltip, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Gaveta, LinhaPlano } from './armazenagemApi';
 import { colunaDeFuros, endereco, FORMAS, FUROS_BIN_5, FUROS_BINS_8, FUROS_COLUNA, FUROS_LIMPEZA, FUROS_PRATELEIRA, furosDaPrateleira, nivelDeBin5, nivelDeTorreGrande, ehGavetaGrande, montarMapa, nivelDeBins8, TipoFuro } from './armazenagemRegras';
@@ -10,11 +11,23 @@ import { dividirFaces } from './plantaRegras';
 
 const { Text } = Typography;
 const TORRE = 100;       // px: largura da torre (mostra o código inteiro da vaga)
+const TORRE_FOTO = 136;  // px: com as fotos ligadas (foto + forma + medida)
+const FOTO = 34;         // px: foto dentro da gaveta
+const CHAVE_FOTOS = 'armazenagem.mapa.fotos';
+
+/** Foto pequena da gaveta: some se o endereço não abrir (foto de fora que saiu do ar). */
+const Foto: React.FC<{ url: string; tamanho: number }> = ({ url, tamanho }) => {
+  const [erro, setErro] = useState(false);
+  if (erro) return null;
+  return <img src={url} alt="" loading="lazy" onError={() => setErro(true)}
+    style={{ width: tamanho, height: tamanho, objectFit: 'contain', flex: `0 0 ${tamanho}px`, background: '#fff', borderRadius: 3 }} />;
+};
 const GAP_TORRE = 4;
 
-const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: () => void; largura?: number | string; baixa?: boolean }> = ({ g, empilha, mudou, onClick, largura, baixa }) => {
+const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: () => void; largura?: number | string; baixa?: boolean; fotos?: boolean }> = ({ g, empilha, mudou, onClick, largura, baixa, fotos }) => {
+  const comFoto = !!(fotos && g.situacao === 'ITEM' && g.item?.foto && g.item.tipo !== 'ROLAMENTO');
   const base: React.CSSProperties = {
-    width: largura, minWidth: 52, maxWidth: '100%', height: baixa ? 28 : ehGavetaGrande(g.recipiente) ? 44 : 34, borderRadius: 5, padding: '1px 4px', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden',
+    width: largura, minWidth: 52, maxWidth: '100%', height: comFoto ? FOTO + 6 : baixa ? 28 : ehGavetaGrande(g.recipiente) ? 44 : 34, borderRadius: 5, padding: '1px 4px', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden',
     display: 'flex', flexDirection: 'column', justifyContent: 'center', fontSize: 10.5, lineHeight: 1.15, position: 'relative', boxSizing: 'border-box',
   };
   let corpo: React.ReactNode, estilo: React.CSSProperties, dica: React.ReactNode;
@@ -38,12 +51,23 @@ const Caixa: React.FC<{ g: Gaveta; empilha: boolean; mudou?: boolean; onClick?: 
     const medida = g.item.rotulo.replace(/^\S+\s*/, '');
     const cheia = g.capacidade !== null && g.capacidade !== undefined && g.item.estoque > g.capacidade;
     estilo = { background: '#fff', border: `1px solid ${cheia ? '#f97316' : '#cbd5e1'}`, borderLeft: `4px solid ${f.cor}` };
-    corpo = <>
-      <span style={{ fontWeight: 700, color: f.cor }}>{f.curto}</span>
+    const texto = <>
+      <span style={{ fontWeight: 700, color: f.cor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {f.curto}{g.item.lados ? <span style={{ color: '#334155', fontWeight: 600 }}> {g.item.lados}</span> : null}
+      </span>
       <span style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{medida || '—'}</span>
+    </>;
+    corpo = <>
+      {comFoto ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+          <Foto url={g.item.foto!} tamanho={FOTO} />
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>{texto}</div>
+        </div>
+      ) : texto}
       {g.item.estoque <= 0 && <span style={{ position: 'absolute', top: 4, right: 4, width: 7, height: 7, borderRadius: 4, background: '#dc2626' }} />}
     </>;
     dica = <div>
+      {g.item.foto && <div style={{ background: '#fff', borderRadius: 4, marginBottom: 4, textAlign: 'center' }}><Foto url={g.item.foto} tamanho={140} /></div>}
       <div><b>{g.item.nome}</b></div><div>{g.item.sku} · {endereco(g, empilha)}</div>
       <div>Estoque: {g.item.estoque.toLocaleString('pt-BR')}{g.capacidade !== null && g.capacidade !== undefined ? ` · cabem ${g.capacidade}` : ''}{g.recipiente ? ` · ${g.recipiente}` : ''}</div>
       {cheia && <div style={{ color: '#fdba74' }}>O estoque passou do que cabe na gaveta.</div>}
@@ -88,14 +112,15 @@ const FUNDO_BINS = '#fffbeb';
 const FUNDO_BIN5 = '#f0fdfa';
 
 /** Um bin (nº 5 lado a lado ou nº 8 do pé): a caixa inteira com as peças dentro, para não parecer torre de gavetas. */
-const CaixaBin: React.FC<{ tipo: 'BIN5' | 'BINS'; numero: number; total: number; gavetas: Gaveta[]; empilha: boolean; mudaram?: Set<string>; onGaveta?: (g: Gaveta) => void }> = ({ tipo, numero, total, gavetas, empilha, mudaram, onGaveta }) => {
+const CaixaBin: React.FC<{ tipo: 'BIN5' | 'BINS'; numero: number; total: number; gavetas: Gaveta[]; empilha: boolean; mudaram?: Set<string>; onGaveta?: (g: Gaveta) => void; fotos?: boolean }> = ({ tipo, numero, total, gavetas, empilha, mudaram, onGaveta, fotos }) => {
+  const largura = (fotos ? TORRE_FOTO : TORRE) + 24;
   const cor = COR_FURO[tipo];
   const formas = [...new Set(gavetas.map(g => (g.item?.forma ?? g.forma) as keyof typeof FORMAS | null).filter(Boolean))].map(f => FORMAS[f!] ?? FORMAS.OUTRO);
   const nome = tipo === 'BIN5' ? 'Bin nº 5' : 'Bin nº 8';
   const onde = tipo === 'BINS' && total > 1 ? (numero === 1 ? ' · a de cima' : ' · a de baixo') : '';
   const pecas = gavetas.filter(g => g.situacao === 'ITEM').length, vagas = gavetas.filter(g => g.situacao === 'RESERVADA').length;
   return (
-    <div style={{ width: TORRE + 24, flex: `0 0 ${TORRE + 24}px`, border: `2px solid ${cor.borda}`, borderTopWidth: 6, borderRadius: '4px 4px 8px 8px', background: '#fff', padding: '3px 4px 4px', boxSizing: 'border-box' }}>
+    <div style={{ width: largura, flex: `0 0 ${largura}px`, border: `2px solid ${cor.borda}`, borderTopWidth: 6, borderRadius: '4px 4px 8px 8px', background: '#fff', padding: '3px 4px 4px', boxSizing: 'border-box' }}>
       <div style={{ fontSize: 10.5, fontWeight: 700, color: cor.borda, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {nome} · {numero}{onde}
       </div>
@@ -105,7 +130,7 @@ const CaixaBin: React.FC<{ tipo: 'BIN5' | 'BINS'; numero: number; total: number;
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {gavetas.map(g => (
-          <Caixa key={g.andar} g={g} empilha={empilha} baixa mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
+          <Caixa key={g.andar} g={g} empilha={empilha} baixa fotos={fotos} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
         ))}
       </div>
     </div>
@@ -185,6 +210,9 @@ export const MapaMovel: React.FC<{
   /** Mostra a coluna de 40 furos (prateleira de aço); as torres em cima dos bins não têm. */
   altura?: boolean;
 }> = ({ tipo, gavetas, linhasPlano, mudaram, onGaveta, onNova, ilha, limiteTorres, altura = true }) => {
+  const [fotos, setFotos] = useState(() => localStorage.getItem(CHAVE_FOTOS) === '1');
+  const trocarFotos = (v: boolean) => { setFotos(v); localStorage.setItem(CHAVE_FOTOS, v ? '1' : '0'); };
+  const larguraTorre = fotos ? TORRE_FOTO : TORRE;
   const empilha = tipo !== 'ESTANTE';
   const mapa = montarMapa(gavetas);
   const resumo = new Map((linhasPlano || []).map(l => [l.linha, l]));
@@ -207,17 +235,24 @@ export const MapaMovel: React.FC<{
   const faces = ilha ? ['A', 'B'] as const : [null];
   const POSTE = '6px solid #64748b', TABUA = '5px solid #94a3b8';
   const torres = (l: typeof mapa[number], cols: typeof mapa[number]['colunas'], dashLinha: number | null, bin: 'BIN5' | 'BINS' | null) => cols.map(c => bin ? (
-    <CaixaBin key={c.coluna} tipo={bin} numero={c.coluna} total={l.colunas.length} gavetas={c.gavetas} empilha={empilha} mudaram={mudaram} onGaveta={onGaveta} />
+    <CaixaBin key={c.coluna} tipo={bin} numero={c.coluna} total={l.colunas.length} gavetas={c.gavetas} empilha={empilha} mudaram={mudaram} onGaveta={onGaveta} fotos={fotos} />
   ) : (
-    <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, width: TORRE, flex: `0 0 ${TORRE}px`, contain: 'inline-size' }}>
+    <div key={c.coluna} style={{ display: 'flex', flexDirection: 'column', gap: 2, width: larguraTorre, flex: `0 0 ${larguraTorre}px`, contain: 'inline-size' }}>
       {c.gavetas.map(g => (
-        <Caixa key={`${g.andar}`} g={g} empilha={empilha} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
+        <Caixa key={`${g.andar}`} g={g} empilha={empilha} fotos={fotos} mudou={mudaram?.has(`${g.linha}.${g.coluna}.${g.andar}`)} onClick={onGaveta ? () => onGaveta(g) : undefined} />
       ))}
       {empilha && onNova && <Mais titulo="Mais um andar nesta torre" onClick={() => onNova({ linha: l.linha, coluna: c.coluna, andar: Math.max(...c.gavetas.map(g => g.andar)) + 1, dash: dashLinha })} />}
     </div>
   ));
   return (
     <div style={{ overflowX: 'auto' }}>
+      {gavetas.some(g => g.item?.foto) && (
+        <Flex align="center" gap={6} style={{ marginBottom: 6 }}>
+          <Switch size="small" checked={fotos} onChange={trocarFotos} aria-label="Mostrar as fotos nas gavetas" />
+          <Text style={{ fontSize: 12 }}>Fotos nas gavetas</Text>
+          <Text type="secondary" style={{ fontSize: 11 }}>(do produto ou da família; passe o mouse para ver maior)</Text>
+        </Flex>
+      )}
       {coluna && <ResumoFuros c={coluna} />}
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
       {coluna && (
@@ -262,7 +297,7 @@ export const MapaMovel: React.FC<{
                     borderLeft: POSTE, borderRight: POSTE, borderBottom: TABUA, borderTop: i === 0 ? TABUA : undefined, background: bins8 ? FUNDO_BINS : bin5 ? FUNDO_BIN5 : '#f8fafc',
                     outline: bins8 || bin5 ? `2px dashed ${COR_FURO[bins8 ? 'BINS' : 'BIN5'].borda}` : undefined, outlineOffset: -4,
                   }}>
-                    {cols.length ? torres(l, cols, dashLinha, bins8 ? 'BINS' : bin5 ? 'BIN5' : null) : <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap', width: TORRE }}>vazio</Text>}
+                    {cols.length ? torres(l, cols, dashLinha, bins8 ? 'BINS' : bin5 ? 'BIN5' : null) : <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap', width: larguraTorre }}>vazio</Text>}
                     {empilha && onNova && ultimaFace && (
                       <div style={{ flex: '0 0 22px' }}><Mais titulo="Nova torre neste nível" alto={34} onClick={() => onNova({ linha: l.linha, coluna: Math.max(...l.colunas.map(c => c.coluna)) + 1, andar: 1, dash: dashLinha })} /></div>
                     )}

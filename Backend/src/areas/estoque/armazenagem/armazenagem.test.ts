@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte, formasQueJuntam, descricaoReferencia,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte, formasQueJuntam, descricaoReferencia, ladosDoNome,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -672,4 +672,22 @@ teste('rolamentos: montar prateleira, torre e estante', () => {
   assert.deepStrictEqual([m.arranjo, m.series, m.porLinha, m.porTorre], ['FURO', 'MINI, 60', null, 4]);
   assert.strictEqual(validarMovel({ nome: 'JIC', series: '60' }).series, null);
   assert.throws(() => validarMovel({ nome: 'R', conteudo: 'ROLAMENTOS', porTorre: 50 }), /1 a 20/);
+});
+
+teste('macho ou fêmea de cada lado do adaptador, pelo nome', () => {
+  const nomes = [
+    'ADAPTADOR RETO MACHO ORB X MACHO JIC - 7/16"-20 X 7/16"-20',
+    'ADAPTADOR RETO MACHO JIC X FÊMEA JIC GIRATÓRIA - 9/16"-18 X 9/16"-18',
+    'ADAPTADOR FÊMEA FIXA NPT X MACHO JIC - 1/8"-27 X 7/16"-20',
+    'NIPLE DUPLO JIC - 9/16"-18 X 9/16"-18',
+    'UNIÃO COMPRIDA JIC - 1.1/16"-12',
+    'ADAPTADOR MACHO JIC PARA SOLDA - 3/4"-16',
+    'TAMPÃO MACHO NPT - 1/2"-14',
+    'ADAPTADORES - BUJAO METRICO SEXTAVADO INTERNO - M12',
+    'LUVA NPT - 1/2"-14', 'BUCHA DE REDUÇÃO NPT - 1/2"-14 X 1/8"-27', 'CONECTOR MACHO 08 X 1/4 BSP',
+  ];
+  assert.deepStrictEqual(nomes.map(n => ladosDoNome(n)), ['M×M', 'M×F', 'F×M', 'M×M', 'M×M', 'M×solda', 'M', '', 'F×F', 'M×F', 'tubo×M']);
+  // na ordem das roscas do item (a da medida): JIC 7/16 primeiro → macho × fêmea
+  assert.strictEqual(ladosDoNome(nomes[2], ['JIC', 'NPT']), 'M×F');
+  assert.strictEqual(ladosDoNome(nomes[2], ['NPT', 'JIC']), 'F×M');
 });

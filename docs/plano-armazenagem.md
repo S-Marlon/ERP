@@ -228,6 +228,9 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   pela bitola junto com os adaptadores NPT. Estante 26: 81 itens (+7 tampões NPT), 15 bins livres; ORFS 33 → 30 furos.
   O catálogo ganhou as 2 ORFS que só a Multiconexões tem (145FO-08-10 e 190FO-12-08), como vaga "a comprar". As vagas
   −20/−24 da BSP e da ORFS ficam: a loja vai comprar.
+  **Macho/fêmea e fotos no mapa** (2026-12-21, dono: "cadê os retos macho × macho, fêmea × macho"): a gaveta do
+  adaptador mostra os lados pelo nome (`ladosDoNome`: "R M×F", "RED M×M", "tubo×M"), na ordem da medida do rótulo. A
+  chave "Fotos nas gavetas" (guardada no navegador) põe a foto do item ou, sem ela, a 1ª da família; a dica mostra maior.
   **Altura em furos** (2026-12-15, o dono contou): a coluna da prateleira de aço tem 40 furos; cada bandeja ocupa 1 e
   cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
   O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje

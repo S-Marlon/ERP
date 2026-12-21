@@ -29,6 +29,10 @@ export interface Vaga {
 }
 export interface ItemGaveta {
   idItem: number; sku: string; nome: string; rotulo: string; forma: Forma; tipo: 'TERMINAL' | 'ADAPTADOR' | 'ROLAMENTO'; estoque: number;
+  /** foto do item (ou a 1ª da família) para ver rápido no mapa */
+  foto?: string | null;
+  /** adaptador: macho ou fêmea de cada lado, pelo nome ("M×F", "M×M", "tubo×M") */
+  lados?: string;
   idFamilia?: number; versoes?: Array<{ idItem: number; sku: string; estoque: number }>;   // rolamento: caixa por código
 }
 export interface Gaveta {
