@@ -316,3 +316,4 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   duas EF82, ou separar (ex.: EF82 só JIC×JIC e ORB×JIC; cotovelos e tees em outro móvel). **Resolvido em 2026-12-08:** prateleira para a JIC e as 3 estantes 12×9 para as outras roscas, com as vagas do catálogo (ver acima).
 
 - 2026-12-22: niple JIC 24-20 e 32-24 da Lenz (ADMJMJ, catálogo LENZ-MANGUEIRAS-4) como vaga na mesma família do niple da Hylik, para fechar a sequência dos grandes; o 32-20 e as reduções médias (12-06, 16-08, 16-10) ficaram de fora por escolha do dono.
+- 2026-12-22: botão "Imprimir cola" no cartão do móvel (colaArmazenagem.ts): A4 deitado com o desenho do móvel (endereço, forma, medida, SKU e quadradinho de cada gaveta; vaga com o código e a medida; fotos se estiverem ligadas no mapa) e a lista na ordem da arrumação. A estante 12×9 cabe numa folha.

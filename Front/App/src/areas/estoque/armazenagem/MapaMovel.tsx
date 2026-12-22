@@ -8,12 +8,13 @@ import { PlusOutlined } from '@ant-design/icons';
 import type { Gaveta, LinhaPlano } from './armazenagemApi';
 import { colunaDeFuros, endereco, FORMAS, FUROS_BIN_5, FUROS_BINS_8, FUROS_COLUNA, FUROS_LIMPEZA, FUROS_PRATELEIRA, furosDaPrateleira, nivelDeBin5, nivelDeTorreGrande, ehGavetaGrande, montarMapa, nivelDeBins8, TipoFuro } from './armazenagemRegras';
 import { dividirFaces } from './plantaRegras';
+import { CHAVE_FOTOS_MAPA } from './colaArmazenagem';
 
 const { Text } = Typography;
 const TORRE = 100;       // px: largura da torre (mostra o código inteiro da vaga)
 const TORRE_FOTO = 136;  // px: com as fotos ligadas (foto + forma + medida)
 const FOTO = 34;         // px: foto dentro da gaveta
-const CHAVE_FOTOS = 'armazenagem.mapa.fotos';
+const CHAVE_FOTOS = CHAVE_FOTOS_MAPA;
 
 /** Foto pequena da gaveta: some se o endereço não abrir (foto de fora que saiu do ar). */
 const Foto: React.FC<{ url: string; tamanho: number }> = ({ url, tamanho }) => {

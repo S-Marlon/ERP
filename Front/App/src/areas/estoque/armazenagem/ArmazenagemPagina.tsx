@@ -4,12 +4,15 @@
 // para o estoque (PDV e inventário). Ver docs/plano-armazenagem.md.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, Empty, Flex, Popconfirm, Row, Segmented, Space, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
-import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, OrderedListOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, OrderedListOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons';
 import { armazenagemApi, DetalheMovel, Gaveta, MovelResumo, Painel, PlanoMontagem, Vaga } from './armazenagemApi';
 import { ARRANJOS, FORMAS, rotuloRosca, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
 import { GavetaModal, MovelModal, OrdemModelosModal, RecipientesModal } from './ArmazenagemModais';
 import { PlantaArmazenagem } from './PlantaArmazenagem';
+import { CHAVE_FOTOS_MAPA, colaDoMovel } from './colaArmazenagem';
+import { imprimirHtml } from '../../../shared/core/impressao/saida';
+import { dataBr, hojeIso } from '../../../shared/utils/formatar';
 import { CHAVE_PLANTA, EVENTO_PLANTA, faceNaPlanta, lerPlanta, modulosDasTorres, mudarTipoNaPlanta, TipoModulo } from './plantaRegras';
 
 const { Text, Title } = Typography;
@@ -79,6 +82,9 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   const excluir = async () => {
     try { await armazenagemApi.excluirMovel(id); message.success('Móvel excluído.'); onMudou(); } catch (e) { erro(e); }
   };
+  const imprimirCola = () => void imprimirHtml(colaDoMovel(m, d.posicoes, {
+    fotos: localStorage.getItem(CHAVE_FOTOS_MAPA) === '1', hoje: dataBr(hojeIso()), linhas: d.linhas,
+  }));
   const itensNoPlano = plano?.posicoes.filter(p => p.item).length ?? 0;
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
@@ -90,6 +96,9 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
         extra={!plano && <Space>
           <Tooltip title={rolamentos ? 'O sistema arruma os códigos das séries deste móvel pela regra (uma caixa por código, níveis pelo arranjo). Mostra a prévia antes de gravar.' : 'O sistema arruma os itens que este móvel aceita pela regra (bitola na linha, formas na ordem). Mostra a prévia antes de gravar.'}>
             <Button type="primary" icon={<BuildOutlined />} loading={montando} onClick={() => montar(false)} disabled={m.situacao === 'DESATIVADO'}>Montar pela regra</Button>
+          </Tooltip>
+          <Tooltip title="Folha para levar na arrumação: o desenho do móvel com o endereço, a medida e o SKU de cada gaveta (com as fotos, se estiverem ligadas no mapa) e a lista na ordem, com quadradinho para marcar.">
+            <Button icon={<PrinterOutlined />} disabled={!d.posicoes.length} onClick={imprimirCola}>Imprimir cola</Button>
           </Tooltip>
           <Button icon={<EditOutlined />} onClick={onEditar}>Editar</Button>
           <Popconfirm title="Excluir o móvel e as gavetas dele?" description={m.situacao === 'MONTADO' ? 'O endereço destes itens sai do estoque.' : undefined} onConfirm={excluir}>
