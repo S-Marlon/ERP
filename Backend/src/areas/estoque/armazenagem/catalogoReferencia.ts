@@ -129,8 +129,8 @@ const CATALOGO: ReferenciaCatalogo[] = [...expandir('Hylik', 'JIC', HYLIK_JIC), 
   ...expandirTriplas('Hylik', HYLIK_DKO), ...expandirLista('Hylik', HYLIK_FLANGE), ...expandirLista('Hylik', HYLIK_LISTAS), ...expandirLista('Multiconexões', MULTI_ORFS)];
 
 /** Fornecedores com catálogo de referência: a vaga reservada que começa com o nome dele foi gerada pela montagem. */
-// "Conversor": vaga de adaptador de outro fornecedor (catalogoAdaptadores.ts), também refeita pela montagem
-export const FORNECEDORES_REFERENCIA = [...new Set([...CATALOGO.map(r => r.fornecedor), 'Conversor'])];
+// "Conversor" e "Lenz": vagas de adaptador de outro fornecedor (catalogoAdaptadores.ts), também refeita pela montagem
+export const FORNECEDORES_REFERENCIA = [...new Set([...CATALOGO.map(r => r.fornecedor), 'Conversor', 'Lenz'])];
 export const ehVagaDoCatalogo = (descricao: string | null | undefined) =>
   FORNECEDORES_REFERENCIA.some(f => String(descricao || '').startsWith(`${f} `));
 
