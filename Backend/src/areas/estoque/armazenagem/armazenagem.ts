@@ -445,12 +445,16 @@ export const ehVolumoso = (forma: Forma, lados: Array<{ dash: number | null }>) 
   const pol = lados.map(l => l.dash).filter((d): d is number => d !== null && d < METRICA_BASE);
   const maior = pol.length ? Math.max(...pol) : null;
   if (forma === 'COTOVELO_90' || forma === 'COTOVELO_45') return maior === null || maior > COTOVELO_PEQUENO;
+  // reto e redução (niple, macho × macho, NPT × JIC…) de qualquer medida ficam nos bins (2026-12-22, o dono: "pode
+  // colocar os niples grandes na estante, apenas os tee maiores deixaremos em outro móvel"); antes, acima de 1" saíam
+  if (forma === 'RETO' || forma === 'REDUCAO') return false;
   return forma === 'TEE' || (maior !== null && maior > 16);
 };
 /** Terminal que vai para os bins da estante dos terminais de linha pequena (sem rosca), mesmo com prateleira da linha:
  *  o banjo (olhal) é pequeno e linha nova (2026-12-09, para a prateleira BSP caber em 5 torres por nível). */
 export const vaiParaOsBins = (c: { tipo: 'TERMINAL' | 'ADAPTADOR'; forma: Forma }) => c.tipo === 'TERMINAL' && c.forma === 'BANJO';
-/** Com par (estante de bins + prateleira mista da rosca principal da peça), o adaptador fica num dos dois: o volumoso na
+/** Com par (estante de bins + prateleira mista da rosca principal da peça), o adaptador fica num dos dois: o volumoso
+ *  (cotovelo acima de 3/8", tee, outras formas acima de 1") na
  *  prateleira, o resto na estante. `roscasDoPar` = roscas cobertas pelos móveis par (na estante BSP/ORFS/ORB/métrica, só
  *  BSP e ORFS têm prateleira mista: o ORB e a métrica ficam inteiros na estante). Terminal: sem divisão. */
 export const ficaNoMovelDoPar = (tipo: TipoMovel, roscasDoPar: string[],
@@ -969,42 +973,33 @@ export const restoDaSequencia = (anteriores: Array<{ movel: RegraMovel; grade: P
   return { itens: resto, vagas: vagasResto };
 };
 
-/** Estante de bins com par (prateleira da mesma rosca, 2026-12-18): os adaptadores pequenos da rosca do par entram nos
- *  bins pela bitola, da menor para a maior, enquanto couberem inteiras (uma bitola não fica dividida entre os bins e a
- *  prateleira); o que passar do corte volta para a prateleira. A peça que existe vem antes da vaga do catálogo: a vaga
- *  só fica com o bin que sobrar (vaga de bitola cortada que não coube não é reservada; a peça nova ganha o bin livre).
- *  `cortavel` = peça da rosca do par (as outras, como ORB, métrica e bujões, entram sempre). Devolve o que entra e o
- *  corte (a maior bitola que ficou nos bins; null = nenhuma). */
+/** Estante de bins com par (prateleira da mesma rosca): o que fica nos bins e o que vai para a prateleira. Desde
+ *  2026-12-21 (o dono: "vaga do topo passa na frente"), pela ordem dos modelos: as peças da rosca do par, itens e vagas
+ *  juntos, entram modelo por modelo (dentro do modelo, pela bitola; a vaga logo depois do item da mesma medida) até os
+ *  bins acabarem; o fim da lista vai para a prateleira. `cortavel` = peça da rosca do par (as outras, como ORB, métrica e
+ *  bujões, entram sempre e ocupam os bins primeiro). Antes era pela bitola, com a peça sempre antes da vaga. */
 export const cortarPelaEstante = (m: RegraMovel, itens: ItemClassificado[], grade: PosicaoExistente[], vagas: VagaAdaptador[],
   cortavel: (lados: Array<{ rosca: string }>, forma: Forma) => boolean) => {
-  const bitolaI = (c: ItemClassificado) => bitolaDaPeca(c) ?? 0;
-  const bitolaV = (v: VagaAdaptador) => bitolaDaPeca({ tipo: 'ADAPTADOR', roscas: v.lados }) ?? 0;
   const fixosI = itens.filter(c => !cortavel(c.roscas, c.forma)), cortI = itens.filter(c => cortavel(c.roscas, c.forma));
   const fixosV = vagas.filter(v => !cortavel(v.lados, v.forma)), cortV = vagas.filter(v => cortavel(v.lados, v.forma));
-  const naoCoube = (p: Plano) => p.sobras.some(s => s.idItem && /não coube/.test(s.motivo) && !/^vaga/.test(s.motivo));
-  let corte: number | null = null;
-  for (const d of [...new Set(cortI.map(bitolaI))].sort((a, b) => a - b)) {
-    if (naoCoube(montarEstante(m, [...fixosI, ...cortI.filter(c => bitolaI(c) <= d)], grade, fixosV))) break;
-    corte = d;
-  }
-  const entram = [...fixosI, ...(corte === null ? [] : cortI.filter(c => bitolaI(c) <= corte!))];
-  // vagas: as das bitolas que ficaram, saindo da maior para a menor até todas as peças caberem
-  let vagasEntram = [...fixosV, ...(corte === null ? [] : cortV.filter(v => bitolaV(v) <= corte!))];
-  const ordemSaida = [...vagasEntram].sort((a, b) => Number(fixosV.includes(a)) - Number(fixosV.includes(b)) || bitolaV(b) - bitolaV(a));
-  while (vagasEntram.length && naoCoube(montarEstante(m, entram, grade, vagasEntram))) {
-    const sai = ordemSaida.shift()!;
-    vagasEntram = vagasEntram.filter(v => v !== sai);
-  }
-  return { itens: entram, vagas: vagasEntram, corte };
-};
-
-/** Prateleira com par: o adaptador pequeno da rosca do par fica na prateleira quando passa do corte da estante. */
-export const ficaPeloCorte = (corte: Record<string, number | null>,
-  c: { tipo: 'TERMINAL' | 'ADAPTADOR'; roscas: Array<{ rosca: string; dash: number | null }>; dashMangueira?: number | null }) => {
-  const r = roscaPrincipal(c.roscas) ?? '';
-  if (c.tipo === 'TERMINAL' || !(r in corte)) return false;
-  const limite = corte[r];
-  return limite === null || (bitolaDaPeca(c) ?? 0) > limite;
+  const livres = grade.filter(p => p.situacao !== 'RESERVADA' && p.situacao !== 'BLOQUEADA').length;
+  // (peça que a estante não aceita ou sem medida não ocupa bin)
+  const ocupa = (c: ItemClassificado) => aceitaItem(m, c).ok && dashNoMovel(m, c) !== null;
+  const espaco = livres - fixosI.filter(ocupa).length - fixosV.filter(v => dashDoMovel(m, v.lados) !== null).length;
+  type Peca = { item?: ItemClassificado; vaga?: VagaAdaptador; modelo: string; forma: Forma; combo: string; dash: number; sec: number; nome: string };
+  const pecas: Peca[] = [
+    ...cortI.filter(ocupa).map(c => ({ item: c, modelo: modeloDoItem(c) ?? c.nome, forma: c.forma, combo: comboDasRoscas(c.roscas), dash: dashNoMovel(m, c) ?? 0, sec: secDoItem(m, c), nome: c.nome })),
+    ...cortV.filter(v => dashDoMovel(m, v.lados) !== null).map(v => ({ vaga: v, modelo: v.familia, forma: v.forma, combo: comboDasRoscas(v.lados), dash: dashDoMovel(m, v.lados)!, sec: outraPonta(m, v.lados), nome: v.codigo })),
+  ];
+  const modelos = ordenarModelos(pecas, m.ordemModelos, ordemDasFormas(m.ordemFormas, m.conteudo));
+  const posModelo = new Map(modelos.map((x, i) => [x, i]));
+  pecas.sort((a, b) => posModelo.get(a.modelo)! - posModelo.get(b.modelo)! || a.dash - b.dash || a.sec - b.sec
+    || Number(!!a.vaga) - Number(!!b.vaga) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const entram = pecas.slice(0, Math.max(0, espaco));
+  return {
+    itens: [...fixosI, ...entram.filter(p => p.item).map(p => p.item!)],
+    vagas: [...fixosV, ...entram.filter(p => p.vaga).map(p => p.vaga!)],
+  };
 };
 
 /** Enche a grade física com os grupos em ordem (a regra da estante, para qualquer conteúdo). */

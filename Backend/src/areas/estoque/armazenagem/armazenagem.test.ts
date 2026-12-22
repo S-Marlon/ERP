@@ -1,7 +1,7 @@
 import assert from 'assert';
 import {
   aceitaItem, classificar, dashDaRosca, dashNoMovel, dashNominal, enderecoTexto, formaDoItem, ItemArmazenagem, medidaBase,
-  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, ficaPeloCorte, formasQueJuntam, descricaoReferencia, ladosDoNome, modeloDoItem, modeloPeloNome, validarOrdemModelos,
+  montarEstante, montarPrateleira, ehMovelDeNivelUnico, ehBin5, ehBin8, ehGavetaGrande, furosDaTorreGrande, furosDoPlano, furosDosBins8, FUROS_PRATELEIRA, ordemDasFormas, linhaDoTerminal, ehMangueiraOuCapa, roscaPrincipal, restoDaSequencia, rotuloRosca, PosicaoExistente, polegadas, RegraMovel, rotuloDash, validarGrade, validarMovel, ehVolumoso, ficaNoMovelDoPar, ficaPelaBitola, ficaNoMovelSemLinha, ehMovelDeBitolasGrandes, vaiParaOsBins, ehMovelDeTampoes, ficaPeloTampao, cortarPelaEstante, formasQueJuntam, descricaoReferencia, ladosDoNome, modeloDoItem, modeloPeloNome, validarOrdemModelos,
   CaixaRolamento, lerCodigoRolamento, lerSeries, montarRolamentos, niveisRolamentos, rotuloNivelRolamentos,
 } from './armazenagem';
 import { ehVagaDoCatalogo, referenciasDaRosca } from './catalogoReferencia';
@@ -481,14 +481,16 @@ teste('métrica 60°, métrica plana, terminal ORB e banjo: linhas e catálogo',
   assert.strictEqual(p.posicoes.find(x => x.vagaDescricao?.includes('HO1204'))!.vagaDescricao, 'Hylik HO1204 · Banjo (olhal) métrica M12 × mang. 1/4 — a comprar');
 });
 
-teste('NPT dividido: volumoso (cotovelo, tee, acima de 1") na prateleira mista, o resto nos bins', () => {
+teste('NPT dividido: volumoso (cotovelo, tee) na prateleira mista, o resto nos bins (reto grande também)', () => {
   const cot = classificar(adaptador(1, 'COTOVELO 90 NPT', [['NPT', '1/2"'], ['NPT', '1/2"']]));
   const niple = classificar(adaptador(2, 'NIPLE NPT', [['NPT', '1/2"'], ['NPT', '1/2"']]));
   const grande = classificar(adaptador(3, 'NIPLE NPT', [['NPT', '1.1/4"'], ['NPT', '1.1/4"']]));
   const term = classificar(terminal(4, 'TERMINAL MACHO NPT', '1/2"', 'NPT', '1/2"'));
-  assert.deepStrictEqual([cot, niple, grande].map(c => ehVolumoso(c.forma, c.roscas)), [true, false, true]);
+  // (2026-12-22: o niple e o reto grandes também ficam nos bins; o tee e o cotovelo grandes, não)
+  const teeGrande = classificar(adaptador(8, 'TEE NPT', [['NPT', '1.1/4"'], ['NPT', '1.1/4"'], ['NPT', '1.1/4"']]));
+  assert.deepStrictEqual([cot, niple, grande, teeGrande].map(c => ehVolumoso(c.forma, c.roscas)), [true, false, false, true]);
   const fica = (tipo: 'ESTANTE' | 'PRATELEIRA', par: string[]) => [cot, niple, grande, term].filter(c => ficaNoMovelDoPar(tipo, par, c)).map(c => c.idItem);
-  assert.deepStrictEqual([fica('ESTANTE', ['NPT']), fica('PRATELEIRA', ['NPT']), fica('ESTANTE', [])], [[2, 4], [1, 3, 4], [1, 2, 3, 4]]);
+  assert.deepStrictEqual([fica('ESTANTE', ['NPT']), fica('PRATELEIRA', ['NPT']), fica('ESTANTE', [])], [[2, 3, 4], [1, 4], [1, 2, 3, 4]]);
   // estante BSP/ORFS/ORB/métrica com par só no BSP e no ORFS: o cotovelo ORB fica inteiro na estante
   const cotOrb = classificar(adaptador(5, 'COTOVELO 90 ORB', [['ORB', '9/16"'], ['ORB', '9/16"']]));
   assert.ok(ficaNoMovelDoPar('ESTANTE', ['BSP', 'ORFS'], cotOrb));
@@ -563,24 +565,25 @@ teste('nível com mais formas que torres: junta as parecidas (cotovelo + tee), m
   assert.strictEqual(formasQueJuntam([{ forma: 'COTOVELO_90', n: 6, adaptador: true }, { forma: 'TEE', n: 3, adaptador: true }], 8, 1).size, 0);
 });
 
-teste('estante de bins com par: pequenos pela bitola enquanto couberem, peça antes da vaga, o resto na prateleira', () => {
+teste('estante de bins com par: pela ordem dos modelos, vaga do topo antes de item de baixo, o resto na prateleira', () => {
   let id = 300;
-  const ad = (n: number, valor: string) => Array.from({ length: n }, () => classificar(adaptador(id++, 'NIPLE DUPLO JIC', [['JIC', valor], ['JIC', valor]])));
-  const itens = [...ad(2, '7/16"-20'), ...ad(3, '9/16"-18'), ...ad(3, '3/4"-16')];
-  const vaga = (c: ReturnType<typeof classificar>, cod: string) => ({ codigo: cod, descricao: `vaga ${cod}`, familia: 'NIPLE DUPLO JIC', forma: c.forma, lados: c.roscas });
-  const vagas = [vaga(itens[0], 'V4'), vaga(itens[5], 'V8')];
+  const ad = (nome: string, valor: string) => classificar(adaptador(id++, nome, [['JIC', valor], ['JIC', valor]]));
+  const niples = [ad('NIPLE DUPLO JIC', '7/16"-20'), ad('NIPLE DUPLO JIC', '3/4"-16')];
+  const tees = [ad('TEE MACHO JIC', '7/16"-20'), ad('TEE MACHO JIC', '9/16"-18')];
+  const vaga = (c: ReturnType<typeof classificar>, cod: string, valor: string) => ({ codigo: cod, descricao: `vaga ${cod}`, familia: 'NIPLE DUPLO JIC', forma: c.forma, lados: [{ ...c.roscas[0], valor, dash: dashDaRosca('JIC', valor) }, { ...c.roscas[1], valor, dash: dashDaRosca('JIC', valor) }] });
+  const vagas = [vaga(niples[0], 'V6', '9/16"-18')];
   const doPar = () => true;
-  // 2 linhas de 3: o −4 (2 peças + a vaga) e o −6 cabem; o −8 não: fica na prateleira, e a vaga do −8 também
-  const r = cortarPelaEstante(estanteJic, itens, grade([3, 3]), vagas, doPar);
-  assert.deepStrictEqual([r.corte, r.itens.length, r.vagas.map(v => v.codigo)], [6, 5, ['V4']]);
-  // 2 + 3: com a vaga do −4 o −6 não caberia; a vaga sai e as peças ficam
-  const s2 = cortarPelaEstante(estanteJic, itens, grade([2, 3]), vagas, doPar);
-  assert.deepStrictEqual([s2.corte, s2.itens.length, s2.vagas.length], [6, 5, 0]);
-  // nem a menor bitola cabe: tudo na prateleira
-  assert.strictEqual(cortarPelaEstante(estanteJic, itens, grade([1]), [], doPar).corte, null);
-  // a prateleira fica com o pequeno que passou do corte
-  assert.ok(ficaPeloCorte({ JIC: 6 }, itens[5]) && !ficaPeloCorte({ JIC: 6 }, itens[2]) && ficaPeloCorte({ JIC: null }, itens[0]));
-  assert.ok(!ficaPeloCorte({ BSP: 6 }, itens[5]));
+  const regra = { ...estanteJic, ordemModelos: ['NIPLE DUPLO JIC', 'TEE MACHO JIC'] };
+  // 4 bins: os 2 niples e a vaga do niple (topo da lista) entram; dos tees só cabe o primeiro, o outro vai para a prateleira
+  const r = cortarPelaEstante(regra, [...tees, ...niples], grade([2, 2]), vagas, doPar);
+  assert.deepStrictEqual([r.itens.map(c => c.idItem), r.vagas.map(v => v.codigo)], [[niples[0].idItem, niples[1].idItem, tees[0].idItem], ['V6']]);
+  // tee no topo: os tees passam na frente; nos niples segue a bitola (7/16, a vaga 9/16), e o niple 3/4 fica de fora
+  const r2 = cortarPelaEstante({ ...estanteJic, ordemModelos: ['TEE MACHO JIC'] }, [...tees, ...niples], grade([2, 2]), vagas, doPar);
+  assert.deepStrictEqual([r2.itens.map(c => c.idItem), r2.vagas.length], [[tees[0].idItem, tees[1].idItem, niples[0].idItem], 1]);
+  // a peça de outra rosca (fixa) ocupa o bin primeiro
+  const r3 = cortarPelaEstante(regra, [...tees, ...niples], grade([2, 2]), vagas, c => c.length > 0 && tees.every(t => t.roscas !== c));
+  assert.strictEqual(r3.itens.filter(c => tees.includes(c)).length, 2);
+  assert.strictEqual(cortarPelaEstante(regra, niples, grade([1]), vagas, doPar).itens.length, 1);
 });
 
 teste('estante: bitola em linha nova, divide a linha só se couber, transborda para a seguinte', () => {

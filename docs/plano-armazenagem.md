@@ -241,6 +241,11 @@ lavadora); o resto da loja continua com o texto livre `estoque_saldos_itens.loca
   - todas as variações do catálogo dos modelos que a loja trabalha viram vaga (antes só a faixa de tamanho da loja); o
     que não couber nos bins vai para a prateleira da linha, e a vaga de adaptador não sai por altura (pode passar dos 38
     furos). Simulação: estante JIC 106 itens + 2 vagas, cheia; prateleira de adaptadores JIC 43 itens + 262 vagas, 56 furos.
+  - 2026-12-22 (dono: "vaga do topo passa na frente"): a estante com par enche pela ordem dos modelos, itens e vagas
+    juntos, até os bins acabarem (antes: corte pela bitola, item sempre antes da vaga); a prateleira fica com o que a
+    estante não guardou. Reto e redução de qualquer medida (niples grandes, NPT × JIC 2"…) ficam nos bins; tee e
+    cotovelo grandes continuam na prateleira. Com a lista da JIC como estava (BSP × JIC e conversores logo depois dos
+    primeiros), a estante JIC ficaria com 44 itens + 64 vagas: o dono vai ajustar a ordem antes de gravar.
   **Altura em furos** (2026-12-15, o dono contou): a coluna da prateleira de aço tem 40 furos; cada bandeja ocupa 1 e
   cada gaveta da torre mais alta do nível ocupa 1. Embaixo cabem dois bins nº 8 (até conexões de 2") em 5 furos.
   O mapa do móvel mostra "Altura: X de 40 furos" e os furos de cada nível (`furosDaPrateleira`). Na conta de hoje
