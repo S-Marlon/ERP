@@ -6,7 +6,8 @@ import pool from '../../../infra/db';
 import { responderErro } from '../../../infra/erros';
 
 interface UsuarioDaEmpresa { id: number; nome: string; cargo: string; nivel: number; ativo: boolean }
-interface Empresa { id: number; nome: string; situacao: string; usuarios: UsuarioDaEmpresa[] }
+/** pacote: LOJA (tudo) ou SERVICOS (sem vendas, catálogo, estoque e compras); ver Front shared/core/empresa/pacotes.ts */
+interface Empresa { id: number; nome: string; situacao: string; pacote: string; usuarios: UsuarioDaEmpresa[] }
 
 /** GET /api/sistema/empresas → { empresas, tabela } (tabela = false: script de sistema_empresas ainda não rodado). */
 export const listarEmpresas = async (_req: Request, res: Response) => {
@@ -14,13 +15,19 @@ export const listarEmpresas = async (_req: Request, res: Response) => {
     let empresas: Empresa[];
     let tabela = true;
     try {
-      const [rows]: any = await pool.query(`SELECT id_empresa, nome, situacao FROM sistema_empresas ORDER BY id_empresa`);
-      empresas = rows.map((e: any) => ({ id: Number(e.id_empresa), nome: e.nome, situacao: e.situacao, usuarios: [] }));
-      if (!empresas.length) empresas = [{ id: 1, nome: 'Empresa 1', situacao: 'ATIVA', usuarios: [] }]; // tabela sem a carga
+      let rows: any;
+      try {
+        [rows] = await pool.query(`SELECT id_empresa, nome, situacao, pacote FROM sistema_empresas ORDER BY id_empresa`);
+      } catch (e: any) {
+        if (e?.code !== 'ER_BAD_FIELD_ERROR') throw e; // script da coluna pacote ainda não rodado: todas como LOJA
+        [rows] = await pool.query(`SELECT id_empresa, nome, situacao FROM sistema_empresas ORDER BY id_empresa`);
+      }
+      empresas = rows.map((e: any) => ({ id: Number(e.id_empresa), nome: e.nome, situacao: e.situacao, pacote: e.pacote === 'SERVICOS' ? 'SERVICOS' : 'LOJA', usuarios: [] }));
+      if (!empresas.length) empresas = [{ id: 1, nome: 'Empresa 1', situacao: 'ATIVA', pacote: 'LOJA', usuarios: [] }]; // tabela sem a carga
     } catch (e: any) {
       if (e?.code !== 'ER_NO_SUCH_TABLE') throw e;
       tabela = false;
-      empresas = [{ id: 1, nome: 'Empresa 1', situacao: 'ATIVA', usuarios: [] }];
+      empresas = [{ id: 1, nome: 'Empresa 1', situacao: 'ATIVA', pacote: 'LOJA', usuarios: [] }];
     }
     const [usuarios]: any = await pool.query(
       `SELECT u.tenant_id, u.id_usuario, u.nome, c.nome AS cargo, c.nivel, u.ativo

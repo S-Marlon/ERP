@@ -187,6 +187,12 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    - Rodar a auditoria de novo depois de mexer em listas, e antes de passar os dados de poços para a Mac (depois
      disso a Mac deixa de estar vazia: usar a JS, empresa 3).
 4. **Pacotes:** menu, rotas e tela inicial por empresa; soltar as ligações do Financeiro com o PDV.
+   **Menu, rotas e tela inicial feitos em 2026-12-23:** coluna `sistema_empresas.pacote` (LOJA = tudo; SERVICOS =
+   sem vendas/PDV, catálogo, estoque, compras, Início da loja, fundos de reposição e faturamento). Regra em
+   `Front/App/src/shared/core/empresa/pacotes.ts` (com teste): esconde do menu e da busca de telas, bloqueia a rota
+   digitada e abre na central de poços (ou no painel financeiro, sem o módulo). Os módulos continuam por
+   `sistema_modulos`. Como no Balcão, é só no front: a trava no backend vem com as permissões.
+   Falta: soltar as ligações do Financeiro com o PDV (ex.: Contas a Receber abre venda e caixa).
 5. **Arquivos, navegador e certificado por empresa** (certificado em `Backend/certificado/<tenant>/`, senha cifrada por
    empresa, cada uma com o seu A1).
 6. **Criar a Mac Poços e a JS Poços** com os pacotes delas.

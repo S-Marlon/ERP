@@ -4,7 +4,7 @@
 /** empresa: o tenant do usuário (a troca de usuário leva junto a empresa dele); sem ela, a 1. */
 export interface UsuarioResumo { id: number; nome: string; cargo: string; nivel: number; ativo: boolean; empresa: number }
 export interface UsuarioAtual { id: number; nome: string; cargo: string; empresa: number }
-export interface EmpresaResumo { id: number; nome: string; situacao: string }
+export interface EmpresaResumo { id: number; nome: string; situacao: string; /** LOJA ou SERVICOS (shared/core/empresa/pacotes.ts) */ pacote?: string }
 
 const json = (texto: string | null): unknown => { try { return texto ? JSON.parse(texto) : null; } catch { return null; } };
 
@@ -24,7 +24,7 @@ export const lerListaUsuarios = (texto: string | null): UsuarioResumo[] => {
 export const lerListaEmpresas = (texto: string | null): EmpresaResumo[] => {
   const l = json(texto);
   if (!Array.isArray(l)) return [];
-  return l.filter((e: any) => e && Number(e.id) > 0).map((e: any) => ({ id: Number(e.id), nome: String(e.nome ?? ''), situacao: String(e.situacao ?? 'ATIVA') }));
+  return l.filter((e: any) => e && Number(e.id) > 0).map((e: any) => ({ id: Number(e.id), nome: String(e.nome ?? ''), situacao: String(e.situacao ?? 'ATIVA'), pacote: String(e.pacote ?? 'LOJA') }));
 };
 
 /** Nome gravado como operador: o usuário escolhido; sem ele, o nome do perfil; sem nada, ADM. */

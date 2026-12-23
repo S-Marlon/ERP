@@ -23,6 +23,9 @@ import { telaInicialDoBalcao, telaLiberada } from '../shared/core/estacao/estaca
 import { useEstacao } from '../shared/core/estacao/estacaoStore';
 import { TelaEscondida } from '../shared/core/estacao/LiberarEstacao';
 import { useTema } from '../shared/core/tema/TemaDaEmpresa';
+import { telaInicialDoPacote, telaNoPacote } from '../shared/core/empresa/pacotes';
+import { TelaForaDoPacote } from '../shared/core/empresa/TelaForaDoPacote';
+import { usePacote } from '../shared/core/usuarios/usuarioStore';
 
 // Cada tela é um pedaço separado do pacote, baixado só quando o operador abre a tela (a primeira abertura fica
 // rápida). Tela nova do núcleo entra aqui; os módulos plugáveis já fazem o mesmo em registroModulos.tsx.
@@ -105,11 +108,15 @@ export default function AppLayout() {
   // Taxa da maquininha embutida no preço: usada pelas contas de preço do catálogo e da entrada de NF
   useEffect(() => { carregarTaxaPreco(); }, []);
   // Módulos plugáveis ligados nesta loja (rotas e menu)
-  const { ativos: modulosAtivos } = useModulos();
+  const { ativos: modulosAtivos, carregado: modulosCarregados } = useModulos();
   const isPDV = location.pathname.startsWith("/vendas/pdv");
   // Computador de balcão: tela fora das marcadas não abre (o Início leva à primeira tela liberada, de preferência o PDV)
   const { telas } = useEstacao();
   const escondida = telas !== null && !telaLiberada(itemDaRota(location.pathname)?.item.key ?? null, telas);
+  // Empresa sem loja (pacote SERVICOS): telas da loja não abrem e o Início leva à central dela
+  const pacote = usePacote();
+  const foraDoPacote = !telaNoPacote(location.pathname, pacote);
+  const inicialDoPacote = telaInicialDoPacote(pacote, [...modulosAtivos]);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const toggleSidebar = () => {
@@ -167,12 +174,16 @@ export default function AppLayout() {
           )}
         </Header>
         {/* Painéis do caixa fora do PDV (no PDV ficam no cabeçalho) */}
-        {!isPDV && <CaixaPaineis />}
+        {!isPDV && pacote === 'LOJA' && <CaixaPaineis />}
         
         <Panel isDarkMode={isDarkMode}  
           >
           <Suspense fallback={<div style={{ padding: 24, color: '#999' }}>Carregando…</div>}>
-          {escondida ? (
+          {foraDoPacote ? (
+            location.pathname === '/'
+              ? (modulosCarregados ? <Navigate to={inicialDoPacote} replace /> : <div style={{ padding: 24, color: '#999' }}>Carregando…</div>)
+              : <TelaForaDoPacote inicial={inicialDoPacote} />
+          ) : escondida ? (
             location.pathname === '/' ? <Navigate to={telaInicialDoBalcao(telas!)} replace /> : <TelaEscondida />
           ) : (
           <Routes>

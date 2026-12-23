@@ -27,6 +27,8 @@ import { estacaoStore, useEstacao } from "../../../shared/core/estacao/estacaoSt
 import { JanelaLiberar } from "../../../shared/core/estacao/LiberarEstacao";
 import { MarcaDaEmpresa } from "./MarcaDaEmpresa";
 import { useTema } from "../../../shared/core/tema/TemaDaEmpresa";
+import { filtrarMenuDoPacote } from "../../../shared/core/empresa/pacotes";
+import { usePacote } from "../../../shared/core/usuarios/usuarioStore";
 
 const { Text } = Typography;
 
@@ -79,7 +81,9 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
   // Menu com os módulos plugáveis ligados nesta loja; num computador de balcão, só as telas marcadas
   const { ativos } = useModulos();
   const estacao = useEstacao();
-  const menu = useMemo(() => filtrarMenu(menuComModulos(MENU_PRINCIPAL, ativos), estacao.telas), [ativos, estacao.telas]);
+  // Empresa sem loja (pacote SERVICOS): sem vendas, catálogo, estoque e compras
+  const pacote = usePacote();
+  const menu = useMemo(() => filtrarMenu(filtrarMenuDoPacote(menuComModulos(MENU_PRINCIPAL, ativos), pacote), estacao.telas), [ativos, estacao.telas, pacote]);
   const [liberar, setLiberar] = useState(false);
   const ehBalcao = estacao.config.perfil === 'BALCAO';
   const ate = estacao.liberadoAte ? new Date(estacao.liberadoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';

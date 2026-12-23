@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { json, pedir } from '../../api/cliente';
 import { anotarNomeDaEmpresa, empresaAtual, trocarEmpresa } from '../empresa/empresaAtual';
+import { lerPacote, Pacote } from '../empresa/pacotes';
 import { conferirAtual, EmpresaResumo, lerListaEmpresas, lerListaUsuarios, lerUsuarioAtual, UsuarioAtual, UsuarioResumo } from './usuarios';
 
 const CHAVE_ATUAL = 'erp:usuario-atual';
@@ -41,7 +42,7 @@ let carregou = false;
  *  outra empresa sai). */
 const carregarEmpresas = async () => {
   const r = await pedir<RespostaEmpresas>('/api/sistema/empresas', undefined, 'Erro ao carregar as empresas.');
-  const empresas: EmpresaResumo[] = r.empresas.map(e => ({ id: e.id, nome: e.nome, situacao: e.situacao }));
+  const empresas: EmpresaResumo[] = r.empresas.map(e => ({ id: e.id, nome: e.nome, situacao: e.situacao, pacote: e.pacote ?? 'LOJA' }));
   const lista: UsuarioResumo[] = r.empresas.flatMap(e => e.usuarios.map(u => ({ ...u, empresa: e.id })));
   gravar(CHAVE_EMPRESAS, JSON.stringify(empresas));
   gravar(CHAVE_LISTA, JSON.stringify(lista));
@@ -86,6 +87,12 @@ export const usuarioStore = {
     gravar(CHAVE_ATUAL, null);
     atualizar();
   },
+};
+
+/** Pacote da empresa aberta (vem da cópia da lista de empresas; sem ela, LOJA = como sempre foi). */
+export const usePacote = (): Pacote => {
+  const { empresas } = useUsuarios();
+  return lerPacote(empresas.find(e => e.id === empresaAtual().id)?.pacote);
 };
 
 export const useUsuarios = () => useSyncExternalStore(
