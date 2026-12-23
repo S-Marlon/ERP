@@ -1,5 +1,4 @@
 import express from 'express';
-import estoqueRoutes from './areas/estoque/estoqueLegado.routes';
 import fiscalRoutes from './areas/fiscal/fiscal.routes';
 import financeiroRoutes from './areas/financeiro/resumo.routes';
 import catalogoRoutes from './areas/catalogo/catalogo.routes';
@@ -45,13 +44,12 @@ router.get('/', (req: Request, res: Response) => {
   return res.json({ success: true, message: 'Teste isolado de parceiros funcionando!' });
 });
 
-// Estoque no modelo novo primeiro (saldos, movimentos, ajustes); rotas legadas depois
+// Estoque (modelo novo: saldos, movimentos, ajustes)
 // Consignação: mercadoria do parceiro na nossa prateleira (dono de cada saldo)
 router.use('/estoque/consignacao', consignacaoRoutes);
 router.use('/estoque/armazenagem', armazenagemRoutes);
 router.use('/patrimonio', patrimonioRoutes);
 router.use('/estoque', estoqueItensRoutes);
-router.use('/estoque', estoqueRoutes);
 router.use('/fiscal', fiscalRoutes);
 // Contas a receber no modelo novo antes das rotas legadas do financeiro
 router.use('/financeiro/receber', receberRoutes);

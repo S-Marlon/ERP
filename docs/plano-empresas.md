@@ -176,10 +176,11 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    - **Auditoria automática:** `npx ts-node src/scripts/auditoriaEmpresas.ts 2` (em `Backend/`) chama as 163 rotas
      GET sem parâmetro como a empresa 2 (sem dados), numa transação desfeita no fim e sem chamadas externas, e lista as
      que devolvem registros. Resultado de 2026-12-23: só zeros, configuração padrão e cadastros globais de propósito
-     (dados públicos do mapa de poços, lista de empresas, módulos), menos `/estoque/products`.
+     (dados públicos do mapa de poços, lista de empresas, módulos), menos `/estoque/products` (apagada).
    - **Fica de fora, de propósito:**
-     - `/estoque/products` e o resto de `estoqueLegado.routes.ts` leem as tabelas antigas sem `tenant_id`
-       (`produtos`, `fornecedores`...). Nenhuma tela usa essas rotas; apagar ou não é decisão do dono.
+     - `/estoque/products` e o resto de `estoqueLegado.routes.ts` liam as tabelas antigas sem `tenant_id`
+       (`produtos`, `fornecedores`...). Nenhuma tela usava; **apagadas em 2026-12-23** a pedido do dono. Desde então
+       nenhum código do servidor lê essas tabelas (só os scripts avulsos de migração em `src/scripts/`).
      - Módulo ML: as 66 chamadas diretas não levam a empresa e caem sempre na Atimang. Está desligado na Mac e na JS
        (módulo desligado responde 403), então não vaza; converter para `pedir` quando o dono retomar o ML.
      - Arquivos enviados (`/uploads`) são da instalação, não da empresa; quem tem o endereço abre o arquivo.
