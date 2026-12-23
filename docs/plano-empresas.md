@@ -10,8 +10,8 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
   | Empresa | O que usa |
   |---|---|
   | **Atimang** (a loja de hoje, tenant 1) | Tudo o que já existe: PDV, catálogo, estoque, entrada de NF, ML, financeiro... |
-  | **Poços A** | Os módulos "padrão" (financeiro, RH, frota) e as obras de poços, **sem** a parte de loja |
-  | **Poços B** | O mesmo que a Poços A |
+  | **Mac Poços** | Os módulos "padrão" (financeiro, RH, frota) e as obras de poços, **sem** a parte de loja. **Herda os dados de poços de hoje** |
+  | **JS Poços** | O mesmo que a Mac Poços. **Começa do zero** |
 - A parte de loja (PDV, catálogo, estoque, entrada de NF, Mercado Livre) é a maior parte do sistema e fica só na Atimang.
 - O cuidado principal: **nada de uma empresa aparecer para a outra**.
 
@@ -98,7 +98,7 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
   - o código continua onde está;
   - só o menu, as rotas e a tela inicial passam a respeitar o pacote.
 
-  | Pacote | Áreas | Atimang | Poços A e B |
+  | Pacote | Áreas | Atimang | Mac e JS Poços |
   |---|---|---|---|
   | **Base** (sempre ligado) | Sistema (usuários, cargos, empresa), Início, Parceiros (pessoas), Financeiro (receber, pagar, resultado), Patrimônio | sim | sim |
   | **Loja** | Vendas/PDV/caixa, Catálogo, Estoque/armazenagem, Compras/entrada de NF, Etiquetas | sim | não |
@@ -130,22 +130,30 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
 4. **Auditoria de tenant e correções**, com testes de "a empresa 1 não vê a 2" por área.
 5. **Pacotes:** menu, rotas e tela inicial por empresa; soltar as ligações do Financeiro com o PDV.
 6. **Arquivos, navegador e certificado por empresa** (certificado em `Backend/certificado/<tenant>/`, senha cifrada por empresa).
-7. **Criar as empresas de poço (2 e 3)** com os pacotes delas, os usuários, e conferir com dados de teste antes de entregar.
+7. **Criar a Mac Poços e a JS Poços** com os pacotes delas; passar os dados de poços da Atimang para a Mac (script que troca o `tenant_id`, conferido antes e depois), os usuários, e conferir com dados de teste antes de entregar.
 8. **RH e as mudanças no módulo de poços**, conforme o que for decidido na etapa 1.
 
 ## Perguntas para discutir
-1. **Poços e financeiro:** na empresa de poços, as obras usam o financeiro padrão (receber/pagar/caixa) e o cadastro de
-   pessoas, ou continuam com a cobrança e os clientes próprios do módulo?
-2. **Os dados de poços que já estão aqui** (cadastrados na Atimang, tenant 1): o dono contou que serão **duas empresas
-   de poço** e que a Atimang fica com o PDV. Falta saber: as obras, clientes e cobranças de hoje são de qual das duas
-   (ou parte de cada)? A mudança é um script que troca o `tenant_id` das linhas do módulo, conferido antes e depois.
-   A Atimang continua com o módulo de poços ligado ou desliga?
-9. **Entre as duas de poços:** elas dividem algo (equipe, equipamentos da agenda, caminhões da frota, materiais), ou
-   cada uma tem tudo separado? Se dividem, é preciso decidir como registrar o uso de um recurso pela outra empresa.
-3. **RH:** o que a empresa de poços precisa primeiro (cadastro de funcionários, ponto, folha, adiantamentos, EPI)?
-4. **Fiscal das empresas de poço:** elas emitem nota? De serviço (NFS-e, que depende da prefeitura) ou de venda (NF-e)?
-5. **Quem administra:** só você cria empresas e usuários (um "super ADM" acima das duas), ou cada empresa tem o seu ADM?
-6. **Frota:** os veículos são de uma empresa só, ou há veículo usado pelas duas? Se for usado pelas duas, é preciso decidir de quem é a despesa.
-7. **Visão das duas juntas:** você quer um resultado/financeiro que some as duas empresas, ou cada uma sempre separada?
-8. **Servidor:** a HostGator aguenta as duas (hoje já é lenta com muitas gravações)? Vale pensar em backup
-   automático do banco antes de ter duas empresas nele.
+Respondidas em 2026-12-23: são três empresas (Atimang com o PDV, Mac Poços e JS Poços); os dados de poços de hoje vão
+para a **Mac Poços**; a **JS Poços** começa sem nada. Até o login com senha, fica a troca simples de usuário.
+
+Em aberto (numeradas para responder pelo número):
+
+1. **Obras e financeiro:** na Mac e na JS, as obras passam a usar o financeiro padrão (contas a receber, contas a pagar,
+   caixa) e o cadastro de pessoas, ou continuam com a cobrança e os clientes próprios do módulo de poços?
+2. **Poços na Atimang:** depois que os dados forem para a Mac, a Atimang desliga o módulo de poços?
+3. **JS Poços na Atimang:** hoje a JS aparece na Atimang como parceira de consignação (os 210 itens JS-001 a JS-210 e o
+   acerto). Isso continua como está, na Atimang, mesmo com a JS sendo uma empresa no sistema?
+4. **O que a Mac e a JS dividem:** equipe, equipamentos da agenda, caminhões, materiais? Quais, ou nada?
+5. **RH primeiro:** o que as empresas de poço precisam antes? Cadastro de funcionários, ponto, folha/pagamentos,
+   adiantamentos/vales, EPI/uniforme ou férias. Pode responder em ordem de prioridade.
+6. **Nota fiscal:** a Mac e a JS emitem nota? De serviço (NFS-e: de qual cidade?) ou de venda (NF-e)? Cada uma tem o
+   próprio certificado A1?
+7. **Quem administra:** só você cria empresas e usuários (um ADM acima de todas), ou cada empresa tem o seu ADM?
+8. **Pessoas em mais de uma empresa:** além de você, alguém trabalha em mais de uma (contador, funcionário que atende a
+   Mac e a JS)?
+9. **Ver juntas:** você quer um resultado que some empresas (as duas de poço, ou as três), ou sempre cada uma separada?
+10. **Frota:** os veículos são de qual empresa? Algum é usado por mais de uma?
+11. **Servidor e backup:** continua tudo na HostGator? Posso incluir no plano um backup automático do banco antes de
+    entrar a segunda empresa?
+12. **Prazo:** quando a JS Poços precisa começar a usar? Isso define a ordem das etapas.
