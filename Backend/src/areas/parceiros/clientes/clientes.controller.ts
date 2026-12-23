@@ -4,6 +4,7 @@ import type { PoolConnection } from 'mysql2/promise';
 import { cepDoCadastro, documentoDaPessoa, ErroCadastro, limparRg, telefoneDoCadastro, ufDoCadastro } from '../documentos';
 import { daLista, linhasPreenchidas, separarLinhas, STATUS_CLIENTE, TIPOS_EMAIL, TIPOS_ENDERECO, TIPOS_TELEFONE } from './clientes';
 import { responderErro } from '../../../infra/erros';
+import { tenantDe } from '../../../infra/requisicao';
 
 /** CPF/CNPJ, telefone e CEP gravam só com números (as buscas comparam os dígitos; a tela formata) e são conferidos:
  *  dígitos verificadores do documento, DDD no telefone, 8 números no CEP, UF que existe. */
@@ -20,7 +21,7 @@ const normalizarCadastro = (dados: any, tipo: 'PF' | 'PJ') => {
 
 // 🟢 [CREATE] Cadastrar Pessoa Completa (PJ/PF com Endereços, E-mails e Telefones normalizados)
 export const createCliente = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.body.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const dados = req.body;
   try {
     normalizarCadastro(dados, (dados.tipo_pessoa || 'PJ') === 'PJ' ? 'PJ' : 'PF');
@@ -178,7 +179,7 @@ export const createCliente = async (req: Request, res: Response) => {
 
 // 🔌 [READ] Buscar Clientes/Pessoas (Unindo Core com PF e PJ)
 export const getClientes = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = tenantDe(req);
 
   const connection = await pool.getConnection();
   try {
@@ -268,7 +269,7 @@ export const getClientes = async (req: Request, res: Response) => {
  * emitida de cada venda e o resumo (quantas compras, total comprado, a última). Pedidos suspensos no PDV ficam de fora.
  */
 export const historicoDoCliente = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = tenantDe(req);
   const idCliente = Number(req.params.id);
   try {
     if (!Number.isInteger(idCliente) || idCliente <= 0) return res.status(400).json({ error: 'Cliente inválido.' });
@@ -344,7 +345,7 @@ const gravarListas = async (conn: PoolConnection, tenantId: number, idPessoa: nu
 /** PUT /clientes/:id — altera o cadastro: dados principais (o tipo PF/PJ não muda), situação, observações e as listas
  *  de endereços, e-mails e telefones. Mesmas conferências do cadastro (documento, telefone, CEP, UF). */
 export const atualizarCliente = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.body?.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const idPessoa = Number(req.params.id);
   const dados = req.body || {};
   if (!Number.isInteger(idPessoa) || idPessoa <= 0) return res.status(400).json({ error: 'Cliente inválido.' });
@@ -392,7 +393,7 @@ export const atualizarCliente = async (req: Request, res: Response) => {
 
 /** GET /resumo — quantos clientes e fornecedores ativos há (para o painel de Parceiros). */
 export const resumoParceiros = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = tenantDe(req);
   try {
     // mesmas condições das listas de Clientes e de Fornecedores (fornecedor é sempre PJ)
     const contar = async (codigos: string[], soPj = false) => {

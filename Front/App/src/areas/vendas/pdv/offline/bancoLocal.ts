@@ -1,6 +1,9 @@
+import { empresaAtual } from '../../../../shared/core/empresa/empresaAtual';
+
 // PDV · modo offline: o que fica guardado no navegador deste computador (IndexedDB "erp-pdv"). "dados" guarda a cópia
 // do catálogo; "fila" vai guardar as vendas feitas sem conexão até subirem para o servidor.
-const NOME = 'erp-pdv';
+// cada empresa com o seu catálogo e a sua fila (a Atimang continua com o banco de sempre)
+const NOME = empresaAtual().id === 1 ? 'erp-pdv' : `erp-pdv-${empresaAtual().id}`;
 const VERSAO = 1;
 
 let aberto: Promise<IDBDatabase> | null = null;

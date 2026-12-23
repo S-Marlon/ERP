@@ -2,6 +2,8 @@
 // Um lugar só para: endereço, JSON, mensagem de erro para o operador e o aviso "reinicie o backend".
 // Quando houver login, é aqui que a sessão entra em todas as chamadas (sem mexer nas telas).
 import { API_URL } from './config';
+import { cabecalhoDaEmpresa } from '../core/empresa/empresa';
+import { empresaAtual } from '../core/empresa/empresaAtual';
 
 /** Erro de uma chamada ao backend: mensagem para o operador, status HTTP (0 = sem conexão) e detalhes do backend. */
 export class ErroApi extends Error {
@@ -19,6 +21,15 @@ export type CriarErro = (mensagem: string, status: number, detalhes: any, corpo:
 
 const urlCompleta = (url: string) => (/^https?:\/\//.test(url) ? url : `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`);
 
+/** A empresa vai no cabeçalho de toda chamada (a Atimang, empresa 1, não manda nada: igual a antes). */
+const comEmpresa = (init?: RequestInit): RequestInit | undefined => {
+  const extra = cabecalhoDaEmpresa(empresaAtual().id);
+  if (!Object.keys(extra).length) return init;
+  const headers = new Headers(init?.headers);
+  for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+  return { ...init, headers };
+};
+
 /**
  * Chama o backend e devolve o JSON. Sem conexão, rota inexistente (backend desatualizado) e erro da regra de negócio viram
  * um erro com mensagem que o operador entende; "erro" é a mensagem quando o backend não manda nenhuma.
@@ -28,7 +39,7 @@ export const pedir = async <T,>(url: string, init?: RequestInit, erro = 'Erro ao
     (criarErro ? criarErro(mensagem, status, detalhes, corpo) : new ErroApi(mensagem, status, detalhes));
   let r: Response;
   try {
-    r = await fetch(urlCompleta(url), init);
+    r = await fetch(urlCompleta(url), comEmpresa(init));
   } catch {
     throw falhar('Sem conexão com o servidor: confira se o backend está ligado.', 0);
   }

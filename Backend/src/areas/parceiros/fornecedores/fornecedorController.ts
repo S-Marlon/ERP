@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { CNPJ_COMPRA_AVULSA, cnpjValido, estabelecimentoCnpj, raizCnpj } from '../cnpj';
 import { cepDoCadastro, ErroCadastro, limparTelefone, telefoneDoCadastro, ufDoCadastro } from '../documentos';
 import pool from '../../../infra/db';
-import { operadorDe } from '../../../infra/requisicao';
+import { operadorDe, tenantDe } from '../../../infra/requisicao';
 import { dispensarCobrancaEcommerce } from '../../compras/controllers/cobrancaEcommerce';
 import { ehRegular, ErroClassificacao, lerClassificacao, sugerirTornarRegular } from './classificacao';
 import { responderErro } from '../../../infra/erros';
@@ -32,7 +32,7 @@ const classificacaoParaTela = (pa: any, compras12m: number) => ({
 
 // 🟢 [READ] Verificar se o fornecedor existe pelo CNPJ (Usado pelo Front para o Modal via GET)
 export const verificarFornecedorPorCnpj = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const cnpj = String(req.query.cnpj || '').replace(/\D/g, '');
 
   if (!cnpj) {
@@ -72,7 +72,7 @@ export const verificarFornecedorPorCnpj = async (req: Request, res: Response) =>
 // Body: { cnpj, razao_social, nome_fantasia?, inscricao_estadual?, inscricao_municipal?, telefone?, enderecos?: [...] }
 // Pessoa já existente com o CNPJ (ex.: cadastrada como cliente) só recebe o papel de FORNECEDOR.
 export const obterOuCriarFornecedorPorCnpj = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.body.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const dados = req.body || {};
   const cnpj = String(dados.cnpj || '').replace(/\D/g, '');
 
@@ -215,7 +215,7 @@ export const obterOuCriarFornecedorPorCnpj = async (req: Request, res: Response)
 };
 
 export const getFornecedores = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = tenantDe(req);
 
   const connection = await pool.getConnection();
   try {
@@ -295,7 +295,7 @@ const dataIso = (v: any) => (v instanceof Date ? v.toISOString() : v ?? null);
 
 // GET /api/parceiros/fornecedores/:id — cadastro, contato, endereço e o histórico real (notas, contas a pagar, produtos)
 export const detalheFornecedor = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = tenantDe(req);
   const id = Number(req.params.id);
   try {
     const [[f]]: any = await pool.execute(
@@ -396,7 +396,7 @@ export const detalheFornecedor = async (req: Request, res: Response) => {
 
 // PUT /api/parceiros/fornecedores/:id — razão/fantasia, inscrições, situação, observações e contato/endereço principais
 export const atualizarFornecedor = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.body?.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const id = Number(req.params.id);
   const d = req.body || {};
   const razaoSocial = textoOuNulo(d.razaoSocial, 150);
@@ -491,7 +491,7 @@ export const atualizarFornecedor = async (req: Request, res: Response) => {
 // PUT /api/parceiros/fornecedores/:id/classificacao { classificacao, canal?, idLote? }
 // Regular, ocasional ou e-commerce (grava quem e quando). Com idLote, nota de e-commerce já fica com a cobrança dispensada.
 export const classificarFornecedor = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.body?.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const id = Number(req.params.id);
   try {
     const { classificacao, canal } = lerClassificacao(req.body?.classificacao, req.body?.canal);

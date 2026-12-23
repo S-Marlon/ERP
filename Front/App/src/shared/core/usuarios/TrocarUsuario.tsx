@@ -1,25 +1,43 @@
 // Troca do usuário deste computador (sem PIN): seletor no cabeçalho e, no balcão, a pergunta "quem está vendendo?"
-// antes de vender. A lista vem da cópia guardada, então funciona sem internet.
+// antes de vender. A lista vem da cópia guardada, então funciona sem internet. Usuário de outra empresa troca a empresa.
 import React, { useEffect, useState } from 'react';
 import { Button, Empty, Flex, Modal, Popover, Typography } from 'antd';
-import { CheckOutlined, UserOutlined } from '@ant-design/icons';
+import { BankOutlined, CheckOutlined, UserOutlined } from '@ant-design/icons';
+import { empresaAtual } from '../empresa/empresaAtual';
 import { useEstacao } from '../estacao/estacaoStore';
-import { precisaEscolher, UsuarioResumo } from './usuarios';
+import { precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
 import { usuarioStore, useUsuarios } from './usuarioStore';
 
 const { Text } = Typography;
 
-const ListaParaEscolher: React.FC<{ onEscolher: (u: UsuarioResumo) => void; grande?: boolean }> = ({ onEscolher, grande }) => {
-  const { atual, lista } = useUsuarios();
-  const ativos = lista.filter(u => u.ativo);
-  if (!ativos.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum usuário cadastrado (Configurações › Usuários)." />;
+const BotaoUsuario: React.FC<{ u: UsuarioResumo; atual: boolean; grande?: boolean; onEscolher: (u: UsuarioResumo) => void }> = ({ u, atual, grande, onEscolher }) => (
+  <Button size={grande ? 'large' : 'middle'} type={atual ? 'primary' : 'text'} icon={atual ? <CheckOutlined /> : <UserOutlined />}
+    style={{ justifyContent: 'flex-start' }} onClick={() => onEscolher(u)}>
+    {u.nome} <Text type="secondary" style={{ fontSize: 11, color: atual ? 'inherit' : undefined }}>{u.cargo}</Text>
+  </Button>
+);
+
+/** Usuários para escolher. Com mais de uma empresa, separados por empresa (escolher alguém de outra troca a empresa);
+ *  `soDaEmpresa` mostra só os da empresa aberta (balcão). */
+const ListaParaEscolher: React.FC<{ onEscolher: (u: UsuarioResumo) => void; grande?: boolean; soDaEmpresa?: boolean }> = ({ onEscolher, grande, soDaEmpresa }) => {
+  const { atual, lista, empresas } = useUsuarios();
+  const aberta = empresaAtual().id;
+  const grupos = usuariosPorEmpresa(empresas, lista).filter(g => !soDaEmpresa || g.empresa.id === aberta);
+  const varias = grupos.length > 1;
+  if (!grupos.some(g => g.usuarios.length)) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum usuário cadastrado (Configurações › Usuários)." />;
   return (
-    <Flex vertical gap={4} style={{ minWidth: 220, maxHeight: 360, overflowY: 'auto' }}>
-      {ativos.map(u => (
-        <Button key={u.id} size={grande ? 'large' : 'middle'} type={atual?.id === u.id ? 'primary' : 'text'} icon={atual?.id === u.id ? <CheckOutlined /> : <UserOutlined />}
-          style={{ justifyContent: 'flex-start' }} onClick={() => onEscolher(u)}>
-          {u.nome} <Text type="secondary" style={{ fontSize: 11, color: atual?.id === u.id ? 'inherit' : undefined }}>{u.cargo}</Text>
-        </Button>
+    <Flex vertical gap={4} style={{ minWidth: 240, maxHeight: 420, overflowY: 'auto' }}>
+      {grupos.map(g => (
+        <React.Fragment key={g.empresa.id}>
+          {varias && (
+            <Text strong style={{ fontSize: 12, marginTop: 6 }}>
+              <BankOutlined /> {g.empresa.nome}{g.empresa.id === aberta && <Text type="secondary" style={{ fontSize: 11 }}> · aberta</Text>}
+            </Text>
+          )}
+          {g.usuarios.length
+            ? g.usuarios.map(u => <BotaoUsuario key={u.id} u={u} grande={grande} atual={atual?.id === u.id} onEscolher={onEscolher} />)
+            : <Text type="secondary" style={{ fontSize: 11, paddingLeft: 16 }}>Sem usuário cadastrado</Text>}
+        </React.Fragment>
       ))}
     </Flex>
   );
@@ -47,9 +65,9 @@ export const PerguntaQuemVende: React.FC = () => {
   const { atual, lista } = useUsuarios();
   useEffect(() => { usuarioStore.garantirCarregado(); }, []);
   return (
-    <Modal open={precisaEscolher(config.perfil, atual, lista)} title="Quem está vendendo?" footer={null} closable={false} maskClosable={false} keyboard={false} destroyOnHidden>
+    <Modal open={precisaEscolher(config.perfil, atual, lista, empresaAtual().id)} title="Quem está vendendo?" footer={null} closable={false} maskClosable={false} keyboard={false} destroyOnHidden>
       <Text type="secondary">O nome escolhido fica no registro da venda. Para trocar depois, clique no nome do operador no topo.</Text>
-      <div style={{ marginTop: 12 }}><ListaParaEscolher grande onEscolher={u => usuarioStore.escolher(u)} /></div>
+      <div style={{ marginTop: 12 }}><ListaParaEscolher grande soDaEmpresa onEscolher={u => usuarioStore.escolher(u)} /></div>
     </Modal>
   );
 };

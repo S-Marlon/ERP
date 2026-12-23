@@ -60,3 +60,10 @@
   opacity: 1;
   text-decoration: underline;
 }
+/* empresa aberta (só aparece com mais de uma empresa cadastrada) */
+.empresa {
+  margin-right: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}

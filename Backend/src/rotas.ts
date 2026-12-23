@@ -11,6 +11,7 @@ import estoqueItensRoutes from './areas/estoque/estoqueItens.routes';
 import consignacaoRoutes from './areas/estoque/consignacao/consignacao.routes';
 import usuariosRoutes from './areas/sistema/usuarios/usuarios.routes';
 import backupRoutes from './areas/sistema/backup/backup.routes';
+import empresasRoutes from './areas/sistema/empresas/empresas.routes';
 import armazenagemRoutes from './areas/estoque/armazenagem/armazenagem.routes';
 import patrimonioRoutes from './areas/patrimonio/patrimonio.routes';
 import receberRoutes from './areas/financeiro/receber/receber.routes';
@@ -68,6 +69,7 @@ router.use('/vendas', vendasRoutes);
 router.use('/inicio', inicioRoutes);
 router.use('/sistema/usuarios', usuariosRoutes);
 router.use('/sistema/backup', backupRoutes);
+router.use('/sistema/empresas', empresasRoutes);
 // /sistema/modulos e /modulos/<area>/<assunto>
 router.use(modulosRoutes);
 

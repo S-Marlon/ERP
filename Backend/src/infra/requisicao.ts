@@ -3,9 +3,11 @@
 // Quando houver login, só estas funções mudam (passam a ler do usuário autenticado).
 import type { Request } from 'express';
 
-/** Loja da requisição: ?tenant_id, cabeçalho x-tenant-id ou corpo; padrão 1. */
+/** Empresa (loja) da requisição: cabeçalho x-tenant-id, ?tenant_id ou corpo; padrão 1 (Atimang).
+ *  O cabeçalho vem primeiro (2026-12-23): o front manda a empresa escolhida no cabeçalho (a 1 não manda nada), e algumas
+ *  telas antigas ainda mandam ?tenant_id=1 fixo, que não pode passar por cima da empresa escolhida. */
 export const tenantDe = (req: Request): number =>
-  Number(req.query.tenant_id || req.headers['x-tenant-id'] || req.body?.tenant_id || 1);
+  Number(req.headers['x-tenant-id'] || req.query.tenant_id || req.body?.tenant_id || 1);
 
 /** Quem fez: corpo, ?operador ou cabeçalho x-operador; até 60 letras (tamanho das colunas operador); padrão ADM. */
 export const operadorDe = (req: Request): string =>

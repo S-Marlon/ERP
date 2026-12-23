@@ -1,38 +1,49 @@
 import assert from 'assert';
-import { conferirAtual, lerListaUsuarios, lerUsuarioAtual, nomeDoOperador, precisaEscolher, UsuarioResumo } from './usuarios';
+import { conferirAtual, lerListaUsuarios, lerUsuarioAtual, nomeDoOperador, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
 
 const t = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const lista: UsuarioResumo[] = [
-  { id: 1, nome: 'ADM', cargo: 'ADM', nivel: 100, ativo: true },
-  { id: 2, nome: 'Maria', cargo: 'Vendedor', nivel: 40, ativo: true },
-  { id: 3, nome: 'João', cargo: 'Caixa', nivel: 40, ativo: false },
+  { id: 1, nome: 'ADM', cargo: 'ADM', nivel: 100, ativo: true, empresa: 1 },
+  { id: 2, nome: 'Maria', cargo: 'Vendedor', nivel: 40, ativo: true, empresa: 1 },
+  { id: 3, nome: 'João', cargo: 'Caixa', nivel: 40, ativo: false, empresa: 1 },
+  { id: 4, nome: 'ADM', cargo: 'ADM', nivel: 100, ativo: true, empresa: 3 },
 ];
 
 t('lê o guardado no navegador e ignora lixo', () => {
   assert.equal(lerUsuarioAtual(null), null);
   assert.equal(lerUsuarioAtual('{quebrado'), null);
   assert.equal(lerUsuarioAtual('{"id":0,"nome":"x"}'), null);
-  assert.deepEqual(lerUsuarioAtual('{"id":2,"nome":" Maria ","cargo":"Vendedor"}'), { id: 2, nome: 'Maria', cargo: 'Vendedor' });
+  assert.deepEqual(lerUsuarioAtual('{"id":2,"nome":" Maria ","cargo":"Vendedor"}'), { id: 2, nome: 'Maria', cargo: 'Vendedor', empresa: 1 });
   assert.deepEqual(lerListaUsuarios('{"a":1}'), []);
-  assert.equal(lerListaUsuarios(JSON.stringify(lista)).length, 3);
+  assert.equal(lerListaUsuarios(JSON.stringify(lista)).length, 4);
+  assert.equal(lerListaUsuarios('[{"id":5,"nome":"x"}]')[0].empresa, 1, 'cópia antiga sem empresa = empresa 1');
 });
 
 t('operador: escolhido, senão perfil, senão ADM', () => {
-  assert.equal(nomeDoOperador({ id: 2, nome: 'Maria', cargo: '' }, 'Marlon'), 'Maria');
+  assert.equal(nomeDoOperador({ id: 2, nome: 'Maria', cargo: '', empresa: 1 }, 'Marlon'), 'Maria');
   assert.equal(nomeDoOperador(null, 'Marlon'), 'Marlon');
   assert.equal(nomeDoOperador(null, 'Usuário'), 'ADM');
   assert.equal(nomeDoOperador(null, ''), 'ADM');
 });
 
 t('confere o escolhido com a lista do servidor', () => {
-  assert.deepEqual(conferirAtual({ id: 2, nome: 'Mari', cargo: 'Caixa' }, lista), { id: 2, nome: 'Maria', cargo: 'Vendedor' });
-  assert.equal(conferirAtual({ id: 3, nome: 'João', cargo: '' }, lista), null);   // desativado
-  assert.equal(conferirAtual({ id: 9, nome: 'X', cargo: '' }, lista), null);      // apagado
+  assert.deepEqual(conferirAtual({ id: 2, nome: 'Mari', cargo: 'Caixa', empresa: 1 }, lista), { id: 2, nome: 'Maria', cargo: 'Vendedor', empresa: 1 });
+  assert.equal(conferirAtual({ id: 3, nome: 'João', cargo: '', empresa: 1 }, lista), null);   // desativado
+  assert.equal(conferirAtual({ id: 9, nome: 'X', cargo: '', empresa: 1 }, lista), null);      // apagado
+  assert.equal(conferirAtual({ id: 4, nome: 'ADM', cargo: '', empresa: 3 }, lista, 1), null);   // de outra empresa
+  assert.equal(conferirAtual({ id: 4, nome: 'ADM', cargo: '', empresa: 3 }, lista, 3)?.empresa, 3);
 });
 
 t('balcão pergunta quem vende', () => {
   assert.equal(precisaEscolher('BALCAO', null, lista), true);
-  assert.equal(precisaEscolher('BALCAO', { id: 2, nome: 'Maria', cargo: '' }, lista), false);
+  assert.equal(precisaEscolher('BALCAO', { id: 2, nome: 'Maria', cargo: '', empresa: 1 }, lista), false);
+  assert.equal(precisaEscolher('BALCAO', null, lista.filter(u => u.empresa === 3), 1), false, 'só conta quem é da empresa');
   assert.equal(precisaEscolher('COMPLETO', null, lista), false);
   assert.equal(precisaEscolher('BALCAO', null, []), false);  // sem cadastro (ou sem internet e sem cópia): não trava
+});
+
+t('lista por empresa: empresa sem usuário aparece, inativa e desativados não', () => {
+  const g = usuariosPorEmpresa([{ id: 1, nome: 'Atimang', situacao: 'ATIVA' }, { id: 2, nome: 'Mac', situacao: 'ATIVA' }, { id: 3, nome: 'JS', situacao: 'ATIVA' }, { id: 4, nome: 'Velha', situacao: 'INATIVA' }], lista);
+  assert.deepEqual(g.map(x => [x.empresa.id, x.usuarios.map(u => u.id)]), [[1, [1, 2]], [2, []], [3, [4]]]);
+  assert.deepEqual(usuariosPorEmpresa([], lista)[0].usuarios.map(u => u.id), [1, 2], 'sem a lista de empresas: só a 1');
 });

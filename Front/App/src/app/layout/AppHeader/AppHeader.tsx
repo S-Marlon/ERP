@@ -8,7 +8,8 @@ import {
   MoonOutlined,
   UserOutlined,
   ReloadOutlined,
-  SwapOutlined
+  SwapOutlined,
+  BankOutlined
 } from "@ant-design/icons";
 import { useConfiguracoes } from "../../../shared/core/configuracoes/ConfiguracoesContext";
 import { useNotificacoes } from "../../../shared/core/notificacoes/NotificacoesContext";
@@ -17,6 +18,7 @@ import { MENU_CONFIGURACOES, MENU_PRINCIPAL, tituloDaRota } from "../menuRotas";
 import { telaLiberada } from "../../../shared/core/estacao/estacao";
 import { useEstacao } from "../../../shared/core/estacao/estacaoStore";
 import { useUsuarios } from "../../../shared/core/usuarios/usuarioStore";
+import { empresaAtual } from "../../../shared/core/empresa/empresaAtual";
 import { SeletorUsuario } from "../../../shared/core/usuarios/TrocarUsuario";
 import styles from "./AppHeader.module.css";
 
@@ -40,7 +42,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
   const [sinoAberto, setSinoAberto] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { atual: usuarioAtual } = useUsuarios();
+  const { atual: usuarioAtual, empresas } = useUsuarios();
   const safeUser = usuarioAtual
     ? { name: usuarioAtual.nome, role: usuarioAtual.cargo }
     : { name: config.perfil.nome || "Usuário", role: config.perfil.cargo || "" };
@@ -153,6 +155,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
         </Popover>
 
         <span className={styles.divider} />
+
+        {empresas.length > 1 && (
+          <span className={styles.empresa} title="Empresa aberta neste computador (para trocar, escolha um usuário de outra empresa)">
+            <BankOutlined /> {empresaAtual().nome}
+          </span>
+        )}
 
         <SeletorUsuario>
           <div className={styles.user}>

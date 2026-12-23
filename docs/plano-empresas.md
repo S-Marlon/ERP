@@ -150,6 +150,18 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    - Você é o **master**: entra em todas as empresas, cria empresas e define os ADMs de cada uma.
    - O ADM de uma empresa administra só a dele. Os usuários veem só a empresa deles.
    - Por enquanto só o master vê as empresas juntas (para a integração e os ajustes).
+   - **Adiantado em 2026-12-23 (troca sem senha, para o dono testar usuários nas empresas):**
+     - tabela `sistema_empresas` (1 Atimang, 2 Mac Poços, 3 JS Poços) e `GET /api/sistema/empresas` com os usuários
+       de todas (sem login, todos veem a lista; com login só o master verá);
+     - o "Trocar" do topo lista os usuários separados por empresa; escolher alguém de outra empresa troca a empresa e
+       recarrega a tela. O nome da empresa aparece no topo quando há mais de uma;
+     - a empresa fica no navegador (`erp:empresa-atual`) e vai ao backend no cabeçalho `x-tenant-id` (só pelo `pedir`);
+       `tenantDe` lê primeiro o cabeçalho (as telas antigas mandam `?tenant_id=1` fixo);
+     - no navegador, cada empresa tem as suas chaves (`t<id>:...`; a Atimang continua com as de sempre; usuário,
+       estação e a própria empresa são do computador) e o banco offline do PDV (`erp-pdv-<id>`);
+     - **ainda vaza** (etapa 3): as 66 chamadas diretas do ML, as ~40 leituras diretas de tenant no catálogo/compras,
+       as consultas por id sem tenant, links de imagem/PDF abertos direto. As empresas de poço ainda veem o menu da
+       loja (pacotes = etapa 4).
 3. **Auditoria de tenant e correções**, com testes de "uma empresa não vê a outra" por área.
 4. **Pacotes:** menu, rotas e tela inicial por empresa; soltar as ligações do Financeiro com o PDV.
 5. **Arquivos, navegador e certificado por empresa** (certificado em `Backend/certificado/<tenant>/`, senha cifrada por
