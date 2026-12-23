@@ -155,8 +155,18 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    - A JS começa vazia.
 7. **Obras no financeiro padrão + aba Poços** no Financeiro (item 4 acima).
 8. **NFS-e (nota de serviço) das empresas de poço**, pronta para quando houver o A1 de cada uma: emissão, cancelamento,
-   PDF/XML e envio ao cliente, atrás do `<ExigeCertificado>` como as outras funções fiscais. Faltam as respostas 1 a 3
-   abaixo para desenhar.
+   PDF/XML e envio ao cliente, atrás do `<ExigeCertificado>` como as outras funções fiscais.
+   - **Padrão nacional:** a Mac e a JS são MEI, e o MEI é obrigado a emitir no **padrão nacional da NFS-e** desde
+     setembro de 2023, seja qual for a cidade (Atibaia-SP não muda nada). Fonte: Nota Técnica 2023.001 da NFS-e
+     Nacional e o portal gov.br/nfse (conferido em 2026-12-23).
+   - **Pelo sistema = API do Emissor Nacional:** precisa do credenciamento da empresa no Painel do Contribuinte e de
+     certificado ICP-Brasil (e-CNPJ A1 ou A3) para assinar. Sem certificado, o MEI só emite à mão pelo site ou pelo
+     aplicativo NFS-e Mobile (login gov.br prata/ouro). Por isso o botão fica bloqueado até o A1 de cada empresa.
+   - **Mensagens em JSON** (manual das APIs do Emissor Público Nacional, versão 1.2 de outubro de 2025).
+   - **MEI:** o ISS já vai no DAS mensal, então a nota não calcula imposto; o que muda é o código do serviço
+     (perfuração de poço, instalação de bomba, manutenção, limpeza, análise de água: confirmar os códigos com a
+     primeira nota emitida à mão ou com o contador).
+   - Recurso novo em `recursosCertificado.ts` (área SAÍDA), como as outras funções que dependem do A1.
 9. **Segundo plano:** RH (funcionários, ponto, folha) e pessoas que trabalham em mais de uma empresa.
 
 ## Decisões (2026-12-23)
@@ -176,12 +186,13 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
 | 10 | Frota | Cada empresa com os seus veículos no sistema |
 | 11 | Servidor e backup | Continua na HostGator; incluir backup automático (etapa 0) |
 | 12 | Prazo | Gradual; Mac e JS sem uso por enquanto |
+| 13 | Cidade da NFS-e | Atibaia-SP (não muda nada: MEI usa o padrão nacional) |
+| 14 | Regime | Mac e JS são MEI |
+| 15 | Serviços da nota | Perfuração de poço, instalação de bomba, manutenção, limpeza, análise de água |
+| 16 | Onde guardar o backup | Ainda não decidido: o dono pensa em montar um servidor local de backups |
 
 ## Perguntas em aberto (numeradas)
-1. **Cidade da NFS-e:** em qual cidade a Mac e a JS emitem a nota de serviço? (Cada prefeitura pode ter o seu sistema; é
-   preciso conferir se a cidade usa o emissor nacional da NFS-e.)
-2. **Regime tributário** da Mac e da JS: Simples Nacional, Lucro Presumido ou MEI?
-3. **O que a nota descreve:** perfuração de poço, instalação de bomba, manutenção, limpeza, análise de água? Se puder,
-   mande uma nota de serviço que vocês já emitiram (o código do serviço e a alíquota do ISS saem dela).
-4. **Backup:** onde guardar a cópia diária? No computador da loja, num HD externo ou num serviço de nuvem (Google
-   Drive, por exemplo)? Quantos dias de histórico?
+1. **Backup antes do servidor:** começo o backup agora num computador da loja (cópia diária do banco da HostGator para
+   uma pasta, agendada no Windows) e depois só mudamos a pasta para o servidor local, quando ele existir?
+2. **Histórico do backup:** guardar as cópias dos últimos 30 dias e mais uma por mês dos últimos 12 meses serve?
+3. **Qual computador faz o backup** até o servidor existir? Precisa ficar ligado no horário da cópia (por exemplo, 12h30).
