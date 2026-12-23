@@ -3,12 +3,13 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { responderErro } from '../../../infra/erros';
 
+import { tenantDe } from '../../../infra/requisicao';
 /**
  * 🔍 LISTAR GRUPOS DE ATRIBUTOS
  */
 export const getGruposAtributos = async (req: Request, res: Response): Promise<void> => {
   try {
-    const tenantId = req.headers['x-tenant-id'] || req.query.tenant_id || 1;
+    const tenantId = tenantDe(req);
 
     const [rows]: any = await pool.execute(
       `SELECT id, nome, descricao 
@@ -29,7 +30,7 @@ export const getGruposAtributos = async (req: Request, res: Response): Promise<v
  */
 export const createGrupoAtributo = async (req: Request, res: Response): Promise<void> => {
   try {
-    const tenantId = req.headers['x-tenant-id'] || 1;
+    const tenantId = tenantDe(req);
     const { nome, descricao } = req.body;
 
     if (!nome || !nome.trim()) {
@@ -67,7 +68,7 @@ export const createGrupoAtributo = async (req: Request, res: Response): Promise<
  */
 export const updateGrupoAtributo = async (req: Request, res: Response): Promise<void> => {
   try {
-    const tenantId = req.headers['x-tenant-id'] || 1;
+    const tenantId = tenantDe(req);
     const { idGrupo } = req.params;
     const { nome, descricao } = req.body;
 
@@ -108,7 +109,7 @@ export const updateGrupoAtributo = async (req: Request, res: Response): Promise<
  */
 export const deleteGrupoAtributo = async (req: Request, res: Response): Promise<void> => {
   try {
-    const tenantId = req.headers['x-tenant-id'] || 1;
+    const tenantId = tenantDe(req);
     const { idGrupo } = req.params;
 
     // Proteção de integridade: Verifica se há algum atributo usando esse grupo

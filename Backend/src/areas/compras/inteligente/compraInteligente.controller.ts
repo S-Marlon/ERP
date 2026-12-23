@@ -302,7 +302,7 @@ export const analiseFornecedor = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
   const idFornecedor = Number(req.params.id);
   try {
-    const [[f]]: any = await pool.execute(`SELECT pj.id_cliente AS id, ${nomeFornecedor} AS nome, pj.cnpj FROM pessoas_pj pj WHERE pj.id_cliente = ?`, [idFornecedor]);
+    const [[f]]: any = await pool.execute(`SELECT pj.id_cliente AS id, ${nomeFornecedor} AS nome, pj.cnpj FROM pessoas_pj pj WHERE pj.id_cliente = ? AND pj.tenant_id = ?`, [idFornecedor, tenant]);
     if (!f) throw new ErroCompra('Fornecedor não encontrado.', 404);
     const c = (await carregarCondicoes(pool as any, tenant, [idFornecedor])).get(idFornecedor)
       || { pedidoMinimo: 0, prazoEntregaDias: 0, contato: '', observacao: '' };

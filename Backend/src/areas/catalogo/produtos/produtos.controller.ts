@@ -7,12 +7,13 @@ import { memoriaPorCarimbo } from '../../../infra/memoriaCatalogo';
 import { responderErro } from '../../../infra/erros';
 import { donosDosItens } from '../../estoque/consignacao/consignacaoBanco';
 
+import { tenantDe } from '../../../infra/requisicao';
 /**
  * 📍 [READ] GET /produtos/search
  * Busca de itens priorizando dados comerciais e incluindo marcas
  */
 export const searchProdutos = async (req: Request, res: Response) => {
-  const rawTenantId = req.query.tenant_id || req.headers['x-tenant-id'] || 1;
+  const rawTenantId = tenantDe(req);
   const tenantId = Number(rawTenantId);
   const term = String(req.query.term || req.query.q || '').trim();
 
@@ -106,7 +107,7 @@ const memoriaProdutos = memoriaPorCarimbo<{ itens: any[]; publicacao: Awaited<Re
 ]);
 
 export const getProdutos = async (req: Request, res: Response) => {
-  const rawTenantId = req.query.tenant_id || req.headers['x-tenant-id'] || 1;
+  const rawTenantId = tenantDe(req);
   const tenantId = Number(rawTenantId);
 
   try {
@@ -251,7 +252,7 @@ export const getProdutos = async (req: Request, res: Response) => {
  * Cadastra lote de itens core e dados comerciais associados com suporte a marcas
  */
 export const createProdutosLote = async (req: Request, res: Response) => {
-  const rawTenantId = req.query.tenant_id || req.headers['x-tenant-id'] || req.body.tenant_id || 1;
+  const rawTenantId = tenantDe(req);
   const tenantId = Number(rawTenantId);
   const produtos = Array.isArray(req.body?.produtos) ? req.body.produtos : [];
 
@@ -325,7 +326,7 @@ export const createProdutosLote = async (req: Request, res: Response) => {
 export const updateProduto = async (req: Request, res: Response) => {
   const rawId = req.params.id_item ?? req.params.idItem;
   const idItem = Number(rawId);
-  const rawTenantId = req.query.tenant_id || req.headers['x-tenant-id'] || req.body.tenant_id || 1;
+  const rawTenantId = tenantDe(req);
   const tenantId = Number(rawTenantId);
   const payload = req.body;
 

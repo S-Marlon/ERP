@@ -2,13 +2,14 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { responderErro } from '../../../infra/erros';
 
+import { tenantDe } from '../../../infra/requisicao';
 /**
  * 🔌 [READ] GET /produtos/:id_item_ou_sku/atributos
  * Retorna os atributos comerciais de um produto separados por escopo (ficha, dna, grade)
  */
 export const getAtributosPorProduto = async (req: Request, res: Response) => {
   const param = req.params.id_item ?? req.params.idItem;
-  const rawTenantId = req.query.tenant_id || req.headers['x-tenant-id'] || 1;
+  const rawTenantId = tenantDe(req);
   const tenantId = Number(rawTenantId);
 
   if (!param) {

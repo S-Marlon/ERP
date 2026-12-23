@@ -3,13 +3,14 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db'; // Conexão oficial via Pool de Clientes
 import { responderErro } from '../../../infra/erros';
 
+import { tenantDe } from '../../../infra/requisicao';
 /**
  * 🔍 LISTAR UNIDADES DE MEDIDA
  */
 export const getUnidadesMedida = async (req: Request, res: Response): Promise<void> => {
   try {
     // 🔥 Correção: Captura o tenant padronizado priorizando os headers, exatamente como os outros controllers
-    const tenantIdFinal = req.headers['x-tenant-id'] || req.query.tenant_id || 1;
+    const tenantIdFinal = tenantDe(req);
 
     // Busca as unidades de medida (mm, ", BAR, etc) cadastradas e ativas
     const [rows] = await pool.execute(

@@ -3,12 +3,13 @@ import { carregarOpcoes, gravarValorAtributo } from '../atributos/valoresAtribut
 import pool from '../../../infra/db';
 import { responderErro } from '../../../infra/erros';
 
+import { tenantDe } from '../../../infra/requisicao';
 /**
  * 🟡 [UPDATE / LINK] Atualizar Família e Atributos Comerciais do Produto 
  * (Busca e atualiza diretamente na tabela comercial, sem tocar em itens_core)
  */
 export const updateProdutoFamiliaEAtributos = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = Number(tenantDe(req));
   const { isBatch, selectedRowKeys, familiaId, itemAttributesOverride, batchItemOverrides, sku, skusEmLote } = req.body;
 
   const connection = await pool.getConnection();

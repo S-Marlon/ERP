@@ -14,6 +14,7 @@ import {
 import { atributosEfetivosDaCategoria, carregarArvore, carregarAtributosDaCategoria, carregarVinculosCategorias } from '../categorias/herancaCategorias';
 import { responderErro } from '../../../infra/erros';
 
+import { tenantDe } from '../../../infra/requisicao';
 // Atributos efetivos da família (categoria + próprios) para avaliar a saúde
 const carregarAtributosEfetivos = async (connection: DbConnection, tenantId: number, familiaId: number | string, categoriaId: number | null) => {
   const [rows] = await connection.execute(`
@@ -273,7 +274,7 @@ const primeiroDefinido = (...valores: unknown[]) => valores.find(v => v !== unde
  * Grava a foto da família no servidor e troca o link (a anterior, se era arquivo daqui, é apagada).
  */
 export const enviarImagemFamilia = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const idFamilia = Number(req.params.idFamilia);
   try {
     const [[familia]]: any = await pool.execute(`SELECT imagem FROM comercial_familias WHERE id = ? AND tenant_id = ?`, [idFamilia, tenantId]);
@@ -296,7 +297,7 @@ export const enviarImagemFamilia = async (req: Request, res: Response) => {
 
 /** PUT /catalogo/cadastros/familias/:idFamilia/imagem { url } — foto da família por link (url vazia tira a foto) */
 export const definirImagemFamilia = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const idFamilia = Number(req.params.idFamilia);
   const url = String(req.body?.url ?? '').trim();
   try {
@@ -314,7 +315,7 @@ export const definirImagemFamilia = async (req: Request, res: Response) => {
 
 export const updateFamilia = async (req: Request, res: Response) => {
   const { idFamilia } = req.params;
-  const tenantId = Number(req.query.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const body = req.body || {};
 
   if (body.status !== undefined && body.status !== null && body.status !== '' && !STATUS_FAMILIA.includes(String(body.status).toUpperCase())) {
@@ -481,7 +482,7 @@ export const updateFamilia = async (req: Request, res: Response) => {
 
 // 🟢 [CREATE] Criar Família
 export const createFamilia = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const { 
     nome, categoriaPai, descricao, tipoItem, ncmPadrao, cestPadrao,
     unidadeMedidaBase, templateNomeComercial, separadorSku, siglaSku, templateSku,
@@ -522,7 +523,7 @@ export const createFamilia = async (req: Request, res: Response) => {
     ]);
 
     const insertId = (result as any).insertId;
-    if (imagem) await trocarPrincipalDaFamilia(pool as any, Number(req.query.tenant_id || 1), Number(insertId), String(imagem).trim());
+    if (imagem) await trocarPrincipalDaFamilia(pool as any, tenantDe(req), Number(insertId), String(imagem).trim());
 
     return res.status(201).json({
       success: true,
@@ -537,7 +538,7 @@ export const createFamilia = async (req: Request, res: Response) => {
 // 🔴 [DELETE] Excluir Família
 export const deleteFamilia = async (req: Request, res: Response) => {
   const { idFamilia } = req.params;
-  const tenantId = Number(req.query.tenant_id || 1);
+  const tenantId = tenantDe(req);
 
   const connection = await pool.getConnection();
 
@@ -584,7 +585,7 @@ export const deleteFamilia = async (req: Request, res: Response) => {
 
 // 🔌 [READ] Buscar Famílias
 export const getFamilias = async (req: Request, res: Response) => {
-  const rawTenantId = req.query.tenant_id || req.headers['x-tenant-id'] || 1;
+  const rawTenantId = tenantDe(req);
   const tenantId = Number(rawTenantId);
 
   try {
@@ -756,7 +757,7 @@ export const getFamilias = async (req: Request, res: Response) => {
 // 🔎 Diagnóstico
 export const getDiagnosticoFormalizacao = async (req: Request, res: Response) => {
   const { idFamilia } = req.params;
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = Number(tenantDe(req));
   const connection = await pool.getConnection();
 
   try {
@@ -861,7 +862,7 @@ export const getDiagnosticoFormalizacao = async (req: Request, res: Response) =>
 // ✅ Formalização transacional
 export const formalizarItensFamilia = async (req: Request, res: Response) => {
   const { idFamilia } = req.params;
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = Number(tenantDe(req));
   const itensRecebidos = Array.isArray(req.body?.itens) ? req.body.itens : [];
   // parcial: variação com pendência grava o que já está preenchido (e válido) e mantém o nome/SKU atuais
   const parcial = Boolean(req.body?.parcial);
@@ -995,7 +996,7 @@ export const formalizarItensFamilia = async (req: Request, res: Response) => {
 // 🔌 [READ] Buscar Produtos da Família
 export const getProdutosPorFamilia = async (req: Request, res: Response) => {
   const { idFamilia } = req.params;
-  const rawTenantId = req.query.tenant_id || req.headers['x-tenant-id'] || 1;
+  const rawTenantId = tenantDe(req);
   const tenantId = Number(rawTenantId);
 
   if (!idFamilia) {
@@ -1064,7 +1065,7 @@ export const getProdutosPorFamilia = async (req: Request, res: Response) => {
  *   para não ficar sem classificação.
  */
 export const vincularItensFamilia = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.body?.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const idFamilia = Number(req.params.idFamilia);
   const acao = req.body?.acao === 'remover' ? 'remover' : 'adicionar';
   const mover = req.body?.mover === true;

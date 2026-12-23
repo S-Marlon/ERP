@@ -2,9 +2,10 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db'; // Ajuste o caminho do seu pool do banco conforme necessário
 import { responderErro } from '../../../infra/erros';
 
+import { tenantDe } from '../../../infra/requisicao';
 // 🟢 [CREATE] Cadastrar Nova Marca Comercial
 export const createMarca = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.body.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const dados = req.body;
 
   const connection = await pool.getConnection();
@@ -84,7 +85,7 @@ export const createMarca = async (req: Request, res: Response) => {
 
 // 🔌 [READ] Buscar Marcas Comerciais (Com filtros opcionais por busca e status)
 export const getMarcas = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.headers['x-tenant-id'] || 1);
+  const tenantId = Number(tenantDe(req));
   const search = req.query.search ? String(req.query.search) : '';
   const status = req.query.status ? String(req.query.status) : '';
 

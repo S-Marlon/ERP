@@ -343,7 +343,8 @@ export const deleteCategoria = async (req: Request, res: Response) => {
 export const updateCategoriesOrder = async (req: Request, res: Response) => {
   const connection = await pool.getConnection();
   try {
-    const { tenant_id, ordenacao } = req.body;
+    const { ordenacao } = req.body;
+    const tenant_id = tenantDe(req);
 
     if (!Array.isArray(ordenacao)) {
       return res.status(400).json({ error: 'Formato inválido' });
@@ -354,7 +355,7 @@ export const updateCategoriesOrder = async (req: Request, res: Response) => {
     for (const item of ordenacao) {
       await connection.execute(
         `UPDATE comercial_categorias SET ordem = ? WHERE id = ? AND tenant_id = ?`,
-        [item.ordem, item.id, tenant_id || 1]
+        [item.ordem, item.id, tenant_id]
       );
     }
 
@@ -409,7 +410,7 @@ export const getAtributosByCategoria = async (req: Request, res: Response) => {
  */
 export const getUsoCategoria = async (req: Request, res: Response) => {
   try {
-    const tenantId = Number(req.query.tenant_id || 1);
+    const tenantId = tenantDe(req);
     const idCategoria = Number(req.params.idCategoria);
     const [familias]: any = await pool.execute(
       `SELECT f.id, f.nome, f.status,
@@ -445,7 +446,7 @@ export const getUsoCategoria = async (req: Request, res: Response) => {
  * a categoria dele vem da família (regra do PIM) — para mudar, mude a família.
  */
 export const vincularItensCategoria = async (req: Request, res: Response) => {
-  const tenantId = Number(req.query.tenant_id || req.body?.tenant_id || 1);
+  const tenantId = tenantDe(req);
   const idCategoria = Number(req.params.idCategoria);
   const acao = req.body?.acao === 'remover' ? 'remover' : 'adicionar';
   const ids: number[] = [...new Set<number>((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((n: number) => n > 0))];

@@ -4,6 +4,7 @@ import { completarCabecalhoLote } from './cabecalhoLote';
 import { dispensarCobrancaEcommerce } from './cobrancaEcommerce';
 import { responderErro } from '../../../infra/erros';
 
+import { tenantDe } from '../../../infra/requisicao';
 // 1. Processar e salvar item do XML na Staging (usando importacoes_lotes e importacao_produtos_staging)
 export const processarItemXML = async (req: Request, res: Response) => {
 try {
@@ -25,13 +26,13 @@ preco_custo_unitario
 } = req.body;
 
 let activeLoteId = lote_importacao_id;
-const tenant = tenant_id || 1;
+const tenant = tenantDe(req);
 
 // Cria ou recupera o lote de importação (Cabeçalho)
 if (!activeLoteId) {
 const [lotesExistentes]: any = await db.execute(
-`SELECT id FROM importacoes_lotes WHERE chave_acesso = ? LIMIT 1`,
-[chave_acesso]
+`SELECT id FROM importacoes_lotes WHERE chave_acesso = ? AND tenant_id = ? LIMIT 1`,
+[chave_acesso, tenant]
 );
 
 if (lotesExistentes.length > 0) {
@@ -90,7 +91,7 @@ return responderErro(res, error, error.message || 'Erro interno ao salvar item n
 export const getLoteStaging = async (req: Request, res: Response): Promise<Response> => {
 try {
 const { loteId } = req.params;
-const tenant_id = req.query.tenant_id || 1;
+const tenant_id = tenantDe(req);
 
 const [lotes]: any = await db.execute(
 `SELECT * FROM importacoes_lotes WHERE id = ? AND tenant_id = ?`,
@@ -137,8 +138,8 @@ preco_venda_sugerido = COALESCE(?, preco_venda_sugerido),
 familia_id = COALESCE(?, familia_id),
 categoria_id = COALESCE(?, categoria_id),
 analisado_em = NOW()
-WHERE id = ?`,
-[status || null, motivo_alerta || null, preco_venda_sugerido || null, familia_id || null, categoria_id || null, id]
+WHERE id = ? AND tenant_id = ?`,
+[status || null, motivo_alerta || null, preco_venda_sugerido || null, familia_id || null, categoria_id || null, id, tenantDe(req)]
 );
 
 return res.status(200).json({ success: true, message: 'Item de staging atualizado com sucesso.' });
@@ -152,7 +153,7 @@ return responderErro(res, error, 'Erro ao atualizar item.');
 export const sincronizarItensLoteXML = async (req: Request, res: Response) => {
   try {
     let { tenant_id, lote_importacao_id, chave_acesso, numero_nf, cnpj_fornecedor, xml_conteudo, dados_nota_fiscal, itens, frete_adicional, sincronizacao_completa } = req.body;
-    const tenant = tenant_id || 1;
+    const tenant = tenantDe(req);
 
     if (!Array.isArray(itens)) {
       return res.status(400).json({ error: 'Lista de itens inválida.' });
@@ -400,7 +401,7 @@ export const sincronizarItensLoteXML = async (req: Request, res: Response) => {
 
 export const listarLotesStaging = async (req: Request, res: Response): Promise<Response> => {
 try {
-const tenant_id = req.query.tenant_id || 1;
+const tenant_id = tenantDe(req);
 
 const query = `
 SELECT
@@ -463,7 +464,7 @@ return responderErro(res, error, err.message, { extra: { success: false } });
 export const listarItensDoLoteStaging = async (req: Request, res: Response): Promise<Response> => {
 try {
 const { loteId } = req.params;
-const tenant_id = req.query.tenant_id || 1;
+const tenant_id = tenantDe(req);
 
 const query = `
 SELECT *

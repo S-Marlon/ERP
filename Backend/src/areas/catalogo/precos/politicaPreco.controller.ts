@@ -102,7 +102,7 @@ export const opcoesPolitica = async (req: Request, res: Response) => {
        FROM comercial_familias f
        LEFT JOIN comercial_produtos_dados cpd ON cpd.familia_id = f.id AND cpd.tenant_id = f.tenant_id
        WHERE f.tenant_id = ? AND f.status <> 'INATIVO' GROUP BY f.id, f.nome ORDER BY f.nome`, [tenant]);
-    const [marcas]: any = await pool.execute(`SELECT id, nome FROM comercial_marcas ORDER BY nome`);
+    const [marcas]: any = await pool.execute(`SELECT id, nome FROM comercial_marcas WHERE tenant_id = ? ORDER BY nome`, [tenant]);
     // onde cada marca aparece (a do item ou, sem ela, a da família): para a lista de marcas seguir categoria e famílias
     const [usos]: any = await pool.execute(
       `SELECT COALESCE(cpd.id_marca, f.id_marca) AS id_marca, GROUP_CONCAT(DISTINCT cpd.familia_id) AS familias,
