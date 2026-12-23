@@ -7,6 +7,8 @@ import { CreditCardOutlined, DollarOutlined, ReloadOutlined, RollbackOutlined, S
 import { Baixa, dataBr, receberApi, ResumoReceber, ROTULO_SITUACAO, SituacaoCliente, Titulo } from './receber/receberApi';
 import { ROTULO_FORMA } from '../vendas/caixa/caixaApi';
 import { caixaStore, useCaixa } from '../vendas/caixa/caixaStore';
+import { usePacote } from '../../shared/core/usuarios/usuarioStore';
+import { usaCaixa } from '../../shared/core/empresa/pacotes';
 import { buscarClientesPdv, ClienteBusca } from '../vendas/pdv/services/api/products';
 import { VendaCompletaDrawer } from '../vendas/ajustes/VendaCompletaDrawer';
 import { CampoDinheiro } from '../../shared/formularios/CamposNumero';
@@ -14,13 +16,14 @@ import { brl } from '../../shared/utils/formatar';
 
 const { Text, Title } = Typography;
 const erroDe = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao);
-const FORMAS = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
+const FORMAS = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA', 'CHEQUE', 'BOLETO'];
 
 // ---------------------------------------------------------------------------------------------
 // Receber uma parcela
 // ---------------------------------------------------------------------------------------------
 const ModalReceber: React.FC<{ titulo: Titulo | null; onFechar: () => void; onRecebido: () => void }> = ({ titulo, onFechar, onRecebido }) => {
   const { caixa, carregado } = useCaixa();
+  const comCaixa = usaCaixa(usePacote());   // empresa de serviços recebe direto, sem caixa
   const [forma, setForma] = useState('DINHEIRO');
   const [valor, setValor] = useState<number | null>(null);
   const [observacao, setObservacao] = useState('');
@@ -31,7 +34,7 @@ const ModalReceber: React.FC<{ titulo: Titulo | null; onFechar: () => void; onRe
     setForma('DINHEIRO');
     setValor(titulo.saldo);
     setObservacao('');
-    if (!carregado) caixaStore.recarregar();
+    if (comCaixa && !carregado) caixaStore.recarregar();
   }, [titulo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const receber = async () => {
@@ -52,14 +55,14 @@ const ModalReceber: React.FC<{ titulo: Titulo | null; onFechar: () => void; onRe
   return (
     <Modal open={Boolean(titulo)} title={titulo ? `Receber · ${titulo.cliente}` : ''} okText="Receber" cancelText="Cancelar"
       onOk={receber} confirmLoading={salvando} onCancel={onFechar} width={440} destroyOnHidden
-      okButtonProps={{ disabled: !caixa || !(Number(valor) > 0) }}>
+      okButtonProps={{ disabled: (comCaixa && !caixa) || !(Number(valor) > 0) }}>
       {titulo && (
         <Space direction="vertical" style={{ width: '100%' }}>
           <Text type="secondary">
             {titulo.descricao || `Parcela ${titulo.parcela}/${titulo.totalParcelas}`} · {titulo.vencimento ? `vence ${dataBr(titulo.vencimento)}` : 'sem prazo'} ·
             saldo <b>{brl(titulo.saldo)}</b>{titulo.diasAtraso > 0 && <Text type="danger"> · {titulo.diasAtraso} dia(s) de atraso</Text>}
           </Text>
-          {carregado && !caixa && (
+          {comCaixa && carregado && !caixa && (
             <Alert type="warning" showIcon message="O recebimento entra no caixa do dia: abra o caixa primeiro."
               action={<Button size="small" onClick={() => caixaStore.mostrar('abrir')}>Abrir caixa</Button>} />
           )}
@@ -88,7 +91,7 @@ const DrawerTitulo: React.FC<{ titulo: Titulo | null; onFechar: () => void; onAl
       title: `Estornar recebimento de ${brl(b.valor)}?`,
       content: (
         <Space direction="vertical" style={{ width: '100%' }}>
-          <Text type="secondary">O valor sai do caixa aberto e a parcela volta a ficar em aberto.</Text>
+          <Text type="secondary">A parcela volta a ficar em aberto (na loja, o valor sai do caixa aberto).</Text>
           <Input placeholder="Motivo (obrigatório)" onChange={e => { motivo = e.target.value; }} />
         </Space>
       ),

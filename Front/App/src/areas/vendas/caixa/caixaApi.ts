@@ -91,6 +91,7 @@ export const FORMAS_SEM_CONFERENCIA = ['PRAZO', 'ADIANTAMENTO'];
 
 export const ROTULO_FORMA: Record<string, string> = {
   DINHEIRO: 'Dinheiro', PIX: 'PIX', DEBITO: 'Débito', CREDITO: 'Crédito', PRAZO: 'A prazo', TRANSFERENCIA: 'Transferência', ADIANTAMENTO: 'Sinal/crédito', CREDITO_LOJA: 'Crédito na loja',
+  CHEQUE: 'Cheque', BOLETO: 'Boleto',
 };
 
 export const ROTULO_MOVIMENTO: Record<string, { label: string; color: string; sinal: 1 | -1 }> = {

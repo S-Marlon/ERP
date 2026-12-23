@@ -13,6 +13,9 @@ export const PACOTES: Record<Pacote, { nome: string; descricao: string }> = {
 
 export const lerPacote = (v: unknown): Pacote => (v === 'SERVICOS' ? 'SERVICOS' : 'LOJA');
 
+/** A loja recebe pelo caixa do dia; a empresa de serviços (sem PDV nem caixa) recebe direto (igual ao backend). */
+export const usaCaixa = (pacote: Pacote) => pacote !== 'SERVICOS';
+
 /** Grupos do menu que só a loja tem. */
 const GRUPOS_DA_LOJA = ['grp:vendas', 'grp:catalogo', 'grp:estoque', 'grp:compras'];
 /** Telas soltas que só fazem sentido com loja (o Início é a central do dia da loja; fundos repõem estoque). */

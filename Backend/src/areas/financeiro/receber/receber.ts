@@ -79,7 +79,10 @@ export const validarCredito = (credito: CreditoCliente | null, saldoDevedor: num
   }
 };
 
-export const FORMAS_RECEBIMENTO = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'] as const;
+export const FORMAS_RECEBIMENTO = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA', 'CHEQUE', 'BOLETO'] as const;
+
+/** A loja recebe pelo caixa do dia; a empresa de serviços (sem PDV nem caixa) recebe direto, sem caixa. */
+export const usaCaixa = (pacote: string | null | undefined) => String(pacote || 'LOJA').toUpperCase() !== 'SERVICOS';
 
 /** Baixa (parcial ou total): valor > 0 e até o saldo da parcela. Devolve o novo pago e o status. */
 export const aplicarBaixa = (valorTitulo: number, valorPago: number, valorBaixa: number, forma: string, status: string, aceitaCredito = false) => {

@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { filtrarMenuDoPacote, lerPacote, telaInicialDoPacote, telaNoPacote } from './pacotes';
+import { filtrarMenuDoPacote, lerPacote, telaInicialDoPacote, telaNoPacote, usaCaixa } from './pacotes';
 
 const t = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 
@@ -38,4 +38,9 @@ t('tela inicial: loja no Início; serviços na central de poços (ou no financei
   assert.equal(telaInicialDoPacote('LOJA', []), '/');
   assert.equal(telaInicialDoPacote('SERVICOS', ['HIDRAULICA_POCOS']), '/modulos/hidraulica/pocos');
   assert.equal(telaInicialDoPacote('SERVICOS', []), '/financeiro/painel');
+});
+
+t('pacotes: só a loja recebe pelo caixa', () => {
+  assert.strictEqual(usaCaixa('LOJA'), true);
+  assert.strictEqual(usaCaixa('SERVICOS'), false);
 });

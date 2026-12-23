@@ -11,6 +11,8 @@ import { linkWhatsapp } from '../../../shared/utils/whatsapp';
 import { CampoTelefone } from '../../../shared/formularios/Campos';
 import { operadorAtual, ROTULO_FORMA } from '../../vendas/caixa/caixaApi';
 import { caixaStore, useCaixa } from '../../vendas/caixa/caixaStore';
+import { usePacote } from '../../../shared/core/usuarios/usuarioStore';
+import { usaCaixa } from '../../../shared/core/empresa/pacotes';
 import { CampoDinheiro } from '../../../shared/formularios/CamposNumero';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuracoes';
@@ -19,7 +21,7 @@ import { brl, dataBr, hojeIso } from '../../../shared/utils/formatar';
 import { VendaCompletaDrawer } from '../../vendas/ajustes/VendaCompletaDrawer';
 
 const { Text } = Typography;
-const FORMAS = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
+const FORMAS = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA', 'CHEQUE', 'BOLETO'];
 const rotuloForma = (f: string) => (f === 'SINAL' ? 'Crédito na loja' : ROTULO_FORMA[f] || f);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -43,6 +45,7 @@ const ROTULO_PEDIDO: Record<string, { texto: string; cor: string }> = {
 // ---------------------------------------------------------------------------------------------
 const ModalReceberConta: React.FC<{ conta: Conta | null; onFechar: () => void; onRecebido: (r: ReciboConta) => void }> = ({ conta, onFechar, onRecebido }) => {
   const { caixa, carregado } = useCaixa();
+  const comCaixa = usaCaixa(usePacote());
   const [creditos, setCreditos] = useState<number[]>([]);
   const [valor, setValor] = useState<number | null>(null);
   const [forma, setForma] = useState('DINHEIRO');
@@ -79,7 +82,7 @@ const ModalReceberConta: React.FC<{ conta: Conta | null; onFechar: () => void; o
     } finally { setSalvando(false); }
   };
 
-  const precisaCaixa = (Number(valor) || 0) > 0;
+  const precisaCaixa = (Number(valor) || 0) > 0 && comCaixa;   // empresa de serviços recebe direto, sem caixa
   return (
     <Modal open={!!conta} title={conta ? `Receber de ${conta.cliente}` : ''} okText="Receber" cancelText="Voltar" width={620} destroyOnHidden
       onOk={receber} onCancel={onFechar} confirmLoading={salvando}
