@@ -7,7 +7,8 @@ import {
   SunOutlined,
   MoonOutlined,
   UserOutlined,
-  ReloadOutlined
+  ReloadOutlined,
+  SwapOutlined
 } from "@ant-design/icons";
 import { useConfiguracoes } from "../../../shared/core/configuracoes/ConfiguracoesContext";
 import { useNotificacoes } from "../../../shared/core/notificacoes/NotificacoesContext";
@@ -159,6 +160,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
               {getUserInitials(safeUser.name)}
             </Avatar>
             <span className={styles.userName}>{safeUser.role}</span> - <span className={styles.userName}>{safeUser.name}</span>
+            <span className={styles.trocar}><SwapOutlined /> Trocar</span>
           </div>
         </SeletorUsuario>
       </div>

@@ -45,3 +45,18 @@
   padding: 4px 10px;
   border-radius: 6px;
 }
+
+/* convite para trocar o usuário (clique abre a lista, sem senha) */
+.trocar {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255,255,255,0.3);
+  font-size: 12px;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.user:hover .trocar {
+  opacity: 1;
+  text-decoration: underline;
+}
