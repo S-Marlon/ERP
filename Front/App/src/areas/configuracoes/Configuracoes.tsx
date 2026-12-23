@@ -14,6 +14,7 @@ import { useNotificacoes } from '../../shared/core/notificacoes/NotificacoesCont
 import { TIPOS_NOTIFICACAO } from '../../shared/core/notificacoes/notificacoes';
 import { CampoNumero } from '../../shared/formularios/CamposNumero';
 import { PreferenciasTabelas } from './PreferenciasTabelas';
+import { EscolherTema } from '../../shared/core/tema/EscolherTema';
 
 const { Text, Title, Paragraph } = Typography;
 const COR_NIVEL = { critico: 'red', atencao: 'orange', info: 'blue' } as const;
@@ -127,6 +128,10 @@ export const DadosDaEmpresa: React.FC = () => {
               {logo ? <img src={logo} alt="Logotipo" style={{ maxHeight: 60, maxWidth: '100%' }} /> : <Text type="secondary">Sem logotipo</Text>}
             </Col>
           </Row>
+          <Divider titlePlacement="start" plain>Tema (cor do menu e dos botões desta empresa)</Divider>
+          <Form.Item name="tema" extra="Ajuda a ver de relance em qual empresa você está. Vale depois de salvar.">
+            <EscolherTema />
+          </Form.Item>
           <Button type="primary" htmlType="submit" icon={<SaveOutlined />}>Salvar</Button>
         </Form>
       </Card>

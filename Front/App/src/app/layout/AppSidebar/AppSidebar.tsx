@@ -26,6 +26,7 @@ import { filtrarMenu, telaLiberada } from "../../../shared/core/estacao/estacao"
 import { estacaoStore, useEstacao } from "../../../shared/core/estacao/estacaoStore";
 import { JanelaLiberar } from "../../../shared/core/estacao/LiberarEstacao";
 import { MarcaDaEmpresa } from "./MarcaDaEmpresa";
+import { useTema } from "../../../shared/core/tema/TemaDaEmpresa";
 
 const { Text } = Typography;
 
@@ -73,6 +74,7 @@ const paraItensAntd = (itens: ItemMenu[], abrirTela: (rota: string) => void): Me
 export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const tema = useTema();
 
   // Menu com os módulos plugáveis ligados nesta loja; num computador de balcão, só as telas marcadas
   const { ativos } = useModulos();
@@ -141,7 +143,7 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
         height: '100%',
         color: '#fff',
         overflow: 'hidden',
-        background: 'linear-gradient(180deg, #9c2e2e 0%, #712626 35%, #1e0d0d 85%, #0f0606 100%)'
+        background: tema.menu
       }}
     >
       {/* LOGO & TOGGLE */}

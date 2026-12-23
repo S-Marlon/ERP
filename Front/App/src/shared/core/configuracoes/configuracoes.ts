@@ -24,6 +24,8 @@ export interface DadosEmpresa {
   telefone: string;
   email: string;
   logoUrl: string;
+  /** Tema de cor (shared/core/tema/temas.ts); vazio = o padrão da empresa. */
+  tema: string;
 }
 
 export interface Preferencias {
@@ -67,7 +69,7 @@ export const CONFIG_PADRAO: Configuracoes = {
   perfil: { nome: 'Usuário', cargo: 'Administrador', email: '', telefone: '' },
   empresa: {
     razaoSocial: '', nomeFantasia: '', cnpj: '', inscricaoEstadual: '', inscricaoMunicipal: '', regimeTributario: '',
-    logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '', telefone: '', email: '', logoUrl: '',
+    logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '', telefone: '', email: '', logoUrl: '', tema: '',
   },
   preferencias: { itensPorPagina: 50, casasDecimaisPreco: 2, casasDecimaisQuantidade: 3, somNoPdv: true, confirmarAoSairComAlteracoes: true },
   tabelas: { posicaoPaginacao: 'INFERIOR', mostrarTotal: true, trocarItensPorPagina: true, esconderComUmaPagina: true, compacta: true },

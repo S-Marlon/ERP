@@ -22,6 +22,7 @@ import { itemDaRota } from './layout/menuRotas';
 import { telaInicialDoBalcao, telaLiberada } from '../shared/core/estacao/estacao';
 import { useEstacao } from '../shared/core/estacao/estacaoStore';
 import { TelaEscondida } from '../shared/core/estacao/LiberarEstacao';
+import { useTema } from '../shared/core/tema/TemaDaEmpresa';
 
 // Cada tela é um pedaço separado do pacote, baixado só quando o operador abre a tela (a primeira abertura fica
 // rápida). Tela nova do núcleo entra aqui; os módulos plugáveis já fazem o mesmo em registroModulos.tsx.
@@ -99,6 +100,7 @@ const StockEntryStagingView = tela(() => import('../areas/catalogo/staging/Stock
 const { Sider, Header } = Layout;
 
 export default function AppLayout() {
+  const tema = useTema();
   const location = useLocation();
   // Taxa da maquininha embutida no preço: usada pelas contas de preço do catálogo e da entrada de NF
   useEffect(() => { carregarTaxaPreco(); }, []);
@@ -131,7 +133,7 @@ export default function AppLayout() {
         width={200}
         collapsedWidth={80}
         style={{ 
-          background: 'linear-gradient(180deg, #9c2e2e 0%, #712626 35%, #1e0d0d 85%, #0f0606 100%)',
+          background: tema.menu,
           borderRight: 'none' // Remove qualquer borda lateral padrão do Sider
         }}
       >
