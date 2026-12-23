@@ -1,6 +1,6 @@
 // Obras de poços › cobrança da obra (etapa 3): o resumo (contratado + adicionais aprovados, recebido, a receber), o
 // sinal, os adicionais com a aprovação do cliente, as parcelas do saldo e os recebimentos. E a lista "a receber de
-// obras". Tudo fica só no módulo: não passa pelo caixa nem pelo financeiro da loja.
+// obras". As parcelas são contas a receber do financeiro da empresa (o que se recebe aqui aparece no Contas a Receber).
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Empty, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CheckOutlined, CloseOutlined, DollarOutlined, PlusOutlined, ReloadOutlined, RollbackOutlined, StopOutlined } from '@ant-design/icons';

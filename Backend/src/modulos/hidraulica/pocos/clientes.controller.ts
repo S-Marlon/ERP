@@ -1,11 +1,12 @@
-// Obras de poços › clientes de poço: cadastro próprio do módulo (modulo_hidraulica_pocos_clientes), separado do
-// cadastro geral do ERP por enquanto (id_pessoa fica guardado para quando juntar).
+// Obras de poços › clientes de poço: cada cliente é uma pessoa da empresa (pessoas_*, ligada por id_pessoa); a tabela
+// do módulo guarda os dados de contrato (estado civil, profissão, representante). Salvar aqui atualiza a pessoa.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { operadorDe } from '../../../infra/requisicao';
 import { ErroObra, validarCliente } from './obras';
 import { responderErro } from './obras.controller';
 import { tenantDe } from '../../../infra/requisicao';
+import { PARCELAS_OBRA, sincronizarPessoaDoCliente } from './parcelasObra';
 
 
 const formatar = (r: any) => ({
@@ -21,9 +22,9 @@ const SELECT = `SELECT c.*,
          (SELECT COUNT(*) FROM modulo_hidraulica_pocos_pocos p WHERE p.id_proprietario = c.id_cliente AND p.latitude IS NOT NULL) AS pocos_gps,
          (SELECT COUNT(*) FROM modulo_hidraulica_pocos_obras o WHERE o.id_cliente = c.id_cliente) AS obras,
          (SELECT COUNT(*) FROM modulo_hidraulica_pocos_obras o WHERE o.id_cliente = c.id_cliente AND o.situacao IN ('ORCAMENTO', 'AGUARDANDO_SINAL', 'EM_EXECUCAO')) AS obras_abertas,
-         (SELECT COALESCE(SUM(p.valor - p.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas p JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = p.id_obra
+         (SELECT COALESCE(SUM(p.valor - p.valor_pago), 0) FROM ${PARCELAS_OBRA} p JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = p.id_obra
            WHERE o.id_cliente = c.id_cliente AND o.situacao NOT IN ('ORCAMENTO', 'CANCELADA') AND p.status = 'ABERTO') AS a_receber,
-         (SELECT COALESCE(SUM(p.valor - p.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas p JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = p.id_obra
+         (SELECT COALESCE(SUM(p.valor - p.valor_pago), 0) FROM ${PARCELAS_OBRA} p JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = p.id_obra
            WHERE o.id_cliente = c.id_cliente AND o.situacao NOT IN ('ORCAMENTO', 'CANCELADA') AND p.status = 'ABERTO' AND p.vencimento < CURDATE()) AS vencido
        FROM modulo_hidraulica_pocos_clientes c`;
 
@@ -82,6 +83,7 @@ export const criarCliente = async (req: Request, res: Response) => {
       `INSERT INTO modulo_hidraulica_pocos_clientes (tenant_id, ${CAMPOS.map(x => x[0]).join(', ')}, operador) VALUES (?, ${CAMPOS.map(() => '?').join(', ')}, ?)`,
       [tenant, ...CAMPOS.map(x => c[x[1]]), operadorDe(req)]
     );
+    await sincronizarPessoaDoCliente(pool, tenant, Number(ins.insertId));   // já entra no cadastro de pessoas da empresa
     return res.status(201).json(await carregar(tenant, Number(ins.insertId)));
   } catch (e) { return responderErro(res, e, 'Erro ao cadastrar o cliente.'); }
 };
@@ -97,6 +99,7 @@ export const salvarCliente = async (req: Request, res: Response) => {
       `UPDATE modulo_hidraulica_pocos_clientes SET ${CAMPOS.map(x => `${x[0]} = ?`).join(', ')}, operador = ? WHERE id_cliente = ? AND tenant_id = ?`,
       [...CAMPOS.map(x => c[x[1]]), operadorDe(req), id, tenant]
     );
+    await sincronizarPessoaDoCliente(pool, tenant, id);
     return res.json(await carregar(tenant, id));
   } catch (e) { return responderErro(res, e, 'Erro ao salvar o cliente.'); }
 };

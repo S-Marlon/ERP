@@ -7,6 +7,7 @@ import { ErroObra, pocoDoRelatorio } from './obras';
 import { responderErro } from './obras.controller';
 import { alertasDaObra, lucroDaObra, serieMensal } from './painel';
 import { tenantDe } from '../../../infra/requisicao';
+import { PARCELAS_OBRA, RECEBIMENTOS_OBRA } from './parcelasObra';
 
 const dia = /^\d{4}-\d{2}-\d{2}$/;
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -32,8 +33,8 @@ export const painelPocos = async (req: Request, res: Response) => {
               DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino,
               CASE WHEN o.situacao = 'CONCLUIDA' AND o.data_termino BETWEEN ? AND ? THEN o.dados_relatorio ELSE NULL END AS relatorio_periodo,
               (SELECT COALESCE(SUM(a.valor), 0) FROM modulo_hidraulica_pocos_adicionais a WHERE a.id_obra = o.id_obra AND a.situacao = 'APROVADO') AS adicionais,
-              (SELECT COALESCE(SUM(p.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS recebido,
-              (SELECT COALESCE(SUM(p.valor), 0) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS parcelado,
+              (SELECT COALESCE(SUM(p.valor_pago), 0) FROM ${PARCELAS_OBRA} p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS recebido,
+              (SELECT COALESCE(SUM(p.valor), 0) FROM ${PARCELAS_OBRA} p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS parcelado,
               (SELECT COALESCE(SUM(ROUND(COALESCE(l.qtd_usada, l.qtd_prevista) * l.custo_unitario, 2)), 0) FROM modulo_hidraulica_pocos_obras_materiais l WHERE l.id_obra = o.id_obra) AS custo,
               (SELECT COALESCE(SUM(x.valor), 0) FROM modulo_hidraulica_pocos_obras_custos x WHERE x.id_obra = o.id_obra) AS custo_outros,
               o.estimativa_custo,
@@ -72,15 +73,15 @@ export const painelPocos = async (req: Request, res: Response) => {
     // recebido (sem estornos) e faturado (obras concluídas) mês a mês, nos últimos 12 meses
     const inicio12 = `${new Date(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 12, 1).toISOString().slice(0, 7)}-01`;
     const [rec]: any = await pool.execute(
-      `SELECT DATE_FORMAT(created_at, '%Y-%m') AS mes, SUM(valor) AS valor FROM modulo_hidraulica_pocos_recebimentos
+      `SELECT DATE_FORMAT(created_at, '%Y-%m') AS mes, SUM(valor) AS valor FROM ${RECEBIMENTOS_OBRA} x
        WHERE tenant_id = ? AND estornado_em IS NULL AND created_at >= ? GROUP BY mes`, [tenant, inicio12]);
     const [recPeriodo]: any = await pool.execute(
-      `SELECT COALESCE(SUM(valor), 0) AS valor, COUNT(*) AS qtd FROM modulo_hidraulica_pocos_recebimentos
+      `SELECT COALESCE(SUM(valor), 0) AS valor, COUNT(*) AS qtd FROM ${RECEBIMENTOS_OBRA} x
        WHERE tenant_id = ? AND estornado_em IS NULL AND created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)`, [tenant, de, ate]);
     const [aRec]: any = await pool.execute(
       `SELECT COALESCE(SUM(valor - valor_pago), 0) AS total,
               COALESCE(SUM(CASE WHEN vencimento < CURDATE() THEN valor - valor_pago ELSE 0 END), 0) AS vencido
-       FROM modulo_hidraulica_pocos_parcelas WHERE tenant_id = ? AND status = 'ABERTO'`, [tenant]);
+       FROM ${PARCELAS_OBRA} x WHERE tenant_id = ? AND status = 'ABERTO'`, [tenant]);
     const faturadoMes = linhas.filter(l => l.situacao === 'CONCLUIDA' && l.termino).map(l => ({ mes: l.termino.slice(0, 7), valor: l.total }));
     const concluidas = linhas.filter(l => l.concluidaNoPeriodo);
     const soma = (xs: number[]) => Math.round(xs.reduce((s, x) => s + Math.round(x * 100), 0)) / 100;

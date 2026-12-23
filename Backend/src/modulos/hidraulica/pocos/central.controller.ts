@@ -17,6 +17,7 @@ import { idadeEmAnos } from './conjuntos';
 import { carregarPlanoMensal } from './planoMensal.controller';
 import { planoSugerido as planoSugerido_, precoDoPlano } from './planoMensal';
 import { tenantDe } from '../../../infra/requisicao';
+import { PARCELAS_OBRA } from './parcelasObra';
 import { nulo } from '../../../infra/numeros';
 
 const n = (v: unknown) => Number(v) || 0;
@@ -47,11 +48,11 @@ export const calcularCentral = async (tenant: number) => {
               DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio_txt, DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino_txt,
               COALESCE(c.nome, o.contratante) AS cliente, c.telefone, po.identificacao AS poco, po.latitude, po.profundidade_m, po.vazao_lh,
               (SELECT COALESCE(SUM(a.valor), 0) FROM modulo_hidraulica_pocos_adicionais a WHERE a.id_obra = o.id_obra AND a.situacao = 'APROVADO') AS adicionais,
-              (SELECT COALESCE(SUM(p.valor), 0) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS parcelado,
-              (SELECT COALESCE(SUM(p.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS recebido,
-              (SELECT COALESCE(SUM(p.valor - p.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas p
+              (SELECT COALESCE(SUM(p.valor), 0) FROM ${PARCELAS_OBRA} p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS parcelado,
+              (SELECT COALESCE(SUM(p.valor_pago), 0) FROM ${PARCELAS_OBRA} p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS recebido,
+              (SELECT COALESCE(SUM(p.valor - p.valor_pago), 0) FROM ${PARCELAS_OBRA} p
                 WHERE p.id_obra = o.id_obra AND p.status = 'ABERTO' AND p.vencimento < CURDATE()) AS vencido,
-              (SELECT COUNT(*) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status = 'ABERTO' AND p.vencimento < CURDATE()) AS parcelas_vencidas,
+              (SELECT COUNT(*) FROM ${PARCELAS_OBRA} p WHERE p.id_obra = o.id_obra AND p.status = 'ABERTO' AND p.vencimento < CURDATE()) AS parcelas_vencidas,
               (SELECT COUNT(*) FROM modulo_hidraulica_pocos_obras_materiais l WHERE l.id_obra = o.id_obra) AS mat_linhas,
               (SELECT COUNT(*) FROM modulo_hidraulica_pocos_obras_materiais l WHERE l.id_obra = o.id_obra AND l.qtd_usada IS NULL) AS mat_sem
        FROM modulo_hidraulica_pocos_obras o
@@ -190,7 +191,7 @@ export const calcularCentral = async (tenant: number) => {
     const [[al]]: any = await pool.execute(`SELECT COUNT(*) AS n FROM modulo_hidraulica_pocos_alertas WHERE tenant_id = ? AND fim IS NULL`, [tenant]);
     const [[rc]]: any = await pool.execute(
       `SELECT COALESCE(SUM(valor - valor_pago), 0) AS total, COALESCE(SUM(CASE WHEN vencimento < CURDATE() THEN valor - valor_pago ELSE 0 END), 0) AS vencido
-       FROM modulo_hidraulica_pocos_parcelas WHERE tenant_id = ? AND status = 'ABERTO'`, [tenant]);
+       FROM ${PARCELAS_OBRA} x WHERE tenant_id = ? AND status = 'ABERTO'`, [tenant]);
 
     return {
       hoje: {

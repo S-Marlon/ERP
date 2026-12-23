@@ -22,8 +22,11 @@ export interface ModuloRegistrado {
   rotaBase: string;    // montado em /api/modulos<rotaBase>
   router: Router;
   iniciar?: () => void; // tarefa de fundo do módulo (roda quando o servidor sobe; ela mesma confere se o módulo está ligado)
-  /** Receita que o módulo cobra por conta própria e que entra no Painel e no Resultado do Financeiro (só com o módulo ligado). */
-  financeiro?: { rotulo: string; recebidoPorMes: (tenant: number, desde: string) => Promise<{ mes: string; valor: number }[]> };
+  /**
+   * Receita do módulo que entra no Resultado do Financeiro (linha própria) e aparece separada no Painel (só com o módulo
+   * ligado). jaNoReceber = o módulo recebe pelas contas a receber padrão (o Painel já conta nas baixas: só separa o valor).
+   */
+  financeiro?: { rotulo: string; jaNoReceber?: boolean; recebidoPorMes: (tenant: number, desde: string) => Promise<{ mes: string; valor: number }[]> };
 }
 
 export const MODULOS: ModuloRegistrado[] = [
@@ -51,7 +54,7 @@ export const MODULOS: ModuloRegistrado[] = [
     descricao: 'Para empresa de poços: obras (perfuração, instalação, manutenção), ficha de cada poço, mapa regional, sinal e cobrança, materiais, agenda e monitoramento remoto. Abre por etapas; o relatório técnico e as impressões já funcionam.',
     rotaBase: '/hidraulica/pocos',
     router: hidraulicaPocosRoutes,
-    financeiro: { rotulo: 'Obras de poços (recebido)', recebidoPorMes: recebidoDasObrasPorMes },
+    financeiro: { rotulo: 'Obras de poços (recebido)', jaNoReceber: true, recebidoPorMes: recebidoDasObrasPorMes },
   },
   {
     codigo: 'ECOMMERCE_MERCADOLIVRE',
@@ -78,7 +81,7 @@ export const modulosAtivos = async (tenant: number): Promise<Set<string>> => {
   return new Set(rows.map((r: any) => String(r.codigo)));
 };
 
-export interface ReceitaDeModulo { codigo: string; chave: string; rotulo: string; porMes: Map<string, number> }
+export interface ReceitaDeModulo { codigo: string; chave: string; rotulo: string; jaNoReceber: boolean; porMes: Map<string, number> }
 
 /** Receita dos módulos ligados na empresa, mês a mês (AAAA-MM), desde a data dada. Módulo que falhar fica de fora (com aviso no log). */
 export const receitasDosModulos = async (tenant: number, desde: string): Promise<ReceitaDeModulo[]> => {
@@ -88,7 +91,7 @@ export const receitasDosModulos = async (tenant: number, desde: string): Promise
     if (!m.financeiro || !ativos.has(m.codigo)) continue;
     try {
       const meses = await m.financeiro.recebidoPorMes(tenant, desde);
-      lista.push({ codigo: m.codigo, chave: `mod:${m.codigo}`, rotulo: m.financeiro.rotulo, porMes: new Map(meses.map(x => [x.mes, x.valor])) });
+      lista.push({ codigo: m.codigo, chave: `mod:${m.codigo}`, rotulo: m.financeiro.rotulo, jaNoReceber: !!m.financeiro.jaNoReceber, porMes: new Map(meses.map(x => [x.mes, x.valor])) });
     } catch (e: any) { console.error(`[módulo ${m.codigo}] receita para o financeiro:`, e?.message || e); }
   }
   return lista;

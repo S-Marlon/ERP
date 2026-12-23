@@ -7,6 +7,7 @@ import { ErroObra, garantiaAte, lerServicos } from './obras';
 import { responderErro } from './obras.controller';
 import { calcularCentral } from './central.controller';
 import { tenantDe } from '../../../infra/requisicao';
+import { PARCELAS_OBRA, RECEBIMENTOS_OBRA } from './parcelasObra';
 import { nulo } from '../../../infra/numeros';
 
 const n = (v: unknown) => Number(v) || 0;
@@ -22,8 +23,8 @@ export const clienteCompleto = async (req: Request, res: Response) => {
       `SELECT o.*, DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada_txt, DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio_txt,
               DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino_txt, po.identificacao AS poco,
               (SELECT COALESCE(SUM(a.valor), 0) FROM modulo_hidraulica_pocos_adicionais a WHERE a.id_obra = o.id_obra AND a.situacao = 'APROVADO') AS adicionais,
-              (SELECT COALESCE(SUM(p.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS recebido,
-              (SELECT COALESCE(SUM(p.valor - p.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas p WHERE p.id_obra = o.id_obra AND p.status = 'ABERTO' AND p.vencimento < CURDATE()
+              (SELECT COALESCE(SUM(p.valor_pago), 0) FROM ${PARCELAS_OBRA} p WHERE p.id_obra = o.id_obra AND p.status <> 'CANCELADO') AS recebido,
+              (SELECT COALESCE(SUM(p.valor - p.valor_pago), 0) FROM ${PARCELAS_OBRA} p WHERE p.id_obra = o.id_obra AND p.status = 'ABERTO' AND p.vencimento < CURDATE()
                  AND o.situacao NOT IN ('ORCAMENTO', 'CANCELADA')) AS vencido,
               (SELECT COUNT(*) FROM modulo_hidraulica_pocos_aditivos ad WHERE ad.id_obra = o.id_obra) AS aditivos,
               EXISTS (SELECT 1 FROM modulo_hidraulica_pocos_processo pr WHERE pr.id_obra = o.id_obra AND pr.etapa = 'CONTRATO_ASSINADO' AND pr.situacao = 'FEITO') AS contrato_assinado
@@ -38,12 +39,12 @@ export const clienteCompleto = async (req: Request, res: Response) => {
     const ids = obras.map((o: any) => Number(o.id_obra));
     const marcas = ids.map(() => '?').join(',') || '0';
     const [parcelas]: any = ids.length ? await pool.execute(
-      `SELECT p.*, DATE_FORMAT(p.vencimento, '%Y-%m-%d') AS venc_txt FROM modulo_hidraulica_pocos_parcelas p
+      `SELECT p.*, DATE_FORMAT(p.vencimento, '%Y-%m-%d') AS venc_txt FROM ${PARCELAS_OBRA} p
        JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = p.id_obra AND o.situacao NOT IN ('ORCAMENTO', 'CANCELADA')
        WHERE p.id_obra IN (${marcas}) AND p.status = 'ABERTO' ORDER BY p.vencimento IS NULL, p.vencimento`, ids) : [[]];
     const [recebimentos]: any = ids.length ? await pool.execute(
-      `SELECT r.*, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS em_txt, p.descricao FROM modulo_hidraulica_pocos_recebimentos r
-       JOIN modulo_hidraulica_pocos_parcelas p ON p.id_parcela = r.id_parcela WHERE r.id_obra IN (${marcas}) AND r.estornado_em IS NULL ORDER BY r.id_recebimento DESC LIMIT 100`, ids) : [[]];
+      `SELECT r.*, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS em_txt, p.descricao FROM ${RECEBIMENTOS_OBRA} r
+       JOIN ${PARCELAS_OBRA} p ON p.id_parcela = r.id_parcela WHERE r.id_obra IN (${marcas}) AND r.estornado_em IS NULL ORDER BY r.id_recebimento DESC LIMIT 100`, ids) : [[]];
     const [eventos]: any = ids.length ? await pool.execute(
       `SELECT id_obra, etapa, situacao, DATE_FORMAT(feito_em, '%Y-%m-%d') AS dia, observacao FROM modulo_hidraulica_pocos_processo WHERE id_obra IN (${marcas})`, ids) : [[]];
     const [leads]: any = await pool.execute(

@@ -10,6 +10,7 @@ import { idadeEmAnos, resumoConjunto } from './conjuntos';
 import { conjuntoDaLinha } from './conjuntosBanco';
 import { interpretarBusca, ordenarPorRelevancia, relatorioPreenchido, tipoDoContrato } from './busca';
 import { tenantDe } from '../../../infra/requisicao';
+import { PARCELAS_OBRA } from './parcelasObra';
 import { nulo } from '../../../infra/numeros';
 
 const n = (v: unknown) => Number(v) || 0;
@@ -86,7 +87,7 @@ export const pocoCompleto = async (req: Request, res: Response) => {
               DATE_FORMAT(o.created_at, '%Y-%m-%d') AS criada, DATE_FORMAT(o.data_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(o.data_termino, '%Y-%m-%d') AS termino,
               ${ASSINADO} AS assinado,
               (SELECT COALESCE(SUM(a.valor), 0) FROM modulo_hidraulica_pocos_adicionais a WHERE a.id_obra = o.id_obra AND a.situacao = 'APROVADO') AS adicionais,
-              (SELECT COALESCE(SUM(pa.valor_pago), 0) FROM modulo_hidraulica_pocos_parcelas pa WHERE pa.id_obra = o.id_obra AND pa.status <> 'CANCELADO') AS recebido,
+              (SELECT COALESCE(SUM(pa.valor_pago), 0) FROM ${PARCELAS_OBRA} pa WHERE pa.id_obra = o.id_obra AND pa.status <> 'CANCELADO') AS recebido,
               (SELECT COUNT(*) FROM modulo_hidraulica_pocos_aditivos ad WHERE ad.id_obra = o.id_obra) AS aditivos
        FROM modulo_hidraulica_pocos_obras o LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
        WHERE o.id_poco = ? AND o.tenant_id = ? ORDER BY o.id_obra DESC`, [id, tenant]);

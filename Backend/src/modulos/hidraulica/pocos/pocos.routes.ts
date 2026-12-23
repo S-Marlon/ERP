@@ -1,8 +1,8 @@
 // Módulo Obras de poços (HIDRAULICA_POCOS). Montado em /api/modulos/hidraulica/pocos (bloqueado se o módulo estiver
 // desligado). Etapa 1: obras, poços e clientes de poço (tabelas modulo_hidraulica_pocos_*); o relatório técnico fica
 // dentro da obra. Etapa 2: o mapa regional (nossos poços do banco; referência e potencial lidos dos GeoJSON do maperf).
-// Etapa 3: sinal, adicionais aprovados pelo cliente, parcelas do saldo e recebimentos. O módulo é um sistema à parte:
-// não usa o caixa, o financeiro nem os clientes da loja. Etapa 4: materiais (cadastro próprio, previsto × usado).
+// Etapa 3: sinal, adicionais aprovados pelo cliente, parcelas do saldo e recebimentos. As parcelas são contas a
+// receber do financeiro da empresa e o cliente é uma pessoa dela (parcelasObra.ts). Etapa 4: materiais (cadastro próprio, previsto × usado).
 // Etapa 5: agenda, equipe e equipamentos (cadastros próprios; avisos de conflito). Etapa 8: painel e resultado.
 // Etapa 6: histórico (linha do tempo, medições) e plano de manutenção do poço; garantias vencendo.
 // Etapa 7: monitoramento remoto (aparelhos, rota das leituras com a chave do aparelho, quadro de comando, alertas, painel,

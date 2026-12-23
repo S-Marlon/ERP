@@ -87,8 +87,11 @@ com a loja, se um dia for o caso, é uma decisão nova.
 - Adicional nasce pendente e só entra no saldo aprovado, com o meio (mensagem, assinatura, presencial, telefone), a data
   e uma observação. O relatório sugere o metro excedente (perfurado − previsto) × valor do metro.
 - Saldo = contrato + adicionais aprovados − parcelas lançadas; vira à vista, parcelado ou sem prazo (mesmas regras do
-  contas a receber da loja, copiadas em `cobranca.ts`). O recebimento fica só no módulo (não passa pelo caixa da loja);
-  estorno com motivo. A coluna `id_caixa` de `_recebimentos` não é usada.
+  contas a receber da loja, copiadas em `cobranca.ts`). **Desde 2026-12-23** as parcelas são contas a receber padrão
+  (`financeiro_contas_receber`, `origem = 'HIDRAULICA_POCOS'`, `id_origem` = obra, `tipo_origem` = SINAL/SALDO) e os
+  recebimentos são as baixas delas (na empresa de serviços, sem caixa); estorno com motivo. As antigas
+  `_parcelas`/`_recebimentos` ficaram só como cópia. O cliente da obra é uma pessoa da empresa (`id_pessoa`); obra sem
+  cliente usa o cliente genérico (`_config.id_pessoa_generica`). Ver `plano-empresas.md`, etapa 7.
 - O resultado das obras fica no painel do próprio módulo (etapa 8), fora do Resultado do mês da loja.
 
 ## Etapa 4 (materiais da obra)

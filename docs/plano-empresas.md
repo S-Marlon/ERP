@@ -214,7 +214,16 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    somam o recebido das obras pelo gancho `financeiro` do `Backend/src/modulos/registro.ts` (`receitasDosModulos`):
    o núcleo não importa o módulo. O Resultado conta o recebido (caixa), não o faturado. Conferido no banco: Mac
    nov/26 R$ 36.000 e dez/26 R$ 9.000; Atimang sem a linha. A cobrança continua no módulo.
-   Falta (passo 2): parcelas virando contas a receber padrão e clientes no cadastro de pessoas.
+   **Passo 2 feito em 2026-12-23** (script rodado pelo dono, backup antes): as parcelas das obras são contas a receber
+   padrão (`origem = 'HIDRAULICA_POCOS'`, `id_origem` = obra, `tipo_origem` = SINAL/SALDO) e os recebimentos são as
+   baixas delas; 9 contas (R$ 55.000, R$ 45.000 pagos) e 8 baixas da Mac passadas. Os clientes das obras viraram
+   pessoas da empresa (8 na Mac) e a tabela do módulo ficou com os dados de contrato, ligada por `id_pessoa`; salvar o
+   cliente na obra atualiza a pessoa. Obra sem cliente usa o "Cliente de obra (sem cadastro)" de cada empresa
+   (`_config.id_pessoa_generica`). Decidido pelo dono: na empresa de serviços (sem caixa) o recebimento entra direto
+   (a loja continua exigindo o caixa aberto); cheque e boleto viraram formas do financeiro padrão. O código do módulo
+   lê pelas "visões" de `parcelasObra.ts` e recebe/estorna pelas funções do núcleo (`registrarBaixa`/`registrarEstorno`).
+   O Painel separa no detalhe o que veio das obras (já está nos recebimentos); o Resultado mantém a linha das obras.
+   Falta: apagar `modulo_hidraulica_pocos_parcelas`/`_recebimentos` (cópia antiga) quando o dono conferir.
 8. **NFS-e (nota de serviço) das empresas de poço**, pronta para quando houver o A1 de cada uma: emissão, cancelamento,
    PDF/XML e envio ao cliente, atrás do `<ExigeCertificado>` como as outras funções fiscais.
    - **Padrão nacional:** a Mac e a JS são MEI, e o MEI é obrigado a emitir no **padrão nacional da NFS-e** desde

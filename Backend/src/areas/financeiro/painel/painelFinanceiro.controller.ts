@@ -99,20 +99,23 @@ export const painelFinanceiro = async (req: Request, res: Response) => {
        WHERE tenant_id = ? AND reembolso IN ('DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA') AND created_at >= ? GROUP BY mes`,
       [tenant, desde]
     );
-    const modulos = await receitasDosModulos(tenant, desde);   // ex.: recebido das obras de poços (cobrança do próprio módulo)
+    const modulos = await receitasDosModulos(tenant, desde);   // ex.: recebido das obras de poços (separado no detalhe do mês)
     const porMes = (linhas: any[], campo = 'total') => new Map<string, number>(linhas.map(l => [l.mes, n(l[campo])]));
     const [mv, mt, mr, ms, mp, md] = [porMes(vendas, 'bruto'), porMes(vendas, 'taxas'), porMes(recebimentos), porMes(sinais), porMes(pagos), porMes(devolvidos)];
     const realizado = meses.map(mes => {
       // venda à vista entra líquida da taxa do cartão (o que cai na conta)
       const vendasVista = n((mv.get(mes) || 0) - (mt.get(mes) || 0));
-      const doModulo = modulos.map(m => ({ chave: m.chave, rotulo: m.rotulo, valor: n(m.porMes.get(mes)) }));
-      const entradas = n(vendasVista + (mr.get(mes) || 0) + (ms.get(mes) || 0) + doModulo.reduce((a, x) => a + x.valor, 0));
+      const doModulo = modulos.map(m => ({ chave: m.chave, rotulo: m.rotulo, valor: n(m.porMes.get(mes)), jaNoReceber: m.jaNoReceber }));
+      // o que o módulo recebeu pelas contas a receber já está nos recebimentos: aparece separado, sem somar de novo
+      const doModuloNoReceber = n(doModulo.filter(x => x.jaNoReceber).reduce((a, x) => a + x.valor, 0));
+      const doModuloFora = n(doModulo.filter(x => !x.jaNoReceber).reduce((a, x) => a + x.valor, 0));
+      const entradas = n(vendasVista + (mr.get(mes) || 0) + (ms.get(mes) || 0) + doModuloFora);
       const saidas = n((mp.get(mes) || 0) + (md.get(mes) || 0));
       return {
         mes, rotulo: rotuloMes(mes), entradas, saidas, saldo: n(entradas - saidas),
         detalhe: {
-          vendasVista, taxasCartao: mt.get(mes) || 0, recebimentos: mr.get(mes) || 0, sinais: ms.get(mes) || 0,
-          pagamentos: mp.get(mes) || 0, devolucoes: md.get(mes) || 0, modulos: doModulo,
+          vendasVista, taxasCartao: mt.get(mes) || 0, recebimentos: n((mr.get(mes) || 0) - doModuloNoReceber), sinais: ms.get(mes) || 0,
+          pagamentos: mp.get(mes) || 0, devolucoes: md.get(mes) || 0, modulos: doModulo.map(({ jaNoReceber: _j, ...x }) => x),
         },
       };
     });

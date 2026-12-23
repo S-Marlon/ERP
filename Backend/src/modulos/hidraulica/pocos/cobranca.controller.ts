@@ -1,7 +1,7 @@
 // Obras de poços › orçamento, sinal e cobrança (etapa 3): adicionais com aprovação do cliente, parcelas do saldo,
 // recebimentos e a lista "a receber de obras". Tabelas modulo_hidraulica_pocos_adicionais, _parcelas e _recebimentos.
-// O recebimento fica no módulo (não entra no caixa); o Financeiro da empresa de poços só lê o total pelo registro de
-// módulos (Painel e Resultado) e a aba Financeiro › Poços usa as rotas daqui.
+// As parcelas são contas a receber padrão do financeiro e os recebimentos são as baixas delas (parcelasObra.ts): o que
+// se recebe aqui aparece no Contas a Receber da empresa e vice-versa. Na empresa de serviços não passa pelo caixa.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { operadorDe } from '../../../infra/requisicao';
@@ -9,12 +9,13 @@ import { nulo } from '../../../infra/numeros';
 import { ErroObra, pocoDoRelatorio } from './obras';
 import { responderErro } from './obras.controller';
 import {
-  adicionalPodeIr, aplicarRecebimento, descricaoComCheque, descricaoParcela, diasAtraso, estornarRecebimento as estornarValor, parcelaUnicaSemPrazo, planejarParcelas,
+  adicionalPodeIr, descricaoComCheque, descricaoParcela, diasAtraso, parcelaUnicaSemPrazo, planejarParcelas,
   resumoCobranca, SituacaoAdicional, SITUACOES_ADICIONAL, situacaoParcela, sugestaoExcedente, validarAdicional, validarAprovacao,
 } from './cobranca';
 import { tenantDe } from '../../../infra/requisicao';
+import { registrarBaixa, registrarEstorno } from '../../../areas/financeiro/receber/receber.controller';
+import { lancarParcelaObra, PARCELAS_OBRA, pessoaDaObra, RECEBIMENTOS_OBRA } from './parcelasObra';
 
-const f4 = (v: number) => Math.round(v * 10000) / 10000;
 const lerJson = (s: unknown) => { try { return s ? JSON.parse(String(s)) : {}; } catch { return {}; } };
 
 const carregarObra = async (conn: any, tenant: number, id: number, trava = '') => {
@@ -47,12 +48,12 @@ export const cobrancaDaObra = async (req: Request, res: Response) => {
       `SELECT a.*, DATE_FORMAT(a.aprovado_em, '%Y-%m-%d %H:%i') AS aprovado_txt, DATE_FORMAT(a.created_at, '%Y-%m-%d') AS criado_txt
        FROM modulo_hidraulica_pocos_adicionais a WHERE a.id_obra = ? ORDER BY a.id_adicional`, [id]);
     const [pa]: any = await pool.execute(
-      `SELECT p.*, DATE_FORMAT(p.vencimento, '%Y-%m-%d') AS vencimento_txt FROM modulo_hidraulica_pocos_parcelas p
-       WHERE p.id_obra = ? ORDER BY p.tipo = 'SALDO', p.status = 'CANCELADO', p.vencimento IS NULL, p.vencimento, p.parcela, p.id_parcela`, [id]);
+      `SELECT p.*, DATE_FORMAT(p.vencimento, '%Y-%m-%d') AS vencimento_txt FROM ${PARCELAS_OBRA} p
+       WHERE p.tenant_id = ? AND p.id_obra = ? ORDER BY p.tipo = 'SALDO', p.status = 'CANCELADO', p.vencimento IS NULL, p.vencimento, p.parcela, p.id_parcela`, [tenant, id]);
     const [re]: any = await pool.execute(
       `SELECT r.*, p.descricao AS parcela_descricao, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS criado_txt, DATE_FORMAT(r.estornado_em, '%Y-%m-%d %H:%i') AS estornado_txt
-       FROM modulo_hidraulica_pocos_recebimentos r JOIN modulo_hidraulica_pocos_parcelas p ON p.id_parcela = r.id_parcela
-       WHERE r.id_obra = ? ORDER BY r.id_recebimento DESC`, [id]);
+       FROM ${RECEBIMENTOS_OBRA} r JOIN ${PARCELAS_OBRA} p ON p.id_parcela = r.id_parcela
+       WHERE r.tenant_id = ? AND r.id_obra = ? ORDER BY r.id_recebimento DESC`, [tenant, id]);
     const adicionais = ad.map(formatarAdicional);
     const parcelas = pa.map((p: any) => formatarParcela(p, hoje));
     const medido = pocoDoRelatorio(lerJson(o.dados_relatorio)).profundidadeM;
@@ -141,7 +142,7 @@ export const lancarParcelas = async (req: Request, res: Response) => {
     const o = await carregarObra(conn, tenant, id, 'FOR UPDATE');
     naoCancelada(o);
     const [ad]: any = await conn.execute(`SELECT valor, situacao FROM modulo_hidraulica_pocos_adicionais WHERE id_obra = ?`, [id]);
-    const [pa]: any = await conn.execute(`SELECT tipo, valor, valor_pago, status FROM modulo_hidraulica_pocos_parcelas WHERE id_obra = ?`, [id]);
+    const [pa]: any = await conn.execute(`SELECT p.tipo, p.valor, p.valor_pago, p.status FROM ${PARCELAS_OBRA} p WHERE p.tenant_id = ? AND p.id_obra = ?`, [tenant, id]);
     const resumo = resumoCobranca({ valorContratado: o.valor_contratado === null ? null : Number(o.valor_contratado), valorSinal: null },
       ad.map((a: any) => ({ valor: Number(a.valor), situacao: a.situacao })),
       pa.map((p: any) => ({ tipo: p.tipo, valor: Number(p.valor), valorPago: Number(p.valor_pago), status: p.status })));
@@ -156,11 +157,12 @@ export const lancarParcelas = async (req: Request, res: Response) => {
     // cheques pré-datados: um por parcela, na ordem (nº e banco vão na descrição)
     const cheques: unknown[] = Array.isArray(req.body?.cheques) ? req.body.cheques : [];
     const operador = operadorDe(req);
+    const idPessoa = await pessoaDaObra(conn, tenant, id);   // o cliente da obra (no cadastro de pessoas) ou o genérico
     for (const p of plano) {
-      await conn.execute(
-        `INSERT INTO modulo_hidraulica_pocos_parcelas (tenant_id, id_obra, tipo, parcela, total_parcelas, descricao, vencimento, valor, operador)
-         VALUES (?, ?, 'SALDO', ?, ?, ?, ?, ?, ?)`,
-        [tenant, id, p.parcela, p.totalParcelas, descricaoComCheque(descricaoParcela(id, 'SALDO', p.parcela, p.totalParcelas), cheques[p.parcela - 1]), p.vencimento, p.valor, operador]);
+      await lancarParcelaObra(conn, tenant, {
+        idObra: id, idPessoa, tipo: 'SALDO', parcela: p.parcela, totalParcelas: p.totalParcelas, vencimento: p.vencimento, valor: p.valor, operador,
+        descricao: descricaoComCheque(descricaoParcela(id, 'SALDO', p.parcela, p.totalParcelas), cheques[p.parcela - 1]),
+      });
     }
     await conn.commit();
     return res.status(201).json({ parcelas: plano.length });
@@ -174,53 +176,44 @@ export const lancarParcelas = async (req: Request, res: Response) => {
 export const cancelarParcela = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
   try {
-    const [[p]]: any = await pool.execute(`SELECT * FROM modulo_hidraulica_pocos_parcelas WHERE id_parcela = ? AND tenant_id = ?`, [Number(req.params.id), tenant]);
+    const [[p]]: any = await pool.execute(`SELECT * FROM ${PARCELAS_OBRA} p WHERE p.id_parcela = ? AND p.tenant_id = ?`, [Number(req.params.id), tenant]);
     if (!p) throw new ErroObra('Parcela não encontrada.', 404);
     if (p.tipo === 'SINAL') throw new ErroObra('O sinal muda pelo valor do sinal nos dados da obra.', 409);
     if (p.status !== 'ABERTO') throw new ErroObra('Só dá para cancelar parcela em aberto.', 409);
     if (Number(p.valor_pago) > 0) throw new ErroObra('A parcela já tem pagamento: estorne o recebimento antes.', 409);
-    await pool.execute(`UPDATE modulo_hidraulica_pocos_parcelas SET status = 'CANCELADO', operador = ? WHERE id_parcela = ?`, [operadorDe(req), p.id_parcela]);
+    await pool.execute(`UPDATE financeiro_contas_receber SET status = 'CANCELADO', operador = ? WHERE id_titulo = ?`, [operadorDe(req), p.id_parcela]);
     return res.json({ ok: true });
   } catch (e) { return responderErro(res, e, 'Erro ao cancelar a parcela.'); }
 };
 
-// POST /parcelas/:id/receber { forma, valor, observacao } — fica só no módulo (não passa pelo caixa da loja)
+// POST /parcelas/:id/receber { forma, valor, observacao } — a baixa da conta a receber (na loja entra no caixa do dia;
+// na empresa de serviços entra direto)
 export const receberParcela = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
   const conn: any = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [[p]]: any = await conn.execute(`SELECT * FROM modulo_hidraulica_pocos_parcelas WHERE id_parcela = ? AND tenant_id = ? FOR UPDATE`, [Number(req.params.id), tenant]);
+    const [[p]]: any = await conn.execute(`SELECT p.id_parcela FROM ${PARCELAS_OBRA} p WHERE p.id_parcela = ? AND p.tenant_id = ?`, [Number(req.params.id), tenant]);
     if (!p) throw new ErroObra('Parcela não encontrada.', 404);
-    const baixa = aplicarRecebimento(Number(p.valor), Number(p.valor_pago), Number(req.body?.valor), req.body?.forma, p.status);
-    const [ins]: any = await conn.execute(
-      `INSERT INTO modulo_hidraulica_pocos_recebimentos (tenant_id, id_parcela, id_obra, forma, valor, observacao, operador) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [tenant, p.id_parcela, p.id_obra, baixa.forma, f4(baixa.valor), String(req.body?.observacao || '').trim().slice(0, 255) || null, operadorDe(req)]);
-    await conn.execute(`UPDATE modulo_hidraulica_pocos_parcelas SET valor_pago = ?, status = ? WHERE id_parcela = ?`, [f4(baixa.valorPago), baixa.status, p.id_parcela]);
+    const r = await registrarBaixa(conn, tenant, Number(p.id_parcela), req.body || {}, operadorDe(req));
     await conn.commit();
-    return res.status(201).json({ idRecebimento: Number(ins.insertId), status: baixa.status, valorPago: baixa.valorPago });
+    return res.status(201).json({ idRecebimento: r.idBaixa, status: r.status, valorPago: r.valorPago });
   } catch (e) {
     await conn.rollback().catch(() => undefined);
     return responderErro(res, e, 'Erro ao registrar o recebimento.');
   } finally { conn.release(); }
 };
 
-// POST /recebimentos/:id/estornar { motivo } — a parcela reabre (só no módulo)
+// POST /recebimentos/:id/estornar { motivo } — a parcela reabre (o estorno da baixa do financeiro)
 export const estornarRecebimento = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
-  const motivo = String(req.body?.motivo || '').trim();
   const conn: any = await pool.getConnection();
   try {
-    if (!motivo) throw new ErroObra('Informe o motivo do estorno.');
+    if (!String(req.body?.motivo || '').trim()) throw new ErroObra('Informe o motivo do estorno.');
     await conn.beginTransaction();
-    const [[r]]: any = await conn.execute(`SELECT * FROM modulo_hidraulica_pocos_recebimentos WHERE id_recebimento = ? AND tenant_id = ? FOR UPDATE`, [Number(req.params.id), tenant]);
+    const [[r]]: any = await conn.execute(`SELECT r.id_recebimento FROM ${RECEBIMENTOS_OBRA} r WHERE r.id_recebimento = ? AND r.tenant_id = ?`, [Number(req.params.id), tenant]);
     if (!r) throw new ErroObra('Recebimento não encontrado.', 404);
-    if (r.estornado_em) throw new ErroObra('Recebimento já estornado.', 409);
-    const [[p]]: any = await conn.execute(`SELECT * FROM modulo_hidraulica_pocos_parcelas WHERE id_parcela = ? FOR UPDATE`, [r.id_parcela]);
-    if (p.status === 'CANCELADO') throw new ErroObra('A parcela está cancelada.', 409);
-    const novo = estornarValor(Number(p.valor), Number(p.valor_pago), Number(r.valor));
-    await conn.execute(`UPDATE modulo_hidraulica_pocos_recebimentos SET estornado_em = NOW(), estorno_motivo = ? WHERE id_recebimento = ?`, [motivo.slice(0, 255), r.id_recebimento]);
-    await conn.execute(`UPDATE modulo_hidraulica_pocos_parcelas SET valor_pago = ?, status = ? WHERE id_parcela = ?`, [f4(novo.valorPago), novo.status, p.id_parcela]);
+    const novo = await registrarEstorno(conn, tenant, Number(r.id_recebimento), req.body?.motivo, operadorDe(req));
     await conn.commit();
     return res.json({ status: novo.status, valorPago: novo.valorPago });
   } catch (e) {
@@ -236,7 +229,7 @@ export const aReceberDeObras = async (req: Request, res: Response) => {
     const hoje = new Date();
     const [rows]: any = await pool.execute(
       `SELECT p.*, DATE_FORMAT(p.vencimento, '%Y-%m-%d') AS vencimento_txt, o.titulo, o.situacao AS obra_situacao, o.id_cliente, COALESCE(c.nome, o.contratante) AS cliente, c.telefone
-       FROM modulo_hidraulica_pocos_parcelas p
+       FROM ${PARCELAS_OBRA} p
        JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = p.id_obra
        LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
        WHERE p.tenant_id = ? AND p.status = 'ABERTO'
@@ -257,8 +250,8 @@ export const recebimentosDoPeriodo = async (req: Request, res: Response) => {
     const [rows]: any = await pool.execute(
       `SELECT r.id_recebimento, r.id_obra, r.forma, r.valor, r.observacao, r.operador, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS criado_txt,
               DATE_FORMAT(r.estornado_em, '%Y-%m-%d %H:%i') AS estornado_txt, p.descricao AS parcela_descricao, o.titulo, COALESCE(c.nome, o.contratante) AS cliente
-       FROM modulo_hidraulica_pocos_recebimentos r
-       JOIN modulo_hidraulica_pocos_parcelas p ON p.id_parcela = r.id_parcela
+       FROM ${RECEBIMENTOS_OBRA} r
+       JOIN ${PARCELAS_OBRA} p ON p.id_parcela = r.id_parcela
        JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = r.id_obra
        LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
        WHERE r.tenant_id = ? AND r.created_at >= ? AND r.created_at < DATE_ADD(?, INTERVAL 1 DAY)
@@ -273,7 +266,7 @@ export const recebimentosDoPeriodo = async (req: Request, res: Response) => {
 /** Recebido das obras mês a mês (sem estornos), desde a data dada. Usado pelo Financeiro do núcleo pelo registro de módulos. */
 export const recebidoDasObrasPorMes = async (tenant: number, desde: string): Promise<{ mes: string; valor: number }[]> => {
   const [rows]: any = await pool.execute(
-    `SELECT DATE_FORMAT(created_at, '%Y-%m') AS mes, SUM(valor) AS valor FROM modulo_hidraulica_pocos_recebimentos
-     WHERE tenant_id = ? AND estornado_em IS NULL AND created_at >= ? GROUP BY mes ORDER BY mes`, [tenant, desde]);
+    `SELECT DATE_FORMAT(r.created_at, '%Y-%m') AS mes, SUM(r.valor) AS valor FROM ${RECEBIMENTOS_OBRA} r
+     WHERE r.tenant_id = ? AND r.estornado_em IS NULL AND r.created_at >= ? GROUP BY mes ORDER BY mes`, [tenant, desde]);
   return rows.map((r: any) => ({ mes: String(r.mes), valor: Math.round(Number(r.valor) * 100) / 100 }));
 };

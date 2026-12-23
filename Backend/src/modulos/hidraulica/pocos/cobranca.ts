@@ -1,8 +1,8 @@
 // Obras de poços › orçamento, sinal e cobrança (etapa 3): regras puras. O sinal pode ser pago ANTES (libera o início
 // da obra) ou NO_ATO da perfuração; adicionais só entram no saldo depois de aprovados pelo cliente (meio e data
-// registrados); o saldo vira parcelas (com ou sem vencimento) a receber no próprio módulo. O módulo de poços é um
-// sistema à parte (veio de outro sistema): não usa o caixa, o financeiro nem os clientes da loja, e tem as próprias
-// regras de parcela, recebimento e estorno (mudança no financeiro da loja não mexe aqui).
+// registrados); o saldo vira parcelas (com ou sem vencimento). Desde 2026-12-23 as parcelas são contas a receber padrão
+// e o recebimento/estorno é o do financeiro (parcelasObra.ts); aqui ficam as regras próprias da obra (sinal, adicionais,
+// plano das parcelas). aplicarRecebimento/estornarRecebimento ficaram só para os testes antigos.
 import { ErroObra } from './obras';
 
 const c = (v: number) => Math.round((Number(v) || 0) * 100);
