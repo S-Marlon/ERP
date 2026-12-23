@@ -4,13 +4,14 @@
 // para o estoque (PDV e inventário). Ver docs/plano-armazenagem.md.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, Empty, Flex, Popconfirm, Row, Segmented, Space, Table, Tabs, Tag, Tooltip, Typography, message } from 'antd';
-import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, OrderedListOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, BuildOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined, OrderedListOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, TagsOutlined } from '@ant-design/icons';
 import { armazenagemApi, DetalheMovel, Gaveta, MovelResumo, Painel, PlanoMontagem, Vaga } from './armazenagemApi';
 import { ARRANJOS, FORMAS, rotuloRosca, TIPOS } from './armazenagemRegras';
 import { LegendaFormas, MapaMovel } from './MapaMovel';
 import { GavetaModal, MovelModal, OrdemModelosModal, RecipientesModal } from './ArmazenagemModais';
 import { PlantaArmazenagem } from './PlantaArmazenagem';
 import { CHAVE_FOTOS_MAPA, colaDoMovel } from './colaArmazenagem';
+import { EtiquetasGavetasModal } from './EtiquetasGavetasModal';
 import { imprimirHtml } from '../../../shared/core/impressao/saida';
 import { dataBr, hojeIso } from '../../../shared/utils/formatar';
 import { CHAVE_PLANTA, EVENTO_PLANTA, faceNaPlanta, lerPlanta, modulosDasTorres, mudarTipoNaPlanta, TipoModulo } from './plantaRegras';
@@ -43,6 +44,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
   const [plano, setPlano] = useState<PlanoMontagem | null>(null);
   const [montando, setMontando] = useState(false);
   const [gaveta, setGaveta] = useState<Gaveta | null>(null);
+  const [etiquetas, setEtiquetas] = useState(false);
   const [, setVersaoPlanta] = useState(0);   // muda o tipo na planta pelo cartão: redesenha
   const carregar = useCallback(() => armazenagemApi.movel(id).then(setD).catch(erro), [id]);
   useEffect(() => { setD(null); setPlano(null); carregar(); }, [carregar]);
@@ -100,6 +102,9 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
           <Tooltip title="Folha para levar na arrumação: o desenho do móvel com o endereço, a medida e o SKU de cada gaveta (com as fotos, se estiverem ligadas no mapa) e a lista na ordem, com quadradinho para marcar.">
             <Button icon={<PrinterOutlined />} disabled={!d.posicoes.length} onClick={imprimirCola}>Imprimir cola</Button>
           </Tooltip>
+          <Tooltip title="Etiquetas para colar na frente das gavetas (folha A4 de adesivo): medida, SKU e endereço.">
+            <Button icon={<TagsOutlined />} disabled={!d.posicoes.some(p => p.situacao === 'ITEM')} onClick={() => setEtiquetas(true)}>Etiquetas</Button>
+          </Tooltip>
           <Button icon={<EditOutlined />} onClick={onEditar}>Editar</Button>
           <Popconfirm title="Excluir o móvel e as gavetas dele?" description={m.situacao === 'MONTADO' ? 'O endereço destes itens sai do estoque.' : undefined} onConfirm={excluir}>
             <Button danger icon={<DeleteOutlined />} />
@@ -141,6 +146,7 @@ const PainelMovel: React.FC<{ id: number; painel: Painel; onMudou: () => void; o
             onGaveta={plano ? undefined : setGaveta} onNova={plano ? undefined : g => setGaveta({ ...g, forma: null, situacao: 'LIVRE', idRecipiente: null, item: null })} />
         </Space>
       </Card>
+      {etiquetas && <EtiquetasGavetasModal aberto onFechar={() => setEtiquetas(false)} nomeMovel={m.nome} tipoMovel={m.tipo} gavetas={d.posicoes} />}
       {plano && plano.sobras.length > 0 && (
         <Card size="small" title={`Ficaram de fora (${plano.sobras.length})`} extra={<Text type="secondary">vão para um anexo ou para outro móvel</Text>}>
           <Table size="small" rowKey="idItem" dataSource={plano.sobras} pagination={{ pageSize: 15, hideOnSinglePage: true }}
