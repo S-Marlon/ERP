@@ -155,6 +155,8 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
        de todas (sem login, todos veem a lista; com login só o master verá);
      - o "Trocar" do topo lista os usuários separados por empresa; escolher alguém de outra empresa troca a empresa e
        recarrega a tela. O nome da empresa aparece no topo quando há mais de uma;
+     - clicar no nome da empresa no topo troca só a empresa (lista com a quantidade de usuários de cada uma); o usuário
+       escolhido sai, porque é de uma empresa só (fica o nome do perfil até escolher alguém);
      - a empresa fica no navegador (`erp:empresa-atual`) e vai ao backend no cabeçalho `x-tenant-id` (só pelo `pedir`);
        `tenantDe` lê primeiro o cabeçalho (as telas antigas mandam `?tenant_id=1` fixo);
      - no navegador, cada empresa tem as suas chaves (`t<id>:...`; a Atimang continua com as de sempre; usuário,

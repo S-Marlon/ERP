@@ -19,7 +19,7 @@ import { telaLiberada } from "../../../shared/core/estacao/estacao";
 import { useEstacao } from "../../../shared/core/estacao/estacaoStore";
 import { useUsuarios } from "../../../shared/core/usuarios/usuarioStore";
 import { empresaAtual } from "../../../shared/core/empresa/empresaAtual";
-import { SeletorUsuario } from "../../../shared/core/usuarios/TrocarUsuario";
+import { SeletorEmpresa, SeletorUsuario } from "../../../shared/core/usuarios/TrocarUsuario";
 import styles from "./AppHeader.module.css";
 
 interface AppHeaderProps {
@@ -157,9 +157,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
         <span className={styles.divider} />
 
         {empresas.length > 1 && (
-          <span className={styles.empresa} title="Empresa aberta neste computador (para trocar, escolha um usuário de outra empresa)">
-            <BankOutlined /> {empresaAtual().nome}
-          </span>
+          <SeletorEmpresa>
+            <span className={styles.empresa}>
+              <BankOutlined /> {empresaAtual().nome}
+              <span className={styles.trocar}><SwapOutlined /> Trocar</span>
+            </span>
+          </SeletorEmpresa>
         )}
 
         <SeletorUsuario>

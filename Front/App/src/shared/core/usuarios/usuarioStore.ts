@@ -23,8 +23,10 @@ const gravar = (chave: string, valor: string | null) => {
 };
 
 const ouvintes = new Set<() => void>();
+/** O escolhido só vale na empresa dele (depois de trocar de empresa, fica o nome do perfil até escolher alguém). */
+const doUsuarioDaEmpresa = (u: UsuarioAtual | null) => (u && u.empresa === empresaAtual().id ? u : null);
 const montar = (): EstadoUsuarios => ({
-  atual: lerUsuarioAtual(ler(CHAVE_ATUAL)), lista: lerListaUsuarios(ler(CHAVE_LISTA)), empresas: lerListaEmpresas(ler(CHAVE_EMPRESAS)),
+  atual: doUsuarioDaEmpresa(lerUsuarioAtual(ler(CHAVE_ATUAL))), lista: lerListaUsuarios(ler(CHAVE_LISTA)), empresas: lerListaEmpresas(ler(CHAVE_EMPRESAS)),
 });
 let estado = montar();
 const atualizar = () => { estado = montar(); ouvintes.forEach(o => o()); };
@@ -73,6 +75,12 @@ export const usuarioStore = {
     }
     atualizar();
     pedir(`/api/sistema/usuarios/${u.id}/uso`, json('POST'), 'Erro ao registrar o uso.').catch(() => undefined);
+  },
+  /** Troca só a empresa (o usuário escolhido é de uma empresa só, então sai) e recarrega a tela. */
+  entrarNaEmpresa(e: EmpresaResumo) {
+    if (e.id === empresaAtual().id) return;
+    gravar(CHAVE_ATUAL, null);
+    trocarEmpresa({ id: e.id, nome: e.nome });
   },
   sair() {
     gravar(CHAVE_ATUAL, null);

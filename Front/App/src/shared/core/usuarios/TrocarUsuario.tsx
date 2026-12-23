@@ -1,4 +1,4 @@
-// Troca do usuário deste computador (sem PIN): seletor no cabeçalho e, no balcão, a pergunta "quem está vendendo?"
+// Troca do usuário e da empresa deste computador (sem senha): seletor no cabeçalho e, no balcão, a pergunta "quem está vendendo?"
 // antes de vender. A lista vem da cópia guardada, então funciona sem internet. Usuário de outra empresa troca a empresa.
 import React, { useEffect, useState } from 'react';
 import { Button, Empty, Flex, Modal, Popover, Typography } from 'antd';
@@ -69,5 +69,30 @@ export const PerguntaQuemVende: React.FC = () => {
       <Text type="secondary">O nome escolhido fica no registro da venda. Para trocar depois, clique no nome do operador no topo.</Text>
       <div style={{ marginTop: 12 }}><ListaParaEscolher grande soDaEmpresa onEscolher={u => usuarioStore.escolher(u)} /></div>
     </Modal>
+  );
+};
+
+/** Envolve o nome da empresa no cabeçalho: clicar abre a lista para trocar de empresa (recarrega a tela). */
+export const SeletorEmpresa: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [aberto, setAberto] = useState(false);
+  const { empresas, lista } = useUsuarios();
+  const aberta = empresaAtual().id;
+  const ativas = empresas.filter(e => e.situacao !== 'INATIVA');
+  return (
+    <Popover open={aberto} onOpenChange={setAberto} trigger="click" placement="bottomRight" title="Trocar de empresa"
+      content={<Flex vertical gap={4} style={{ minWidth: 240 }}>
+        {ativas.map(e => {
+          const qtd = lista.filter(u => u.ativo && u.empresa === e.id).length;
+          return (
+            <Button key={e.id} type={e.id === aberta ? 'primary' : 'text'} icon={e.id === aberta ? <CheckOutlined /> : <BankOutlined />}
+              style={{ justifyContent: 'flex-start' }} onClick={() => { setAberto(false); usuarioStore.entrarNaEmpresa(e); }}>
+              {e.nome} <Text type="secondary" style={{ fontSize: 11, color: e.id === aberta ? 'inherit' : undefined }}>{qtd} usuário{qtd === 1 ? '' : 's'}</Text>
+            </Button>
+          );
+        })}
+        <Text type="secondary" style={{ fontSize: 11, maxWidth: 240 }}>A tela recarrega na empresa escolhida. Depois escolha o usuário em "Trocar", ao lado do nome.</Text>
+      </Flex>}>
+      <span style={{ cursor: 'pointer' }} title="Trocar de empresa">{children}</span>
+    </Popover>
   );
 };

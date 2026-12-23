@@ -60,10 +60,21 @@
   opacity: 1;
   text-decoration: underline;
 }
-/* empresa aberta (só aparece com mais de uma empresa cadastrada) */
+/* empresa aberta (só aparece com mais de uma empresa cadastrada); clique troca de empresa */
 .empresa {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-right: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.1);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+}
+.empresa .trocar { font-weight: 400; }
+.empresa:hover .trocar {
+  opacity: 1;
+  text-decoration: underline;
 }
