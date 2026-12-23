@@ -17,6 +17,7 @@ import {
   TeamOutlined,
   LockOutlined,
   UnlockOutlined,
+  BankOutlined,
 } from "@ant-design/icons";
 import { ItemMenu, MENU_PRINCIPAL, itemDaRota } from "../menuRotas";
 import { menuComModulos } from "../../../modulos/registroModulos";
@@ -130,6 +131,7 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
       </Button>}
       {ve('/configuracoes/certificado') && <Button type="text" icon={<SafetyCertificateOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/certificado')}>Certificado digital</Button>}
       {ve('/configuracoes/usuarios') && <Button type="text" icon={<TeamOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/usuarios')}>Usuários</Button>}
+      {ve('/configuracoes/empresas') && <Button type="text" icon={<BankOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/empresas')}>Empresas</Button>}
       <Button type="text" icon={<DesktopOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/computador')}>Este computador</Button>
       <Button type="text" icon={<QuestionCircleOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/ajuda')}>Ajuda e Suporte</Button>
       <div style={{ height: 1, background: 'rgba(0, 0, 0, 0.06)', margin: '6px 0' }} />

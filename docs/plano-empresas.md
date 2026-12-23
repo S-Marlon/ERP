@@ -150,6 +150,9 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    - Você é o **master**: entra em todas as empresas, cria empresas e define os ADMs de cada uma.
    - O ADM de uma empresa administra só a dele. Os usuários veem só a empresa deles.
    - Por enquanto só o master vê as empresas juntas (para a integração e os ajustes).
+   - **Configurações › Empresas (2026-12-23):** o master cria e edita empresas (nome, razão social, CNPJ, pacote,
+     ativa/inativa) e cria ADMs. Empresa nova nasce com os cargos da Atimang e um usuário ADM; a empresa aberta e a
+     última ativa não podem ser inativadas. Sem login, qualquer um abre a tela (com o login, só o master).
    - **Adiantado em 2026-12-23 (troca sem senha, para o dono testar usuários nas empresas):**
      - tabela `sistema_empresas` (1 Atimang, 2 Mac Poços, 3 JS Poços) e `GET /api/sistema/empresas` com os usuários
        de todas (sem login, todos veem a lista; com login só o master verá);
