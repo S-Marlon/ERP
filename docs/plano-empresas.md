@@ -102,8 +102,8 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
   |---|---|---|---|
   | **Base** (sempre ligado) | Sistema (usuários, cargos, empresa), Início, Parceiros (pessoas), Financeiro (receber, pagar, resultado), Patrimônio | sim | sim |
   | **Loja** | Vendas/PDV/caixa, Catálogo, Estoque/armazenagem, Compras/entrada de NF, Etiquetas | sim | não |
-  | **Fiscal** | NFC-e/NF-e de venda (e, no futuro, NFS-e de serviço) | sim | a discutir |
-  | **RH** (novo) | Funcionários de verdade (a tela de exemplo vira real), ponto, folha simples | a discutir | sim |
+  | **Fiscal** | NFC-e/NF-e de venda; **NFS-e** de serviço (nova, para as obras) | NFC-e/NF-e | NFS-e |
+  | **RH** (novo, **depois**) | Funcionários de verdade (a tela de exemplo vira real), ponto, folha simples | depois | depois |
   | Módulos (como hoje) | ML, Rolamentos, Montagens, Frota, Obras de poços | os de hoje | Frota, Obras de poços |
 - **Regra nova:** um pacote desligado não pode quebrar nada, igual aos módulos.
   - Exemplo: o Financeiro não pode depender de existir caixa do PDV para abrir.
@@ -118,42 +118,70 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
   - **materiais**: material das obras com estoque próprio, ou só a lista de materiais por obra como hoje.
 - Com o tenant separando as empresas, juntar o módulo ao financeiro da empresa de poços **não mexe na loja**: a regra
   de isolamento passaria a valer entre empresas, não entre módulos.
-- **É a decisão mais importante para discutir**, porque muda o `plano-obras-pocos.md` e a regra do `CLAUDE.md`.
+- **Decidido (2026-12-23):** a empresa de poços usa o **financeiro padrão** (receber, pagar, caixa, resultado), e o
+  Financeiro ganha uma **aba Poços** para o que é próprio de uma empresa de poços (parcelas por etapa da obra, sinal,
+  aditivos, resultado por obra). Na prática:
+  - as parcelas das obras viram contas a receber padrão, marcadas com a obra;
+  - a cobrança própria do módulo (`cobranca.ts`, cópia das regras do receber) deixa de existir aos poucos;
+  - os clientes das obras passam para o cadastro de pessoas da empresa;
+  - a aba Poços aparece no Financeiro só para quem tem o módulo de poços ligado (ponto de extensão, como o `pdv` e o
+    `entradaNf`: o núcleo não importa o módulo).
+- Isso muda a regra "Obras de poços é um sistema à parte" do `CLAUDE.md` e do `plano-obras-pocos.md`. A regra nova:
+  **o isolamento é entre empresas** (tenant), não entre o módulo e o financeiro. Atualizar os dois quando a etapa começar.
 
-### 5. Etapas (ordem sugerida)
-1. **Discutir este plano** e as perguntas abaixo. Nada antes disso.
-2. **Usuários e login:** etapas 1, 3 e 5 do `plano-usuarios.md`, ainda com uma empresa só.
-   Até lá (combinado em 2026-12-23) fica a **troca simples de usuário**: clicar em "Trocar" no topo e escolher o nome,
-   sem senha. Já existia desde 2026-12-17; ganhou o "Trocar" visível no topo.
-   Quando funcionar, a loja passa a exigir login. É o maior passo, e ele vale mesmo sem a segunda empresa.
-3. **`sistema_empresas`, troca de empresa e `tenantDe` lendo da sessão.**
-4. **Auditoria de tenant e correções**, com testes de "a empresa 1 não vê a 2" por área.
-5. **Pacotes:** menu, rotas e tela inicial por empresa; soltar as ligações do Financeiro com o PDV.
-6. **Arquivos, navegador e certificado por empresa** (certificado em `Backend/certificado/<tenant>/`, senha cifrada por empresa).
-7. **Criar a Mac Poços e a JS Poços** com os pacotes delas; passar os dados de poços da Atimang para a Mac (script que troca o `tenant_id`, conferido antes e depois), os usuários, e conferir com dados de teste antes de entregar.
-8. **RH e as mudanças no módulo de poços**, conforme o que for decidido na etapa 1.
+### 5. Etapas (ordem combinada em 2026-12-23)
+Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas de poço. **A Mac e a JS ficam sem uso
+(sistema "virgem") por enquanto**; cada etapa sai quando ele pedir.
 
-## Perguntas para discutir
-Respondidas em 2026-12-23: são três empresas (Atimang com o PDV, Mac Poços e JS Poços); os dados de poços de hoje vão
-para a **Mac Poços**; a **JS Poços** começa sem nada. Até o login com senha, fica a troca simples de usuário.
+0. **Backup automático do banco** (pedido pelo dono). Vem antes de tudo, porque depois o banco terá três empresas.
+   Cópia diária do MySQL da HostGator, guardada fora do servidor, com uns dias de histórico, e um teste de restauração.
+   O desenho sai num plano curto antes de fazer.
+1. **Usuários e login:** etapas 1, 3 e 5 do `plano-usuarios.md`, ainda com uma empresa só.
+   Até lá fica a **troca simples de usuário**: clicar em "Trocar" no topo e escolher o nome, sem senha. Já existia
+   desde 2026-12-17; ganhou o "Trocar" visível no topo em 2026-12-23.
+   Quando funcionar, a Atimang passa a exigir login. É o maior passo, e ele vale mesmo sem as outras empresas.
+2. **`sistema_empresas`, troca de empresa e `tenantDe` lendo da sessão.**
+   - Você é o **master**: entra em todas as empresas, cria empresas e define os ADMs de cada uma.
+   - O ADM de uma empresa administra só a dele. Os usuários veem só a empresa deles.
+   - Por enquanto só o master vê as empresas juntas (para a integração e os ajustes).
+3. **Auditoria de tenant e correções**, com testes de "uma empresa não vê a outra" por área.
+4. **Pacotes:** menu, rotas e tela inicial por empresa; soltar as ligações do Financeiro com o PDV.
+5. **Arquivos, navegador e certificado por empresa** (certificado em `Backend/certificado/<tenant>/`, senha cifrada por
+   empresa, cada uma com o seu A1).
+6. **Criar a Mac Poços e a JS Poços** com os pacotes delas.
+   - Passar os dados de poços da Atimang para a Mac: script que troca o `tenant_id` das tabelas do módulo, com a
+     contagem conferida antes e depois.
+   - Desligar o módulo de poços na Atimang.
+   - A JS começa vazia.
+7. **Obras no financeiro padrão + aba Poços** no Financeiro (item 4 acima).
+8. **NFS-e (nota de serviço) das empresas de poço**, pronta para quando houver o A1 de cada uma: emissão, cancelamento,
+   PDF/XML e envio ao cliente, atrás do `<ExigeCertificado>` como as outras funções fiscais. Faltam as respostas 1 a 3
+   abaixo para desenhar.
+9. **Segundo plano:** RH (funcionários, ponto, folha) e pessoas que trabalham em mais de uma empresa.
 
-Em aberto (numeradas para responder pelo número):
+## Decisões (2026-12-23)
+| # | Assunto | Decisão |
+|---|---|---|
+| — | Empresas | Atimang (tenant 1, loja com PDV), **Mac Poços** (herda os dados de poços de hoje) e **JS Poços** (nova, vazia) |
+| — | Até o login | Troca simples de usuário, sem senha |
+| 1 | Obras e financeiro | Financeiro padrão + aba Poços no Financeiro para o que é específico |
+| 2 | Poços na Atimang | Desliga depois que os dados forem para a Mac |
+| 3 | JS na Atimang | A consignação da JS (itens JS-001 a JS-210 e o acerto) continua na Atimang como está |
+| 4 | Mac × JS | Nada compartilhado no sistema (na prática dividem, mas cada uma registra o seu) |
+| 5 | RH | Segundo plano |
+| 6 | Nota fiscal | Fazer o módulo de emissão (NFS-e), pronto para quando tiverem o A1 |
+| 7 | Administração | O dono é o master; pode definir ADMs em cada empresa |
+| 8 | Pessoas em mais de uma empresa | Segundo plano, como o RH |
+| 9 | Ver empresas juntas | Só o master, por enquanto; usuários veem só a própria empresa |
+| 10 | Frota | Cada empresa com os seus veículos no sistema |
+| 11 | Servidor e backup | Continua na HostGator; incluir backup automático (etapa 0) |
+| 12 | Prazo | Gradual; Mac e JS sem uso por enquanto |
 
-1. **Obras e financeiro:** na Mac e na JS, as obras passam a usar o financeiro padrão (contas a receber, contas a pagar,
-   caixa) e o cadastro de pessoas, ou continuam com a cobrança e os clientes próprios do módulo de poços?
-2. **Poços na Atimang:** depois que os dados forem para a Mac, a Atimang desliga o módulo de poços?
-3. **JS Poços na Atimang:** hoje a JS aparece na Atimang como parceira de consignação (os 210 itens JS-001 a JS-210 e o
-   acerto). Isso continua como está, na Atimang, mesmo com a JS sendo uma empresa no sistema?
-4. **O que a Mac e a JS dividem:** equipe, equipamentos da agenda, caminhões, materiais? Quais, ou nada?
-5. **RH primeiro:** o que as empresas de poço precisam antes? Cadastro de funcionários, ponto, folha/pagamentos,
-   adiantamentos/vales, EPI/uniforme ou férias. Pode responder em ordem de prioridade.
-6. **Nota fiscal:** a Mac e a JS emitem nota? De serviço (NFS-e: de qual cidade?) ou de venda (NF-e)? Cada uma tem o
-   próprio certificado A1?
-7. **Quem administra:** só você cria empresas e usuários (um ADM acima de todas), ou cada empresa tem o seu ADM?
-8. **Pessoas em mais de uma empresa:** além de você, alguém trabalha em mais de uma (contador, funcionário que atende a
-   Mac e a JS)?
-9. **Ver juntas:** você quer um resultado que some empresas (as duas de poço, ou as três), ou sempre cada uma separada?
-10. **Frota:** os veículos são de qual empresa? Algum é usado por mais de uma?
-11. **Servidor e backup:** continua tudo na HostGator? Posso incluir no plano um backup automático do banco antes de
-    entrar a segunda empresa?
-12. **Prazo:** quando a JS Poços precisa começar a usar? Isso define a ordem das etapas.
+## Perguntas em aberto (numeradas)
+1. **Cidade da NFS-e:** em qual cidade a Mac e a JS emitem a nota de serviço? (Cada prefeitura pode ter o seu sistema; é
+   preciso conferir se a cidade usa o emissor nacional da NFS-e.)
+2. **Regime tributário** da Mac e da JS: Simples Nacional, Lucro Presumido ou MEI?
+3. **O que a nota descreve:** perfuração de poço, instalação de bomba, manutenção, limpeza, análise de água? Se puder,
+   mande uma nota de serviço que vocês já emitiram (o código do serviço e a alíquota do ISS saem dela).
+4. **Backup:** onde guardar a cópia diária? No computador da loja, num HD externo ou num serviço de nuvem (Google
+   Drive, por exemplo)? Quantos dias de histórico?
