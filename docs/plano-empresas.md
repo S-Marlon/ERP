@@ -133,9 +133,15 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
 Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas de poço. **A Mac e a JS ficam sem uso
 (sistema "virgem") por enquanto**; cada etapa sai quando ele pedir.
 
-0. **Backup automático do banco** (pedido pelo dono). Vem antes de tudo, porque depois o banco terá três empresas.
-   Cópia diária do MySQL da HostGator, guardada fora do servidor, com uns dias de histórico, e um teste de restauração.
-   O desenho sai num plano curto antes de fazer.
+0. **Backup do banco** (pedido pelo dono). **Feito em 2026-12-23:** Configurações › Backup do banco.
+   - Roda **quando o dono pedir** ("Fazer backup agora"), no notebook dele, que não fica sempre ligado. A Central de
+     Notificações lembra quando passar de 7 dias (crítico a partir de 14 ou se nunca foi feito).
+   - Copia o banco inteiro (tabelas, views, triggers; as 4 rotinas do legado ficam de fora porque o usuário do banco
+     não lê o código delas e o sistema não as usa) para `erp-AAAA-MM-DD_HHMM.sql.gz`, confere se o arquivo terminou e
+     copia as fotos novas de `Backend/uploads` para a subpasta `fotos`. Guarda 6 meses (os 3 mais novos sempre).
+   - Pasta: "Backups ERP" na pasta do usuário do Windows, ou `BACKUP_DIR` no `.env` (o servidor local de backups,
+     quando existir). O registro de cada backup fica em `sistema_backups`.
+   - Teste de restauração: importar o arquivo num banco novo e vazio pelo phpMyAdmin (passo a passo na tela).
 1. **Usuários e login:** etapas 1, 3 e 5 do `plano-usuarios.md`, ainda com uma empresa só.
    Até lá fica a **troca simples de usuário**: clicar em "Trocar" no topo e escolher o nome, sem senha. Já existia
    desde 2026-12-17; ganhou o "Trocar" visível no topo em 2026-12-23.
@@ -190,9 +196,8 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
 | 14 | Regime | Mac e JS são MEI |
 | 15 | Serviços da nota | Perfuração de poço, instalação de bomba, manutenção, limpeza, análise de água |
 | 16 | Onde guardar o backup | Ainda não decidido: o dono pensa em montar um servidor local de backups |
+| 17 | Backup até o servidor existir | No notebook do dono, com botão "Fazer backup agora" e lembrete (o notebook não fica sempre ligado) |
+| 18 | Histórico do backup | 6 meses |
 
 ## Perguntas em aberto (numeradas)
-1. **Backup antes do servidor:** começo o backup agora num computador da loja (cópia diária do banco da HostGator para
-   uma pasta, agendada no Windows) e depois só mudamos a pasta para o servidor local, quando ele existir?
-2. **Histórico do backup:** guardar as cópias dos últimos 30 dias e mais uma por mês dos últimos 12 meses serve?
-3. **Qual computador faz o backup** até o servidor existir? Precisa ficar ligado no horário da cópia (por exemplo, 12h30).
+Nenhuma no momento (as do backup foram respondidas em 2026-12-23).

@@ -17,6 +17,12 @@ export const runNotificacoesTests = () => {
   const semPim = { ...CONFIG_PADRAO.notificacoes, ativas: { ...CONFIG_PADRAO.notificacoes.ativas, PIM_CRITICOS: false } };
   ok(!montarNotificacoes(dados, semPim).some(n => n.id === 'PIM_CRITICOS'), 'tipo desligado não aparece');
 
+  // Backup: aviso a partir de 7 dias, crítico a partir de 14 ou nunca feito; sem consulta não avisa
+  const comBackup = (b: DadosNotificacao['backup']) => montarNotificacoes({ ...dados, backup: b }, CONFIG_PADRAO.notificacoes).find(n => n.id === 'BACKUP');
+  ok(!comBackup({ dias: 6, diasAviso: 7 }) && !comBackup(null) && !comBackup(undefined), 'backup recente ou sem consulta não avisa');
+  ok(comBackup({ dias: 7, diasAviso: 7 })?.nivel === 'atencao' && comBackup({ dias: 7, diasAviso: 7 })?.titulo === 'Último backup do banco há 7 dias', 'backup de 7 dias avisa');
+  ok(comBackup({ dias: 14, diasAviso: 7 })?.nivel === 'critico' && comBackup({ dias: null, diasAviso: 7 })?.titulo === 'Nenhum backup do banco feito', 'backup velho ou nunca feito é crítico');
+
   // Lidas: some até a quantidade mudar
   const lidas = marcarComoLidas(lista, {});
   ok(naoLidas(lista, lidas).length === 0, 'todas lidas');

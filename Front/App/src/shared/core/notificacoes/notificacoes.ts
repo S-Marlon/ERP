@@ -23,6 +23,8 @@ export interface DadosNotificacao {
   semPreco: number | null;
   custoDefasado: number | null;
   duplicados: number | null;
+  /** Último backup do banco: dias desde ele (null = nunca) e a partir de quantos dias avisar; ausente = não deu para consultar. */
+  backup?: { dias: number | null; diasAviso: number } | null;
 }
 
 export const TIPOS_NOTIFICACAO: Record<TipoNotificacao, { rotulo: string; descricao: string }> = {
@@ -33,6 +35,7 @@ export const TIPOS_NOTIFICACAO: Record<TipoNotificacao, { rotulo: string; descri
   SEM_PRECO: { rotulo: 'Itens sem preço', descricao: 'Itens de venda sem preço de varejo' },
   CUSTO_DEFASADO: { rotulo: 'Custo defasado', descricao: 'Custo de entrada diferente do custo usado no preço' },
   DUPLICADOS: { rotulo: 'Itens duplicados', descricao: 'Suspeitas de itens cadastrados em duplicidade' },
+  BACKUP: { rotulo: 'Backup do banco', descricao: 'Lembrete quando o último backup do banco passar de 7 dias' },
 };
 
 const mais = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -59,6 +62,14 @@ export const montarNotificacoes = (d: DadosNotificacao, prefs: PreferenciasNotif
     'Itens de venda sem preço de varejo configurado.', '/catalogo/preco');
   add('DUPLICADOS', d.duplicados, 'info', mais(d.duplicados || 0, 'suspeita de item duplicado', 'suspeitas de itens duplicados'),
     'Confira e una ou separe por família.', '/catalogo/duplicados');
+
+  // Backup: o número de dias muda todo dia, então o lembrete volta como novo até alguém fazer o backup
+  const b = d.backup;
+  if (b && (b.dias === null || b.dias >= b.diasAviso)) {
+    add('BACKUP', b.dias ?? 1, b.dias === null || b.dias >= 2 * b.diasAviso ? 'critico' : 'atencao',
+      b.dias === null ? 'Nenhum backup do banco feito' : `Último backup do banco há ${b.dias} dias`,
+      'Ligue o notebook do backup e use "Fazer backup agora".', '/configuracoes/backup');
+  }
 
   const peso: Record<NivelNotificacao, number> = { critico: 0, atencao: 1, info: 2 };
   return lista.sort((a, b) => peso[a.nivel] - peso[b.nivel]);

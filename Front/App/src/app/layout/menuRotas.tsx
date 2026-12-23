@@ -119,6 +119,7 @@ export const MENU_CONFIGURACOES: ItemMenu = {
     { key: '/configuracoes/computador', label: 'Este computador' },
     { key: '/configuracoes/modulos', label: 'Módulos' },
     { key: '/configuracoes/certificado', label: 'Certificado digital' },
+    { key: '/configuracoes/backup', label: 'Backup do banco' },
     { key: '/ajuda', label: 'Ajuda e Suporte' },
   ],
 };

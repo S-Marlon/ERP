@@ -8,6 +8,7 @@ import { getSaldos } from '../../../areas/estoque/api/estoqueItensApi';
 import { getPendenciasPim } from '../../../areas/catalogo/pendencias/pendenciasApi';
 import { getDuplicados } from '../../../areas/catalogo/duplicados/duplicadosApi';
 import { painelPrecos } from '../../../areas/catalogo/precos/precosApi';
+import { backupApi } from '../../../areas/configuracoes/backup/backupApi';
 
 const CHAVE_LIDAS = 'erp.notificacoes.lidas';
 const CHAVE_DUPLICADOS_IGNORADOS = 'erp.duplicados.ignorados';
@@ -22,10 +23,11 @@ const valor = <T,>(r: PromiseSettledResult<T>): T | null => (r.status === 'fulfi
 
 /** Consulta as fontes; cada uma que falhar vira null (as outras continuam). */
 const carregarDadosNotificacao = async (): Promise<DadosNotificacao> => {
-  const [notas, saldos, pim, precos, duplicados] = await Promise.allSettled([
+  const [notas, saldos, pim, precos, duplicados, backup] = await Promise.allSettled([
     listarNotas({}), getSaldos({ deposito: 'VENDA', page: 1, limit: 1 }), getPendenciasPim({ tipo: 'VENDA', limit: 1 }),
-    getPainelPrecos(), getDuplicados(),
+    getPainelPrecos(), getDuplicados(), backupApi.situacao(),
   ]);
+  const b = valor(backup);
   const n = valor(notas)?.data || null;
   const ignorados = lerJson<string[]>(CHAVE_DUPLICADOS_IGNORADOS, []);
   const p = valor(precos);
@@ -38,6 +40,7 @@ const carregarDadosNotificacao = async (): Promise<DadosNotificacao> => {
     semPreco: p ? (p.SEM_PRECO ?? 0) : null,
     custoDefasado: p ? (p.CUSTO_DEFASADO ?? 0) : null,
     duplicados: valor(duplicados)?.filter(g => !ignorados.includes(g.chave)).length ?? null,
+    backup: b ? { dias: b.ultimo ? b.ultimo.dias : null, diasAviso: b.diasAviso } : null,
   };
 };
 

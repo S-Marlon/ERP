@@ -48,7 +48,7 @@ export interface PreferenciasTabelas {
 
 export type TipoNotificacao =
   | 'NOTAS_EM_CONFERENCIA' | 'ABAIXO_MINIMO' | 'ESTOQUE_NEGATIVO'
-  | 'PIM_CRITICOS' | 'SEM_PRECO' | 'CUSTO_DEFASADO' | 'DUPLICADOS';
+  | 'PIM_CRITICOS' | 'SEM_PRECO' | 'CUSTO_DEFASADO' | 'DUPLICADOS' | 'BACKUP';
 
 export interface PreferenciasNotificacao {
   ativas: Record<TipoNotificacao, boolean>;
@@ -74,7 +74,7 @@ export const CONFIG_PADRAO: Configuracoes = {
   notificacoes: {
     ativas: {
       NOTAS_EM_CONFERENCIA: true, ABAIXO_MINIMO: true, ESTOQUE_NEGATIVO: true,
-      PIM_CRITICOS: true, SEM_PRECO: true, CUSTO_DEFASADO: true, DUPLICADOS: true,
+      PIM_CRITICOS: true, SEM_PRECO: true, CUSTO_DEFASADO: true, DUPLICADOS: true, BACKUP: true,
     },
     intervaloMinutos: 5,
   },
