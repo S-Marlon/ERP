@@ -73,13 +73,13 @@ export const PerguntaQuemVende: React.FC = () => {
 };
 
 /** Envolve o nome da empresa no cabeçalho: clicar abre a lista para trocar de empresa (recarrega a tela). */
-export const SeletorEmpresa: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const SeletorEmpresa: React.FC<{ children: React.ReactNode; placement?: 'bottomRight' | 'bottomLeft' }> = ({ children, placement = 'bottomLeft' }) => {
   const [aberto, setAberto] = useState(false);
   const { empresas, lista } = useUsuarios();
   const aberta = empresaAtual().id;
   const ativas = empresas.filter(e => e.situacao !== 'INATIVA');
   return (
-    <Popover open={aberto} onOpenChange={setAberto} trigger="click" placement="bottomRight" title="Trocar de empresa"
+    <Popover open={aberto} onOpenChange={setAberto} trigger="click" placement={placement} title="Trocar de empresa"
       content={<Flex vertical gap={4} style={{ minWidth: 240 }}>
         {ativas.map(e => {
           const qtd = lista.filter(u => u.ativo && u.empresa === e.id).length;

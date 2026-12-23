@@ -25,6 +25,7 @@ import { useNotificacoes } from "../../../shared/core/notificacoes/NotificacoesC
 import { filtrarMenu, telaLiberada } from "../../../shared/core/estacao/estacao";
 import { estacaoStore, useEstacao } from "../../../shared/core/estacao/estacaoStore";
 import { JanelaLiberar } from "../../../shared/core/estacao/LiberarEstacao";
+import { MarcaDaEmpresa } from "./MarcaDaEmpresa";
 
 const { Text } = Typography;
 
@@ -149,12 +150,7 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
         justify={isOpen ? "space-between" : "center"}
         style={{ padding: '12px 16px', minHeight: 50, borderBottom: '1px solid rgba(255, 255, 255, 0.1)' }}
       >
-        {isOpen && (
-          <Flex align="center" gap={8}>
-            <div style={{ background: '#1677ff', color: '#fff', fontWeight: 'bold', padding: '2px 8px', borderRadius: 4 }}>ERP</div>
-            <Text strong style={{ color: '#fff', whiteSpace: 'nowrap' }}>Core System</Text>
-          </Flex>
-        )}
+        {isOpen && <MarcaDaEmpresa />}
         <Button type="text" style={{ color: '#fff' }} icon={isOpen ? <LeftOutlined /> : <RightOutlined />} onClick={toggleSidebar} />
       </Flex>
 

@@ -16,6 +16,7 @@ export const listarEmpresas = async (_req: Request, res: Response) => {
     try {
       const [rows]: any = await pool.query(`SELECT id_empresa, nome, situacao FROM sistema_empresas ORDER BY id_empresa`);
       empresas = rows.map((e: any) => ({ id: Number(e.id_empresa), nome: e.nome, situacao: e.situacao, usuarios: [] }));
+      if (!empresas.length) empresas = [{ id: 1, nome: 'Empresa 1', situacao: 'ATIVA', usuarios: [] }]; // tabela sem a carga
     } catch (e: any) {
       if (e?.code !== 'ER_NO_SUCH_TABLE') throw e;
       tabela = false;
