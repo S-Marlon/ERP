@@ -184,8 +184,7 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
      - Módulo ML: as 66 chamadas diretas não levam a empresa e caem sempre na Atimang. Está desligado na Mac e na JS
        (módulo desligado responde 403), então não vaza; converter para `pedir` quando o dono retomar o ML.
      - Arquivos enviados (`/uploads`) são da instalação, não da empresa; quem tem o endereço abre o arquivo.
-   - Rodar a auditoria de novo depois de mexer em listas, e antes de passar os dados de poços para a Mac (depois
-     disso a Mac deixa de estar vazia: usar a JS, empresa 3).
+   - Rodar a auditoria de novo depois de mexer em listas, como a JS (empresa 3): a Mac já tem os dados de poços.
 4. **Pacotes:** menu, rotas e tela inicial por empresa; soltar as ligações do Financeiro com o PDV.
    **Menu, rotas e tela inicial feitos em 2026-12-23:** coluna `sistema_empresas.pacote` (LOJA = tudo; SERVICOS =
    sem vendas/PDV, catálogo, estoque, compras, Início da loja, fundos de reposição e faturamento). Regra em
@@ -200,6 +199,10 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
      contagem conferida antes e depois.
    - Desligar o módulo de poços na Atimang.
    - A JS começa vazia.
+   **Feito em 2026-12-23:** o dono rodou o script (backup antes): 84 linhas de 31 tabelas `modulo_hidraulica_pocos_*`
+   passaram de tenant 1 para 2 (conferido: tenant 1 = 0, tenant 2 = 84) e `HIDRAULICA_POCOS` foi desligado na
+   Atimang. Auditoria rodada como JS (empresa 3): nada da Mac aparece. A partir daqui, rodar a auditoria com a 3.
+   Preferências/rascunhos do módulo guardados no navegador ficaram nas chaves da Atimang (não migram).
 7. **Obras no financeiro padrão + aba Poços** no Financeiro (item 4 acima).
 8. **NFS-e (nota de serviço) das empresas de poço**, pronta para quando houver o A1 de cada uma: emissão, cancelamento,
    PDF/XML e envio ao cliente, atrás do `<ExigeCertificado>` como as outras funções fiscais.
