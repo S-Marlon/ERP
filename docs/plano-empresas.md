@@ -4,10 +4,15 @@ Situação: **proposta para discutir com o dono** (2026-12-23). Nada disso está
 para planejar e discutir antes de pôr em prática, porque muda pontos centrais do sistema.
 
 ## O que o dono quer
-- Uma **segunda empresa** vai usar o sistema: uma empresa de **poços artesianos**.
-- Ela fica no **mesmo servidor e no mesmo banco** (o MySQL da HostGator), separada pelo `tenant_id`.
-- Ela usa os módulos "padrão": financeiro, RH, frota.
-- **Não** usa a parte de loja (PDV, catálogo, estoque, entrada de NF, Mercado Livre), que hoje é a maior parte do sistema.
+- **Três empresas** no **mesmo servidor e no mesmo banco** (o MySQL da HostGator), separadas pelo `tenant_id`
+  (o dono confirmou em 2026-12-23):
+
+  | Empresa | O que usa |
+  |---|---|
+  | **Atimang** (a loja de hoje, tenant 1) | Tudo o que já existe: PDV, catálogo, estoque, entrada de NF, ML, financeiro... |
+  | **Poços A** | Os módulos "padrão" (financeiro, RH, frota) e as obras de poços, **sem** a parte de loja |
+  | **Poços B** | O mesmo que a Poços A |
+- A parte de loja (PDV, catálogo, estoque, entrada de NF, Mercado Livre) é a maior parte do sistema e fica só na Atimang.
 - O cuidado principal: **nada de uma empresa aparecer para a outra**.
 
 ## Como está hoje (levantado em 2026-12-23)
@@ -77,7 +82,7 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
   - script em `Backend/src/scripts/` que lista toda consulta por id sem `tenant_id` na mesma função;
   - corrigir área por área: `WHERE id = ? AND tenant_id = ?`, ou conferir o dono na primeira consulta da função;
   - entra no checklist de conformidade do backend, para o código novo já nascer certo.
-- **Teste de integração por área:** cria um registro na empresa 2 e confere que a empresa 1 não lê, não altera e não
+- **Teste de integração por área:** cria um registro na empresa de poço e confere que a Atimang não lê, não altera e não
   exclui. Usa o mesmo método de sempre: transação no banco real e rollback.
 - **Script SQL** (fluxo de sempre, com justificativa de cada linha):
   - `tenant_id` nas 5 tabelas que a empresa nova usa;
@@ -93,7 +98,7 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
   - o código continua onde está;
   - só o menu, as rotas e a tela inicial passam a respeitar o pacote.
 
-  | Pacote | Áreas | Loja (empresa 1) | Poços (empresa 2) |
+  | Pacote | Áreas | Atimang | Poços A e B |
   |---|---|---|---|
   | **Base** (sempre ligado) | Sistema (usuários, cargos, empresa), Início, Parceiros (pessoas), Financeiro (receber, pagar, resultado), Patrimônio | sim | sim |
   | **Loja** | Vendas/PDV/caixa, Catálogo, Estoque/armazenagem, Compras/entrada de NF, Etiquetas | sim | não |
@@ -118,21 +123,27 @@ para planejar e discutir antes de pôr em prática, porque muda pontos centrais 
 ### 5. Etapas (ordem sugerida)
 1. **Discutir este plano** e as perguntas abaixo. Nada antes disso.
 2. **Usuários e login:** etapas 1, 3 e 5 do `plano-usuarios.md`, ainda com uma empresa só.
+   Até lá (combinado em 2026-12-23) fica a **troca simples de usuário**: clicar em "Trocar" no topo e escolher o nome,
+   sem senha. Já existia desde 2026-12-17; ganhou o "Trocar" visível no topo.
    Quando funcionar, a loja passa a exigir login. É o maior passo, e ele vale mesmo sem a segunda empresa.
 3. **`sistema_empresas`, troca de empresa e `tenantDe` lendo da sessão.**
 4. **Auditoria de tenant e correções**, com testes de "a empresa 1 não vê a 2" por área.
 5. **Pacotes:** menu, rotas e tela inicial por empresa; soltar as ligações do Financeiro com o PDV.
 6. **Arquivos, navegador e certificado por empresa** (certificado em `Backend/certificado/<tenant>/`, senha cifrada por empresa).
-7. **Criar a empresa 2** com os pacotes dela, os usuários, e conferir com dados de teste antes de entregar.
+7. **Criar as empresas de poço (2 e 3)** com os pacotes delas, os usuários, e conferir com dados de teste antes de entregar.
 8. **RH e as mudanças no módulo de poços**, conforme o que for decidido na etapa 1.
 
 ## Perguntas para discutir
 1. **Poços e financeiro:** na empresa de poços, as obras usam o financeiro padrão (receber/pagar/caixa) e o cadastro de
    pessoas, ou continuam com a cobrança e os clientes próprios do módulo?
-2. **Os dados de poços que já estão aqui** (cadastrados na empresa da loja): mudam para a empresa 2, ou a loja continua
-   com o módulo e a empresa 2 começa do zero?
+2. **Os dados de poços que já estão aqui** (cadastrados na Atimang, tenant 1): o dono contou que serão **duas empresas
+   de poço** e que a Atimang fica com o PDV. Falta saber: as obras, clientes e cobranças de hoje são de qual das duas
+   (ou parte de cada)? A mudança é um script que troca o `tenant_id` das linhas do módulo, conferido antes e depois.
+   A Atimang continua com o módulo de poços ligado ou desliga?
+9. **Entre as duas de poços:** elas dividem algo (equipe, equipamentos da agenda, caminhões da frota, materiais), ou
+   cada uma tem tudo separado? Se dividem, é preciso decidir como registrar o uso de um recurso pela outra empresa.
 3. **RH:** o que a empresa de poços precisa primeiro (cadastro de funcionários, ponto, folha, adiantamentos, EPI)?
-4. **Fiscal da empresa 2:** ela emite nota? De serviço (NFS-e, que depende da prefeitura) ou de venda (NF-e)?
+4. **Fiscal das empresas de poço:** elas emitem nota? De serviço (NFS-e, que depende da prefeitura) ou de venda (NF-e)?
 5. **Quem administra:** só você cria empresas e usuários (um "super ADM" acima das duas), ou cada empresa tem o seu ADM?
 6. **Frota:** os veículos são de uma empresa só, ou há veículo usado pelas duas? Se for usado pelas duas, é preciso decidir de quem é a despesa.
 7. **Visão das duas juntas:** você quer um resultado/financeiro que some as duas empresas, ou cada uma sempre separada?
