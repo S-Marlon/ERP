@@ -8,6 +8,7 @@ import { gerarTitulosRecorrentes } from '../pagar/recorrentes.controller';
 import { DadosDoMes, ehCompraDeMercadoria, montarResultado } from './resultadoMes';
 import { tenantDe } from '../../../infra/requisicao';
 import { responderErro } from '../../../infra/erros';
+import { receitasDosModulos } from '../../../modulos/registro';
 
 const n = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
 
@@ -43,6 +44,7 @@ export const resultadoDosMeses = async (req: Request, res: Response) => {
        GROUP BY mes, t.id_lote IS NULL, cat.grupo, cat.nome, t.id_lote`,
       [tenant, desde, `${meses[meses.length - 1]}-01`]
     );
+    const modulos = await receitasDosModulos(tenant, desde);   // ex.: recebido das obras de poços
 
     const resultado = meses.map(mes => {
       const doMes = vendas.filter((v: any) => v.mes === mes);
@@ -57,6 +59,7 @@ export const resultadoDosMeses = async (req: Request, res: Response) => {
         despesas: contas
           .filter((c: any) => c.mes === mes && !ehCompraDeMercadoria({ idLote: c.id_lote ? Number(c.id_lote) : null, grupo: c.grupo || null }))
           .map((c: any) => ({ grupo: c.grupo || 'Sem categoria', categoria: c.categoria || 'Sem categoria', valor: n(c.valor) })),
+        outrasReceitas: modulos.map(m => ({ chave: m.chave, rotulo: m.rotulo, valor: n(m.porMes.get(mes)) })),
       };
       const compras = n(contas.filter((c: any) => c.mes === mes && ehCompraDeMercadoria({ idLote: c.id_lote ? Number(c.id_lote) : null, grupo: c.grupo || null }))
         .reduce((a: number, c: any) => a + Number(c.valor), 0));

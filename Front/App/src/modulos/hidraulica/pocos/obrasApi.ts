@@ -267,6 +267,29 @@ export const cobrancaApi = {
     pedir<{ idRecebimento: number; status: string }>(`${API}/parcelas/${id}/receber?tenant_id=1`, corpo('POST', r), 'Erro ao registrar o recebimento.'),
   estornar: (id: number, motivo: string) => pedir<{ status: string }>(`${API}/recebimentos/${id}/estornar?tenant_id=1`, corpo('POST', { motivo }), 'Erro ao estornar.'),
   aReceber: () => pedir<AReceberObra[]>(`${API}/receber?tenant_id=1`, undefined, 'Erro ao listar o a receber das obras.'),
+  recebimentos: (de: string, ate: string) => pedir<RecebimentoDoPeriodo[]>(`${API}/recebimentos?${q({ de, ate })}`, undefined, 'Erro ao listar os recebimentos das obras.'),
+};
+
+/** Recebimento de qualquer obra no período (Financeiro › Poços). */
+export interface RecebimentoDoPeriodo {
+  idRecebimento: number; idObra: number; obra: string | null; cliente: string | null; parcela: string; forma: FormaRecebimento; valor: number;
+  observacao: string | null; operador: string; em: string; estornadoEm: string | null;
+}
+
+/** Total recebido e por forma, sem os estornados (o estorno fica na lista, riscado). */
+export const totaisRecebidos = (lista: Pick<RecebimentoDoPeriodo, 'forma' | 'valor' | 'estornadoEm'>[]) => {
+  const porForma = new Map<FormaRecebimento, number>();
+  let total = 0, qtd = 0;
+  for (const r of lista) {
+    if (r.estornadoEm) continue;
+    const v = Math.round(r.valor * 100);
+    porForma.set(r.forma, (porForma.get(r.forma) || 0) + v);
+    total += v; qtd++;
+  }
+  return {
+    total: total / 100, qtd,
+    porForma: [...porForma.entries()].sort((a, b) => b[1] - a[1]).map(([forma, v]) => ({ forma, valor: v / 100 })),
+  };
 };
 
 // ------------------------------------------------------------------ materiais (etapa 4)

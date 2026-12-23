@@ -15,7 +15,7 @@ import { enderecoDoGps, localDoMunicipio, municipiosDoBrasil } from './enderecoG
 import { salvarProfundidadePoco, salvarDatasObra, criarObra, criarPoco, definirContrato, detalheObra, listarObras, listarPocos, mudarSituacao, salvarObra, salvarPoco, salvarRelatorio } from './obras.controller';
 import { criarCliente, detalheCliente, listarClientes, salvarCliente } from './clientes.controller';
 import {
-  aReceberDeObras, cancelarParcela, cobrancaDaObra, criarAdicional, estornarRecebimento, lancarParcelas, mudarAdicional, receberParcela, salvarAdicional,
+  aReceberDeObras, cancelarParcela, cobrancaDaObra, criarAdicional, estornarRecebimento, lancarParcelas, mudarAdicional, receberParcela, recebimentosDoPeriodo, salvarAdicional,
 } from './cobranca.controller';
 import {
   adicionarMaterial, cobrarMaterial, copiarMateriais, criarMaterial, listarMateriais, materiaisDaObra, removerLinhaMaterial, salvarLinhaMaterial, salvarMaterial,
@@ -74,6 +74,7 @@ router.post('/parcelas/:id/cancelar', cancelarParcela);
 router.post('/parcelas/:id/receber', receberParcela);
 router.post('/recebimentos/:id/estornar', estornarRecebimento);
 router.get('/receber', aReceberDeObras);
+router.get('/recebimentos', recebimentosDoPeriodo);
 router.get('/materiais', listarMateriais);
 router.post('/materiais', criarMaterial);
 router.put('/materiais/:id', salvarMaterial);

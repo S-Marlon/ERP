@@ -14,6 +14,7 @@ const RolamentoPorMedida = lazy(() => import('./transmissao/rolamentos/Rolamento
 const RolamentosPrecos = lazy(() => import('./transmissao/rolamentos/RolamentosPrecos'));
 const RelatorioPocoPage = lazy(() => import('./hidraulica/pocos/RelatorioPocoPage'));
 const ObrasPocosPagina = lazy(() => import('./hidraulica/pocos/ObrasPocosPagina'));
+const FinanceiroPocos = lazy(() => import('./hidraulica/pocos/FinanceiroPocos'));
 const MercadoLivrePage = lazy(() => import('./ecommerce/mercadolivre/MercadoLivrePage'));
 const FrotaPagina = lazy(() => import('./logistica/frota/FrotaPagina'));
 
@@ -100,12 +101,14 @@ export const MODULOS_FRONT: ModuloFront[] = [
   {
     codigo: 'HIDRAULICA_POCOS',
     // grupo próprio na barra lateral, com um item por grupo de telas (cada tela tem endereço /modulos/hidraulica/pocos/<secao>)
-    menu: [{ grupo: 'grp:pocos', itens: itensMenuPocos() }],
+    // + aba Poços no Financeiro: a receber, recebimentos e resultado das obras (a cobrança continua no módulo)
+    menu: [{ grupo: 'grp:pocos', itens: itensMenuPocos() }, { grupo: 'grp:financeiro', itens: [{ key: '/financeiro/pocos', label: 'Poços (obras)' }] }],
     // /relatorios/poco: endereço antigo da tela, mantido para quem tem o link salvo
     rotas: [
       { path: '/modulos/hidraulica/pocos', element: <ObrasPocosPagina /> },
       { path: '/modulos/hidraulica/pocos/:secao', element: <ObrasPocosPagina /> },
       { path: '/relatorios/poco', element: <RelatorioPocoPage /> },
+      { path: '/financeiro/pocos', element: <FinanceiroPocos /> },
     ],
     relatorios: [{
       categoria: 'Serviços técnicos e obras', titulo: 'Poços artesianos',

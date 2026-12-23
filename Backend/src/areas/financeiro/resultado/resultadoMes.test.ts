@@ -31,6 +31,20 @@ teste('resultado do mês: mês sem venda', () => {
   assert.strictEqual(l[0].pct, null);
 });
 
+teste('resultado do mês: receita dos módulos entra na receita líquida', () => {
+  const l = montarResultado({
+    vendas: 0, qtdVendas: 0, devolucoes: 0, custoVendas: 0, custoRecuperado: 0, taxasCartao: 0, taxasMl: 0,
+    despesas: [{ grupo: 'Ocupação', categoria: 'Aluguel', valor: 1500 }],
+    outrasReceitas: [{ chave: 'mod:HIDRAULICA_POCOS', rotulo: 'Obras de poços (recebido)', valor: 8000.5 }],
+  });
+  const v = Object.fromEntries(l.map(x => [x.chave, x.valor]));
+  assert.strictEqual(l[1].chave, 'mod:HIDRAULICA_POCOS');   // logo depois das vendas
+  assert.strictEqual(l[1].tipo, 'RECEITA');
+  assert.strictEqual(v.receita, 8000.5);
+  assert.strictEqual(v.resultado, 6500.5);
+  assert.strictEqual(l.find(x => x.chave === 'mod:HIDRAULICA_POCOS')?.pct, 100);
+});
+
 teste('resultado do mês: compra de mercadoria não é despesa', () => {
   assert.strictEqual(ehCompraDeMercadoria({ idLote: 7, grupo: null }), true);        // boleto de NF sem categoria
   assert.strictEqual(ehCompraDeMercadoria({ idLote: null, grupo: 'Mercadoria' }), true);

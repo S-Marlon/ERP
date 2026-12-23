@@ -1,6 +1,7 @@
 // Obras de poços › orçamento, sinal e cobrança (etapa 3): adicionais com aprovação do cliente, parcelas do saldo,
 // recebimentos e a lista "a receber de obras". Tabelas modulo_hidraulica_pocos_adicionais, _parcelas e _recebimentos.
-// Separado da loja: o recebimento fica só no módulo (não entra no caixa nem no financeiro da loja).
+// O recebimento fica no módulo (não entra no caixa); o Financeiro da empresa de poços só lê o total pelo registro de
+// módulos (Painel e Resultado) e a aba Financeiro › Poços usa as rotas daqui.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { operadorDe } from '../../../infra/requisicao';
@@ -244,4 +245,35 @@ export const aReceberDeObras = async (req: Request, res: Response) => {
       ...formatarParcela(r, hoje), obra: r.titulo || null, obraSituacao: r.obra_situacao, idCliente: nulo(r.id_cliente), cliente: r.cliente || null, telefone: r.telefone || null,
     })));
   } catch (e) { return responderErro(res, e, 'Erro ao listar o a receber das obras.'); }
+};
+
+/** GET /recebimentos?de&ate — recebimentos das obras no período (para a aba Poços do Financeiro), com obra e cliente. */
+export const recebimentosDoPeriodo = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  try {
+    const data = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null;
+    const de = data(req.query.de), ate = data(req.query.ate);
+    if (!de || !ate) throw new ErroObra('Informe o período (de e até).', 400);
+    const [rows]: any = await pool.execute(
+      `SELECT r.id_recebimento, r.id_obra, r.forma, r.valor, r.observacao, r.operador, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS criado_txt,
+              DATE_FORMAT(r.estornado_em, '%Y-%m-%d %H:%i') AS estornado_txt, p.descricao AS parcela_descricao, o.titulo, COALESCE(c.nome, o.contratante) AS cliente
+       FROM modulo_hidraulica_pocos_recebimentos r
+       JOIN modulo_hidraulica_pocos_parcelas p ON p.id_parcela = r.id_parcela
+       JOIN modulo_hidraulica_pocos_obras o ON o.id_obra = r.id_obra
+       LEFT JOIN modulo_hidraulica_pocos_clientes c ON c.id_cliente = o.id_cliente
+       WHERE r.tenant_id = ? AND r.created_at >= ? AND r.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+       ORDER BY r.created_at DESC, r.id_recebimento DESC LIMIT 2000`, [tenant, de, ate]);
+    return res.json(rows.map((r: any) => ({
+      idRecebimento: Number(r.id_recebimento), idObra: Number(r.id_obra), obra: r.titulo || null, cliente: r.cliente || null, parcela: r.parcela_descricao,
+      forma: r.forma, valor: Number(r.valor), observacao: r.observacao || null, operador: r.operador, em: r.criado_txt, estornadoEm: r.estornado_txt || null,
+    })));
+  } catch (e) { return responderErro(res, e, 'Erro ao listar os recebimentos das obras.'); }
+};
+
+/** Recebido das obras mês a mês (sem estornos), desde a data dada. Usado pelo Financeiro do núcleo pelo registro de módulos. */
+export const recebidoDasObrasPorMes = async (tenant: number, desde: string): Promise<{ mes: string; valor: number }[]> => {
+  const [rows]: any = await pool.execute(
+    `SELECT DATE_FORMAT(created_at, '%Y-%m') AS mes, SUM(valor) AS valor FROM modulo_hidraulica_pocos_recebimentos
+     WHERE tenant_id = ? AND estornado_em IS NULL AND created_at >= ? GROUP BY mes ORDER BY mes`, [tenant, desde]);
+  return rows.map((r: any) => ({ mes: String(r.mes), valor: Math.round(Number(r.valor) * 100) / 100 }));
 };

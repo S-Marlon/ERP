@@ -207,6 +207,14 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    Atimang. Auditoria rodada como JS (empresa 3): nada da Mac aparece. A partir daqui, rodar a auditoria com a 3.
    Preferências/rascunhos do módulo guardados no navegador ficaram nas chaves da Atimang (não migram).
 7. **Obras no financeiro padrão + aba Poços** no Financeiro (item 4 acima).
+   **Passo 1 feito em 2026-12-23 (sem mudar o banco):** Financeiro › **Poços (obras)** (`/financeiro/pocos`, só com o
+   módulo ligado, entra pelo `registroModulos.tsx` no grupo do Financeiro) mostra o a receber das parcelas (vencido,
+   hoje/a vencer, sem prazo) com botão Receber (o mesmo receber da obra), os recebimentos do período por forma e o
+   resultado por obra. O Painel (entradas do mês) e o Resultado do mês (linha "Obras de poços (recebido)", na receita)
+   somam o recebido das obras pelo gancho `financeiro` do `Backend/src/modulos/registro.ts` (`receitasDosModulos`):
+   o núcleo não importa o módulo. O Resultado conta o recebido (caixa), não o faturado. Conferido no banco: Mac
+   nov/26 R$ 36.000 e dez/26 R$ 9.000; Atimang sem a linha. A cobrança continua no módulo.
+   Falta (passo 2): parcelas virando contas a receber padrão e clientes no cadastro de pessoas.
 8. **NFS-e (nota de serviço) das empresas de poço**, pronta para quando houver o A1 de cada uma: emissão, cancelamento,
    PDF/XML e envio ao cliente, atrás do `<ExigeCertificado>` como as outras funções fiscais.
    - **Padrão nacional:** a Mac e a JS são MEI, e o MEI é obrigado a emitir no **padrão nacional da NFS-e** desde

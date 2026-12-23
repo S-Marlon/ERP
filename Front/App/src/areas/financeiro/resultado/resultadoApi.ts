@@ -19,8 +19,11 @@ export const linhasDaComparacao = (meses: MesResultado[]) => {
   for (const m of meses) for (const l of m.linhas) if (!vistas.has(l.chave)) vistas.set(l.chave, { chave: l.chave, rotulo: l.chave === 'vendas' ? 'Vendas' : l.rotulo, tipo: l.tipo });
   const todas = [...vistas.values()];
   const despesas = todas.filter(l => l.chave.startsWith('desp:')).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+  const modulos = todas.filter(l => l.chave.startsWith('mod:'));   // receita dos módulos (ex.: obras de poços), logo depois das vendas
+  const fixas = fixasAntes.map(c => vistas.get(c)).filter((l): l is NonNullable<typeof l> => !!l);
+  const iVendas = fixas.findIndex(l => l.chave === 'vendas') + 1;
   return [
-    ...fixasAntes.map(c => vistas.get(c)).filter((l): l is NonNullable<typeof l> => !!l),
+    ...fixas.slice(0, iVendas), ...modulos, ...fixas.slice(iVendas),
     ...despesas,
     ...todas.filter(l => l.chave === 'resultado'),
   ];

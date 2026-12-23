@@ -13,6 +13,7 @@ export interface DadosDoMes {
   taxasCartao: number;     // taxas das vendas do balcão
   taxasMl: number;         // tarifa + frete das vendas do Mercado Livre
   despesas: { grupo: string; categoria: string; valor: number }[];
+  outrasReceitas?: { chave: string; rotulo: string; valor: number }[]; // receita dos módulos ligados (ex.: recebido das obras de poços)
 }
 
 export type TipoLinha = 'RECEITA' | 'DEDUCAO' | 'SUBTOTAL' | 'RESULTADO';
@@ -20,7 +21,8 @@ export interface LinhaResultado { chave: string; rotulo: string; tipo: TipoLinha
 
 /** As linhas do resultado em ordem (valores de dedução negativos), com o % sobre a receita líquida. */
 export const montarResultado = (d: DadosDoMes): LinhaResultado[] => {
-  const receitaLiquida = r2(d.vendas - d.devolucoes);
+  const outras = d.outrasReceitas || [];
+  const receitaLiquida = r2(d.vendas - d.devolucoes + outras.reduce((a, x) => a + x.valor, 0));
   const cmv = r2(d.custoVendas - d.custoRecuperado);
   const lucroBruto = r2(receitaLiquida - cmv);
   const margem = r2(lucroBruto - d.taxasCartao - d.taxasMl);
@@ -37,6 +39,7 @@ export const montarResultado = (d: DadosDoMes): LinhaResultado[] => {
     ({ chave, rotulo, tipo, valor: r2(valor), pct: pct(valor), ...(detalhe ? { detalhe } : {}) });
   return [
     linha('vendas', `Vendas (${d.qtdVendas})`, 'RECEITA', d.vendas),
+    ...outras.map(x => linha(x.chave, x.rotulo, 'RECEITA', x.valor)),
     linha('devolucoes', 'Devoluções', 'DEDUCAO', -d.devolucoes),
     linha('receita', 'Receita líquida', 'SUBTOTAL', receitaLiquida),
     linha('cmv', 'Custo das mercadorias vendidas', 'DEDUCAO', -cmv),

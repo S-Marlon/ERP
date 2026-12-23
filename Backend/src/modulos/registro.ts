@@ -7,6 +7,7 @@ import hidraulicaMontagensRoutes from './hidraulica/montagens/montagens.routes';
 import transmissaoRolamentosRoutes from './transmissao/rolamentos/rolamentos.routes';
 import { iniciarTagsLinha } from './transmissao/rolamentos/tagsLinha';
 import hidraulicaPocosRoutes from './hidraulica/pocos/pocos.routes';
+import { recebidoDasObrasPorMes } from './hidraulica/pocos/cobranca.controller';
 import ecommerceMercadoLivreRoutes from './ecommerce/mercadolivre/mercadolivre.routes';
 import { iniciarSincronizacaoAutomatica } from './ecommerce/mercadolivre/sincronizacao';
 import logisticaFrotaRoutes from './logistica/frota/frota.routes';
@@ -21,6 +22,8 @@ export interface ModuloRegistrado {
   rotaBase: string;    // montado em /api/modulos<rotaBase>
   router: Router;
   iniciar?: () => void; // tarefa de fundo do módulo (roda quando o servidor sobe; ela mesma confere se o módulo está ligado)
+  /** Receita que o módulo cobra por conta própria e que entra no Painel e no Resultado do Financeiro (só com o módulo ligado). */
+  financeiro?: { rotulo: string; recebidoPorMes: (tenant: number, desde: string) => Promise<{ mes: string; valor: number }[]> };
 }
 
 export const MODULOS: ModuloRegistrado[] = [
@@ -48,6 +51,7 @@ export const MODULOS: ModuloRegistrado[] = [
     descricao: 'Para empresa de poços: obras (perfuração, instalação, manutenção), ficha de cada poço, mapa regional, sinal e cobrança, materiais, agenda e monitoramento remoto. Abre por etapas; o relatório técnico e as impressões já funcionam.',
     rotaBase: '/hidraulica/pocos',
     router: hidraulicaPocosRoutes,
+    financeiro: { rotulo: 'Obras de poços (recebido)', recebidoPorMes: recebidoDasObrasPorMes },
   },
   {
     codigo: 'ECOMMERCE_MERCADOLIVRE',
@@ -72,6 +76,22 @@ export const MODULOS: ModuloRegistrado[] = [
 export const modulosAtivos = async (tenant: number): Promise<Set<string>> => {
   const [rows]: any = await pool.execute(`SELECT codigo FROM sistema_modulos WHERE tenant_id = ? AND ativo = 1`, [tenant]);
   return new Set(rows.map((r: any) => String(r.codigo)));
+};
+
+export interface ReceitaDeModulo { codigo: string; chave: string; rotulo: string; porMes: Map<string, number> }
+
+/** Receita dos módulos ligados na empresa, mês a mês (AAAA-MM), desde a data dada. Módulo que falhar fica de fora (com aviso no log). */
+export const receitasDosModulos = async (tenant: number, desde: string): Promise<ReceitaDeModulo[]> => {
+  const ativos = await modulosAtivos(tenant);
+  const lista: ReceitaDeModulo[] = [];
+  for (const m of MODULOS) {
+    if (!m.financeiro || !ativos.has(m.codigo)) continue;
+    try {
+      const meses = await m.financeiro.recebidoPorMes(tenant, desde);
+      lista.push({ codigo: m.codigo, chave: `mod:${m.codigo}`, rotulo: m.financeiro.rotulo, porMes: new Map(meses.map(x => [x.mes, x.valor])) });
+    } catch (e: any) { console.error(`[módulo ${m.codigo}] receita para o financeiro:`, e?.message || e); }
+  }
+  return lista;
 };
 
 /** Bloqueia as rotas do módulo quando ele está desligado na loja. */

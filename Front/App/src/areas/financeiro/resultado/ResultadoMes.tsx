@@ -67,7 +67,7 @@ const ResultadoMes: React.FC = () => {
                     <Segmented size="small" value={escolhido ?? undefined} onChange={v => setEscolhido(String(v))}
                       options={meses.map(m => ({ value: m.mes, label: m.rotulo }))} />
                   </Flex>}>
-                  {mes && (valorDe(mes, 'vendas') === 0 && despesasDoMes(mes) === 0
+                  {mes && (valorDe(mes, 'vendas') === 0 && valorDe(mes, 'receita') === 0 && despesasDoMes(mes) === 0
                     ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Sem vendas nem contas em ${mes.rotulo}`} />
                     : (
                       <>
@@ -76,7 +76,8 @@ const ResultadoMes: React.FC = () => {
                           detalhe: l.detalhe?.length
                             ? <div>{l.detalhe.map(d => <div key={d.nome}>{d.nome}: {brl(d.valor)}</div>)}</div>
                             : l.chave === 'cmv' ? 'O custo de cada item vendido (menos o que voltou ao estoque nas devoluções)'
-                              : l.chave === 'ml' ? 'Tarifa e frete que o Mercado Livre cobrou nas vendas de lá' : undefined,
+                              : l.chave === 'ml' ? 'Tarifa e frete que o Mercado Livre cobrou nas vendas de lá'
+                                : l.chave.startsWith('mod:') ? 'O que entrou no mês pela cobrança do módulo (sem os estornos)' : undefined,
                         }))} />
                         <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
                           <InfoCircleOutlined /> Compras de mercadoria em {mes.rotulo}: {brl(mes.comprasMercadoria)}. Não entram como despesa: viram custo quando a mercadoria é vendida.

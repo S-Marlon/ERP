@@ -152,7 +152,7 @@ const PainelFinanceiro: React.FC = () => {
             </Row>
 
             <Card size="small" title="Entrou e saiu: últimos 6 meses"
-              extra={<Text type="secondary" style={{ fontSize: 12 }}>Entradas: vendas à vista (já sem a taxa do cartão), recebimentos e sinais. Saídas: contas pagas e devoluções em dinheiro.</Text>}>
+              extra={<Text type="secondary" style={{ fontSize: 12 }}>Entradas: vendas à vista (já sem a taxa do cartão), recebimentos, sinais e o recebido nos módulos (ex.: obras). Saídas: contas pagas e devoluções em dinheiro.</Text>}>
               <GraficoBarras
                 pontos={dados.realizado.map(m => ({ chave: m.mes, rotulo: m.rotulo, valores: { entradas: m.entradas, saidas: m.saidas }, linha: m.saldo }))}
                 series={[{ chave: 'entradas', nome: 'Entrou', cor: VERDE }, { chave: 'saidas', nome: 'Saiu', cor: VERMELHO, negativa: true }]}
@@ -164,6 +164,7 @@ const PainelFinanceiro: React.FC = () => {
                       <div>vendas à vista {brl(m.vendasVista)} (taxas {brl(m.taxasCartao)})</div>
                       {m.recebimentos > 0 && <div>recebimentos {brl(m.recebimentos)}</div>}
                       {m.sinais > 0 && <div>sinais {brl(m.sinais)}</div>}
+                      {(m.modulos || []).filter(x => x.valor > 0).map(x => <div key={x.chave}>{x.rotulo.toLowerCase()} {brl(x.valor)}</div>)}
                       <div>contas pagas {brl(m.pagamentos)}</div>
                       {m.devolucoes > 0 && <div>devoluções {brl(m.devolucoes)}</div>}
                     </div>

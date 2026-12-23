@@ -81,7 +81,8 @@ const AprovarModal: React.FC<{ adicional: Adicional | null; onFechar: () => void
   );
 };
 
-const ReceberModal: React.FC<{ parcela: ParcelaObra | null; onFechar: () => void; onFeito: () => void }> = ({ parcela, onFechar, onFeito }) => {
+/** Receber uma parcela (também usado no Financeiro › Poços). */
+export const ReceberModal: React.FC<{ parcela: ParcelaObra | null; onFechar: () => void; onFeito: () => void }> = ({ parcela, onFechar, onFeito }) => {
   const [forma, setForma] = useState<FormaRecebimento>('PIX');
   const [valor, setValor] = useState<number>(0);
   const [obs, setObs] = useState('');

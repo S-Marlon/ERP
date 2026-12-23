@@ -10,7 +10,8 @@ export interface TituloPainel {
 export interface PontoFluxo { chave: string; rotulo: string; de: string; ate: string; entradas: number; saidas: number; saldo: number; acumulado: number }
 export interface MesRealizado {
   mes: string; rotulo: string; entradas: number; saidas: number; saldo: number;
-  detalhe: { vendasVista: number; taxasCartao: number; recebimentos: number; sinais: number; pagamentos: number; devolucoes: number };
+  detalhe: { vendasVista: number; taxasCartao: number; recebimentos: number; sinais: number; pagamentos: number; devolucoes: number;
+    modulos?: { chave: string; rotulo: string; valor: number }[] };   // recebido nos módulos ligados (ex.: obras de poços)
 }
 export interface FaixaAtraso { faixa: string; valor: number; qtd: number }
 export interface PainelFinanceiro {
