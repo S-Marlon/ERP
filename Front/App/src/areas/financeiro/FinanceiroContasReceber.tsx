@@ -2,7 +2,7 @@
 // estorno de recebimento, crédito do cliente (limite e bloqueio para venda a prazo) e a venda completa
 // (itens, parcelas, histórico) com o ajuste da venda (quantidade, preço, item incluído ou tirado).
 import React, { useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Descriptions, Drawer, Empty, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Descriptions, Drawer, Empty, Input, Modal, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CreditCardOutlined, DollarOutlined, ReloadOutlined, RollbackOutlined, SearchOutlined } from '@ant-design/icons';
 import { Baixa, dataBr, receberApi, ResumoReceber, ROTULO_SITUACAO, SituacaoCliente, Titulo } from './receber/receberApi';
 import { ROTULO_FORMA } from '../vendas/caixa/caixaApi';
@@ -13,8 +13,9 @@ import { buscarClientesPdv, ClienteBusca } from '../vendas/pdv/services/api/prod
 import { VendaCompletaDrawer } from '../vendas/ajustes/VendaCompletaDrawer';
 import { CampoDinheiro } from '../../shared/formularios/CamposNumero';
 import { brl } from '../../shared/utils/formatar';
+import { NumeroTela, Tela } from '../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const erroDe = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao);
 const FORMAS = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO', 'TRANSFERENCIA', 'CHEQUE', 'BOLETO'];
 
@@ -248,42 +249,32 @@ export const FinanceiroContasReceber: React.FC = () => {
   };
   useEffect(() => { carregar(); }, [situacao]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const indicador = (titulo: string, valor: React.ReactNode, cor?: string, onClick?: () => void) => (
-    <Card size="small" hoverable={Boolean(onClick)} onClick={onClick} styles={{ body: { padding: '10px 14px' } }}>
-      <Text type="secondary" style={{ fontSize: 12 }}>{titulo}</Text>
-      <div style={{ fontSize: 22, fontWeight: 700, color: cor }}>{valor}</div>
-    </Card>
-  );
+  const comCaixa = usaCaixa(usePacote());
+  const numeros: NumeroTela[] = [
+    { chave: 'aberto', rotulo: 'Em aberto', valor: brl(resumo?.emAberto || 0), ativo: situacao === 'ABERTO', onClick: () => setSituacao('ABERTO') },
+    { chave: 'vencido', rotulo: `Vencido${resumo?.qtdVencidos ? ` (${resumo.qtdVencidos})` : ''}`, valor: brl(resumo?.vencido || 0), ativo: situacao === 'VENCIDO',
+      estado: resumo?.vencido ? 'ruim' : 'ok', det: resumo?.vencido ? 'cobrar: já passou do vencimento' : 'nada vencido', onClick: () => setSituacao('VENCIDO') },
+    { chave: 'hoje', rotulo: 'Vence hoje', valor: brl(resumo?.venceHoje || 0), estado: resumo?.venceHoje ? 'alerta' : '' },
+    { chave: 'semana', rotulo: 'Próximos 7 dias', valor: brl(resumo?.proximos7 || 0), ativo: situacao === 'SEM_PRAZO',
+      det: resumo?.qtdSemPrazo ? `+ sem prazo: ${brl(resumo.semPrazo)} (${resumo.qtdSemPrazo})` : undefined, onClick: resumo?.qtdSemPrazo ? () => setSituacao('SEM_PRAZO') : undefined },
+    { chave: 'recebido', rotulo: 'Recebido no mês', valor: brl(resumo?.recebidoMes || 0), estado: resumo?.recebidoMes ? 'ok' : '', ativo: situacao === 'PAGO', onClick: () => setSituacao('PAGO') },
+  ];
 
   return (
-    <div style={{ padding: 16 }}>
-      <Space direction="vertical" size={14} style={{ width: '100%' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <Title level={3} style={{ margin: 0 }}>Contas a Receber</Title>
-            <Text type="secondary">Parcelas das vendas a prazo. O recebimento entra no caixa aberto.</Text>
-          </div>
-          <Space>
-            <Button icon={<CreditCardOutlined />} onClick={() => setCreditoAberto(true)}>Crédito de cliente</Button>
-            <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando}>Atualizar</Button>
-          </Space>
-        </div>
-
-        <Row gutter={[10, 10]}>
-          <Col xs={12} lg={5}>{indicador('Em aberto', brl(resumo?.emAberto || 0), undefined, () => setSituacao('ABERTO'))}</Col>
-          <Col xs={12} lg={5}>{indicador(`Vencido${resumo?.qtdVencidos ? ` (${resumo.qtdVencidos})` : ''}`, brl(resumo?.vencido || 0), resumo?.vencido ? '#cf1322' : '#389e0d', () => setSituacao('VENCIDO'))}</Col>
-          <Col xs={12} lg={4}>{indicador('Vence hoje', brl(resumo?.venceHoje || 0), resumo?.venceHoje ? '#d48806' : undefined)}</Col>
-          <Col xs={12} lg={5}>{indicador(resumo?.qtdSemPrazo ? `Próx. 7 dias · sem prazo ${brl(resumo.semPrazo)}` : 'Próximos 7 dias', brl(resumo?.proximos7 || 0), undefined, resumo?.qtdSemPrazo ? () => setSituacao('SEM_PRAZO') : undefined)}</Col>
-          <Col xs={24} lg={5}>{indicador('Recebido no mês', brl(resumo?.recebidoMes || 0), '#389e0d', () => setSituacao('PAGO'))}</Col>
-        </Row>
-
+    <Tela titulo="Contas a Receber"
+      subtitulo={`Parcelas das vendas a prazo e das cobranças dos módulos (ex.: obras). ${comCaixa ? 'O recebimento entra no caixa aberto.' : 'O recebimento entra direto (esta empresa não usa caixa).'}`}
+      acoes={<>
+        <Button icon={<CreditCardOutlined />} onClick={() => setCreditoAberto(true)}>Crédito de cliente</Button>
+        <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando}>Atualizar</Button>
+      </>}
+      abas={{ valor: situacao, onChange: setSituacao, opcoes: [
+        { valor: 'ABERTO', rotulo: 'Em aberto' }, { valor: 'VENCIDO', rotulo: 'Vencidas', conta: resumo?.qtdVencidos }, { valor: 'A_VENCER', rotulo: 'A vencer' },
+        { valor: 'SEM_PRAZO', rotulo: `Sem prazo${resumo?.qtdSemPrazo ? ` (${resumo.qtdSemPrazo})` : ''}` },
+        { valor: 'PAGO', rotulo: 'Pagas' }, { valor: 'CANCELADO', rotulo: 'Canceladas' }, { valor: 'TODOS', rotulo: 'Todas' },
+      ] }}
+      numeros={numeros}>
         <Card size="small">
           <Space wrap style={{ marginBottom: 10 }}>
-            <Segmented value={situacao} onChange={v => setSituacao(String(v))} options={[
-              { value: 'ABERTO', label: 'Em aberto' }, { value: 'VENCIDO', label: 'Vencidas' }, { value: 'A_VENCER', label: 'A vencer' },
-              { value: 'SEM_PRAZO', label: `Sem prazo${resumo?.qtdSemPrazo ? ` (${resumo.qtdSemPrazo})` : ''}` },
-              { value: 'PAGO', label: 'Pagas' }, { value: 'CANCELADO', label: 'Canceladas' }, { value: 'TODOS', label: 'Todas' },
-            ]} />
             <Input allowClear prefix={<SearchOutlined />} placeholder="Cliente, descrição ou nº da venda" style={{ width: 260 }}
               value={busca} onChange={e => setBusca(e.target.value)} onPressEnter={carregar} />
             <Button onClick={carregar}>Buscar</Button>
@@ -294,7 +285,7 @@ export const FinanceiroContasReceber: React.FC = () => {
             loading={carregando}
             dataSource={titulos}
             pagination={{ pageSize: 25, hideOnSinglePage: true }}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma parcela. Elas nascem das vendas a prazo do PDV." /> }}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma parcela. Elas nascem das vendas a prazo do PDV e das cobranças dos módulos." /> }}
             onRow={t => ({ onDoubleClick: () => setDetalhe(t) })}
             columns={[
               { title: 'Vencimento', dataIndex: 'vencimento', width: 105, render: (v: string | null) => (v ? dataBr(v) : <Text type="secondary">sem prazo</Text>) },
@@ -331,13 +322,12 @@ export const FinanceiroContasReceber: React.FC = () => {
             ]}
           />
         </Card>
-      </Space>
 
       <ModalReceber titulo={recebendo} onFechar={() => setRecebendo(null)} onRecebido={() => { setRecebendo(null); carregar(); }} />
       <DrawerTitulo titulo={detalhe} onFechar={() => setDetalhe(null)} onAlterado={carregar} onVerVenda={setVendaAberta} />
       <VendaCompletaDrawer idVenda={vendaAberta} onFechar={() => setVendaAberta(null)} onAlterada={carregar} />
       <ModalCredito aberto={creditoAberto} onFechar={() => setCreditoAberto(false)} onSalvo={() => setCreditoAberto(false)} />
-    </div>
+    </Tela>
   );
 };
 

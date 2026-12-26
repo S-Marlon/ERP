@@ -1,0 +1,64 @@
+/* Kit de tela do núcleo (Tela.tsx): faixa escura com o título, as ações, as abas e os números; o conteúdo sobe por cima
+   dela. Tudo dentro de .erp-tela. A cor principal vem do tema da empresa (--erp-cor); o fundo e os cartões, do antd
+   (--erp-fundo, --erp-cartao), para valer também no modo escuro. Linha tirada do padrão das telas de poços. */
+.erp-tela {
+  --erp-escuro: #0f172a; --erp-escuro2: #1e293b;
+  --erp-sombra: 0 1px 2px rgba(15, 23, 42, .05), 0 2px 6px rgba(15, 23, 42, .06);
+  background: var(--erp-fundo); min-height: 100%;
+}
+.erp-tela .erp-num, .erp-tela .ant-table-cell, .erp-tela .ant-statistic-content { font-variant-numeric: tabular-nums; }
+
+/* ---------- faixa escura ---------- */
+.erp-faixa { background: linear-gradient(180deg, var(--erp-escuro) 0%, var(--erp-escuro2) 100%); color: #e2e8f0; padding: 18px 24px 64px; }
+.erp-faixa .erp-cabeca { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.erp-faixa .erp-grupo { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px; }
+.erp-faixa .erp-grupo a { color: #94a3b8; cursor: pointer; }
+.erp-faixa .erp-grupo a:hover { color: #fff; }
+.erp-faixa h1 { color: #fff; font-size: 24px; line-height: 1.25; margin: 0; font-weight: 700; }
+.erp-faixa .erp-sub { color: #94a3b8; margin-top: 4px; font-size: 14px; max-width: 900px; }
+.erp-faixa .erp-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* controles do antd sobre a faixa escura */
+.erp-faixa .ant-segmented { background: rgba(255, 255, 255, .08); color: #cbd5e1; padding: 3px; }
+.erp-faixa .ant-segmented .ant-segmented-item:hover:not(.ant-segmented-item-selected) { color: #fff; background: rgba(255, 255, 255, .06); }
+.erp-faixa .ant-segmented .ant-segmented-item-selected, .erp-faixa .ant-segmented .ant-segmented-thumb { background: var(--erp-cor); color: #fff; }
+.erp-faixa .ant-btn-default:not(.ant-btn-primary) { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .16); color: #f1f5f9; }
+.erp-faixa .ant-btn-default:not(.ant-btn-primary):not(:disabled):hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .28); color: #fff; }
+.erp-faixa .ant-input-affix-wrapper, .erp-faixa .ant-select .ant-select-selector { background: rgba(255, 255, 255, .08) !important; border-color: rgba(255, 255, 255, .16) !important; color: #f1f5f9; }
+.erp-faixa .ant-input-affix-wrapper input, .erp-faixa .ant-select-selection-item { color: #f1f5f9; background: transparent; }
+.erp-faixa .ant-input-affix-wrapper input::placeholder, .erp-faixa .ant-select-selection-placeholder { color: #94a3b8; }
+.erp-faixa .ant-input-prefix, .erp-faixa .ant-select-arrow, .erp-faixa .ant-input-clear-icon { color: #94a3b8; }
+.erp-faixa .ant-switch:not(.ant-switch-checked) { background: rgba(255, 255, 255, .2); }
+.erp-faixa .ant-typography, .erp-faixa label { color: #cbd5e1; }
+
+/* abas da tela */
+.erp-faixa .erp-abas { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 16px; }
+.erp-faixa .erp-aba { background: transparent; border: none; color: #cbd5e1; font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.erp-faixa .erp-aba:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.erp-faixa .erp-aba.ativa { background: var(--erp-cor); color: #fff; }
+.erp-faixa .erp-aba .erp-conta { background: #dc2626; color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; line-height: 17px; }
+
+/* números principais */
+.erp-faixa .erp-numeros { display: grid; grid-template-columns: repeat(var(--erp-colunas, 4), minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.erp-faixa .erp-numero { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; padding: 12px 16px; text-align: left; font: inherit; color: inherit; min-width: 0; }
+.erp-faixa button.erp-numero { cursor: pointer; transition: background .15s, border-color .15s; }
+.erp-faixa button.erp-numero:hover { background: rgba(255, 255, 255, .1); }
+.erp-faixa .erp-numero.ativo { border-color: var(--erp-cor); box-shadow: inset 0 0 0 1px var(--erp-cor); background: rgba(255, 255, 255, .1); }
+.erp-faixa .erp-numero .erp-rotulo { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erp-faixa .erp-numero .erp-valor { font-size: 24px; font-weight: 700; color: #fff; margin-top: 2px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erp-faixa .erp-numero .erp-det { color: #94a3b8; font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erp-faixa .erp-numero .erp-det.ok { color: #4ade80; }
+.erp-faixa .erp-numero .erp-det.ruim { color: #f87171; }
+.erp-faixa .erp-numero .erp-det.alerta { color: #fbbf24; }
+@media (max-width: 900px) { .erp-faixa .erp-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- conteúdo que sobe por cima da faixa ---------- */
+.erp-conteudo { margin-top: -48px; padding: 0 24px 32px; position: relative; }
+.erp-conteudo .ant-card { border: none; border-radius: 12px; box-shadow: var(--erp-sombra); }
+.erp-conteudo .ant-card .ant-card-head { border-bottom-color: var(--erp-linha); }
+.erp-conteudo .ant-card-small > .ant-card-head { min-height: 44px; }
+.erp-conteudo .ant-card-small > .ant-card-head .ant-card-head-title { font-weight: 700; }
+
+/* nota de explicação (no lugar do Alert azul) */
+.erp-nota { display: flex; gap: 8px; color: var(--erp-texto2, #64748b); font-size: 13px; line-height: 1.5; padding: 2px 0 2px 10px; border-left: 3px solid var(--erp-cor, #1677ff); }
+.erp-nota .anticon { color: var(--erp-cor, #1677ff); margin-top: 3px; }

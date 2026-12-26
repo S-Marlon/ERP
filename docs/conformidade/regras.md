@@ -88,6 +88,7 @@ Na dúvida entre dois níveis, usar o mais alto.
 | `ATALHO_ENTRE_TELAS` | Tela que depende de outra tem botão para ir até ela (ex.: Patrimônio → Entrada de NF) |
 | `IMPRIMIR_EXPORTAR` | Lista que vai para o papel ou para o contador tem imprimir e/ou CSV |
 | `CABE_NO_BALCAO` | A tela funciona em 1366×768 sem rolagem para o lado |
+| `KIT_DE_TELA` | Tela de área (lista, painel, relatório) usa o esqueleto `<Tela>` de `shared/components/tela/Tela.tsx`: faixa com o grupo do menu, título, explicação curta, ações à direita, abas (vistas da tela) e os números principais (o que filtra é clicável e fica marcado); o conteúdo vai em cartões. Telas já no kit: Financeiro (todas) e Patrimônio |
 
 #### Tabelas
 

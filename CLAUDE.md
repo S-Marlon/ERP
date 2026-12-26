@@ -107,6 +107,9 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
   backend `infra/requisicao.ts` (`tenantDe`, `operadorDe`: no dia do login só eles mudam), `infra/numeros.ts` (`r2`, `r4`, `f4`, `nulo`)
   e `infra/erros.ts` (`responderErro(res, e, 'Erro ao ...', { duplicado })` no `catch`: traduz ErroXxx e os erros do banco; nunca `res.status(500)` à mão).
   Front: `shared/api/cliente.ts` (`pedir`, `json`, `ErroApi`) para chamar o backend.
+- **Kit de tela (front):** `shared/components/tela/Tela.tsx` (`<Tela titulo subtitulo acoes abas numeros>`) é o esqueleto das
+  telas de área: faixa escura com título, ações, abas e números principais, conteúdo em cartões, cor do tema da empresa.
+  Tela nova ou reformada usa o kit em vez de `Title` + `Row` de `Statistic`. Já no kit: Financeiro e Patrimônio.
 - **Formulários (front):** usar o kit de `shared/formularios/` em vez de `Input`/`InputNumber`/máscara própria:
   `CampoCpfCnpj`, `CampoTelefone`, `CampoCep` (preenche pelo ViaCEP), `CampoUf` (guardam só os números; regras
   `regraCpf`, `regraCnpj()`, `regraTelefone`, `regraCep`; mostrar com `formatarDocumento`/`formatarTelefone`/`formatarCep`)

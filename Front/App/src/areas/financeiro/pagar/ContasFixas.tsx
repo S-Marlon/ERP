@@ -10,8 +10,9 @@ import { primeiroMesSugerido } from './contasForm';
 import CategoriasDrawer from './CategoriasDrawer';
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { brl } from '../../../shared/utils/formatar';
+import { NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const COR_STATUS = { ATIVA: 'green', PAUSADA: 'gold', ENCERRADA: 'default' } as const;
 const ROTULO_STATUS = { ATIVA: 'Ativa', PAUSADA: 'Pausada', ENCERRADA: 'Encerrada' } as const;
 
@@ -117,33 +118,21 @@ const ContasFixas: React.FC = () => {
   const ativas = lista.filter(c => c.status === 'ATIVA');
   const porMes = ativas.reduce((a, c) => a + c.valor / ({ MENSAL: 1, BIMESTRAL: 2, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 }[c.periodicidade] || 1), 0);
 
+  const numeros: NumeroTela[] = ativas.length ? [
+    { chave: 'ativas', rotulo: 'Contas ativas', valor: String(ativas.length) },
+    { chave: 'mes', rotulo: 'Custo fixo por mês', valor: brl(porMes), det: 'a anual entra com 1/12, a bimestral com 1/2...' },
+    { chave: 'ano', rotulo: 'Pago neste ano', valor: brl(lista.reduce((a, c) => a + c.pagoNoAno, 0)) },
+  ] : [];
+
   return (
-    <div style={{ padding: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        <div>
-          <Title level={3} style={{ margin: 0 }}>Contas fixas</Title>
-          <Text type="secondary">Aluguel, água, luz, internet, seguro, salários: o ERP lança sozinho no contas a pagar o mês atual e os 2 seguintes.</Text>
-        </div>
-        <Space wrap>
-          <Button icon={<TagsOutlined />} onClick={() => setCategorias(true)}>Categorias</Button>
-          <Button onClick={() => navigate('/financeiro/pagar')}>Contas a pagar</Button>
-          <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} />
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditando('nova')}>Nova conta fixa</Button>
-        </Space>
-      </div>
-
-      {ativas.length > 0 && (
-        <Card size="small" style={{ marginBottom: 12 }}>
-          <Space size={24} wrap>
-            <span><Text type="secondary">Contas ativas</Text> <b>{ativas.length}</b></span>
-            <Tooltip title="Soma das contas ativas convertida para um mês (a anual entra com 1/12, a bimestral com 1/2...)">
-              <span><Text type="secondary">Custo fixo por mês</Text> <b>{brl(porMes)}</b></span>
-            </Tooltip>
-            <span><Text type="secondary">Pago neste ano</Text> <b>{brl(lista.reduce((a, c) => a + c.pagoNoAno, 0))}</b></span>
-          </Space>
-        </Card>
-      )}
-
+    <Tela titulo="Contas fixas" subtitulo="Aluguel, água, luz, internet, seguro, salários: o ERP lança sozinho no contas a pagar o mês atual e os 2 seguintes."
+      acoes={<>
+        <Button icon={<TagsOutlined />} onClick={() => setCategorias(true)}>Categorias</Button>
+        <Button onClick={() => navigate('/financeiro/pagar')}>Contas a pagar</Button>
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} /></Tooltip>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditando('nova')}>Nova conta fixa</Button>
+      </>}
+      numeros={numeros}>
       <Card size="small" styles={{ body: { padding: 0 } }}>
         <Table<ContaFixa>
           size="small" rowKey="idRecorrente" loading={carregando} dataSource={lista} pagination={false}
@@ -208,7 +197,7 @@ const ContasFixas: React.FC = () => {
       <ContaFixaModal conta={editando} onFechar={() => setEditando(null)} onSalvo={() => { setEditando(null); carregar(); }}
         onCategorias={() => setCategorias(true)} versaoCategorias={versaoCategorias} />
       <CategoriasDrawer aberto={categorias} onFechar={() => setCategorias(false)} onAlterado={() => setVersaoCategorias(v => v + 1)} />
-    </div>
+    </Tela>
   );
 };
 

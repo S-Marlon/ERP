@@ -8,8 +8,9 @@ import { DadosFundo, Fundo, ListaFundos, MovimentoFundo, reservasApi } from './r
 import { CampoDinheiro, CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 import { brl } from '../../../shared/utils/formatar';
+import { NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const dataBr = (s: string) => s.split('-').reverse().join('/');
 const COR_TIPO: Record<MovimentoFundo['tipo'], string> = { VENDA: 'green', DEVOLUCAO: 'orange', COMPRA: 'red', AJUSTE: 'blue', INICIAL: 'purple' };
 const ROTULO_TIPO: Record<MovimentoFundo['tipo'], string> = { VENDA: 'Vendas', DEVOLUCAO: 'Devolução', COMPRA: 'Compra', AJUSTE: 'Ajuste', INICIAL: 'Inicial' };
@@ -131,23 +132,22 @@ const FundosReposicao: React.FC = () => {
   const ativos = lista.fundos.filter(f => f.ativo);
   const mes = ativos.reduce((a, f) => ({ e: a.e + f.resumo.entradasMes, c: a.c + f.resumo.comprasMes }), { e: 0, c: 0 });
 
+  const numeros: NumeroTela[] = [
+    { chave: 'separado', rotulo: 'Deveria estar separado', valor: brl(lista.totalSeparado), estado: lista.totalSeparado < 0 ? 'ruim' : 'ok',
+      det: 'soma dos fundos ativos: não é capital de giro', dica: 'Soma dos saldos dos fundos ativos: este valor não é capital de giro' },
+    { chave: 'estoque', rotulo: 'Estoque dessas categorias', valor: brl(lista.totalEstoque) },
+    { chave: 'entrou', rotulo: 'Entrou este mês (vendas)', valor: brl(mes.e) },
+    { chave: 'saiu', rotulo: 'Saiu este mês (compras)', valor: brl(mes.c) },
+  ];
+
   return (
-    <div style={{ padding: 16 }}>
+    <Tela titulo="Fundos de reposição" subtitulo="Dinheiro separado do capital de giro para recomprar itens caros: cada venda soma o custo, cada compra pela NF tira."
+      acoes={<>
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} /></Tooltip>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditando('NOVO')}>Novo fundo</Button>
+      </>}
+      numeros={numeros}>
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
-        <Flex justify="space-between" align="center" wrap gap={8}>
-          <div>
-            <Title level={4} style={{ margin: 0 }}>Fundos de reposição</Title>
-            <Text type="secondary">Dinheiro separado do capital de giro para recomprar itens caros: cada venda soma o custo, cada compra pela NF tira.</Text>
-          </div>
-          <Space><Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} /><Button type="primary" icon={<PlusOutlined />} onClick={() => setEditando('NOVO')}>Novo fundo</Button></Space>
-        </Flex>
-        <Row gutter={10}>
-          <Col xs={12} md={6}><Card size="small"><Tooltip title="Soma dos saldos dos fundos ativos: este valor não é capital de giro">
-            <Statistic title="Total que deveria estar separado" value={brl(lista.totalSeparado)} valueStyle={{ color: lista.totalSeparado < 0 ? '#cf1322' : '#389e0d' }} /></Tooltip></Card></Col>
-          <Col xs={12} md={6}><Card size="small"><Statistic title="Estoque dessas categorias" value={brl(lista.totalEstoque)} /></Card></Col>
-          <Col xs={12} md={6}><Card size="small"><Statistic title="Entrou este mês (vendas)" value={brl(mes.e)} /></Card></Col>
-          <Col xs={12} md={6}><Card size="small"><Statistic title="Saiu este mês (compras)" value={brl(mes.c)} /></Card></Col>
-        </Row>
         {!lista.fundos.length && <Card><Empty description="Nenhum fundo ainda. Crie um para cada grupo que você separa (fios e cabos, bombas, irrigação, rolamentos, óleos)." /></Card>}
         <Row gutter={[12, 12]}>
           {lista.fundos.map(f => {
@@ -189,7 +189,7 @@ const FundosReposicao: React.FC = () => {
       </Space>
       <ModalFundo aberto={editando} lista={lista} onFechar={() => setEditando(null)} onSalvo={() => { setEditando(null); carregar(); }} />
       <ExtratoFundo id={extrato} onFechar={() => setExtrato(null)} onMudou={carregar} />
-    </div>
+    </Tela>
   );
 };
 

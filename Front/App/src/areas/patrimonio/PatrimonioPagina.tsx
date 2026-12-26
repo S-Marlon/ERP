@@ -18,8 +18,9 @@ import { usePaginacao, useTamanhoTabela } from '../../shared/core/tabelas/usePag
 import { EtiquetasPatrimonioModal } from './etiquetas/EtiquetasPatrimonioModal';
 import { imprimirHtml } from '../../shared/core/impressao/saida';
 import { hojeIso as hoje } from '../../shared/utils/formatar';
+import { NumeroTela, Tela } from '../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const erro = (e: unknown) => message.error(e instanceof Error ? e.message : 'Erro.');
 const opcoes = <K extends string>(r: Record<K, { rotulo: string } | string>) =>
   (Object.keys(r) as K[]).map(k => ({ value: k, label: typeof r[k] === 'string' ? (r[k] as string) : (r[k] as { rotulo: string }).rotulo }));
@@ -367,15 +368,26 @@ const PatrimonioPagina: React.FC = () => {
   const paraEtiquetas = useMemo(() => visiveis.filter(a => a.situacao !== 'BAIXADO'), [visiveis]);
   if (!p) return <div style={{ padding: 16 }}><Card loading /></div>;
   const aConferir = p.ativos.filter(a => a.situacao === 'A_CONFERIR').length;
+  const numeros: NumeroTela[] = [
+    { chave: 'total', rotulo: 'Total', valor: brl(p.totais.valor), ativo: dono === null, onClick: () => setDono(null),
+      det: `${p.totais.bens} bem(ns)${p.totais.semValor ? ` · ${p.totais.semValor} sem avaliação` : ''}${aConferir ? ` · ${aConferir} a conferir` : ''}`,
+      estado: aConferir || p.totais.semValor ? 'alerta' : '' },
+    ...p.totais.porProprietario.map(d => ({
+      chave: `dono:${d.proprietario}`, rotulo: d.proprietario, valor: brl(d.valor), ativo: dono === d.proprietario,
+      onClick: () => setDono(dono === d.proprietario ? null : d.proprietario),
+      det: `${d.bens} bem(ns)${d.semValor ? ` · ${d.semValor} sem avaliação` : ''}${p.totais.valor ? ` · ${Math.round((d.valor / p.totais.valor) * 100)}%` : ''}`,
+    })),
+  ];
   return (
-    <div style={{ padding: 16 }}>
-      <Flex justify="space-between" align="center" wrap gap={8} style={{ marginBottom: 12 }}>
-        <div>
-          <Title level={4} style={{ margin: 0 }}>Patrimônio</Title>
-          <Text type="secondary">Os bens da empresa, de quem veio cada um e quanto vale. Os produtos à venda ficam no estoque (inventário), não aqui.</Text>
-        </div>
-        <Space wrap>
-          <Tooltip title="Atualizar"><Button icon={<ReloadOutlined />} onClick={carregar} /></Tooltip>
+    <Tela titulo="Patrimônio" subtitulo="Os bens da empresa, de quem veio cada um e quanto vale. Os produtos à venda ficam no estoque (inventário), não aqui."
+      acoes={<>
+        <Tooltip title="Atualizar"><Button icon={<ReloadOutlined />} onClick={carregar} /></Tooltip>
+        <Button icon={<PlusOutlined />} onClick={() => setAberto('NOVO')}>Novo bem</Button>
+        <Button type="primary" icon={<ThunderboltOutlined />} onClick={() => setLevantando(true)}>Levantamento rápido</Button>
+      </>}
+      numeros={numeros}>
+      <Card size="small" style={{ marginBottom: 12 }} styles={{ body: { padding: '8px 12px' } }}>
+        <Space wrap size={6}>
           <Tooltip title={<>Abre a Entrada de NF. Carregue o XML e confira que o tipo dos itens está como <b>Ativo / Imobilizado</b>
             (é o que leva ao depósito Patrimônio). Depois de aprovar a nota, volte aqui e use "Trazer das notas".</>}>
             <Button icon={<FileAddOutlined />} onClick={() => navigate('/compras/entrada-nfe')}>Dar entrada de NF</Button>
@@ -393,29 +405,8 @@ const PatrimonioPagina: React.FC = () => {
             <Button icon={<CheckSquareOutlined />} disabled={!paraEtiquetas.length}
               onClick={() => imprimir(htmlFolhaConferencia(paraEtiquetas, dono !== null ? `Conferência de patrimônio · ${dono}` : 'Conferência de patrimônio', hoje()))}>Folha de conferência</Button>
           </Tooltip>
-          <Button icon={<PlusOutlined />} onClick={() => setAberto('NOVO')}>Novo bem</Button>
-          <Button type="primary" icon={<ThunderboltOutlined />} onClick={() => setLevantando(true)}>Levantamento rápido</Button>
         </Space>
-      </Flex>
-
-      <Row gutter={[10, 10]} style={{ marginBottom: 12 }}>
-        <Col xs={24} md={6}>
-          <Card size="small" hoverable onClick={() => setDono(null)} style={{ height: '100%', borderColor: dono === null ? '#1677ff' : undefined }}>
-            <Text type="secondary">Total</Text>
-            <div style={{ fontSize: 22, fontWeight: 700 }}>{brl(p.totais.valor)}</div>
-            <Text type="secondary" style={{ fontSize: 12 }}>{p.totais.bens} bem(ns){p.totais.semValor ? ` · ${p.totais.semValor} sem avaliação` : ''}{aConferir ? ` · ${aConferir} a conferir` : ''}</Text>
-          </Card>
-        </Col>
-        {p.totais.porProprietario.map(d => (
-          <Col xs={12} md={6} key={d.proprietario}>
-            <Card size="small" hoverable onClick={() => setDono(dono === d.proprietario ? null : d.proprietario)} style={{ height: '100%', borderColor: dono === d.proprietario ? '#1677ff' : undefined }}>
-              <Text type="secondary">{d.proprietario}</Text>
-              <div style={{ fontSize: 18, fontWeight: 700 }}>{brl(d.valor)}</div>
-              <Text type="secondary" style={{ fontSize: 12 }}>{d.bens} bem(ns){d.semValor ? ` · ${d.semValor} sem avaliação` : ''}{p.totais.valor ? ` · ${Math.round((d.valor / p.totais.valor) * 100)}%` : ''}</Text>
-            </Card>
-          </Col>
-        ))}
-      </Row>
+      </Card>
 
       <Card size="small">
         <Flex gap={8} wrap style={{ marginBottom: 10 }}>
@@ -465,7 +456,7 @@ const PatrimonioPagina: React.FC = () => {
       <Levantamento aberto={levantando} painel={p} onFechar={() => setLevantando(false)} onMudou={carregar} />
       <ImportarNotas aberto={importando} painel={p} onFechar={() => setImportando(false)} onMudou={carregar} />
       <FichaAtivo id={aberto} painel={p} onFechar={() => setAberto(null)} onMudou={carregar} />
-    </div>
+    </Tela>
   );
 };
 

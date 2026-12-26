@@ -3,7 +3,7 @@
 // A cobrança continua no módulo: aqui só se lê e se recebe a parcela (o mesmo receber da obra).
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Col, Empty, Flex, Row, Segmented, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Button, Card, Col, Empty, Flex, Row, Segmented, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { DollarOutlined, ReloadOutlined } from '@ant-design/icons';
 import {
   AReceberObra, cobrancaApi, dataBr, foneBr, FORMAS_RECEBIMENTO, LucroObra, painelApi, periodoRapido, RecebimentoDoPeriodo,
@@ -14,8 +14,9 @@ import { abrirObra } from './navPocos';
 import { enderecoDaSecao, secaoDaAba } from './secoesPocos';
 import { brl, brlOuTraco } from '../../../shared/utils/formatar';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
+import { NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 type Rapido = 'MES' | 'MES_ANTERIOR' | 'ANO';
 type FiltroReceber = 'TODAS' | 'VENCIDO' | 'A_VENCER' | 'SEM_PRAZO';
 type FiltroObras = 'PERIODO' | 'ABERTAS' | 'TODAS';
@@ -54,36 +55,24 @@ const FinanceiroPocos: React.FC = () => {
     : ['ORCAMENTO', 'AGUARDANDO_SINAL', 'EM_EXECUCAO'].includes(o.situacao)));
   const somaObras = (campo: 'total' | 'custo' | 'lucro') => Math.round(obrasVisiveis.reduce((s, o) => s + Math.round(o[campo] * 100), 0)) / 100;
 
-  const cartao = (titulo: string, valor: number, chave: FiltroReceber, cor?: string) => (
-    <Col xs={12} md={6}>
-      <Card size="small" hoverable onClick={() => setFiltro(chave)} style={filtro === chave ? { borderColor: cor || '#1677ff' } : undefined}>
-        <Statistic title={titulo} value={valor} formatter={v => brl(Number(v))} valueStyle={cor && valor ? { color: cor } : undefined} />
-      </Card>
-    </Col>
-  );
+  const numero = (chave: FiltroReceber, rotulo: string, valor: number, estado: NumeroTela['estado'] = '', det?: string): NumeroTela =>
+    ({ chave, rotulo, valor: brl(valor), estado: valor ? estado : '', det, ativo: filtro === chave, onClick: () => setFiltro(chave) });
+  const numeros: NumeroTela[] = [
+    numero('VENCIDO', 'Vencido', t.VENCIDO, 'ruim', t.VENCIDO ? 'cobrar: já passou do vencimento' : 'nada vencido'),
+    numero('A_VENCER', 'Vence hoje e a vencer', t.VENCE_HOJE + t.A_VENCER, 'alerta', t.VENCE_HOJE ? `hoje: ${brl(t.VENCE_HOJE)}` : undefined),
+    numero('SEM_PRAZO', 'Sem prazo', t.SEM_PRAZO, '', 'paga quando puder'),
+    numero('TODAS', 'Total a receber', t.total, '', `recebido no período: ${brl(rec.total)}`),
+  ];
 
   return (
-    <div style={{ padding: 24 }}>
-      <Flex justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 16 }}>
-        <div>
-          <Title level={3} style={{ margin: 0 }}>Poços · financeiro das obras</Title>
-          <Text type="secondary">O que as obras têm a receber, o que entrou no período e o resultado de cada obra. A cobrança é feita na obra.</Text>
-        </div>
-        <Space>
-          <Segmented<Rapido> value={rapido} onChange={setRapido}
-            options={[{ value: 'MES', label: 'Este mês' }, { value: 'MES_ANTERIOR', label: 'Mês passado' }, { value: 'ANO', label: 'Este ano' }]} />
-          <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-        </Space>
-      </Flex>
-
+    <Tela titulo="Poços · financeiro das obras" subtitulo="O que as obras têm a receber, o que entrou no período e o resultado de cada obra. A cobrança é feita na obra."
+      acoes={<>
+        <Segmented<Rapido> value={rapido} onChange={setRapido}
+          options={[{ value: 'MES', label: 'Este mês' }, { value: 'MES_ANTERIOR', label: 'Mês passado' }, { value: 'ANO', label: 'Este ano' }]} />
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
+      </>}
+      numeros={numeros}>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-        <Row gutter={[12, 12]}>
-          {cartao('Vencido', t.VENCIDO, 'VENCIDO', '#cf1322')}
-          {cartao('Vence hoje e a vencer', t.VENCE_HOJE + t.A_VENCER, 'A_VENCER')}
-          {cartao('Sem prazo', t.SEM_PRAZO, 'SEM_PRAZO', '#722ed1')}
-          {cartao('Total a receber', t.total, 'TODAS')}
-        </Row>
-
         <Card size="small" title={`A receber · ${visiveis.length} parcela(s)`} extra={<Text type="secondary">{brl(visiveis.reduce((s, p) => s + p.saldo, 0))}</Text>}>
           <Table<AReceberObra> size={tamanho} rowKey="idParcela" loading={carregando} dataSource={visiveis} pagination={paginacao}
             scroll={{ x: true }}
@@ -152,7 +141,7 @@ const FinanceiroPocos: React.FC = () => {
       </Space>
 
       <ReceberModal parcela={recebendo} onFechar={() => setRecebendo(null)} onFeito={() => { setRecebendo(null); carregar(); }} />
-    </div>
+    </Tela>
   );
 };
 

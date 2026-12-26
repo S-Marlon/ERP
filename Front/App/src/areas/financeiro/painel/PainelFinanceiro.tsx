@@ -3,22 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, Col, Empty, Flex, Progress, Row, Segmented, Space, Spin, Table, Tag, Tooltip, Typography, message } from 'antd';
-import { ArrowDownOutlined, ArrowUpOutlined, CalendarOutlined, ReloadOutlined, WarningOutlined } from '@ant-design/icons';
+import { ReloadOutlined } from '@ant-design/icons';
 import GraficoBarras from '../../../shared/components/graficos/GraficoBarras';
 import { brl, brlCurto, dataBr, PainelFinanceiro as Painel, painelFinanceiroApi } from './painelFinanceiroApi';
 import { vencimentosPorDia } from './vencimentosPorDia';
+import { estadoPeloSinal, NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const VERDE = '#52c41a', VERMELHO = '#ff4d4f', AZUL = '#1677ff';
 const DEVEDORES_NO_CARD = 6;
-
-const Kpi: React.FC<{ titulo: string; valor: number; cor?: string; icone: React.ReactNode; rodape?: React.ReactNode; onClick?: () => void }> = ({ titulo, valor, cor, icone, rodape, onClick }) => (
-  <Card size="small" hoverable={!!onClick} onClick={onClick} style={{ height: '100%' }} styles={{ body: { padding: '10px 14px' } }}>
-    <Space size={6}><span style={{ color: cor || '#8c8c8c' }}>{icone}</span><Text type="secondary" style={{ fontSize: 12 }}>{titulo}</Text></Space>
-    <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3, color: cor }}>{brl(valor)}</div>
-    <div style={{ fontSize: 12 }}>{rodape}</div>
-  </Card>
-);
 
 const PainelFinanceiro: React.FC = () => {
   const navigate = useNavigate();
@@ -45,45 +38,28 @@ const PainelFinanceiro: React.FC = () => {
   const devedoresNaTela = todosDevedores ? dados?.devedores || [] : (dados?.devedores || []).slice(0, DEVEDORES_NO_CARD);
   const totalDevido = (dados?.devedores || []).reduce((a, d) => a + d.aberto, 0);
 
-  return (
-    <div style={{ padding: 24 }}>
-      <Flex justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 16 }}>
-        <div>
-          <Title level={3} style={{ margin: 0 }}>Painel financeiro</Title>
-          <Text type="secondary">O que vai entrar e sair, o que está atrasado e o que entrou e saiu nos últimos meses.</Text>
-        </div>
-        <Space>
-          <Segmented value={dias} onChange={v => setDias(Number(v))} options={[
-            { value: 30, label: 'Próximos 30 dias' }, { value: 60, label: '60 dias' }, { value: 90, label: '90 dias' },
-          ]} />
-          <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-        </Space>
-      </Flex>
+  const numeros: NumeroTela[] = t ? [
+    { chave: 'entra', rotulo: `Entra nos próximos ${dias} dias`, valor: brl(t.entraNoPeriodo), onClick: () => irPara('RECEBER'),
+      det: `a receber no total: ${brl(t.aReceber)}${t.qtdReceberSemPrazo ? ` (${brl(t.receberSemPrazo)} sem prazo)` : ''}` },
+    { chave: 'sai', rotulo: `Sai nos próximos ${dias} dias`, valor: brl(t.saiNoPeriodo), onClick: () => irPara('PAGAR'), det: `a pagar no total: ${brl(t.aPagar)}` },
+    { chave: 'sobra', rotulo: 'Sobra ou falta no período', valor: brl(saldoPeriodo), estado: menorAcumulado && menorAcumulado.acumulado < 0 ? 'ruim' : estadoPeloSinal(saldoPeriodo),
+      det: menorAcumulado && menorAcumulado.acumulado < 0 ? `pior momento: ${brl(menorAcumulado.acumulado)} em ${menorAcumulado.rotulo}` : 'entra − sai dos títulos em aberto' },
+    { chave: 'atrasados', rotulo: 'Atrasados', valor: brl(t.receberVencido + t.pagarVencido), estado: t.qtdReceberVencido + t.qtdPagarVencido ? 'alerta' : 'ok',
+      det: `a receber ${brl(t.receberVencido)} (${t.qtdReceberVencido}) · a pagar ${brl(t.pagarVencido)} (${t.qtdPagarVencido})` },
+  ] : [];
 
+  return (
+    <Tela titulo="Painel financeiro" subtitulo="O que vai entrar e sair, o que está atrasado e o que entrou e saiu nos últimos meses."
+      acoes={<>
+        <Segmented value={dias} onChange={v => setDias(Number(v))} options={[
+          { value: 30, label: 'Próximos 30 dias' }, { value: 60, label: '60 dias' }, { value: 90, label: '90 dias' },
+        ]} />
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
+      </>}
+      numeros={numeros}>
       <Spin spinning={carregando && !dados}>
         {dados && t && (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Row gutter={[12, 12]}>
-              <Col xs={12} lg={6}>
-                <Kpi titulo={`Entra nos próximos ${dias} dias`} valor={t.entraNoPeriodo} cor="#389e0d" icone={<ArrowUpOutlined />}
-                  rodape={<Text type="secondary">a receber no total: {brl(t.aReceber)}{t.qtdReceberSemPrazo ? ` (${brl(t.receberSemPrazo)} sem prazo)` : ''}</Text>} onClick={() => irPara('RECEBER')} />
-              </Col>
-              <Col xs={12} lg={6}>
-                <Kpi titulo={`Sai nos próximos ${dias} dias`} valor={t.saiNoPeriodo} cor="#cf1322" icone={<ArrowDownOutlined />}
-                  rodape={<Text type="secondary">a pagar no total: {brl(t.aPagar)}</Text>} onClick={() => irPara('PAGAR')} />
-              </Col>
-              <Col xs={12} lg={6}>
-                <Kpi titulo="Sobra ou falta no período" valor={saldoPeriodo} cor={saldoPeriodo < 0 ? '#cf1322' : '#389e0d'} icone={<CalendarOutlined />}
-                  rodape={menorAcumulado && menorAcumulado.acumulado < 0
-                    ? <Text type="danger">pior momento: {brl(menorAcumulado.acumulado)} em {menorAcumulado.rotulo}</Text>
-                    : <Text type="secondary">entra − sai dos títulos em aberto</Text>} />
-              </Col>
-              <Col xs={12} lg={6}>
-                <Kpi titulo="Atrasados" valor={t.receberVencido + t.pagarVencido} cor={t.qtdReceberVencido + t.qtdPagarVencido ? '#d46b08' : undefined} icone={<WarningOutlined />}
-                  rodape={<Text type="secondary">a receber {brl(t.receberVencido)} ({t.qtdReceberVencido}) · a pagar {brl(t.pagarVencido)} ({t.qtdPagarVencido})</Text>} />
-              </Col>
-            </Row>
-
             <Card size="small" title={`Fluxo previsto: próximos ${dias} dias${dados.agrupamento === 'semana' ? ' (por semana)' : ''}`}
               extra={<Text type="secondary" style={{ fontSize: 12 }}>Títulos em aberto pelo vencimento. A linha soma o que sobra ou falta desde hoje (sem o saldo do banco).</Text>}>
               {dados.fluxo.some(p => p.entradas || p.saidas) ? (
@@ -240,7 +216,7 @@ const PainelFinanceiro: React.FC = () => {
           </Space>
         )}
       </Spin>
-    </div>
+    </Tela>
   );
 };
 

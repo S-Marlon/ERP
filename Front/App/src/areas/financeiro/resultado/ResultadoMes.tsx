@@ -8,8 +8,9 @@ import GraficoCascata from '../../../shared/components/graficos/GraficoCascata';
 import GraficoBarras from '../../../shared/components/graficos/GraficoBarras';
 import { linhasDaComparacao, MesResultado, resultadoApi } from './resultadoApi';
 import { brl } from '../../../shared/utils/formatar';
+import { estadoPeloSinal, NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const brlCurto = (v: number) => {
   const a = Math.abs(v);
   return a >= 1000 ? `${v < 0 ? '-' : ''}R$ ${(a / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : `${v < 0 ? '-' : ''}R$ ${a.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;
@@ -39,19 +40,21 @@ const ResultadoMes: React.FC = () => {
   const despesasDoMes = (m: MesResultado) => -m.linhas.filter(l => l.chave.startsWith('desp:')).reduce((a, l) => a + l.valor, 0);
   const semDespesa = meses.length > 0 && meses.every(m => despesasDoMes(m) === 0);
 
-  return (
-    <div style={{ padding: 24 }}>
-      <Flex justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 16 }}>
-        <div>
-          <Title level={3} style={{ margin: 0 }}>Resultado do mês</Title>
-          <Text type="secondary">Quanto a loja lucrou: vendas − devoluções − custo das mercadorias − taxas = margem; − as contas da loja = resultado.</Text>
-        </div>
-        <Space>
-          <Segmented value={qtd} onChange={v => setQtd(Number(v))} options={[{ value: 3, label: '3 meses' }, { value: 6, label: '6 meses' }, { value: 12, label: '12 meses' }]} />
-          <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
-        </Space>
-      </Flex>
+  const pctDe = (chave: string) => { const p = mes?.linhas.find(l => l.chave === chave)?.pct; return p === null || p === undefined ? '' : ` · ${p.toLocaleString('pt-BR')}% da receita`; };
+  const numeros: NumeroTela[] = mes ? [
+    { chave: 'receita', rotulo: `Receita líquida · ${mes.rotulo}`, valor: brl(valorDe(mes, 'receita')), det: 'vendas − devoluções (+ o recebido nos módulos)' },
+    { chave: 'margem', rotulo: 'Margem de contribuição', valor: brl(valorDe(mes, 'margem')), estado: estadoPeloSinal(valorDe(mes, 'margem')), det: `depois do custo e das taxas${pctDe('margem')}` },
+    { chave: 'contas', rotulo: 'Contas da empresa', valor: brl(despesasDoMes(mes)), det: 'aluguel, luz, salários... (contas a pagar do mês)' },
+    { chave: 'resultado', rotulo: 'Resultado do mês', valor: brl(valorDe(mes, 'resultado')), estado: estadoPeloSinal(valorDe(mes, 'resultado')), det: `margem − contas${pctDe('resultado')}` },
+  ] : [];
 
+  return (
+    <Tela titulo="Resultado do mês" subtitulo="Quanto a empresa lucrou: vendas − devoluções − custo das mercadorias − taxas = margem; − as contas da empresa = resultado."
+      acoes={<>
+        <Segmented value={qtd} onChange={v => setQtd(Number(v))} options={[{ value: 3, label: '3 meses' }, { value: 6, label: '6 meses' }, { value: 12, label: '12 meses' }]} />
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
+      </>}
+      numeros={numeros}>
       <Spin spinning={carregando && !meses.length}>
         {meses.length > 0 && (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -130,7 +133,7 @@ const ResultadoMes: React.FC = () => {
           </Space>
         )}
       </Spin>
-    </div>
+    </Tela>
   );
 };
 

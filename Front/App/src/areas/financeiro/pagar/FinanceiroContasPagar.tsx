@@ -2,7 +2,7 @@
 // vencimentos, pagamento e ajuste (inclusive confirmar o valor da conta que entrou estimada).
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, Col, Input, Modal, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CheckOutlined, CopyOutlined, EditOutlined, PlusOutlined, ReloadOutlined, RetweetOutlined, RollbackOutlined } from '@ant-design/icons';
 import { dataBr, FORMAS_PAGAMENTO, FormaPagamento, hojeIso, pagarApi, TituloPagar } from './pagarApi';
 import NovaContaModal from './NovaContaModal';
@@ -10,8 +10,9 @@ import { SelectCategoria, useDadosConta } from './camposConta';
 import { opcoesDeCategoria } from './contasForm';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { brl } from '../../../shared/utils/formatar';
+import { NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 const SITUACOES = [
   { value: 'ABERTOS', label: 'Em aberto' }, { value: 'VENCIDOS', label: 'Vencidos' },
@@ -75,40 +76,31 @@ export const FinanceiroContasPagar: React.FC = () => {
     setAjuste({ vencimento: t.vencimento, valor: t.valor, codigoBarras: t.codigoBarras || '', idCategoria: t.idCategoria, descricao: t.descricao || '' });
   };
 
-  const card = (titulo: string, valor: number, cor?: string, filtro?: string) => (
-    <Card size="small" hoverable={Boolean(filtro)} onClick={filtro ? () => setSituacao(filtro) : undefined}>
-      <Statistic title={titulo} value={valor} precision={2} prefix="R$" valueStyle={{ fontSize: 20, color: cor }}
-        formatter={v => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
-    </Card>
-  );
+  const numeros: NumeroTela[] = [
+    { chave: 'aberto', rotulo: 'Em aberto', valor: brl(resumo.aberto), ativo: situacao === 'ABERTOS', onClick: () => setSituacao('ABERTOS') },
+    { chave: 'vencido', rotulo: 'Vencido', valor: brl(resumo.vencido), estado: resumo.vencido > 0 ? 'ruim' : 'ok', det: resumo.vencido > 0 ? 'pagar: já passou do vencimento' : 'nada vencido',
+      ativo: situacao === 'VENCIDOS', onClick: () => setSituacao('VENCIDOS') },
+    { chave: 'semana', rotulo: 'Vence em 7 dias', valor: brl(resumo.proximos7), estado: resumo.proximos7 > 0 ? 'alerta' : '' },
+    { chave: 'pago', rotulo: 'Pago no mês', valor: brl(resumo.pagoMes), ativo: situacao === 'PAGOS', onClick: () => setSituacao('PAGOS') },
+  ];
 
   return (
-    <div style={{ padding: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        <div>
-          <Title level={3} style={{ margin: 0 }}>Contas a pagar</Title>
-          <Text type="secondary">Boletos das notas de entrada e as contas da loja (água, luz, aluguel...), lançadas à mão ou pelas contas fixas.</Text>
-        </div>
+    <Tela titulo="Contas a pagar" subtitulo="Boletos das notas de entrada e as contas da empresa (água, luz, aluguel...), lançadas à mão ou pelas contas fixas."
+      acoes={<>
+        <Button icon={<RetweetOutlined />} onClick={() => navigate('/financeiro/contas-fixas')}>Contas fixas</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setNovaConta(true)}>Nova conta</Button>
+      </>}
+      abas={{ valor: situacao, onChange: setSituacao, opcoes: SITUACOES.map(x => ({ valor: x.value, rotulo: x.label })) }}
+      numeros={numeros}>
+      <Card size="small" style={{ marginBottom: 12 }} styles={{ body: { padding: '8px 12px' } }}>
         <Space wrap>
-          <Button icon={<RetweetOutlined />} onClick={() => navigate('/financeiro/contas-fixas')}>Contas fixas</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setNovaConta(true)}>Nova conta</Button>
+          <Select allowClear showSearch optionFilterProp="label" placeholder="Todas as categorias" style={{ width: 230 }} value={idCategoria ?? undefined}
+            options={opcoesDeCategoria(categorias, 'DESPESA', idCategoria)} onChange={v => setIdCategoria((v as number) ?? null)} />
+          <Input.Search allowClear placeholder="Quem recebe, descrição, documento ou NF" style={{ width: 280 }} value={busca}
+            onChange={e => setBusca(e.target.value)} onSearch={carregar} />
+          <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} /></Tooltip>
         </Space>
-      </div>
-      <Space wrap style={{ marginBottom: 12 }}>
-        <Segmented value={situacao} onChange={v => setSituacao(String(v))} options={SITUACOES} />
-        <Select allowClear showSearch optionFilterProp="label" placeholder="Todas as categorias" style={{ width: 230 }} value={idCategoria ?? undefined}
-          options={opcoesDeCategoria(categorias, 'DESPESA', idCategoria)} onChange={v => setIdCategoria((v as number) ?? null)} />
-        <Input.Search allowClear placeholder="Quem recebe, descrição, documento ou NF" style={{ width: 280 }} value={busca}
-          onChange={e => setBusca(e.target.value)} onSearch={carregar} />
-        <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} />
-      </Space>
-
-      <Row gutter={[10, 10]} style={{ marginBottom: 12 }}>
-        <Col xs={12} lg={6}>{card('Em aberto', resumo.aberto, undefined, 'ABERTOS')}</Col>
-        <Col xs={12} lg={6}>{card('Vencido', resumo.vencido, resumo.vencido > 0 ? '#cf1322' : undefined, 'VENCIDOS')}</Col>
-        <Col xs={12} lg={6}>{card('Vence em 7 dias', resumo.proximos7, resumo.proximos7 > 0 ? '#d48806' : undefined)}</Col>
-        <Col xs={12} lg={6}>{card('Pago no mês', resumo.pagoMes, '#389e0d', 'PAGOS')}</Col>
-      </Row>
+      </Card>
 
       <Card size="small" styles={{ body: { padding: 0 } }}>
         <Table<TituloPagar>
@@ -225,7 +217,7 @@ export const FinanceiroContasPagar: React.FC = () => {
 
       <NovaContaModal aberto={novaConta} onFechar={() => setNovaConta(false)} onSalvo={() => { setNovaConta(false); carregar(); }}
         onContaFixa={() => { setNovaConta(false); navigate('/financeiro/contas-fixas'); }} />
-    </div>
+    </Tela>
   );
 };
 
