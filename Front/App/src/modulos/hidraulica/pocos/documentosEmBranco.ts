@@ -287,7 +287,6 @@ const servico = (e: ConfigProcesso, logo: string | null) => pagina('Autorizaçã
     pelos meios de pagamento indicados, além dos serviços adicionais que eu autorizar durante a obra, se forem necessários.
     Declaro que meus dados estão corretos.</p>
   <p>Combinações feitas depois pelo WhatsApp ou e-mail informados acima fazem parte deste acordo.</p>
-  <p>O pagamento após o vencimento terá multa de 2% e juros de 1% ao mês.</p>
   <p>Feito em duas vias de igual teor, uma para cada parte.</p>
   ${localData()}
   ${blocoAssinaturas([{ nome: K('nome_assinatura'), papel: 'Cliente · nome e assinatura' }, { nome: escapar(e.empresaNome || ''), papel: 'Empresa' }])}`);
