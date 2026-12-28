@@ -145,9 +145,9 @@ const q = (f: Record<string, string | number | null | undefined>) => {
 };
 
 // ------------------------------------------------------------------ documentos da obra (NFS-e, contrato, comprovantes)
-export type TipoDocumentoObra = 'NFSE' | 'CONTRATO' | 'COMPROVANTE' | 'ART' | 'OUTRO';
+export type TipoDocumentoObra = 'NFSE' | 'CONTRATO' | 'AUTORIZACAO' | 'COMPROVANTE' | 'ART' | 'OUTRO';
 export const TIPOS_DOCUMENTO_OBRA: Record<TipoDocumentoObra, { texto: string; cor: string }> = {
-  NFSE: { texto: 'NFS-e', cor: 'blue' }, CONTRATO: { texto: 'Contrato', cor: 'green' }, COMPROVANTE: { texto: 'Comprovante', cor: 'gold' },
+  NFSE: { texto: 'NFS-e', cor: 'blue' }, CONTRATO: { texto: 'Contrato', cor: 'green' }, AUTORIZACAO: { texto: 'Autorização assinada', cor: 'cyan' }, COMPROVANTE: { texto: 'Comprovante', cor: 'gold' },
   ART: { texto: 'ART', cor: 'purple' }, OUTRO: { texto: 'Outro', cor: 'default' },
 };
 export interface AnexoObra {

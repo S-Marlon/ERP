@@ -1,5 +1,5 @@
 // Obra › Documentos e NFS-e: anexar a nota de serviço (PDF e XML; número, data, valor e tomador saem do XML), o
-// contrato assinado, comprovantes, ART e outros. Avisa quando a nota é de outro CPF/CNPJ ou de outro valor que o da obra.
+// contrato assinado, a autorização de serviço assinada (marca a etapa do processo), comprovantes, ART e outros. Avisa quando a nota é de outro CPF/CNPJ ou de outro valor que o da obra.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Empty, Input, Popconfirm, Row, Select, Space, Table, Tag, Typography, Upload, message } from 'antd';
 import { DeleteOutlined, DownloadOutlined, FilePdfOutlined, FileTextOutlined, PaperClipOutlined, WarningOutlined } from '@ant-design/icons';
@@ -60,7 +60,8 @@ export const DocumentosDaObra: React.FC<{ idObra: number }> = ({ idObra }) => {
         arquivo: pdf ? await lerArquivo(pdf) : null, xml: tipo === 'NFSE' && xml ? await lerArquivo(xml) : null,
       });
       if (d.avisos.length) message.warning({ content: d.avisos.join(' '), duration: 10 });
-      else message.success(d.nfse ? `NFS-e nº ${d.nfse.numero} anexada (${brl(d.nfse.valor)}).` : 'Documento anexado.');
+      else message.success(d.nfse ? `NFS-e nº ${d.nfse.numero} anexada (${brl(d.nfse.valor)}).`
+        : tipo === 'AUTORIZACAO' ? 'Via assinada anexada: a etapa "Autorização de serviço assinada" ficou marcada no processo.' : 'Documento anexado.');
       setPdf(null); setXml(null); setDescricao('');
       await carregar();
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao anexar.'); } finally { setEnviando(false); }

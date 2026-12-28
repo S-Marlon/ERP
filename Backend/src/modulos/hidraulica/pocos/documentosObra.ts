@@ -2,7 +2,7 @@
 // anexado e da leitura do texto do XML. O banco fica em documentosObra.controller.ts; a nota em nfse.ts.
 import { ErroObra } from './obras';
 
-export const TIPOS_DOCUMENTO = ['NFSE', 'CONTRATO', 'COMPROVANTE', 'ART', 'OUTRO'] as const;
+export const TIPOS_DOCUMENTO = ['NFSE', 'CONTRATO', 'AUTORIZACAO', 'COMPROVANTE', 'ART', 'OUTRO'] as const;
 export type TipoDocumento = typeof TIPOS_DOCUMENTO[number];
 
 export interface ArquivoEnviado { nome: string; conteudo: string }

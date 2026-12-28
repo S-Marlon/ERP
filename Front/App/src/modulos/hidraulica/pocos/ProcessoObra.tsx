@@ -12,6 +12,7 @@ import {
   dataBr, ESTADOS_ETAPA, ETAPAS_FOTO, EtapaFoto, FotoObra, ItemChecklist, ORIGENS_LEAD, processoApi, ProcessoObra as Processo, urlArquivo,
 } from './obrasApi';
 import { htmlAdesivo, htmlLaudo, htmlOrcamento } from './documentosPocos';
+import { htmlEmBranco, valoresAutorizacaoDaObra } from './documentosEmBranco';
 import { hojeIso } from '../../../shared/utils/formatar';
 
 const { Text } = Typography;
@@ -100,12 +101,13 @@ export const ProcessoDaObra: React.FC<{ idObra: number; cancelada: boolean }> = 
   const marcar = async (etapa: string, situacao: 'FEITO' | 'NAO_SE_APLICA' = 'FEITO', feitoEm?: string | null, observacao?: string | null) => {
     try { await processoApi.marcar(idObra, etapa, { situacao, feitoEm: feitoEm || null, observacao: observacao || null }); carregar(); } catch (e) { erro(e); }
   };
-  const documento = async (qual: 'ORCAMENTO' | 'LAUDO' | 'ADESIVO') => {
+  const documento = async (qual: 'ORCAMENTO' | 'LAUDO' | 'ADESIVO' | 'AUTORIZACAO') => {
     try {
       const d = await processoApi.documento(idObra);
       if (!d.empresa.configurado) message.info('Dica: preencha os dados da empresa e o logo em Atendimento e pós-venda › Configuração.');
       const logo = urlArquivo(d.empresa.logo);
-      imprimir(qual === 'ORCAMENTO' ? htmlOrcamento(d, logo, hojeIso()) : qual === 'LAUDO' ? htmlLaudo(d, logo, hojeIso()) : htmlAdesivo(d, logo));
+      imprimir(qual === 'ORCAMENTO' ? htmlOrcamento(d, logo, hojeIso()) : qual === 'LAUDO' ? htmlLaudo(d, logo, hojeIso())
+        : qual === 'AUTORIZACAO' ? htmlEmBranco('SERVICO', d.empresa, logo, valoresAutorizacaoDaObra(d, hojeIso())) : htmlAdesivo(d, logo));
     } catch (e) { erro(e); }
   };
   const whatsapp = (link: string | null, etapa?: string) => {
@@ -117,6 +119,7 @@ export const ProcessoDaObra: React.FC<{ idObra: number; cancelada: boolean }> = 
   if (cancelada) return <Alert type="info" showIcon message="Obra cancelada: sem processo a seguir." />;
   const atalho = (i: ItemChecklist) => {
     if (i.etapa === 'ORCAMENTO_ENVIADO') return <Button size="small" icon={<FilePdfOutlined />} onClick={() => documento('ORCAMENTO')}>Orçamento PDF</Button>;
+    if (i.etapa === 'AUTORIZACAO_ASSINADA' && i.estado !== 'NAO_SE_APLICA') return <Button size="small" icon={<PrinterOutlined />} onClick={() => documento('AUTORIZACAO')}>Autorização</Button>;
     if (i.etapa === 'LAUDO_ENTREGUE') return <Button size="small" icon={<PrinterOutlined />} onClick={() => documento('LAUDO')}>Laudo</Button>;
     if (i.etapa === 'ADESIVO_QUADRO') return <Button size="small" icon={<TagOutlined />} onClick={() => documento('ADESIVO')}>Adesivo</Button>;
     if (i.etapa === 'AVALIACAO_PEDIDA') return <Button size="small" icon={<WhatsAppOutlined />} onClick={() => whatsapp(p.whatsappAvaliacao, 'AVALIACAO_PEDIDA')}>Pedir avaliação</Button>;

@@ -74,6 +74,12 @@ export const anexarDocumento = async (req: Request, res: Response) => {
          nfse_tomador_documento, nfse_tomador_nome, operador) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [tenant, idObra, d.tipo, descricao, arq?.relativo ?? null, xml?.relativo ?? null, nfse?.numero.slice(0, 30) ?? null, nfse?.emitidaEm ?? null,
         nfse ? (nfse.valorServicos ?? nfse.valorLiquido) : null, nfse?.tomadorDocumento?.slice(0, 14) ?? null, nfse?.tomadorNome?.slice(0, 150) ?? null, operadorDe(req)]);
+    // a via assinada da autorização de serviço anexada já marca a etapa do checklist (se ainda não estava)
+    if (d.tipo === 'AUTORIZACAO') {
+      await pool.execute(
+        `INSERT IGNORE INTO modulo_hidraulica_pocos_processo (tenant_id, id_obra, etapa, situacao, feito_em, observacao, operador)
+         VALUES (?, ?, 'AUTORIZACAO_ASSINADA', 'FEITO', NOW(), 'via assinada anexada', ?)`, [tenant, idObra, operadorDe(req)]);
+    }
     const [[r]]: any = await pool.execute(`${SELECT} WHERE d.id_documento = ?`, [Number(ins.insertId)]);
     return res.status(201).json({ ...formatar(r), avisos: nfse ? conferirNfse(nfse, obra) : [] });
   } catch (e) {

@@ -9,7 +9,7 @@ export const ORIGENS = ['GOOGLE', 'INDICACAO', 'PLACA', 'INSTAGRAM', 'FACEBOOK',
 export const SITUACOES_LEAD = ['NOVO', 'EM_CONTATO', 'VISITA_AGENDADA', 'ORCAMENTO_ENVIADO', 'CONVERTIDO', 'PERDIDO'] as const;
 export type SituacaoLead = typeof SITUACOES_LEAD[number];
 /** Etapas registradas à mão (as fotos saem da tabela de fotos). */
-export const ETAPAS_REGISTRO = ['VISITA', 'ORCAMENTO_ENVIADO', 'CONTRATO_ASSINADO', 'LAUDO_ENTREGUE', 'ADESIVO_QUADRO', 'AVALIACAO_PEDIDA', 'AVALIACAO_RECEBIDA', 'REVISAO_LEMBRADA'] as const;
+export const ETAPAS_REGISTRO = ['VISITA', 'ORCAMENTO_ENVIADO', 'CONTRATO_ASSINADO', 'AUTORIZACAO_ASSINADA', 'LAUDO_ENTREGUE', 'ADESIVO_QUADRO', 'AVALIACAO_PEDIDA', 'AVALIACAO_RECEBIDA', 'REVISAO_LEMBRADA'] as const;
 export type EtapaRegistro = typeof ETAPAS_REGISTRO[number];
 export const ETAPAS_FOTO = ['ANTES', 'DURANTE', 'DEPOIS'] as const;
 export type EtapaFoto = typeof ETAPAS_FOTO[number];
@@ -203,6 +203,13 @@ export const checklistDaObra = (o: ObraParaProcesso, eventos: EventoProcesso[], 
   manual('ORCAMENTO_ENVIADO', `Orçamento enviado (até ${cfg.orcamentoHoras} h da visita)`, 'ORCAMENTO', baseOrcamento, somarHoras(baseOrcamento, cfg.orcamentoHoras));
   // contrato: vale quando o orçamento é aprovado (sai de "orçamento"); antes de começar a obra, deveria estar assinado
   manual('CONTRATO_ASSINADO', 'Contrato assinado', 'OBRA', o.situacao !== 'ORCAMENTO' ? o.criadaEm : null, o.dataInicio ? `${o.dataInicio} 23:59:59` : null);
+  // autorização de serviço (uma folha, duas vias): o papel assinado mais simples, para os serviços sem contrato. Um dos
+  // dois assinado basta: o outro fica dispensado (sem botão, com o motivo)
+  manual('AUTORIZACAO_ASSINADA', 'Autorização de serviço assinada (2 vias)', 'OBRA', o.situacao !== 'ORCAMENTO' ? o.criadaEm : null, o.dataInicio ? `${o.dataInicio} 23:59:59` : null);
+  const contrato = itens.find(i => i.etapa === 'CONTRATO_ASSINADO')!, autorizacao = itens.find(i => i.etapa === 'AUTORIZACAO_ASSINADA')!;
+  const dispensar = (i: ItemChecklist, motivo: string) => { if (!ev.has(i.etapa as EtapaRegistro)) Object.assign(i, { estado: 'NAO_SE_APLICA', manual: false, observacao: motivo, prazo: null }); };
+  if (contrato.estado === 'FEITO') dispensar(autorizacao, 'dispensada: contrato assinado');
+  if (autorizacao.estado === 'FEITO') dispensar(contrato, 'dispensado: autorização de serviço assinada');
   foto('ANTES', 'Fotos de antes', iniciada);
   foto('DURANTE', 'Fotos durante', concluida);
   foto('DEPOIS', 'Fotos de depois', concluida);

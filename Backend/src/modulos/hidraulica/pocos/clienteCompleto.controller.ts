@@ -66,7 +66,7 @@ export const clienteCompleto = async (req: Request, res: Response) => {
     });
     const titulo = new Map(contratos.map((o: any) => [o.idObra, o.titulo]));
     const ETAPA: Record<string, string> = {
-      VISITA: 'Visita técnica', ORCAMENTO_ENVIADO: 'Orçamento enviado', CONTRATO_ASSINADO: 'Contrato assinado', LAUDO_ENTREGUE: 'Laudo entregue',
+      VISITA: 'Visita técnica', ORCAMENTO_ENVIADO: 'Orçamento enviado', CONTRATO_ASSINADO: 'Contrato assinado', AUTORIZACAO_ASSINADA: 'Autorização de serviço assinada', LAUDO_ENTREGUE: 'Laudo entregue',
       ADESIVO_QUADRO: 'Adesivo no quadro', AVALIACAO_PEDIDA: 'Avaliação pedida', AVALIACAO_RECEBIDA: 'Cliente avaliou', REVISAO_LEMBRADA: 'Revisão lembrada',
     };
     const linha = [
