@@ -260,7 +260,8 @@ const autorizacao = (e: ConfigProcesso, logo: string | null) => pagina('Autoriza
 
 /**
  * Autorização de serviço: uma folha para o cliente conferir e assinar, com a identificação completa (nome, CPF/CNPJ e
- * endereço com CEP, os dados que o boleto registrado pede), o serviço, o valor e a forma de pagamento.
+ * endereço com CEP, os dados que o boleto registrado pede), o serviço, o valor e a forma de pagamento; o cliente reconhece
+ * o valor combinado e os adicionais que autorizar como devidos.
  */
 const servico = (e: ConfigProcesso, logo: string | null) => pagina('Autorização de serviço', `${cabecalho({ empresa: e }, logo,
   { tipo: 'Autorização de serviço', numero: `Nº ${K('doc_numero')}`, data: `Data: ${K('doc_data')}` })}
@@ -279,13 +280,12 @@ const servico = (e: ConfigProcesso, logo: string | null) => pagina('Autorizaçã
   <div class="ficha branco">
     ${celula('Local do serviço (endereço)', K('obra_endereco'))}${celula('Cidade / UF', K('obra_cidade'))}
     ${celula('Serviço autorizado', K('servico_descricao'), true)}
-    ${celula('Valor', K('servico_valor'))}${celula('Forma de pagamento e vencimentos', K('servico_pagamento'))}
+    ${celula('Valor', K('servico_valor'))}${celula('Meios de pagamento e vencimentos', K('servico_pagamento'))}
   </div>
   <h2><span class="n">3</span>Autorização</h2>
-  <p>Eu, cliente acima identificado, autorizo <b>${escapar(e.empresaNome || 'a empresa contratada')}</b> a executar o serviço descrito neste documento,
-    pelo valor e na forma de pagamento indicados, e declaro que os dados informados são verdadeiros.</p>
-  <p>Autorizo a emissão de boleto bancário (ou outra forma de cobrança combinada) em meu nome, com o CPF/CNPJ informado acima, e me comprometo
-    a avisar a empresa se mudar de endereço, telefone ou e-mail.</p>
+  <p>Autorizo <b>${escapar(e.empresaNome || 'a empresa contratada')}</b> a executar o serviço acima e reconheço como devido o valor combinado, a ser pago
+    pelos meios de pagamento indicados, além dos serviços adicionais que eu autorizar durante a obra, se forem necessários.
+    Declaro que meus dados estão corretos.</p>
   <p>O pagamento após o vencimento terá multa de 2% e juros de 1% ao mês.</p>
   ${localData()}
   ${blocoAssinaturas([{ nome: K('nome_assinatura'), papel: 'Cliente · nome e assinatura' }, { nome: escapar(e.empresaNome || ''), papel: 'Empresa' }])}`);
