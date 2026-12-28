@@ -5,8 +5,9 @@ import { Alert, Button, Card, Form, Input, Radio, Space, Tag, Typography, messag
 import { LockOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { CampoNumero } from '../../../shared/formularios/CamposNumero';
 import { regrasVendaApi, type Regras } from './regrasVendaApi';
+import { Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 const RegrasVenda: React.FC = () => {
   const [form] = Form.useForm();
@@ -50,12 +51,8 @@ const RegrasVenda: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 16, maxWidth: 720 }}>
-      <Space direction="vertical" size={14} style={{ width: '100%' }}>
-        <div>
-          <Title level={3} style={{ margin: 0 }}>Regras de venda</Title>
-          <Text type="secondary">Valem no servidor: o PDV não consegue passar do limite sem a senha de autorização.</Text>
-        </div>
+    <Tela titulo="Regras de venda" subtitulo="Valem no servidor: o PDV não consegue passar do limite sem a senha de autorização.">
+      <Space direction="vertical" size={14} style={{ width: '100%', maxWidth: 720 }}>
 
         {regras && !regras.temSenha && (
           <Alert type="warning" showIcon message="Nenhuma senha de autorização definida"
@@ -120,7 +117,7 @@ const RegrasVenda: React.FC = () => {
           </Form>
         </Card>
       </Space>
-    </div>
+    </Tela>
   );
 };
 

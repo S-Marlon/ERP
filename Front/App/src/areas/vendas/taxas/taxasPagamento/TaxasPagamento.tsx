@@ -1,7 +1,7 @@
 // Vendas › Taxas de pagamento: taxas da maquininha por forma e faixa de parcelas, qual taxa o preço de tabela
 // embute, até quantas parcelas a loja absorve e o simulador (quanto cobrar e quanto recebe em cada forma).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, Dropdown, Empty, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Dropdown, Empty, Flex, Input, Modal, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { CalculatorOutlined, DeleteOutlined, InfoCircleOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { ConfigTaxas, invalidarTaxas, ROTULO_FORMA_TAXA, TaxaPagamento, taxasApi } from '../taxasVenda';
@@ -9,8 +9,9 @@ import { carregarTaxaPreco, percentualTaxaPreco } from '../../../../shared/core/
 import { CampoDinheiro, CampoNumero } from '../../../../shared/formularios/CamposNumero';
 import { brl } from '../../../../shared/utils/formatar';
 import { regrasVendaApi } from '../../regras/regrasVendaApi';
+import { NumeroTela, Tela } from '../../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const FORMAS = ['CREDITO', 'DEBITO', 'PIX', 'DINHEIRO', 'TRANSFERENCIA', 'PRAZO'];
 const ICONE_FORMA: Record<string, string> = { CREDITO: '💳', DEBITO: '💳', PIX: '⚡', DINHEIRO: '💵', TRANSFERENCIA: '🏦', PRAZO: '📒' };
 const VERDE = '#389e0d';
@@ -174,14 +175,6 @@ const TaxasPagamento: React.FC = () => {
   // ---------------------------------------------------------------------------------------------
   // Pedaços da tela
   // ---------------------------------------------------------------------------------------------
-  const kpi = (rotulo: string, valorKpi: React.ReactNode, ajuda: string, cor?: string) => (
-    <Tooltip title={ajuda}>
-      <div style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: '8px 12px', minWidth: 160, flex: 1 }}>
-        <div style={{ fontSize: 11, color: '#8c8c8c' }}>{rotulo}</div>
-        <div style={{ fontSize: 18, fontWeight: 700, color: cor }}>{valorKpi}</div>
-      </div>
-    </Tooltip>
-  );
 
   const campoFixa = (l: Linha) => (
     <Space.Compact size="small">
@@ -257,35 +250,40 @@ const TaxasPagamento: React.FC = () => {
 
   const corAjuste = (v: number) => (Math.abs(v) < 0.005 ? undefined : v < 0 ? VERDE : LARANJA);
 
-  return (
-    <div style={{ padding: 16 }}>
-      {/* Cabeçalho fixo: título, situação e salvar */}
-      <div style={{
-        position: 'sticky', top: 0, zIndex: 5, background: '#f5f7fa', margin: '-16px -16px 12px', padding: '12px 16px',
-        borderBottom: '1px solid #f0f0f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-      }}>
-        <div>
-          <Title level={3} style={{ margin: 0 }}>Taxas de pagamento</Title>
-          <Text type="secondary">Quanto a maquininha cobra, quanto o preço já cobre e quanto você recebe em cada forma de pagamento.</Text>
-        </div>
-        <Space wrap>
-          {sujo && <Tag color="orange" style={{ margin: 0 }}>Alterações não salvas</Tag>}
-          {temSenha && (
-            <Input.Password size="middle" placeholder="Senha de autorização" style={{ width: 200 }} value={senhaAtual}
-              onChange={e => setSenhaAtual(e.target.value)} autoComplete="current-password" />
-          )}
-          <Button type="primary" icon={<SaveOutlined />} loading={salvando} disabled={!sujo} onClick={salvar}>Salvar</Button>
-        </Space>
-      </div>
+  const salvarTaxas = (
+    <Space wrap>
+      {temSenha && (
+        <Input.Password size="middle" placeholder="Senha de autorização" style={{ width: 200 }} value={senhaAtual}
+          onChange={e => setSenhaAtual(e.target.value)} autoComplete="current-password" />
+      )}
+      <Button type="primary" icon={<SaveOutlined />} loading={salvando} disabled={!sujo} onClick={salvar}>Salvar</Button>
+    </Space>
+  );
+  const numeros: NumeroTela[] = [
+    { chave: 'ref', rotulo: 'O preço de tabela cobre', valor: pct(prev.ref), det: `${ROTULO_FORMA_TAXA[formaRef]} em ${parcelasRef}x`,
+      dica: `Taxa do ${ROTULO_FORMA_TAXA[formaRef]} em ${parcelasRef}x, já embutida no preço de tabela` },
+    { chave: 'semJuros', rotulo: 'Crédito sem juros', valor: `até ${semJuros}x`, det: 'acima, o cliente paga a diferença',
+      dica: 'Até aqui a loja absorve a taxa; acima o PDV cobra a diferença do cliente' },
+    { chave: 'pix', rotulo: 'PIX / dinheiro', valor: descontoPix > 0.005 ? `até -${pct(descontoPix)}` : '—',
+      det: descontoPix > 0.005 ? 'desconto sem perder margem' : undefined, estado: descontoPix > 0.005 ? 'ok' : '' },
+    { chave: 'debito', rotulo: 'Débito', valor: Math.abs(ajusteDebito) < 0.005 ? '—' : `${ajusteDebito < 0 ? 'até ' : '+'}${pct(ajusteDebito)}`,
+      det: Math.abs(ajusteDebito) < 0.005 ? undefined : ajusteDebito < 0 ? 'desconto sem perder margem' : 'acréscimo necessário',
+      estado: Math.abs(ajusteDebito) < 0.005 ? '' : ajusteDebito < 0 ? 'ok' : 'alerta',
+      dica: ajusteDebito < 0 ? 'Desconto possível sem perder margem' : 'Acréscimo necessário (taxa do débito maior que a referência)' },
+  ];
 
-      {/* Resumo */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        {kpi('O preço de tabela cobre', pct(prev.ref), `Taxa do ${ROTULO_FORMA_TAXA[formaRef]} em ${parcelasRef}x, já embutida no preço de tabela`, '#1677ff')}
-        {kpi('Crédito sem juros', `até ${semJuros}x`, 'Até aqui a loja absorve a taxa; acima o PDV cobra a diferença do cliente')}
-        {kpi('PIX / dinheiro', descontoPix > 0.005 ? `até -${pct(descontoPix)}` : '—', 'Desconto possível sem perder margem', VERDE)}
-        {kpi('Débito', Math.abs(ajusteDebito) < 0.005 ? '—' : `${ajusteDebito < 0 ? 'até ' : '+'}${pct(ajusteDebito)}`,
-          ajusteDebito < 0 ? 'Desconto possível sem perder margem' : 'Acréscimo necessário (taxa do débito maior que a referência)', corAjuste(ajusteDebito))}
-      </div>
+  return (
+    <Tela titulo="Taxas de pagamento" subtitulo="Quanto a maquininha cobra, quanto o preço já cobre e quanto você recebe em cada forma de pagamento."
+      acoes={salvarTaxas} numeros={numeros}>
+      {/* Com alteração não salva, o salvar acompanha a rolagem (a faixa fica lá em cima) */}
+      {sujo && (
+        <Card size="small" style={{ position: 'sticky', top: 8, zIndex: 5, marginBottom: 12 }} styles={{ body: { padding: '8px 12px' } }}>
+          <Flex justify="space-between" align="center" gap={8} wrap>
+            <Text type="warning" strong>Alterações não salvas</Text>
+            {salvarTaxas}
+          </Flex>
+        </Card>
+      )}
 
       <Row gutter={[14, 14]}>
         <Col xs={24} xl={14}>
@@ -424,7 +422,7 @@ const TaxasPagamento: React.FC = () => {
         </Col>
       </Row>
       <style>{'.linha-referencia-taxa > td { background: #e6f4ff !important; }'}</style>
-    </div>
+    </Tela>
   );
 };
 

@@ -1,4 +1,4 @@
-// Kit de tela do núcleo: regras puras (sem React). Ver Tela.tsx e docs/conformidade/kit-de-tela.md.
+// Kit de tela do núcleo: regras puras (sem React). Ver Tela.tsx e a regra KIT_DE_TELA em docs/conformidade/regras.md.
 import type { ItemMenu } from '../../../app/layout/menuRotas';
 
 export type EstadoNumero = '' | 'ok' | 'ruim' | 'alerta';

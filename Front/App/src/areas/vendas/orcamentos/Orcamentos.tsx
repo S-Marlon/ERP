@@ -1,7 +1,7 @@
 // Vendas › Orçamentos: válidos, vencidos e os que viraram venda; imprimir, PDF, WhatsApp, vender (abre no PDV) e excluir.
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, DatePicker, Dropdown, Empty, Input, Modal, Popconfirm, Segmented, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, DatePicker, Dropdown, Empty, Input, Modal, Popconfirm, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CarOutlined, DeleteOutlined, HistoryOutlined, FilePdfOutlined, FileTextOutlined, PrinterOutlined, ReloadOutlined, ShoppingCartOutlined, SlidersOutlined, UserAddOutlined, WhatsAppOutlined, RiseOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { pedidosFaturadosApi } from '../pedidos/pedidosFaturadosApi';
@@ -17,8 +17,9 @@ import { aberturaDoOrcamento } from '../negociacao/negociacaoApi';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 import { brl, dataBr } from '../../../shared/utils/formatar';
 import { HistoricoOrcamento } from './HistoricoOrcamento';
+import { NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 const ItensDoOrcamento: React.FC<{ id: number }> = ({ id }) => {
   const [d, setD] = useState<PedidoAbertoDetalhe | null>(null);
@@ -96,28 +97,26 @@ const Orcamentos: React.FC = () => {
   };
 
   const total = lista.reduce((a, o) => a + o.total, 0);
+  const numeros: NumeroTela[] = [
+    { chave: 'qtd', rotulo: 'Orçamentos na lista', valor: String(lista.length) },
+    { chave: 'total', rotulo: 'Valor da lista', valor: brl(total) },
+  ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <Tela titulo="Orçamentos" subtitulo="Criados no PDV (botão Orçamento). Preços congelados até a validade; não mexem em estoque nem caixa."
+      acoes={<>
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} /></Tooltip>
+        <Button type="primary" icon={<ShoppingCartOutlined />} onClick={() => navigate('/vendas/pdv')}>Novo no PDV</Button>
+      </>}
+      abas={{ valor: situacao, onChange: setSituacao, opcoes: [
+        { valor: 'ABERTOS', rotulo: 'Em aberto' }, { valor: 'VALIDO', rotulo: 'Válidos' }, { valor: 'VENCIDO', rotulo: 'Vencidos' },
+        { valor: 'CONVERTIDO', rotulo: 'Viraram venda' }, { valor: 'TODOS', rotulo: 'Todos' },
+      ] }}
+      numeros={numeros}>
       <Space direction="vertical" size={14} style={{ width: '100%' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <Title level={3} style={{ margin: 0 }}>Orçamentos</Title>
-            <Text type="secondary">Criados no PDV (botão Orçamento). Preços congelados até a validade; não mexem em estoque nem caixa.</Text>
-          </div>
-          <Space>
-            <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} />
-            <Button type="primary" icon={<ShoppingCartOutlined />} onClick={() => navigate('/vendas/pdv')}>Novo no PDV</Button>
-          </Space>
-        </div>
-
         <Card size="small">
           <Space wrap style={{ marginBottom: 10, justifyContent: 'space-between', width: '100%' }}>
             <Space wrap>
-              <Segmented value={situacao} onChange={v => setSituacao(String(v))} options={[
-                { value: 'ABERTOS', label: 'Em aberto' }, { value: 'VALIDO', label: 'Válidos' }, { value: 'VENCIDO', label: 'Vencidos' },
-                { value: 'CONVERTIDO', label: 'Viraram venda' }, { value: 'TODOS', label: 'Todos' },
-              ]} />
               <Input.Search allowClear placeholder="Cliente, contato, item ou nº" style={{ width: 280 }}
                 value={busca} onChange={e => setBusca(e.target.value)} onSearch={carregar} />
             </Space>
@@ -249,7 +248,7 @@ const Orcamentos: React.FC = () => {
       />
       <ResultadoPedidoModal idVenda={resultado} onFechar={() => setResultado(null)} />
       <HistoricoOrcamento id={historico} onFechar={() => setHistorico(null)} />
-    </div>
+    </Tela>
   );
 };
 

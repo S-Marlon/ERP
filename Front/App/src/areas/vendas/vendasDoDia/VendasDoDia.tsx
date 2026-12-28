@@ -1,7 +1,7 @@
 // Vendas do dia (PDV, modelo novo): resumo do caixa, detalhe de cada venda, reimpressão do comprovante, espelho da NF
 // (para emissão manual) e cancelamento com estorno de estoque.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Col, Dropdown, Empty, Input, Row, Space, Spin, Statistic, Table, Tag, Tooltip, message } from 'antd';
+import { Button, Card, Col, Dropdown, Empty, Input, Row, Space, Spin, Table, Tag, Tooltip, message } from 'antd';
 import { FilePdfOutlined, PrinterOutlined, ReloadOutlined, StopOutlined, RiseOutlined } from '@ant-design/icons';
 import { imprimirEspelhoNf, reimprimirComprovante } from './impressaoVenda';
 import { ResultadoPedidoModal } from '../resultado/ResultadoPedidoModal';
@@ -9,6 +9,7 @@ import Swal from 'sweetalert2';
 import { ModalDevolucao } from '../pdv/components/ModalDevolucao';
 import { salesService, VendaResumo } from '../pdv/services/salesService';
 import { brl as money, hojeIso as hoje } from '../../../shared/utils/formatar';
+import { NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
 const FORMAS: Record<string, { label: string; cor: string }> = {
   DINHEIRO: { label: 'Dinheiro', cor: 'green' },
@@ -160,35 +161,24 @@ const VendasDoDia: React.FC = () => {
     }
   };
 
-  return (
-    <div style={{ padding: 16, background: '#f8fafc', minHeight: '100vh' }}>
-      <Space direction="vertical" style={{ width: '100%' }} size={12}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Vendas do Dia</h2>
-          <Space>
-            <Input.Search placeholder="Devolver venda Nº" style={{ width: 180 }} value={numeroVenda} onChange={e => setNumeroVenda(e.target.value.replace(/\D/g, ''))}
-              enterButton="Devolver" onSearch={v => { if (Number(v) > 0) setDevolvendo(Number(v)); }} />
-            <Input type="date" value={data} max={hoje()} onChange={e => setData(e.target.value || hoje())} style={{ width: 160 }} />
-            <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando}>Atualizar</Button>
-          </Space>
-        </div>
+  const numeros: NumeroTela[] = [
+    { chave: 'fat', rotulo: 'Faturado', valor: money(resumo.liquido), det: `${resumo.quantidade} venda(s)` },
+    { chave: 'ticket', rotulo: 'Ticket médio', valor: money(resumo.ticket) },
+    { chave: 'desc', rotulo: 'Descontos', valor: money(resumo.desconto) },
+    { chave: 'lucro', rotulo: 'Lucro bruto', valor: money(resumo.lucro), det: `margem ${resumo.margem.toFixed(1).replace('.', ',')}%`, estado: resumo.lucro < 0 ? 'ruim' : '' },
+    { chave: 'canc', rotulo: 'Canceladas', valor: String(resumo.canceladas), estado: resumo.canceladas > 0 ? 'alerta' : '' },
+  ];
 
-        <Row gutter={[12, 12]}>
-          {[
-            { titulo: 'Faturado', valor: money(resumo.liquido), extra: `${resumo.quantidade} venda(s)` },
-            { titulo: 'Ticket médio', valor: money(resumo.ticket) },
-            { titulo: 'Descontos', valor: money(resumo.desconto) },
-            { titulo: 'Lucro bruto', valor: money(resumo.lucro), extra: `margem ${resumo.margem.toFixed(1)}%` },
-            { titulo: 'Canceladas', valor: String(resumo.canceladas) },
-          ].map(c => (
-            <Col key={c.titulo} xs={12} md={8} lg={4}>
-              <Card size="small">
-                <Statistic title={c.titulo} value={c.valor} valueStyle={{ fontSize: 18, fontWeight: 700 }} />
-                {c.extra && <span style={{ fontSize: 11, color: '#64748b' }}>{c.extra}</span>}
-              </Card>
-            </Col>
-          ))}
-        </Row>
+  return (
+    <Tela titulo="Vendas do Dia" subtitulo="As vendas da data escolhida: consultar, reimprimir, devolver e cancelar."
+      acoes={<>
+        <Input.Search placeholder="Devolver venda Nº" style={{ width: 180 }} value={numeroVenda} onChange={e => setNumeroVenda(e.target.value.replace(/\D/g, ''))}
+          enterButton="Devolver" onSearch={v => { if (Number(v) > 0) setDevolvendo(Number(v)); }} />
+        <Input type="date" value={data} max={hoje()} onChange={e => setData(e.target.value || hoje())} style={{ width: 160 }} />
+        <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando}>Atualizar</Button>
+      </>}
+      numeros={numeros}>
+      <Space direction="vertical" style={{ width: '100%' }} size={12}>
 
         <Card size="small" bodyStyle={{ padding: 0 }}>
           <Table
@@ -275,7 +265,7 @@ const VendasDoDia: React.FC = () => {
       </Space>
       <ModalDevolucao idVenda={devolvendo} onFechar={() => { setDevolvendo(null); setNumeroVenda(''); }} onConcluido={carregar} />
       <ResultadoPedidoModal idVenda={resultado} onFechar={() => setResultado(null)} />
-    </div>
+    </Tela>
   );
 };
 

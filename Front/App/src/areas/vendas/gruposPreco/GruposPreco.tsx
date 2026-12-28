@@ -10,8 +10,9 @@ import { CampoNumero, CampoPercentual } from '../../../shared/formularios/Campos
 import { AlvoRegra, ClienteDoGrupo, GrupoPreco, gruposPrecoApi, OpcoesGrupos, RegraGrupo, ROTULO_ALVO } from './gruposPrecoApi';
 import { brl as real } from '../../../shared/utils/formatar';
 import { pedir } from '../../../shared/api/cliente';
+import { Tela } from '../../../shared/components/tela/Tela';
 
-const { Title, Text, Paragraph } = Typography;
+const { Text } = Typography;
 const NOVO: Omit<GrupoPreco, 'idGrupo' | 'clientes'> & { idGrupo?: number } = { nome: '', descricao: '', markupMinimo: 1.3, ativo: true, regras: [] };
 
 type Rascunho = typeof NOVO;
@@ -161,13 +162,10 @@ const GruposPreco: React.FC = () => {
 
   const editando = selecionado !== null;
   return (
-    <div style={{ padding: 16 }}>
-      <Title level={3} style={{ margin: 0 }}>Preço profissional</Title>
-      <Paragraph type="secondary" style={{ maxWidth: 900 }}>
-        Clientes da área (bicicletaria, mecânico, revenda) cadastrados num grupo compram os produtos das regras com desconto próprio,
+    <Tela titulo="Preço profissional"
+      subtitulo={<>Clientes da área (bicicletaria, mecânico, revenda) cadastrados num grupo compram os produtos das regras com desconto próprio,
         também no atacado. No PDV e no orçamento o preço já aparece com o desconto e não pede a senha de desconto. O preço nunca fica
-        abaixo do custo vezes o markup mínimo do grupo (com a taxa da maquininha).
-      </Paragraph>
+        abaixo do custo vezes o markup mínimo do grupo (com a taxa da maquininha).</>}>
       <Spin spinning={carregando}>
         <Row gutter={16}>
           <Col xs={24} md={7}>
@@ -232,7 +230,7 @@ const GruposPreco: React.FC = () => {
           </Col>
         </Row>
       </Spin>
-    </div>
+    </Tela>
   );
 };
 

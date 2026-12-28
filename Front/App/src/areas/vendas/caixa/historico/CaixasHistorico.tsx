@@ -7,8 +7,9 @@ import { Caixa, caixaApi, CaixaHistorico, LinhaConferencia, ResumoCaixa } from '
 import { brl, imprimirFechamento, ListaMovimentosCaixa, TabelaResumoCaixa } from '../CaixaPainel';
 import { caixaStore } from '../caixaStore';
 import { FORMATOS_DATA } from '../../../../shared/formularios/numeros';
+import { Tela } from '../../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const hora = (d?: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
 
 const CaixasHistorico: React.FC = () => {
@@ -40,20 +41,14 @@ const CaixasHistorico: React.FC = () => {
   const diferencaTotal = detalhe ? Number(detalhe.fechamento.reduce((a, f) => a + f.diferenca, 0).toFixed(2)) : 0;
 
   return (
-    <div style={{ padding: 16 }}>
+    <Tela titulo="Caixas" subtitulo="Abertura, fechamento e conferência de cada caixa do PDV."
+      acoes={<>
+        <DatePicker.RangePicker format={FORMATOS_DATA} value={periodo} allowClear={false}
+          onChange={v => v && v[0] && v[1] && setPeriodo([v[0], v[1]])} />
+        <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando}>Atualizar</Button>
+        <Button type="primary" icon={<UnlockOutlined />} onClick={() => { caixaStore.recarregar(); caixaStore.mostrar('resumo'); }}>Caixa atual</Button>
+      </>}>
       <Space direction="vertical" size={14} style={{ width: '100%' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <Title level={3} style={{ margin: 0 }}>Caixas</Title>
-            <Text type="secondary">Abertura, fechamento e conferência de cada caixa do PDV.</Text>
-          </div>
-          <Space wrap>
-            <DatePicker.RangePicker format={FORMATOS_DATA} value={periodo} allowClear={false}
-              onChange={v => v && v[0] && v[1] && setPeriodo([v[0], v[1]])} />
-            <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando}>Atualizar</Button>
-            <Button type="primary" icon={<UnlockOutlined />} onClick={() => { caixaStore.recarregar(); caixaStore.mostrar('resumo'); }}>Caixa atual</Button>
-          </Space>
-        </div>
 
         <Card size="small">
           <Table<CaixaHistorico>
@@ -105,7 +100,7 @@ const CaixasHistorico: React.FC = () => {
           </Space>
         )}
       </Drawer>
-    </div>
+    </Tela>
   );
 };
 

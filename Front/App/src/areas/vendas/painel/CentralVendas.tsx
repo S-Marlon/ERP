@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, Col, DatePicker, Empty, Row, Segmented, Space, Spin, Table, Tag, Tooltip, Typography, message } from 'antd';
 import {
-  ArrowDownOutlined, ArrowUpOutlined, CalculatorOutlined, CreditCardOutlined, DollarOutlined, FileTextOutlined, LockOutlined,
+  CalculatorOutlined, DollarOutlined, FileTextOutlined, LockOutlined,
   ReloadOutlined, SafetyCertificateOutlined, ShoppingCartOutlined, UnlockOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
@@ -14,8 +14,9 @@ import GraficoBarras from '../../../shared/components/graficos/GraficoBarras';
 import { FORMATOS_DATA } from '../../../shared/formularios/numeros';
 import { brl } from '../../../shared/utils/formatar';
 import { painelVendas, type Painel } from './painelVendasApi';
+import { NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const COR_FORMA: Record<string, string> = { DINHEIRO: '#52c41a', PIX: '#13c2c2', DEBITO: '#1677ff', CREDITO: '#722ed1', PRAZO: '#fa8c16', TRANSFERENCIA: '#8c8c8c' };
 
 const PERIODOS = [
@@ -24,16 +25,6 @@ const PERIODOS = [
 ];
 
 const NOME_ANTERIOR: Record<string, string> = { hoje: 'ontem', ontem: 'anteontem', '7dias': '7 dias anteriores', mes: 'mesmo período do mês anterior', '30dias': '30 dias anteriores', personalizado: 'período anterior' };
-
-const Variacao: React.FC<{ valor: number | null; sufixo: string }> = ({ valor, sufixo }) => {
-  if (valor === null) return <Text type="secondary" style={{ fontSize: 11 }}>sem base para comparar</Text>;
-  const cor = valor > 0 ? '#389e0d' : valor < 0 ? '#cf1322' : '#8c8c8c';
-  return (
-    <span style={{ fontSize: 11, color: cor }}>
-      {valor > 0 ? <ArrowUpOutlined /> : valor < 0 ? <ArrowDownOutlined /> : null} {Math.abs(valor).toFixed(1).replace('.', ',')}% <Text type="secondary" style={{ fontSize: 11 }}>vs {sufixo}</Text>
-    </span>
-  );
-};
 
 const CentralVendas: React.FC = () => {
   const navigate = useNavigate();
@@ -60,13 +51,26 @@ const CentralVendas: React.FC = () => {
   const comparacao = NOME_ANTERIOR[periodo];
   const totalFormas = (dados?.formas || []).reduce((a, f) => a + f.total, 0);
 
-  const kpi = (titulo: string, valor: React.ReactNode, rodape: React.ReactNode, icone: React.ReactNode, cor?: string) => (
-    <Card size="small" style={{ height: '100%' }} styles={{ body: { padding: '10px 14px' } }}>
-      <Space size={6}><span style={{ color: cor || '#8c8c8c' }}>{icone}</span><Text type="secondary" style={{ fontSize: 12 }}>{titulo}</Text></Space>
-      <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3, color: cor }}>{valor}</div>
-      <div>{rodape}</div>
-    </Card>
-  );
+  // variação contra o período anterior, no detalhe do número (▲ verde, ▼ vermelho)
+  const variacao = (v: number | null): Pick<NumeroTela, 'det' | 'estado'> => (v === null
+    ? { det: 'sem base para comparar' }
+    : { det: `${v > 0 ? '▲ ' : v < 0 ? '▼ ' : ''}${Math.abs(v).toFixed(1).replace('.', ',')}% vs ${comparacao}`, estado: v > 0 ? 'ok' : v < 0 ? 'ruim' : '' });
+  const numeros: NumeroTela[] = !dados || !t ? [] : [
+    { chave: 'fat', rotulo: 'Faturamento', valor: brl(t.faturamento), ...variacao(dados.variacao.faturamento),
+      dica: t.devolucoes > 0 ? `Vendido ${brl(t.faturamentoBruto)} − devoluções ${brl(t.devolucoes)} (${t.qtdDevolucoes})` : undefined },
+    { chave: 'qtd', rotulo: 'Vendas', valor: String(t.qtd), ...variacao(dados.variacao.qtd) },
+    { chave: 'ticket', rotulo: 'Ticket médio', valor: brl(t.ticketMedio), ...variacao(dados.variacao.ticketMedio) },
+    { chave: 'lucro', rotulo: 'Lucro líquido', valor: brl(t.lucroLiquido), estado: t.lucroLiquido < 0 ? 'ruim' : '',
+      det: `margem ${t.margemLiquida === null ? '—' : `${String(t.margemLiquida).replace('.', ',')}%`}`,
+      dica: 'Faturamento menos custo das mercadorias e taxas de pagamento' },
+    { chave: 'desc', rotulo: 'Descontos', valor: brl(t.descontos), estado: t.autorizadas > 0 ? 'alerta' : '',
+      det: t.autorizadas > 0 ? `${t.autorizadas} com autorização` : 'nenhuma autorização' },
+    { chave: 'taxas', rotulo: 'Taxas de pagamento', valor: brl(t.taxas),
+      det: t.faturamento > 0 ? `${((t.taxas / t.faturamento) * 100).toFixed(2).replace('.', ',')}% do faturamento` : undefined },
+  ];
+  const intervalo = dados ? (dados.intervalo.de === dados.intervalo.ate
+    ? dayjs(dados.intervalo.de).format('DD/MM/YYYY')
+    : `${dayjs(dados.intervalo.de).format('DD/MM')} a ${dayjs(dados.intervalo.ate).format('DD/MM/YYYY')}`) : 'Carregando...';
 
   const atalhos = [
     { titulo: 'PDV', descricao: 'Vender no balcão', rota: '/vendas/pdv', icone: <ShoppingCartOutlined /> },
@@ -80,64 +84,22 @@ const CentralVendas: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <Tela titulo="Central de Vendas" subtitulo={intervalo}
+      acoes={<>
+        <Segmented value={periodo} onChange={v => setPeriodo(String(v))} options={[...PERIODOS, { value: 'personalizado', label: 'Período' }]} />
+        {periodo === 'personalizado' && (
+          <DatePicker.RangePicker format={FORMATOS_DATA} value={personalizado} allowClear={false}
+            onChange={v => v && v[0] && v[1] && setPersonalizado([v[0], v[1]])} />
+        )}
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} /></Tooltip>
+        <Button type="primary" icon={<ShoppingCartOutlined />} onClick={() => navigate('/vendas/pdv')}>Abrir PDV</Button>
+      </>}
+      numeros={numeros}>
       <Space direction="vertical" size={14} style={{ width: '100%' }}>
-        {/* Cabeçalho */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <Title level={3} style={{ margin: 0 }}>Central de Vendas</Title>
-            <Text type="secondary">
-              {dados ? (dados.intervalo.de === dados.intervalo.ate
-                ? dayjs(dados.intervalo.de).format('DD/MM/YYYY')
-                : `${dayjs(dados.intervalo.de).format('DD/MM')} a ${dayjs(dados.intervalo.ate).format('DD/MM/YYYY')}`) : 'Carregando...'}
-            </Text>
-          </div>
-          <Space wrap>
-            <Segmented value={periodo} onChange={v => setPeriodo(String(v))} options={[...PERIODOS, { value: 'personalizado', label: 'Período' }]} />
-            {periodo === 'personalizado' && (
-              <DatePicker.RangePicker format={FORMATOS_DATA} value={personalizado} allowClear={false}
-                onChange={v => v && v[0] && v[1] && setPersonalizado([v[0], v[1]])} />
-            )}
-            <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} />
-            <Button type="primary" icon={<ShoppingCartOutlined />} onClick={() => navigate('/vendas/pdv')}>Abrir PDV</Button>
-          </Space>
-        </div>
 
         <Spin spinning={carregando && !dados}>
           {!dados ? <Card><Empty description="Sem dados" /></Card> : (
             <Space direction="vertical" size={14} style={{ width: '100%' }}>
-              {/* Indicadores */}
-              <Row gutter={[10, 10]}>
-                <Col xs={12} lg={4}>{kpi('Faturamento', brl(t!.faturamento), (
-                  <>
-                    <Variacao valor={dados.variacao.faturamento} sufixo={comparacao} />
-                    {t!.devolucoes > 0 && (
-                      <Tooltip title={`Vendido ${brl(t!.faturamentoBruto)} − devoluções ${brl(t!.devolucoes)}`}>
-                        <div><Text type="danger" style={{ fontSize: 11 }}>− {brl(t!.devolucoes)} em {t!.qtdDevolucoes} devolução(ões)</Text></div>
-                      </Tooltip>
-                    )}
-                  </>
-                ), <DollarOutlined />, '#1677ff')}</Col>
-                <Col xs={12} lg={4}>{kpi('Vendas', t!.qtd, <Variacao valor={dados.variacao.qtd} sufixo={comparacao} />, <ShoppingCartOutlined />)}</Col>
-                <Col xs={12} lg={4}>{kpi('Ticket médio', brl(t!.ticketMedio), <Variacao valor={dados.variacao.ticketMedio} sufixo={comparacao} />, <FileTextOutlined />)}</Col>
-                <Col xs={12} lg={4}>
-                  {kpi('Lucro líquido', brl(t!.lucroLiquido),
-                    <Tooltip title="Faturamento menos custo das mercadorias e taxas de pagamento">
-                      <Text type="secondary" style={{ fontSize: 11 }}>margem {t!.margemLiquida === null ? '—' : `${String(t!.margemLiquida).replace('.', ',')}%`}</Text>
-                    </Tooltip>, <ArrowUpOutlined />, t!.lucroLiquido >= 0 ? '#389e0d' : '#cf1322')}
-                </Col>
-                <Col xs={12} lg={4}>
-                  {kpi('Descontos', brl(t!.descontos),
-                    <Text type="secondary" style={{ fontSize: 11 }}>{t!.autorizadas > 0 ? `${t!.autorizadas} com autorização` : 'nenhuma autorização'}</Text>,
-                    <SafetyCertificateOutlined />, t!.descontos > 0 ? '#d48806' : undefined)}
-                </Col>
-                <Col xs={12} lg={4}>
-                  {kpi('Taxas de pagamento', brl(t!.taxas),
-                    <Text type="secondary" style={{ fontSize: 11 }}>{t!.faturamento > 0 ? `${((t!.taxas / t!.faturamento) * 100).toFixed(2).replace('.', ',')}% do faturamento` : '—'}</Text>,
-                    <CreditCardOutlined />)}
-                </Col>
-              </Row>
-
               {/* Gráfico + formas */}
               <Row gutter={[14, 14]}>
                 <Col xs={24} xl={16}>
@@ -321,7 +283,7 @@ const CentralVendas: React.FC = () => {
           )}
         </Spin>
       </Space>
-    </div>
+    </Tela>
   );
 };
 

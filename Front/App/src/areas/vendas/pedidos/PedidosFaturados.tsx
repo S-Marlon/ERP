@@ -4,7 +4,7 @@
 // (vira sinal); o que já foi pago (sinal do orçamento, entrada) vira a parcela 1 quitada ao faturar.
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, Button, Card, Checkbox, Col, DatePicker, Descriptions, Drawer, Empty, Flex, Input, Modal, Row, Segmented, Select, Space, Steps, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Checkbox, Col, DatePicker, Descriptions, Drawer, Empty, Flex, Input, Modal, Row, Select, Space, Steps, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { CarOutlined, CopyOutlined, DeleteOutlined, DollarOutlined, FileDoneOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SaveOutlined, StopOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
@@ -19,8 +19,9 @@ import { lerConfiguracoes } from '../../../shared/core/configuracoes/configuraco
 import { brl, hojeIso as hoje } from '../../../shared/utils/formatar';
 import { adiantamentosApi } from '../pdv/services/adiantamentosApi';
 import { caixaStore } from '../caixa/caixaStore';
+import { NumeroTela, Tela } from '../../../shared/components/tela/Tela';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const dataBr = (s?: string | null) => (s ? `${s.slice(0, 10).split('-').reverse().join('/')}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : '—');
 const qtd = (v: number) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
@@ -355,27 +356,22 @@ const PedidosFaturados: React.FC = () => {
   const visiveis = termo ? lista.filter(p => `${p.id} ${p.cliente} ${p.pedidoCliente || ''} ${p.notaNumero || ''}`.toLowerCase().includes(termo)) : lista;
   const abertos = lista.filter(p => ['CONFIRMADO', 'FATURADO', 'ENTREGUE_SEM_NOTA'].includes(p.etapa));
   const atrasados = abertos.filter(p => !p.entregueEm && p.previsaoEntrega && p.previsaoEntrega < hoje()).length;
+  const numeros: NumeroTela[] = [
+    { chave: 'andamento', rotulo: 'Em andamento', valor: brl(abertos.reduce((a, p) => a + p.total, 0)), det: `${abertos.length} pedido(s)` },
+    { chave: 'atrasados', rotulo: 'Entrega atrasada', valor: String(atrasados), estado: atrasados > 0 ? 'ruim' : 'ok',
+      det: atrasados > 0 ? 'passou da previsão de entrega' : 'nenhum atrasado' },
+    { chave: 'receber', rotulo: 'A receber dos pedidos', valor: brl(abertos.reduce((a, p) => a + (p.aReceber || 0), 0)) },
+  ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <Tela titulo="Pedidos faturados" subtitulo={'Venda para empresa com entrega depois: nasce de um orçamento (botão "Pedido" em Vendas › Orçamentos).'}
+      acoes={<>
+        <Input.Search allowClear placeholder="Cliente, nº, OC ou NF" style={{ width: 240 }} value={busca} onChange={e => setBusca(e.target.value)} />
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} /></Tooltip>
+      </>}
+      abas={{ valor: situacao, onChange: setSituacao, opcoes: [{ valor: 'ABERTOS', rotulo: 'Em andamento', conta: abertos.length }, { valor: 'TODOS', rotulo: 'Todos' }] }}
+      numeros={numeros}>
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
-        <Flex justify="space-between" align="center" wrap gap={8}>
-          <div>
-            <Title level={4} style={{ margin: 0 }}>Pedidos faturados</Title>
-            <Text type="secondary">Venda para empresa com entrega depois: nasce de um orçamento (botão "Pedido" em Vendas › Orçamentos).</Text>
-          </div>
-          <Space wrap>
-            <Input.Search allowClear placeholder="Cliente, nº, OC ou NF" style={{ width: 240 }} value={busca} onChange={e => setBusca(e.target.value)} />
-            <Segmented value={situacao} onChange={v => setSituacao(v as any)} options={[{ value: 'ABERTOS', label: 'Em andamento' }, { value: 'TODOS', label: 'Todos' }]} />
-            <Button icon={<ReloadOutlined />} onClick={carregar} loading={carregando} />
-          </Space>
-        </Flex>
-        {abertos.length > 0 && (
-          <Text type="secondary">
-            {abertos.length} em andamento · {brl(abertos.reduce((a, p) => a + p.total, 0))}
-            {atrasados > 0 && <Text type="danger"> · {atrasados} com entrega atrasada</Text>}
-          </Text>
-        )}
         <Card size="small">
           <Table<PedidoFaturadoResumo> size="small" rowKey="id" loading={carregando} dataSource={visiveis} pagination={{ pageSize: 30, hideOnSinglePage: true }}
             onRow={p => ({ onClick: () => setAberto(p.id), style: { cursor: 'pointer' } })}
@@ -403,7 +399,7 @@ const PedidosFaturados: React.FC = () => {
         </Card>
       </Space>
       <FichaPedido id={aberto} onFechar={() => setAberto(null)} onMudou={carregar} />
-    </div>
+    </Tela>
   );
 };
 
