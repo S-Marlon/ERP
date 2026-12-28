@@ -2,7 +2,7 @@
 // obra, tipo_origem = SINAL/SALDO) e os recebimentos são as baixas delas. O cliente da obra é uma pessoa da empresa
 // (pessoas_*); a tabela de clientes do módulo guarda os dados de contrato e a ligação (id_pessoa). Obra sem cliente usa
 // o cliente genérico da empresa (o nome e o telefone de quem contratou ficam na obra).
-// As antigas modulo_hidraulica_pocos_parcelas/_recebimentos ficaram só como cópia (passadas em 2026-12-23).
+// As antigas modulo_hidraulica_pocos_parcelas/_recebimentos foram passadas em 2026-12-23 e apagadas em 2026-12-28.
 
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 

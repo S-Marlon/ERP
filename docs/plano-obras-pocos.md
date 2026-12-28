@@ -80,8 +80,8 @@ com a loja, se um dia for o caso, é uma decisão nova.
   - Falta (combinar): "carregar fichas do raio" para a análise dizer a profundidade típica da rocha e sugerir revestimento.
 
 ## Etapa 3 (sinal e cobrança)
-- A cobrança fica **no próprio módulo** (`modulo_hidraulica_pocos_parcelas`, `_adicionais`, `_recebimentos`), separada
-  do contas a receber e do caixa da loja.
+- A cobrança nasceu no próprio módulo (`modulo_hidraulica_pocos_parcelas`, `_recebimentos`, apagadas em 2026-12-28);
+  hoje as parcelas são contas a receber da empresa (ver o fim desta etapa). Os adicionais seguem em `_adicionais`.
 - Sinal na obra (`valor_sinal`, `sinal_quando`): ANTES = a obra só vai para "em execução" com a parcela do sinal paga;
   NO_ATO = libera o início e fica cobrando. A parcela do sinal acompanha o valor (não fica abaixo do já recebido).
 - Adicional nasce pendente e só entra no saldo aprovado, com o meio (mensagem, assinatura, presencial, telefone), a data

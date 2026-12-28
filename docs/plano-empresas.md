@@ -223,7 +223,7 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    (a loja continua exigindo o caixa aberto); cheque e boleto viraram formas do financeiro padrão. O código do módulo
    lê pelas "visões" de `parcelasObra.ts` e recebe/estorna pelas funções do núcleo (`registrarBaixa`/`registrarEstorno`).
    O Painel separa no detalhe o que veio das obras (já está nos recebimentos); o Resultado mantém a linha das obras.
-   Falta: apagar `modulo_hidraulica_pocos_parcelas`/`_recebimentos` (cópia antiga) quando o dono conferir.
+   As antigas `modulo_hidraulica_pocos_parcelas`/`_recebimentos` foram apagadas em 2026-12-28.
 8. **NFS-e (nota de serviço) das empresas de poço**, pronta para quando houver o A1 de cada uma: emissão, cancelamento,
    PDF/XML e envio ao cliente, atrás do `<ExigeCertificado>` como as outras funções fiscais.
    - **Padrão nacional:** a Mac e a JS são MEI, e o MEI é obrigado a emitir no **padrão nacional da NFS-e** desde
