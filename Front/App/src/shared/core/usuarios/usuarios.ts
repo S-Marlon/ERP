@@ -3,7 +3,9 @@
 
 /** empresa: o tenant do usuário (a troca de usuário leva junto a empresa dele); sem ela, a 1. */
 export interface UsuarioResumo { id: number; nome: string; cargo: string; nivel: number; ativo: boolean; empresa: number; /** escolher pede a senha */ temSenha?: boolean;
-  /** usuário de um parceiro de consignação: entra no acesso do parceiro (só os produtos dele) */ idParceiro?: number | null }
+  /** usuário de um parceiro de consignação: entra no acesso do parceiro (só os produtos dele) */ idParceiro?: number | null;
+  /** acesso do cargo: PDV = só o PDV e o caixa (o servidor também fecha o resto) */ acesso?: AcessoCargo }
+export type AcessoCargo = 'COMPLETO' | 'PDV';
 export interface UsuarioAtual { id: number; nome: string; cargo: string; empresa: number }
 export interface EmpresaResumo { id: number; nome: string; situacao: string; /** LOJA ou SERVICOS (shared/core/empresa/pacotes.ts) */ pacote?: string }
 
@@ -25,7 +27,7 @@ export const lerListaUsuarios = (texto: string | null): UsuarioResumo[] => {
   if (!Array.isArray(l)) return [];
   return l.filter((u: any) => u && Number(u.id) > 0 && typeof u.nome === 'string')
     .map((u: any) => ({ id: Number(u.id), nome: u.nome, cargo: String(u.cargo ?? ''), nivel: Number(u.nivel) || 0, ativo: Boolean(u.ativo), empresa: Number(u.empresa) > 0 ? Number(u.empresa) : 1, temSenha: Boolean(u.temSenha),
-      idParceiro: Number(u.idParceiro) > 0 ? Number(u.idParceiro) : null }));
+      idParceiro: Number(u.idParceiro) > 0 ? Number(u.idParceiro) : null, acesso: u.acesso === 'PDV' ? 'PDV' as const : 'COMPLETO' as const }));
 };
 
 export const lerListaEmpresas = (texto: string | null): EmpresaResumo[] => {
@@ -64,10 +66,20 @@ export const parceiroDoAtual = (atual: UsuarioAtual | null, lista: UsuarioResumo
   return u?.ativo && u.idParceiro ? u.idParceiro : null;
 };
 
-/** No acesso do parceiro, para quem dá para trocar: só os usuários do mesmo parceiro e os que têm senha (o ADM).
- *  Assim o parceiro não sai para um usuário da loja sem senha. Fora do acesso, para qualquer um. */
-export const podeTrocarPara = (u: UsuarioResumo, parceiroAtual: number | null) =>
-  !parceiroAtual || Boolean(u.temSenha) || u.idParceiro === parceiroAtual;
+/** O cargo do usuário escolhido é só PDV e caixa? */
+export const soPdvDoAtual = (atual: UsuarioAtual | null, lista: UsuarioResumo[]): boolean => {
+  const u = atual ? lista.find(x => x.id === atual.id) : undefined;
+  return Boolean(u?.ativo && u.acesso === 'PDV');
+};
+
+/** Para quem dá para trocar: no acesso do parceiro, só os usuários do mesmo parceiro e os que têm senha (o ADM); no
+ *  cargo só PDV, só os outros "só PDV" e os que têm senha. Assim ninguém sai do acesso fechado para um usuário sem senha.
+ *  Fora deles, para qualquer um. */
+export const podeTrocarPara = (u: UsuarioResumo, parceiroAtual: number | null, soPdvAtual = false) => {
+  if (parceiroAtual) return Boolean(u.temSenha) || u.idParceiro === parceiroAtual;
+  if (soPdvAtual) return Boolean(u.temSenha) || (u.acesso === 'PDV' && !u.idParceiro);
+  return true;
+};
 
 /** Escolher este usuário pede a senha? (o que já está escolhido neste computador não pede de novo) */
 export const pedeSenha = (u: UsuarioResumo, atual: UsuarioAtual | null) => Boolean(u.temSenha) && atual?.id !== u.id;

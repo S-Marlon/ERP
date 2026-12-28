@@ -20,12 +20,12 @@ import { useModulos } from '../modulos/modulosStore';
 // Perfil deste computador (balcão mostra só algumas telas)
 import { itemDaRota } from './layout/menuRotas';
 import { telaInicialDoBalcao, telaLiberada } from '../shared/core/estacao/estacao';
-import { useEstacao } from '../shared/core/estacao/estacaoStore';
+import { useTelasVisiveis } from '../shared/core/estacao/telasVisiveis';
 import { TelaEscondida } from '../shared/core/estacao/LiberarEstacao';
 import { useTema } from '../shared/core/tema/TemaDaEmpresa';
 import { telaInicialDoPacote, telaNoPacote } from '../shared/core/empresa/pacotes';
 import { TelaForaDoPacote } from '../shared/core/empresa/TelaForaDoPacote';
-import { usePacote, useParceiroDoUsuario } from '../shared/core/usuarios/usuarioStore';
+import { usePacote, useParceiroDoUsuario, useSoPdv } from '../shared/core/usuarios/usuarioStore';
 import { ROTA_DO_PARCEIRO } from '../shared/core/usuarios/usuarios';
 
 // Cada tela é um pedaço separado do pacote, baixado só quando o operador abre a tela (a primeira abertura fica
@@ -113,8 +113,10 @@ export default function AppLayout() {
   // Módulos plugáveis ligados nesta loja (rotas e menu)
   const { ativos: modulosAtivos, carregado: modulosCarregados } = useModulos();
   const isPDV = location.pathname.startsWith("/vendas/pdv");
-  // Computador de balcão: tela fora das marcadas não abre (o Início leva à primeira tela liberada, de preferência o PDV)
-  const { telas } = useEstacao();
+  // Computador de balcão: tela fora das marcadas não abre (o Início leva à primeira tela liberada, de preferência o PDV).
+  // Cargo só PDV: em qualquer computador, só o PDV (com o painel do caixa); o servidor também fecha o resto.
+  const telas = useTelasVisiveis();
+  const soPdv = useSoPdv();
   const escondida = telas !== null && !telaLiberada(itemDaRota(location.pathname)?.item.key ?? null, telas);
   // Empresa sem loja (pacote SERVICOS): telas da loja não abrem e o Início leva à central dela
   const pacote = usePacote();
@@ -194,7 +196,7 @@ export default function AppLayout() {
               ? (modulosCarregados ? <Navigate to={inicialDoPacote} replace /> : <div style={{ padding: 24, color: '#999' }}>Carregando…</div>)
               : <TelaForaDoPacote inicial={inicialDoPacote} />
           ) : escondida ? (
-            location.pathname === '/' ? <Navigate to={telaInicialDoBalcao(telas!)} replace /> : <TelaEscondida />
+            location.pathname === '/' || soPdv ? <Navigate to={telaInicialDoBalcao(telas!)} replace /> : <TelaEscondida />
           ) : (
           <Routes>
             <Route path="/" element={<CentralDoDia />} />

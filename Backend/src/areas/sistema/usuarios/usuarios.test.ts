@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { ErroUsuario, ficariaSemAdm, limparNome, lerSenhaUsuario, lerUsuario, podeAdministrar } from './usuarios';
+import { ErroUsuario, ficariaSemAdm, limparNome, lerAcessoDoCargo, lerSenhaUsuario, lerUsuario, podeAdministrar } from './usuarios';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const erro = (f: () => unknown, trecho: string) => {
@@ -39,4 +39,11 @@ teste('só o ADM escolhido mexe em usuários e empresas (empresa sem ADM fica li
   assert.strictEqual(podeAdministrar(80, true), false);
   assert.strictEqual(podeAdministrar(null, true), false);
   assert.strictEqual(podeAdministrar(null, false), true);
+});
+
+teste('acesso do cargo: completo ou só PDV, nunca o ADM', () => {
+  assert.strictEqual(lerAcessoDoCargo('PDV', 40), 'PDV');
+  assert.strictEqual(lerAcessoDoCargo('completo', 100), 'COMPLETO');
+  erro(() => lerAcessoDoCargo('PDV', 100), 'ADM');
+  erro(() => lerAcessoDoCargo('X', 40), 'Escolha');
 });

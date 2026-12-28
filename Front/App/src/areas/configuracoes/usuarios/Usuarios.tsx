@@ -1,6 +1,7 @@
 // Configurações › Usuários: quem vende/opera, com o cargo. O nome escolhido no computador vai para o registro da venda.
 // A troca é livre, menos para quem tem senha (a troca pede a senha); o último ADM ativo não pode ser desativado nem rebaixado.
-// Só o ADM escolhido cadastra, edita e põe senha (o backend confere de novo).
+// Só o ADM escolhido cadastra, edita e põe senha (o backend confere de novo). Cargo marcado "só PDV e caixa" deixa os
+// usuários dele só com o PDV, em qualquer computador (o servidor também fecha o resto).
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { EditOutlined, LockOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons';
@@ -72,6 +73,17 @@ const Usuarios: React.FC = () => {
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao salvar a senha do usuário.'); } finally { setSalvando(false); }
   };
 
+  /** Liga ou desliga o "só PDV e caixa" de um cargo */
+  const [mudandoCargo, setMudandoCargo] = useState<number | null>(null);
+  const mudarAcesso = async (c: CargoCadastro, soPdv: boolean) => {
+    setMudandoCargo(c.id);
+    try {
+      setDados(await usuariosApi.acessoCargo(c.id, soPdv ? 'PDV' : 'COMPLETO'));
+      message.success(soPdv ? `${c.nome}: só PDV e caixa.` : `${c.nome}: acesso completo.`);
+      usuarioStore.recarregar().catch(() => undefined);
+    } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao salvar o acesso do cargo.'); } finally { setMudandoCargo(null); }
+  };
+
   const cargos: CargoCadastro[] = dados?.cargos.filter(c => c.ativo) || [];
   return (
     <div style={{ padding: 16, maxWidth: 1000 }}>
@@ -91,7 +103,8 @@ const Usuarios: React.FC = () => {
         rowClassName={u => (u.ativo ? '' : 'linha-inativa')}
         columns={[
           { title: 'Nome', dataIndex: 'nome', render: (v: string, u) => <Space>{v}{atual?.id === u.id && <Tag color="blue">neste computador</Tag>}</Space> },
-          { title: 'Cargo', dataIndex: 'cargo', width: 200, render: (v: string, u) => <>{v}{u.idParceiro && <Tag color="purple" style={{ marginLeft: 6 }}>acesso de {nomeDoParceiro(u.idParceiro)}</Tag>}</> },
+          { title: 'Cargo', dataIndex: 'cargo', width: 200, render: (v: string, u) => <>{v}{u.idParceiro ? <Tag color="purple" style={{ marginLeft: 6 }}>acesso de {nomeDoParceiro(u.idParceiro)}</Tag>
+            : u.acesso === 'PDV' && <Tag color="cyan" style={{ marginLeft: 6 }}>só PDV</Tag>}</> },
           { title: 'Senha', dataIndex: 'temSenha', width: 110, render: (v: boolean) => (v ? <Tag icon={<LockOutlined />} color="gold">pede senha</Tag> : <Text type="secondary">livre</Text>) },
           { title: 'Situação', dataIndex: 'ativo', width: 110, render: (v: boolean) => <Tag color={v ? 'green' : 'default'}>{v ? 'Ativo' : 'Inativo'}</Tag> },
           { title: 'Último uso', dataIndex: 'ultimoUso', width: 150, render: (v: string | null) => dataHora(v) },
@@ -106,6 +119,21 @@ const Usuarios: React.FC = () => {
         ]} />
       <style>{'.linha-inativa td { opacity: .5; }'}</style>
 
+      <Title level={5} style={{ marginTop: 24 }}>Cargos</Title>
+      <Text type="secondary">Cargo só PDV e caixa: quem tem esse cargo vê só o PDV (com abrir, sangria, suprimento e fechar o caixa, e
+        receber o fiado), em qualquer computador. Não abre financeiro, compras, catálogo, configurações nem o histórico de caixas.</Text>
+      <Table style={{ marginTop: 8, maxWidth: 560 }} rowKey="id" size="small" pagination={false} dataSource={cargos}
+        columns={[
+          { title: 'Cargo', dataIndex: 'nome' },
+          { title: 'Usuários', key: 'u', width: 90, align: 'right', render: (_, c) => (dados?.usuarios || []).filter(u => u.ativo && u.idCargo === c.id).length },
+          {
+            title: 'Só PDV e caixa', dataIndex: 'acesso', width: 140, render: (v: string, c) => (
+              <Switch size="small" checked={v === 'PDV'} loading={mudandoCargo === c.id} disabled={!adm || c.nivel >= 100}
+                title={c.nivel >= 100 ? 'O ADM tem sempre o acesso completo.' : undefined} onChange={on => mudarAcesso(c, on)} />
+            ),
+          },
+        ]} />
+
       <Modal open={!!editando} title={editando === 'novo' ? 'Novo usuário' : 'Editar usuário'} okText="Salvar" cancelText="Cancelar"
         confirmLoading={salvando} onOk={salvar} onCancel={() => setEditando(null)} forceRender>
         <Form form={form} layout="vertical">
@@ -113,7 +141,7 @@ const Usuarios: React.FC = () => {
             <Input maxLength={60} autoFocus />
           </Form.Item>
           <Form.Item name="idCargo" label="Cargo" rules={[{ required: true, message: 'Escolha o cargo.' }]}>
-            <Select options={cargos.map(c => ({ value: c.id, label: c.nome }))} />
+            <Select options={cargos.map(c => ({ value: c.id, label: c.acesso === 'PDV' ? `${c.nome} (só PDV e caixa)` : c.nome }))} />
           </Form.Item>
           {parceiros.length > 0 && (
             <Form.Item name="idParceiro" label="Parceiro de consignação"

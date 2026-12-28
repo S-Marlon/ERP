@@ -34,6 +34,15 @@ export const lerSenhaUsuario = (valor: unknown): string | null => {
   return senha;
 };
 
+/** Acesso pedido para um cargo: COMPLETO ou PDV (só PDV e caixa). O cargo ADM nunca fica só PDV (ninguém mais
+ *  conseguiria cadastrar e mudar usuários). */
+export const lerAcessoDoCargo = (valor: unknown, nivelDoCargo: number): 'COMPLETO' | 'PDV' => {
+  const v = String(valor ?? '').toUpperCase();
+  if (v !== 'COMPLETO' && v !== 'PDV') throw new ErroUsuario('Escolha o acesso do cargo: completo ou só PDV e caixa.');
+  if (v === 'PDV' && nivelDoCargo >= NIVEL_ADM) throw new ErroUsuario('O cargo ADM não pode ficar só com o PDV.');
+  return v;
+};
+
 /** Pode mexer em usuários e empresas? Só o ADM escolhido no computador; empresa ainda sem ADM ativo fica livre
  *  (para cadastrar o primeiro). */
 export const podeAdministrar = (nivelDoUsuario: number | null, empresaTemAdm: boolean) =>

@@ -47,6 +47,9 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
 - **Acesso do parceiro de consignação:** usuário ligado a um parceiro (`sistema_usuarios.id_parceiro`) só usa Meus produtos
   (`/parceiro`, `estoque/consignacao/portal.controller.ts`); `areas/sistema/usuarios/travaDoParceiro.ts` fecha o resto no
   servidor. Rota nova que o parceiro precise usar entra em `acessoDoParceiro.ts`. Toda mudança dele vai para `sistema_auditoria`.
+- **Cargo só PDV e caixa** (`sistema_cargos.acesso = 'PDV'`, marcado em Configurações › Usuários › Cargos): o usuário dele vê só
+  o PDV em qualquer computador e o servidor recusa o resto (`areas/sistema/usuarios/acessoDoPdv.ts`, na mesma trava do parceiro).
+  Chamada nova que o PDV ou o painel do caixa passe a fazer (gravação, ou leitura de financeiro/compras/fiscal) entra em `acessoDoPdv.ts`.
 - **Integração com canais (ML) é de mão dupla:** o que o canal calcula (frete, tarifa, "você recebe") o ERP **lê do canal**
   para o anúncio publicado; a conta própria do ERP é só para o que ainda não está lá. Regra de custo do canal fica numa função
   pura com teste e a data em que foi conferida com o painel. Ver `docs/incidentes/2026-10-16-frete-ml-divergente.md`.

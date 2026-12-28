@@ -15,7 +15,7 @@ import { useNotificacoes } from "../../../shared/core/notificacoes/NotificacoesC
 import { ListaTrabalhoBotao } from "../../../shared/core/listaTrabalho/ListaTrabalhoBotao";
 import { MENU_CONFIGURACOES, MENU_PRINCIPAL, tituloDaRota } from "../menuRotas";
 import { telaLiberada } from "../../../shared/core/estacao/estacao";
-import { useEstacao } from "../../../shared/core/estacao/estacaoStore";
+import { useTelasVisiveis } from "../../../shared/core/estacao/telasVisiveis";
 import { usePacote, useParceiroDoUsuario, useUsuarios } from "../../../shared/core/usuarios/usuarioStore";
 import { ROTA_DO_PARCEIRO } from "../../../shared/core/usuarios/usuarios";
 import { telaNoPacote } from "../../../shared/core/empresa/pacotes";
@@ -96,8 +96,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
   }, []);
-  // Computador de balcão: a busca só oferece as telas que ele mostra
-  const { telas } = useEstacao();
+  // Computador de balcão (e cargo só PDV): a busca só oferece as telas que ele mostra
+  const telas = useTelasVisiveis();
   const pacote = usePacote();
   // Usuário de parceiro: a busca só oferece o acesso dele
   const idParceiro = useParceiroDoUsuario();

@@ -23,6 +23,14 @@ export const TELAS_BALCAO_PADRAO = [
   '/parceiros/clientes',
 ];
 
+/** Telas do usuário de cargo "só PDV" (o painel do caixa fica dentro do PDV), em qualquer computador. */
+export const TELAS_SO_PDV = ['/vendas/pdv'];
+
+/** Telas que aparecem: o cargo só PDV manda (a senha de autorização do balcão não libera mais que isso); senão, as do
+ *  computador (null = todas). */
+export const telasVisiveis = (telasDoComputador: string[] | null, soPdv: boolean): string[] | null =>
+  soPdv ? TELAS_SO_PDV : telasDoComputador;
+
 /** Telas que nunca somem (o operador precisa trocar o nome, pedir ajuda e ver/liberar este computador). */
 export const TELAS_SEMPRE = ['/configuracoes/perfil', '/configuracoes/computador', '/ajuda'];
 

@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { conferirAtual, ehAdm, lerListaUsuarios, parceiroDoAtual, podeTrocarPara, lerUsuarioAtual, nomeDoOperador, pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
+import { conferirAtual, ehAdm, lerListaUsuarios, parceiroDoAtual, podeTrocarPara, soPdvDoAtual, lerUsuarioAtual, nomeDoOperador, pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
 
 const t = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const lista: UsuarioResumo[] = [
@@ -84,4 +84,17 @@ t('acesso do parceiro: troca só para o mesmo parceiro ou para quem tem senha', 
   assert.equal(podeTrocarPara(base, 4), false);
   assert.equal(podeTrocarPara({ ...base, idParceiro: 5 }, 4), false);
   assert.equal(podeTrocarPara(base, null), true);
+});
+
+t('cargo só PDV: reconhece e só troca para outro só PDV ou quem tem senha', () => {
+  const base = { id: 9, nome: 'Ana', cargo: 'Caixa', nivel: 40, ativo: true, empresa: 1 };
+  const l = lerListaUsuarios(JSON.stringify([{ ...base, acesso: 'PDV' }, { ...base, id: 1, nome: 'ADM', acesso: 'X' }]));
+  assert.equal(l[0].acesso, 'PDV');
+  assert.equal(l[1].acesso, 'COMPLETO');
+  assert.equal(soPdvDoAtual({ id: 9, nome: 'Ana', cargo: '', empresa: 1 }, l), true);
+  assert.equal(soPdvDoAtual({ id: 1, nome: 'ADM', cargo: '', empresa: 1 }, l), false);
+  assert.equal(podeTrocarPara({ ...base, acesso: 'PDV' }, null, true), true);
+  assert.equal(podeTrocarPara({ ...base, acesso: 'COMPLETO' }, null, true), false);
+  assert.equal(podeTrocarPara({ ...base, acesso: 'COMPLETO', temSenha: true }, null, true), true);
+  assert.equal(podeTrocarPara({ ...base, acesso: 'COMPLETO' }, null, false), true);
 });

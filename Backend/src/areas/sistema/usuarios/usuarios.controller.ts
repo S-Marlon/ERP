@@ -5,27 +5,28 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { tenantDe, usuarioDe } from '../../../infra/requisicao';
 import { responderErro } from '../../../infra/erros';
-import { ErroUsuario, ficariaSemAdm, lerSenhaUsuario, lerUsuario, NIVEL_ADM, podeAdministrar } from './usuarios';
+import { ErroUsuario, ficariaSemAdm, lerAcessoDoCargo, lerSenhaUsuario, lerUsuario, NIVEL_ADM, podeAdministrar } from './usuarios';
 import { conferirSenha, gerarHashSenha } from '../../vendas/regras/regrasVenda';
-import { esquecerParceiroDoUsuario } from './travaDoParceiro';
+import { esquecerParceiroDoUsuario, esquecerTravas } from './travaDoParceiro';
+import { lerAcesso } from './acessoDoPdv';
 
 const DUPLICADO = 'Já existe um usuário com esse nome (o nome é o que aparece na venda; use sobrenome ou apelido).';
 
 const listar = async (tenant: number) => {
   const [[usuarios], [cargos]]: any = await Promise.all([
     pool.execute(
-      `SELECT u.id_usuario, u.nome, u.id_cargo, c.nome AS cargo, c.nivel, u.ativo, u.senha_hash IS NOT NULL AS tem_senha, u.id_parceiro,
+      `SELECT u.id_usuario, u.nome, u.id_cargo, c.nome AS cargo, c.nivel, c.acesso, u.ativo, u.senha_hash IS NOT NULL AS tem_senha, u.id_parceiro,
               DATE_FORMAT(u.ultimo_uso, '%Y-%m-%d %H:%i') AS ultimo_uso
        FROM sistema_usuarios u JOIN sistema_cargos c ON c.id_cargo = u.id_cargo
        WHERE u.tenant_id = ? ORDER BY u.ativo DESC, u.nome`, [tenant]),
-    pool.execute(`SELECT id_cargo, nome, nivel, ativo FROM sistema_cargos WHERE tenant_id = ? ORDER BY nivel DESC, nome`, [tenant]),
+    pool.execute(`SELECT id_cargo, nome, nivel, acesso, ativo FROM sistema_cargos WHERE tenant_id = ? ORDER BY nivel DESC, nome`, [tenant]),
   ]);
   return {
     usuarios: (usuarios as any[]).map(u => ({
-      id: Number(u.id_usuario), nome: u.nome, idCargo: Number(u.id_cargo), cargo: u.cargo, nivel: Number(u.nivel),
+      id: Number(u.id_usuario), nome: u.nome, idCargo: Number(u.id_cargo), cargo: u.cargo, nivel: Number(u.nivel), acesso: lerAcesso(u.acesso),
       ativo: Boolean(u.ativo), temSenha: Boolean(u.tem_senha), idParceiro: u.id_parceiro ? Number(u.id_parceiro) : null, ultimoUso: u.ultimo_uso || null,
     })),
-    cargos: (cargos as any[]).map(c => ({ id: Number(c.id_cargo), nome: c.nome, nivel: Number(c.nivel), ativo: Boolean(c.ativo) })),
+    cargos: (cargos as any[]).map(c => ({ id: Number(c.id_cargo), nome: c.nome, nivel: Number(c.nivel), acesso: lerAcesso(c.acesso), ativo: Boolean(c.ativo) })),
   };
 };
 
@@ -134,6 +135,23 @@ export const definirSenhaUsuario = async (req: Request, res: Response) => {
     return res.json(await listar(tenant));
   } catch (e) {
     return responderErro(res, e, 'Erro ao salvar a senha do usuário.');
+  }
+};
+
+/** PUT /api/sistema/usuarios/cargos/:id/acesso { acesso: COMPLETO | PDV } — só o ADM; o cargo ADM não fica só PDV. */
+export const salvarAcessoCargo = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  const id = Number(req.params.id);
+  try {
+    await exigirAdm(req, 'mudar o acesso dos cargos');
+    const [[c]]: any = await pool.execute(`SELECT nivel FROM sistema_cargos WHERE tenant_id = ? AND id_cargo = ?`, [tenant, id]);
+    if (!c) throw new ErroUsuario('Cargo não encontrado.', 404);
+    const acesso = lerAcessoDoCargo(req.body?.acesso, Number(c.nivel));
+    await pool.execute(`UPDATE sistema_cargos SET acesso = ? WHERE tenant_id = ? AND id_cargo = ?`, [acesso, tenant, id]);
+    esquecerTravas();
+    return res.json(await listar(tenant));
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao salvar o acesso do cargo.');
   }
 };
 

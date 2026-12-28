@@ -4,14 +4,15 @@ import { useSyncExternalStore } from 'react';
 import { json, pedir } from '../../api/cliente';
 import { anotarNomeDaEmpresa, empresaAtual, trocarEmpresa } from '../empresa/empresaAtual';
 import { lerPacote, Pacote } from '../empresa/pacotes';
-import { CHAVE_USUARIO_ATUAL, conferirAtual, ehAdm, parceiroDoAtual, EmpresaResumo, lerListaEmpresas, lerListaUsuarios, lerUsuarioAtual, UsuarioAtual, UsuarioResumo } from './usuarios';
+import { AcessoCargo, CHAVE_USUARIO_ATUAL, conferirAtual, ehAdm, parceiroDoAtual, soPdvDoAtual, EmpresaResumo, lerListaEmpresas, lerListaUsuarios, lerUsuarioAtual, UsuarioAtual, UsuarioResumo } from './usuarios';
 
 const CHAVE_ATUAL = CHAVE_USUARIO_ATUAL;
 const CHAVE_LISTA = 'erp:usuarios';
 const CHAVE_EMPRESAS = 'erp:empresas';
 
 export interface UsuarioCadastro extends UsuarioResumo { idCargo: number; ultimoUso: string | null }
-export interface CargoCadastro { id: number; nome: string; nivel: number; ativo: boolean }
+/** acesso: PDV = só o PDV e o caixa (Configurações › Usuários › Cargos) */
+export interface CargoCadastro { id: number; nome: string; nivel: number; acesso: AcessoCargo; ativo: boolean }
 export interface RespostaUsuarios { usuarios: UsuarioCadastro[]; cargos: CargoCadastro[] }
 export interface EstadoUsuarios { atual: UsuarioAtual | null; lista: UsuarioResumo[]; empresas: EmpresaResumo[] }
 interface RespostaEmpresas {
@@ -103,6 +104,12 @@ export const useEhAdm = () => {
 export const useParceiroDoUsuario = () => {
   const { atual, lista } = useUsuarios();
   return parceiroDoAtual(atual, lista);
+};
+
+/** O cargo do usuário escolhido é só PDV e caixa? (menu só com o PDV; o servidor também fecha o resto) */
+export const useSoPdv = () => {
+  const { atual, lista } = useUsuarios();
+  return soPdvDoAtual(atual, lista);
 };
 
 /** Pacote da empresa aberta (vem da cópia da lista de empresas; sem ela, LOJA = como sempre foi). */

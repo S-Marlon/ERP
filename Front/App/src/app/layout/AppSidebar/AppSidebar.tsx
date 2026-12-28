@@ -29,7 +29,8 @@ import { JanelaLiberar } from "../../../shared/core/estacao/LiberarEstacao";
 import { MarcaDaEmpresa } from "./MarcaDaEmpresa";
 import { useTema } from "../../../shared/core/tema/TemaDaEmpresa";
 import { filtrarMenuDoPacote } from "../../../shared/core/empresa/pacotes";
-import { usePacote, useParceiroDoUsuario } from "../../../shared/core/usuarios/usuarioStore";
+import { usePacote, useParceiroDoUsuario, useSoPdv } from "../../../shared/core/usuarios/usuarioStore";
+import { useTelasVisiveis } from "../../../shared/core/estacao/telasVisiveis";
 import { ROTA_DO_PARCEIRO } from "../../../shared/core/usuarios/usuarios";
 import { ShoppingOutlined } from "@ant-design/icons";
 
@@ -84,15 +85,18 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
   // Menu com os módulos plugáveis ligados nesta loja; num computador de balcão, só as telas marcadas
   const { ativos } = useModulos();
   const estacao = useEstacao();
+  // Telas do computador e, por cima, o cargo só PDV do usuário (aí a senha do balcão não libera mais nada)
+  const telas = useTelasVisiveis();
+  const soPdv = useSoPdv();
   // Empresa sem loja (pacote SERVICOS): sem vendas, catálogo, estoque e compras
   const pacote = usePacote();
   // Usuário de parceiro de consignação: o menu é só o acesso dele
   const idParceiro = useParceiroDoUsuario();
   const menu = useMemo(() => (idParceiro
     ? [{ key: ROTA_DO_PARCEIRO, label: 'Meus produtos', icon: <ShoppingOutlined /> }] as ItemMenu[]
-    : filtrarMenu(filtrarMenuDoPacote(menuComModulos(MENU_PRINCIPAL, ativos), pacote), estacao.telas)), [ativos, estacao.telas, pacote, idParceiro]);
+    : filtrarMenu(filtrarMenuDoPacote(menuComModulos(MENU_PRINCIPAL, ativos), pacote), telas)), [ativos, telas, pacote, idParceiro]);
   const [liberar, setLiberar] = useState(false);
-  const ehBalcao = estacao.config.perfil === 'BALCAO';
+  const ehBalcao = estacao.config.perfil === 'BALCAO' && !soPdv;
   const ate = estacao.liberadoAte ? new Date(estacao.liberadoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
 
   // Item e grupo da rota atual (sub-rotas também marcam o item certo)
@@ -126,7 +130,7 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
   };
 
   // Configurações (no balcão, só o que ele mostra)
-  const ve = (rota: string) => !idParceiro && telaLiberada(rota, estacao.telas);
+  const ve = (rota: string) => !idParceiro && telaLiberada(rota, telas);
   const configContent = (
     <Flex vertical gap={4} style={{ width: 230, padding: 4 }}>
       <Button type="text" icon={<UserOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/perfil')}>Meu Perfil</Button>

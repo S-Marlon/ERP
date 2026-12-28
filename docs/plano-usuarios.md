@@ -39,6 +39,15 @@ script SQL (fluxo de sempre) e a implementação em etapas.
   perfil (que não é ADM). Em 2026-12-28 os três ADM (Atimang, Mac, JS) ficaram com senha; criados "Usuário JS" (Gerente)
   e "Balcão" (Vendedor, para o balcão da Atimang).
 
+## Cargo só PDV e caixa (feito em 2026-12-28, antes do login)
+- `sistema_cargos.acesso` (`COMPLETO` ou `PDV`), marcado pelo ADM em Configurações › Usuários › Cargos; o cargo ADM nunca fica só PDV.
+  Na Atimang, Vendedor e Caixa ficaram só PDV (o usuário "Balcão" é Vendedor).
+- Menu, busca de telas e rotas: só o PDV (o painel do caixa fica dentro dele), em qualquer computador; a senha do computador de
+  balcão não libera mais que isso. A troca de usuário só vai para outro "só PDV" ou para quem tem senha, e o "Sair" some.
+- Servidor: a trava do parceiro (`travaDoParceiro.ts`) também confere o cargo; `acessoDoPdv.ts` libera só as gravações do PDV e do
+  caixa (venda, cancelamento, ajuste, devolução, orçamento/suspensa, cliente rápido, sinal, caixa, fiado na conta do cliente,
+  senha de autorização) e fecha as leituras de gestão (financeiro, compras, fiscal, patrimônio, painéis, histórico de caixas).
+
 ## Ideia geral
 | Conceito | O que é |
 |---|---|

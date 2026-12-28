@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { CONFIG_PADRAO, filtrarMenu, lerConfig, telaInicialDoBalcao, telaLiberada, TELAS_BALCAO_PADRAO } from './estacao';
+import { CONFIG_PADRAO, filtrarMenu, lerConfig, telaInicialDoBalcao, telaLiberada, TELAS_BALCAO_PADRAO, TELAS_SO_PDV, telasVisiveis } from './estacao';
 import type { ItemMenu } from '../../../app/layout/menuRotas';
 
 const t = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
@@ -46,4 +46,11 @@ t('telaInicialDoBalcao prefere o PDV', () => {
   assert.equal(telaInicialDoBalcao(['/vendas/do-dia', '/vendas/pdv']), '/vendas/pdv');
   assert.equal(telaInicialDoBalcao(['/vendas/do-dia']), '/vendas/do-dia');
   assert.equal(telaInicialDoBalcao([]), '/configuracoes/computador');
+});
+
+t('cargo só PDV manda nas telas, em qualquer computador', () => {
+  assert.deepEqual(telasVisiveis(null, true), TELAS_SO_PDV);
+  assert.deepEqual(telasVisiveis(['/vendas/pdv', '/vendas/do-dia'], true), TELAS_SO_PDV);
+  assert.deepEqual(telasVisiveis(['/vendas/do-dia'], false), ['/vendas/do-dia']);
+  assert.equal(telasVisiveis(null, false), null);
 });
