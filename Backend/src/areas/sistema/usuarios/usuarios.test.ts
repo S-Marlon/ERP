@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { ErroUsuario, ficariaSemAdm, limparNome, lerUsuario } from './usuarios';
+import { ErroUsuario, ficariaSemAdm, limparNome, lerSenhaUsuario, lerUsuario } from './usuarios';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const erro = (f: () => unknown, trecho: string) => {
@@ -23,4 +23,12 @@ teste('não deixa a loja sem ADM ativo', () => {
   assert.strictEqual(ficariaSemAdm([...us, { id: 3, ativo: true, nivel: 100 }], { id: 1, ativo: false, nivel: 100 }), false);
   // loja que ainda não tem ADM (carga não rodou): não trava
   assert.strictEqual(ficariaSemAdm([{ id: 2, ativo: true, nivel: 40 }], { id: 2, ativo: false, nivel: 40 }), false);
+});
+
+teste('senha do usuário: vazia tira, curta ou longa recusa', () => {
+  assert.strictEqual(lerSenhaUsuario(''), null);
+  assert.strictEqual(lerSenhaUsuario(undefined), null);
+  assert.strictEqual(lerSenhaUsuario('12345'), '12345');
+  erro(() => lerSenhaUsuario('123'), 'pelo menos 4');
+  erro(() => lerSenhaUsuario('x'.repeat(61)), 'no máximo 60');
 });

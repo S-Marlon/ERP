@@ -1,17 +1,19 @@
 // Usuários e cargos (sistema_usuarios, sistema_cargos). Sem login por enquanto: a lista serve para escolher quem está
-// usando o computador; o nome escolhido vai como "operador" nas gravações. Regras puras em usuarios.ts.
+// usando o computador; o nome escolhido vai como "operador" nas gravações. Usuário com senha (senha_hash, scrypt) só é
+// escolhido com ela. Regras puras em usuarios.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { tenantDe } from '../../../infra/requisicao';
 import { responderErro } from '../../../infra/erros';
-import { ErroUsuario, ficariaSemAdm, lerUsuario } from './usuarios';
+import { ErroUsuario, ficariaSemAdm, lerSenhaUsuario, lerUsuario } from './usuarios';
+import { conferirSenha, gerarHashSenha } from '../../vendas/regras/regrasVenda';
 
 const DUPLICADO = 'Já existe um usuário com esse nome (o nome é o que aparece na venda; use sobrenome ou apelido).';
 
 const listar = async (tenant: number) => {
   const [[usuarios], [cargos]]: any = await Promise.all([
     pool.execute(
-      `SELECT u.id_usuario, u.nome, u.id_cargo, c.nome AS cargo, c.nivel, u.ativo,
+      `SELECT u.id_usuario, u.nome, u.id_cargo, c.nome AS cargo, c.nivel, u.ativo, u.senha_hash IS NOT NULL AS tem_senha,
               DATE_FORMAT(u.ultimo_uso, '%Y-%m-%d %H:%i') AS ultimo_uso
        FROM sistema_usuarios u JOIN sistema_cargos c ON c.id_cargo = u.id_cargo
        WHERE u.tenant_id = ? ORDER BY u.ativo DESC, u.nome`, [tenant]),
@@ -20,7 +22,7 @@ const listar = async (tenant: number) => {
   return {
     usuarios: (usuarios as any[]).map(u => ({
       id: Number(u.id_usuario), nome: u.nome, idCargo: Number(u.id_cargo), cargo: u.cargo, nivel: Number(u.nivel),
-      ativo: Boolean(u.ativo), ultimoUso: u.ultimo_uso || null,
+      ativo: Boolean(u.ativo), temSenha: Boolean(u.tem_senha), ultimoUso: u.ultimo_uso || null,
     })),
     cargos: (cargos as any[]).map(c => ({ id: Number(c.id_cargo), nome: c.nome, nivel: Number(c.nivel), ativo: Boolean(c.ativo) })),
   };
@@ -82,5 +84,40 @@ export const marcarUsoUsuario = async (req: Request, res: Response) => {
     return res.json({ ok: true });
   } catch (e) {
     return responderErro(res, e, 'Erro ao anotar o uso do usuário.');
+  }
+};
+
+/** PUT /api/sistema/usuarios/:id/senha { senha, senhaAtual } — põe, troca ou tira (senha vazia) a senha do usuário.
+ *  Quem já tem senha só muda com a atual. */
+export const definirSenhaUsuario = async (req: Request, res: Response) => {
+  const tenant = tenantDe(req);
+  const id = Number(req.params.id);
+  try {
+    const nova = lerSenhaUsuario(req.body?.senha);
+    const [[u]]: any = await pool.execute(`SELECT senha_hash FROM sistema_usuarios WHERE tenant_id = ? AND id_usuario = ?`, [tenant, id]);
+    if (!u) throw new ErroUsuario('Usuário não encontrado.', 404);
+    if (u.senha_hash && !conferirSenha(String(req.body?.senhaAtual ?? ''), u.senha_hash)) {
+      throw new ErroUsuario('A senha atual não confere.', 403);
+    }
+    await pool.execute(`UPDATE sistema_usuarios SET senha_hash = ? WHERE tenant_id = ? AND id_usuario = ?`,
+      [nova ? gerarHashSenha(nova) : null, tenant, id]);
+    return res.json(await listar(tenant));
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao salvar a senha do usuário.');
+  }
+};
+
+/** POST /api/sistema/usuarios/:id/conferir-senha { empresa, senha } — antes de escolher um usuário com senha (pode ser
+ *  de outra empresa: a troca leva junto a empresa dele, por isso a empresa vem no corpo). */
+export const conferirSenhaUsuario = async (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  const empresa = Number(req.body?.empresa) || tenantDe(req);
+  try {
+    const [[u]]: any = await pool.execute(`SELECT senha_hash FROM sistema_usuarios WHERE tenant_id = ? AND id_usuario = ? AND ativo = 1`, [empresa, id]);
+    if (!u) throw new ErroUsuario('Usuário não encontrado.', 404);
+    if (u.senha_hash && !conferirSenha(String(req.body?.senha ?? ''), u.senha_hash)) throw new ErroUsuario('Senha incorreta.', 403);
+    return res.json({ ok: true });
+  } catch (e) {
+    return responderErro(res, e, 'Erro ao conferir a senha do usuário.');
   }
 };

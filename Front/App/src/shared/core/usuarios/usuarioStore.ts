@@ -83,6 +83,10 @@ export const usuarioStore = {
     gravar(CHAVE_ATUAL, null);
     trocarEmpresa({ id: e.id, nome: e.nome });
   },
+  /** Confere no servidor a senha de um usuário antes de escolhê-lo (sem internet não dá para conferir). */
+  conferirSenha(u: UsuarioResumo, senha: string) {
+    return pedir<{ ok: true }>(`/api/sistema/usuarios/${u.id}/conferir-senha`, json('POST', { empresa: u.empresa, senha }), 'Erro ao conferir a senha.');
+  },
   sair() {
     gravar(CHAVE_ATUAL, null);
     atualizar();

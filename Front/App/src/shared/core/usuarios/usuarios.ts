@@ -1,8 +1,8 @@
 // Usuário que está usando este computador (quem vende): regras puras. O nome escolhido vai para o "operador" da venda,
-// do caixa etc. Troca sem PIN (por enquanto só registra quem fez). Store em usuarioStore.ts.
+// do caixa etc. Troca com um clique; usuário com senha (o ADM, por exemplo) só com ela. Store em usuarioStore.ts.
 
 /** empresa: o tenant do usuário (a troca de usuário leva junto a empresa dele); sem ela, a 1. */
-export interface UsuarioResumo { id: number; nome: string; cargo: string; nivel: number; ativo: boolean; empresa: number }
+export interface UsuarioResumo { id: number; nome: string; cargo: string; nivel: number; ativo: boolean; empresa: number; /** escolher pede a senha */ temSenha?: boolean }
 export interface UsuarioAtual { id: number; nome: string; cargo: string; empresa: number }
 export interface EmpresaResumo { id: number; nome: string; situacao: string; /** LOJA ou SERVICOS (shared/core/empresa/pacotes.ts) */ pacote?: string }
 
@@ -18,7 +18,7 @@ export const lerListaUsuarios = (texto: string | null): UsuarioResumo[] => {
   const l = json(texto);
   if (!Array.isArray(l)) return [];
   return l.filter((u: any) => u && Number(u.id) > 0 && typeof u.nome === 'string')
-    .map((u: any) => ({ id: Number(u.id), nome: u.nome, cargo: String(u.cargo ?? ''), nivel: Number(u.nivel) || 0, ativo: Boolean(u.ativo), empresa: Number(u.empresa) > 0 ? Number(u.empresa) : 1 }));
+    .map((u: any) => ({ id: Number(u.id), nome: u.nome, cargo: String(u.cargo ?? ''), nivel: Number(u.nivel) || 0, ativo: Boolean(u.ativo), empresa: Number(u.empresa) > 0 ? Number(u.empresa) : 1, temSenha: Boolean(u.temSenha) }));
 };
 
 export const lerListaEmpresas = (texto: string | null): EmpresaResumo[] => {
@@ -41,6 +41,9 @@ export const conferirAtual = (atual: UsuarioAtual | null, lista: UsuarioResumo[]
   if (!u || !u.ativo || u.empresa !== empresa) return null;
   return { id: u.id, nome: u.nome, cargo: u.cargo, empresa: u.empresa };
 };
+
+/** Escolher este usuário pede a senha? (o que já está escolhido neste computador não pede de novo) */
+export const pedeSenha = (u: UsuarioResumo, atual: UsuarioAtual | null) => Boolean(u.temSenha) && atual?.id !== u.id;
 
 /** No balcão, o PDV pergunta quem está vendendo antes de vender (se houver usuário cadastrado). */
 export const precisaEscolher = (perfilEstacao: string, atual: UsuarioAtual | null, lista: UsuarioResumo[], empresa = 1) =>

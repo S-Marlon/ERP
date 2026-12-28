@@ -26,6 +26,14 @@ script SQL (fluxo de sempre) e a implementação em etapas.
 - É só esconder (o backend não barra). Com o login, o que a pessoa vê = o que o **cargo** permite **dentro** do que o
   computador mostra. Código: `Front/App/src/shared/core/estacao/`.
 
+## Senha para escolher o usuário (feito em 2026-12-28, antes do login)
+- Em **Configurações › Usuários**, botão **Senha** em cada usuário: põe, troca ou tira (trocar e tirar pedem a atual).
+  Fica em `sistema_usuarios.senha_hash` (scrypt, a mesma função da senha de autorização).
+- Usuário com senha (cadeado na lista do topo) só é escolhido com ela, conferida no servidor
+  (`POST /api/sistema/usuarios/:id/conferir-senha`); sem internet não dá para escolhê-lo. Os outros trocam com um clique.
+- É uma trava de uso, não um login: o backend continua aberto, a troca de empresa e o cadastro de usuários seguem livres,
+  e "Sair" volta ao nome do perfil. Primeiro uso: ADM Mac e ADM JS com senha (pedido do dono, para dar um usuário à JS).
+
 ## Ideia geral
 | Conceito | O que é |
 |---|---|

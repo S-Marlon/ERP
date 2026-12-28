@@ -1,11 +1,12 @@
-// Troca do usuário e da empresa deste computador (sem senha): seletor no cabeçalho e, no balcão, a pergunta "quem está vendendo?"
+// Troca do usuário e da empresa deste computador: seletor no cabeçalho e, no balcão, a pergunta "quem está vendendo?"
 // antes de vender. A lista vem da cópia guardada, então funciona sem internet. Usuário de outra empresa troca a empresa.
+// Usuário com senha (Configurações › Usuários) só é escolhido com ela, conferida no servidor; os outros, com um clique.
 import React, { useEffect, useState } from 'react';
-import { Button, Empty, Flex, Modal, Popover, Typography } from 'antd';
-import { BankOutlined, CheckOutlined, UserOutlined } from '@ant-design/icons';
+import { Button, Empty, Flex, Input, Modal, Popover, Typography } from 'antd';
+import { BankOutlined, CheckOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
 import { empresaAtual } from '../empresa/empresaAtual';
 import { useEstacao } from '../estacao/estacaoStore';
-import { precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
+import { pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
 import { usuarioStore, useUsuarios } from './usuarioStore';
 
 const { Text } = Typography;
@@ -14,8 +15,45 @@ const BotaoUsuario: React.FC<{ u: UsuarioResumo; atual: boolean; grande?: boolea
   <Button size={grande ? 'large' : 'middle'} type={atual ? 'primary' : 'text'} icon={atual ? <CheckOutlined /> : <UserOutlined />}
     style={{ justifyContent: 'flex-start' }} onClick={() => onEscolher(u)}>
     {u.nome} <Text type="secondary" style={{ fontSize: 11, color: atual ? 'inherit' : undefined }}>{u.cargo}</Text>
+    {u.temSenha && <LockOutlined style={{ fontSize: 11, opacity: 0.6 }} title="Pede senha" />}
   </Button>
 );
+
+/** Pede a senha do usuário escolhido e só confirma a troca quando o servidor conferir. */
+const SenhaDoUsuario: React.FC<{ usuario: UsuarioResumo | null; onFechar: () => void; onConferida: (u: UsuarioResumo) => void }> = ({ usuario, onFechar, onConferida }) => {
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const [conferindo, setConferindo] = useState(false);
+  useEffect(() => { setSenha(''); setErro(''); }, [usuario]);
+  const conferir = async () => {
+    if (!usuario || !senha) return;
+    setConferindo(true);
+    try {
+      await usuarioStore.conferirSenha(usuario, senha);
+      onConferida(usuario);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Erro ao conferir a senha.');
+      setSenha('');
+    } finally { setConferindo(false); }
+  };
+  return (
+    <Modal open={!!usuario} title={<><LockOutlined /> Senha de {usuario?.nome}</>} okText="Entrar" cancelText="Cancelar" width={340}
+      okButtonProps={{ disabled: !senha }} confirmLoading={conferindo} onOk={conferir} onCancel={onFechar} destroyOnHidden>
+      <Input.Password autoFocus value={senha} onChange={e => { setSenha(e.target.value); setErro(''); }} onPressEnter={conferir}
+        placeholder="Senha do usuário" autoComplete="current-password" status={erro ? 'error' : undefined} />
+      {erro && <Text type="danger" style={{ fontSize: 12 }}>{erro}</Text>}
+    </Modal>
+  );
+};
+
+/** Escolher um usuário: com senha, abre a janela da senha antes; sem senha, escolhe na hora. */
+const useEscolherUsuario = (aoEscolher: (u: UsuarioResumo) => void) => {
+  const { atual } = useUsuarios();
+  const [pedindo, setPedindo] = useState<UsuarioResumo | null>(null);
+  const escolher = (u: UsuarioResumo) => (pedeSenha(u, atual) ? setPedindo(u) : aoEscolher(u));
+  const janela = <SenhaDoUsuario usuario={pedindo} onFechar={() => setPedindo(null)} onConferida={u => { setPedindo(null); aoEscolher(u); }} />;
+  return { escolher, janela };
+};
 
 /** Usuários para escolher. Com mais de uma empresa, separados por empresa (escolher alguém de outra troca a empresa);
  *  `soDaEmpresa` mostra só os da empresa aberta (balcão). */
@@ -47,15 +85,19 @@ const ListaParaEscolher: React.FC<{ onEscolher: (u: UsuarioResumo) => void; gran
 export const SeletorUsuario: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [aberto, setAberto] = useState(false);
   const { atual } = useUsuarios();
+  const { escolher, janela } = useEscolherUsuario(u => usuarioStore.escolher(u));
   useEffect(() => { usuarioStore.garantirCarregado(); }, []);
   return (
-    <Popover open={aberto} onOpenChange={setAberto} trigger="click" placement="bottomRight" title="Quem está usando?"
-      content={<Flex vertical gap={6}>
-        <ListaParaEscolher onEscolher={u => { usuarioStore.escolher(u); setAberto(false); }} />
-        {atual && <Button size="small" type="link" onClick={() => { usuarioStore.sair(); setAberto(false); }}>Sair (fica o nome do perfil)</Button>}
-      </Flex>}>
-      <span style={{ cursor: 'pointer' }} title="Trocar o usuário">{children}</span>
-    </Popover>
+    <>
+      <Popover open={aberto} onOpenChange={setAberto} trigger="click" placement="bottomRight" title="Quem está usando?"
+        content={<Flex vertical gap={6}>
+          <ListaParaEscolher onEscolher={u => { setAberto(false); escolher(u); }} />
+          {atual && <Button size="small" type="link" onClick={() => { usuarioStore.sair(); setAberto(false); }}>Sair (fica o nome do perfil)</Button>}
+        </Flex>}>
+        <span style={{ cursor: 'pointer' }} title="Trocar o usuário">{children}</span>
+      </Popover>
+      {janela}
+    </>
   );
 };
 
@@ -63,12 +105,16 @@ export const SeletorUsuario: React.FC<{ children: React.ReactNode }> = ({ childr
 export const PerguntaQuemVende: React.FC = () => {
   const { config } = useEstacao();
   const { atual, lista } = useUsuarios();
+  const { escolher, janela } = useEscolherUsuario(u => usuarioStore.escolher(u));
   useEffect(() => { usuarioStore.garantirCarregado(); }, []);
   return (
-    <Modal open={precisaEscolher(config.perfil, atual, lista, empresaAtual().id)} title="Quem está vendendo?" footer={null} closable={false} maskClosable={false} keyboard={false} destroyOnHidden>
-      <Text type="secondary">O nome escolhido fica no registro da venda. Para trocar depois, clique no nome do operador no topo.</Text>
-      <div style={{ marginTop: 12 }}><ListaParaEscolher grande soDaEmpresa onEscolher={u => usuarioStore.escolher(u)} /></div>
-    </Modal>
+    <>
+      <Modal open={precisaEscolher(config.perfil, atual, lista, empresaAtual().id)} title="Quem está vendendo?" footer={null} closable={false} maskClosable={false} keyboard={false} destroyOnHidden>
+        <Text type="secondary">O nome escolhido fica no registro da venda. Para trocar depois, clique no nome do operador no topo.</Text>
+        <div style={{ marginTop: 12 }}><ListaParaEscolher grande soDaEmpresa onEscolher={escolher} /></div>
+      </Modal>
+      {janela}
+    </>
   );
 };
 

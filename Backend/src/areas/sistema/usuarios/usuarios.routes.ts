@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { criarUsuario, listarUsuarios, marcarUsoUsuario, salvarUsuario } from './usuarios.controller';
+import { conferirSenhaUsuario, criarUsuario, definirSenhaUsuario, listarUsuarios, marcarUsoUsuario, salvarUsuario } from './usuarios.controller';
 
 const router = Router();
 
@@ -7,5 +7,7 @@ router.get('/', listarUsuarios);
 router.post('/', criarUsuario);
 router.put('/:id', salvarUsuario);
 router.post('/:id/uso', marcarUsoUsuario);
+router.put('/:id/senha', definirSenhaUsuario);
+router.post('/:id/conferir-senha', conferirSenhaUsuario);
 
 export default router;

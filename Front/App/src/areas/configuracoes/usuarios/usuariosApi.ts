@@ -8,4 +8,7 @@ export interface DadosUsuario { nome: string; idCargo: number; ativo?: boolean }
 export const usuariosApi = {
   criar: (d: DadosUsuario) => pedir<RespostaUsuarios>(API, json('POST', d), 'Erro ao cadastrar o usuário.'),
   salvar: (id: number, d: Required<DadosUsuario>) => pedir<RespostaUsuarios>(`${API}/${id}`, json('PUT', d), 'Erro ao salvar o usuário.'),
+  /** Põe, troca ou tira (senha vazia) a senha do usuário; quem já tem senha precisa da atual. */
+  senha: (id: number, senha: string, senhaAtual: string) =>
+    pedir<RespostaUsuarios>(`${API}/${id}/senha`, json('PUT', { senha, senhaAtual }), 'Erro ao salvar a senha do usuário.'),
 };

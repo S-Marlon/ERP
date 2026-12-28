@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { conferirAtual, lerListaUsuarios, lerUsuarioAtual, nomeDoOperador, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
+import { conferirAtual, lerListaUsuarios, lerUsuarioAtual, nomeDoOperador, pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
 
 const t = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const lista: UsuarioResumo[] = [
@@ -46,4 +46,14 @@ t('lista por empresa: empresa sem usuário aparece, inativa e desativados não',
   const g = usuariosPorEmpresa([{ id: 1, nome: 'Atimang', situacao: 'ATIVA' }, { id: 2, nome: 'Mac', situacao: 'ATIVA' }, { id: 3, nome: 'JS', situacao: 'ATIVA' }, { id: 4, nome: 'Velha', situacao: 'INATIVA' }], lista);
   assert.deepEqual(g.map(x => [x.empresa.id, x.usuarios.map(u => u.id)]), [[1, [1, 2]], [2, []], [3, [4]]]);
   assert.deepEqual(usuariosPorEmpresa([], lista)[0].usuarios.map(u => u.id), [1, 2], 'sem a lista de empresas: só a 1');
+});
+
+t('usuário com senha pede a senha ao ser escolhido (menos o que já está escolhido)', () => {
+  const adm: UsuarioResumo = { id: 1, nome: 'ADM', cargo: 'ADM', nivel: 100, ativo: true, empresa: 1, temSenha: true };
+  assert.equal(pedeSenha(adm, null), true);
+  assert.equal(pedeSenha(adm, { id: 2, nome: 'Maria', cargo: 'Vendedor', empresa: 1 }), true);
+  assert.equal(pedeSenha(adm, { id: 1, nome: 'ADM', cargo: 'ADM', empresa: 1 }), false);
+  assert.equal(pedeSenha({ ...adm, temSenha: false }, null), false);
+  assert.equal(lerListaUsuarios('[{"id":1,"nome":"ADM","temSenha":true}]')[0].temSenha, true);
+  assert.equal(lerListaUsuarios('[{"id":1,"nome":"ADM"}]')[0].temSenha, false);
 });

@@ -1,5 +1,6 @@
-// Usuários e cargos (regras puras). Por enquanto sem login: o usuário é escolhido no computador (troca sem PIN) e o nome
-// dele vai para o "operador" da venda, do caixa etc. Ver docs/plano-usuarios.md.
+// Usuários e cargos (regras puras). Por enquanto sem login: o usuário é escolhido no computador e o nome dele vai para o
+// "operador" da venda, do caixa etc. Usuário com senha só é escolhido com ela (os outros trocam com um clique).
+// Ver docs/plano-usuarios.md.
 
 export class ErroUsuario extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -20,6 +21,15 @@ export const lerUsuario = (corpo: any): DadosUsuario => {
   const idCargo = Number(corpo?.idCargo);
   if (!Number.isInteger(idCargo) || idCargo <= 0) throw new ErroUsuario('Escolha o cargo do usuário.');
   return { nome, idCargo };
+};
+
+/** Senha do usuário (para escolhê-lo no computador): vazia = tira a senha; senão, de 4 a 60 caracteres. */
+export const lerSenhaUsuario = (valor: unknown): string | null => {
+  const senha = String(valor ?? '');
+  if (!senha) return null;
+  if (senha.length < 4) throw new ErroUsuario('A senha precisa ter pelo menos 4 caracteres.');
+  if (senha.length > 60) throw new ErroUsuario('A senha pode ter no máximo 60 caracteres.');
+  return senha;
 };
 
 export interface UsuarioComNivel { id: number; ativo: boolean; nivel: number }

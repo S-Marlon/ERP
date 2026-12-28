@@ -1,8 +1,8 @@
 // Configurações › Usuários: quem vende/opera, com o cargo. O nome escolhido no computador vai para o registro da venda.
-// Sem senha por enquanto (a troca é livre); o último ADM ativo não pode ser desativado nem rebaixado.
+// A troca é livre, menos para quem tem senha (a troca pede a senha); o último ADM ativo não pode ser desativado nem rebaixado.
 import React, { useEffect, useState } from 'react';
 import { Button, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
-import { EditOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons';
+import { EditOutlined, LockOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons';
 import { CargoCadastro, RespostaUsuarios, UsuarioCadastro, usuarioStore, useUsuarios } from '../../../shared/core/usuarios/usuarioStore';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { usuariosApi } from './usuariosApi';
@@ -11,6 +11,7 @@ const { Text, Title } = Typography;
 const dataHora = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}` : '—');
 
 interface Formulario { nome: string; idCargo: number; ativo: boolean }
+interface FormSenha { senhaAtual?: string; senha?: string; confirmar?: string }
 
 const Usuarios: React.FC = () => {
   const [dados, setDados] = useState<RespostaUsuarios | null>(null);
@@ -18,6 +19,8 @@ const Usuarios: React.FC = () => {
   const [editando, setEditando] = useState<UsuarioCadastro | 'novo' | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [form] = Form.useForm<Formulario>();
+  const [senhaDe, setSenhaDe] = useState<UsuarioCadastro | null>(null);
+  const [formSenha] = Form.useForm<FormSenha>();
   const { atual } = useUsuarios();
   const paginacao = usePaginacao();
   const tamanho = useTamanhoTabela();
@@ -47,6 +50,20 @@ const Usuarios: React.FC = () => {
     } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao salvar o usuário.'); } finally { setSalvando(false); }
   };
 
+  const abrirSenha = (u: UsuarioCadastro) => { formSenha.resetFields(); setSenhaDe(u); };
+  /** tirar = salva sem senha (só pede a atual) */
+  const salvarSenha = async (tirar: boolean) => {
+    if (!senhaDe) return;
+    const v = await formSenha.validateFields(tirar ? ['senhaAtual'] : undefined);
+    setSalvando(true);
+    try {
+      setDados(await usuariosApi.senha(senhaDe.id, tirar ? '' : v.senha || '', v.senhaAtual || ''));
+      message.success(tirar ? 'Senha tirada: a troca para este usuário fica livre.' : 'Senha salva: a troca para este usuário pede a senha.');
+      setSenhaDe(null);
+      usuarioStore.recarregar().catch(() => undefined);
+    } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao salvar a senha do usuário.'); } finally { setSalvando(false); }
+  };
+
   const cargos: CargoCadastro[] = dados?.cargos.filter(c => c.ativo) || [];
   return (
     <div style={{ padding: 16, maxWidth: 1000 }}>
@@ -63,9 +80,17 @@ const Usuarios: React.FC = () => {
         columns={[
           { title: 'Nome', dataIndex: 'nome', render: (v: string, u) => <Space>{v}{atual?.id === u.id && <Tag color="blue">neste computador</Tag>}</Space> },
           { title: 'Cargo', dataIndex: 'cargo', width: 160 },
+          { title: 'Senha', dataIndex: 'temSenha', width: 110, render: (v: boolean) => (v ? <Tag icon={<LockOutlined />} color="gold">pede senha</Tag> : <Text type="secondary">livre</Text>) },
           { title: 'Situação', dataIndex: 'ativo', width: 110, render: (v: boolean) => <Tag color={v ? 'green' : 'default'}>{v ? 'Ativo' : 'Inativo'}</Tag> },
           { title: 'Último uso', dataIndex: 'ultimoUso', width: 150, render: (v: string | null) => dataHora(v) },
-          { title: '', key: 'a', width: 90, render: (_, u) => <Button size="small" icon={<EditOutlined />} onClick={() => abrir(u)}>Editar</Button> },
+          {
+            title: '', key: 'a', width: 180, render: (_, u) => (
+              <Space size={4}>
+                <Button size="small" icon={<EditOutlined />} onClick={() => abrir(u)}>Editar</Button>
+                <Button size="small" icon={<LockOutlined />} onClick={() => abrirSenha(u)}>Senha</Button>
+              </Space>
+            ),
+          },
         ]} />
       <style>{'.linha-inativa td { opacity: .5; }'}</style>
 
@@ -83,6 +108,31 @@ const Usuarios: React.FC = () => {
               <Switch />
             </Form.Item>
           )}
+        </Form>
+      </Modal>
+
+      <Modal open={!!senhaDe} title={`Senha de ${senhaDe?.nome ?? ''}`} onCancel={() => setSenhaDe(null)} destroyOnHidden width={400}
+        footer={<Space>
+          {senhaDe?.temSenha && <Button danger loading={salvando} onClick={() => salvarSenha(true)}>Tirar a senha</Button>}
+          <Button onClick={() => setSenhaDe(null)}>Cancelar</Button>
+          <Button type="primary" loading={salvando} onClick={() => salvarSenha(false)}>Salvar senha</Button>
+        </Space>}>
+        <Text type="secondary">Com senha, escolher este usuário no topo pede a senha. Sem senha, qualquer um troca com um clique.</Text>
+        <Form form={formSenha} layout="vertical" style={{ marginTop: 12 }} onFinish={() => salvarSenha(false)}>
+          {senhaDe?.temSenha && (
+            <Form.Item name="senhaAtual" label="Senha atual" rules={[{ required: true, message: 'Informe a senha atual.' }]}>
+              <Input.Password autoFocus autoComplete="current-password" />
+            </Form.Item>
+          )}
+          <Form.Item name="senha" label={senhaDe?.temSenha ? 'Senha nova' : 'Senha'} rules={[{ required: true, message: 'Informe a senha.' }, { min: 4, message: 'Pelo menos 4 caracteres.' }]}>
+            <Input.Password autoFocus={!senhaDe?.temSenha} maxLength={60} autoComplete="new-password" />
+          </Form.Item>
+          <Form.Item name="confirmar" label="Repita a senha" dependencies={['senha']}
+            rules={[{ required: true, message: 'Repita a senha.' }, ({ getFieldValue }) => ({
+              validator: (_, v) => (!v || v === getFieldValue('senha') ? Promise.resolve() : Promise.reject(new Error('As senhas não são iguais.'))),
+            })]}>
+            <Input.Password maxLength={60} autoComplete="new-password" onPressEnter={() => formSenha.submit()} />
+          </Form.Item>
         </Form>
       </Modal>
     </div>
