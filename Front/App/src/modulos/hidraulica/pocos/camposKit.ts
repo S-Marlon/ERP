@@ -44,6 +44,10 @@ export const CAMPOS_KIT: Record<string, CampoKit> = Object.fromEntries([
   C('vazao', 'Vazão observada', 'texto', 0), C('solo', 'Condições do solo', 'texto', 130),
   C('metros_adicionais', 'Metros adicionais (máximo)', 'numero', 10), C('valor_metro', 'Valor por metro adicional', 'moeda', 18),
   C('pagamento_adicional', 'Pagamento da metragem adicional', 'texto', 85),
+  // autorização de serviço (cadastro do cliente)
+  C('servico_descricao', 'Serviço autorizado', 'longo', 2, { dica: 'Ex.: limpeza do poço e troca da bomba' }),
+  C('servico_valor', 'Valor do serviço', 'moeda', 30),
+  C('servico_pagamento', 'Forma de pagamento e vencimentos', 'texto', 0, { dica: 'Ex.: boleto, 3 parcelas, todo dia 10 a partir de 10/02' }),
   C('ass_cidade', 'Cidade (assinatura)', 'texto', 40), C('ass_data', 'Data (assinatura)', 'extenso_data', 0),
   // ficha de campo da perfuração
   C('perf_inicio', 'Início da perfuração', 'data', 26), C('perf_termino', 'Conclusão da perfuração', 'data', 26),

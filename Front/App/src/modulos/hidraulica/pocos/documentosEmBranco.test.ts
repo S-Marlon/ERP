@@ -37,6 +37,10 @@ teste('modelos em branco do kit de visita', () => {
   const c = htmlEmBranco('CONTRATO', empresa, null);
   assert.ok(c.includes('CLÁUSULA 11ª – DO FORO') && c.includes('Comarca de Atibaia') && c.includes('neste ato representada por José M. Santos, CPF nº 120.572.328-59'));
   assert.ok(htmlEmBranco('AUTORIZACAO', empresa, null).includes('obrigação de meio'));
+  const sv = htmlEmBranco('SERVICO', empresa, null);
+  assert.ok(sv.includes('Autorização de serviço') && sv.includes('emissão de boleto') && sv.includes('CEP'), 'autorização de serviço em branco');
+  const svp = htmlEmBranco('SERVICO', empresa, null, { cliente_nome: 'Ana Souza', cliente_doc: '123.456.789-09', servico_valor: 1500 });
+  assert.ok(svp.includes('Ana Souza') && svp.includes('123.456.789-09') && /R\$\s1\.500,00/.test(svp), 'autorização de serviço preenchida');
 });
 
 teste('modelos preenchidos em parte', () => {

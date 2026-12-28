@@ -67,7 +67,7 @@ const KitVisita: React.FC = () => {
   const [cfg, setCfg] = useState<ConfigProcesso | null>(null);
   const [vendo, setVendo] = useState<ModeloBranco>('PROPOSTA');
   const [marcados, setMarcados] = useState<ModeloBranco[]>(['PROPOSTA', 'TABELA']);
-  const [modos, setModos] = useState<Record<ModeloBranco, Modo>>({ PROPOSTA: 'BRANCO', TABELA: 'BRANCO', CONTRATO: 'BRANCO', AUTORIZACAO: 'BRANCO', FICHA: 'BRANCO' });
+  const [modos, setModos] = useState<Record<ModeloBranco, Modo>>({ PROPOSTA: 'BRANCO', TABELA: 'BRANCO', CONTRATO: 'BRANCO', AUTORIZACAO: 'BRANCO', SERVICO: 'BRANCO', FICHA: 'BRANCO' });
   const [valores, setValores] = useState<ValoresKit>({});
   const [ativo, setAtivo] = useState<string | null>(null);
   const [partes, setPartes] = useState<OpcoesProposta>(lerPartes);

@@ -10,13 +10,14 @@ import {
 } from './documentosPocos';
 import { aplicarCampos, K, ValoresKit } from './camposKit';
 
-export type ModeloBranco = 'PROPOSTA' | 'TABELA' | 'CONTRATO' | 'AUTORIZACAO' | 'FICHA';
+export type ModeloBranco = 'PROPOSTA' | 'TABELA' | 'CONTRATO' | 'AUTORIZACAO' | 'SERVICO' | 'FICHA';
 
 export const MODELOS_BRANCO: { id: ModeloBranco; titulo: string; descricao: string }[] = [
   { id: 'PROPOSTA', titulo: 'Proposta comercial', descricao: 'Uma folha: cliente, local, metragem base e valor, motobomba, prazo, pagamento e condições gerais.' },
   { id: 'TABELA', titulo: 'Tabela de preços de referência', descricao: 'Os itens da planilha da empresa com o valor de referência; com as quantidades, os totais saem calculados.' },
   { id: 'CONTRATO', titulo: 'Contrato', descricao: 'O contrato da configuração com os dados do cliente, valores (por extenso) e datas.' },
   { id: 'AUTORIZACAO', titulo: 'Autorização de metragem adicional', descricao: 'Para o cliente assinar na obra quando for preciso perfurar além do contratado.' },
+  { id: 'SERVICO', titulo: 'Autorização de serviço', descricao: 'Uma folha simples: nome, CPF/CNPJ e endereço do cliente, o serviço, o valor e a forma de pagamento, com a assinatura.' },
   { id: 'FICHA', titulo: 'Ficha de campo da perfuração', descricao: 'Para anotar na obra a perfuração, o revestimento, a motobomba e o teste de vazão (as leituras saem em tabela para anotar à mão).' },
 ];
 
@@ -45,6 +46,13 @@ export const CAMPOS_DO_MODELO: Record<ModeloBranco, { grupo: string; chaves: str
     { grupo: 'Cliente', chaves: ['cliente_nome', 'cliente_doc', 'cliente_rg', 'cliente_tel', 'cliente_email', 'obra_endereco', 'obra_cidade', 'obra_ref'] },
     { grupo: 'Situação na obra', chaves: ['prof_contratada', 'prof_atingida', 'vazao', 'solo'] },
     { grupo: 'Autorização', chaves: ['metros_adicionais', 'valor_metro', 'pagamento_adicional', 'ass_cidade', 'ass_data'] },
+  ],
+  SERVICO: [
+    { grupo: 'Documento', chaves: ['doc_numero', 'doc_data'] },
+    { grupo: 'Cliente', chaves: ['cliente_nome', 'cliente_doc', 'cliente_rg', 'cliente_tel', 'cliente_email'] },
+    { grupo: 'Endereço do cliente', chaves: ['cliente_endereco', 'cliente_num', 'cliente_bairro', 'cliente_cidade', 'cliente_uf', 'cliente_cep'] },
+    { grupo: 'Serviço', chaves: ['obra_endereco', 'obra_cidade', 'servico_descricao', 'servico_valor', 'servico_pagamento'] },
+    { grupo: 'Assinatura', chaves: ['ass_cidade', 'ass_data'] },
   ],
   FICHA: [
     { grupo: 'Obra', chaves: ['doc_numero', 'doc_data', 'cliente_nome', 'cliente_tel', 'obra_endereco', 'obra_cidade', 'obra_ref'] },
@@ -250,6 +258,38 @@ const autorizacao = (e: ConfigProcesso, logo: string | null) => pagina('Autoriza
   ${localData()}
   ${blocoAssinaturas([{ nome: K('nome_assinatura'), papel: 'Cliente · nome e assinatura' }, { nome: escapar(e.empresaNome || ''), papel: 'Responsável pela obra' }])}`);
 
+/**
+ * Autorização de serviço: uma folha para o cliente conferir e assinar, com a identificação completa (nome, CPF/CNPJ e
+ * endereço com CEP, os dados que o boleto registrado pede), o serviço, o valor e a forma de pagamento.
+ */
+const servico = (e: ConfigProcesso, logo: string | null) => pagina('Autorização de serviço', `${cabecalho({ empresa: e }, logo,
+  { tipo: 'Autorização de serviço', numero: `Nº ${K('doc_numero')}`, data: `Data: ${K('doc_data')}` })}
+  <h1>Autorização de serviço</h1>
+  <div class="sub">Confirmação dos dados do cliente e do serviço contratado</div>
+  <h2><span class="n">1</span>Dados do cliente</h2>
+  <div class="ficha branco">
+    ${celula('Nome completo / razão social', K('cliente_nome'), true)}
+    ${celula('CPF / CNPJ', K('cliente_doc'))}${celula('RG / IE', K('cliente_rg'))}
+    ${celula('Endereço (rua / avenida)', K('cliente_endereco'), true)}
+    ${celula('Número', K('cliente_num'))}${celula('Bairro', K('cliente_bairro'))}
+    ${celula('Cidade / UF', `${K('cliente_cidade')} / ${K('cliente_uf')}`)}${celula('CEP', K('cliente_cep'))}
+    ${celula('Telefone / WhatsApp', K('cliente_tel'))}${celula('E-mail', K('cliente_email'))}
+  </div>
+  <h2><span class="n">2</span>Serviço</h2>
+  <div class="ficha branco">
+    ${celula('Local do serviço (endereço)', K('obra_endereco'))}${celula('Cidade / UF', K('obra_cidade'))}
+    ${celula('Serviço autorizado', K('servico_descricao'), true)}
+    ${celula('Valor', K('servico_valor'))}${celula('Forma de pagamento e vencimentos', K('servico_pagamento'))}
+  </div>
+  <h2><span class="n">3</span>Autorização</h2>
+  <p>Eu, cliente acima identificado, autorizo <b>${escapar(e.empresaNome || 'a empresa contratada')}</b> a executar o serviço descrito neste documento,
+    pelo valor e na forma de pagamento indicados, e declaro que os dados informados são verdadeiros.</p>
+  <p>Autorizo a emissão de boleto bancário (ou outra forma de cobrança combinada) em meu nome, com o CPF/CNPJ informado acima, e me comprometo
+    a avisar a empresa se mudar de endereço, telefone ou e-mail.</p>
+  <p>O pagamento após o vencimento terá multa de 2% e juros de 1% ao mês.</p>
+  ${localData()}
+  ${blocoAssinaturas([{ nome: K('nome_assinatura'), papel: 'Cliente · nome e assinatura' }, { nome: escapar(e.empresaNome || ''), papel: 'Empresa' }])}`);
+
 /** Tabela com linhas em branco para anotar à mão (as leituras do teste de vazão). */
 const tabelaMao = (titulo: string, colunas: string[], linhas: number) => `<table class="itens mao">
   <tr><th colspan="${colunas.length}">${titulo}</th></tr><tr class="sub">${colunas.map(c => `<td>${c}</td>`).join('')}</tr>
@@ -310,7 +350,7 @@ const ficha = (e: ConfigProcesso, logo: string | null) => {
  */
 export const htmlEmBranco = (id: ModeloBranco, empresa: ConfigProcesso, logo: string | null, valores: ValoresKit | null = null, opcoes: OpcoesProposta | null = null) => {
   const html = id === 'PROPOSTA' ? proposta(empresa, logo, opcoes) : id === 'TABELA' ? tabela(empresa, logo, valores)
-    : id === 'CONTRATO' ? contrato(empresa, logo) : id === 'FICHA' ? ficha(empresa, logo) : autorizacao(empresa, logo);
+    : id === 'CONTRATO' ? contrato(empresa, logo) : id === 'FICHA' ? ficha(empresa, logo) : id === 'SERVICO' ? servico(empresa, logo) : autorizacao(empresa, logo);
   return aplicarCampos(html, comPadroes(id, valores), valorPorExtenso);
 };
 
