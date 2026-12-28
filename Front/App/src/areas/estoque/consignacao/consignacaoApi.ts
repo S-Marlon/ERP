@@ -3,6 +3,7 @@
 import { API_URL } from '../../../shared/api/config';
 import { operadorAtual } from '../../vendas/caixa/caixaApi';
 import { json, pedir } from '../../../shared/api/cliente';
+import type { LinhaAuditoria } from './portal/portalApi';
 
 const API = `${API_URL}/api/estoque/consignacao`;
 
@@ -111,6 +112,8 @@ export const consignacaoApi = {
   /** Período: { inicio, fim } (AAAA-MM-DD, ex.: a semana do acerto). */
   prestacao: async (idParceiro: number, periodo: { inicio: string; fim: string }) =>
     pedir<PrestacaoContas>(`${API}/parceiros/${idParceiro}/prestacao?inicio=${periodo.inicio}&fim=${periodo.fim}`, undefined, 'Erro ao montar a prestação de contas.'),
+  /** O que o parceiro mudou pelo acesso dele (Meus produtos): preço, custo, ajuste e contagem. */
+  auditoria: async (idParceiro: number) => pedir<LinhaAuditoria[]>(`${API}/parceiros/${idParceiro}/auditoria`, undefined, 'Erro ao carregar o histórico do parceiro.'),
   posicao: async (idParceiro: number) => pedir<PosicaoDono>(`${API}/posicao?idParceiro=${idParceiro}`, undefined, 'Erro ao montar a posição por dono.'),
 };
 

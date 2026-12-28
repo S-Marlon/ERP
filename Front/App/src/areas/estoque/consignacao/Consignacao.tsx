@@ -16,6 +16,7 @@ import {
   ContaParceiro, consignacaoApi, DadosParceiro, DirecaoAcerto, DirecaoTroca, FORMAS_ACERTO, ItemConsignacao, ItemTroca, LinhaCategoria, LinhaConta,
   LinhaVendaParceiro, Parceiro, PosicaoDono, PrestacaoContas, ROTULO_FREQUENCIA, TipoTroca,
 } from './consignacaoApi';
+import { HistoricoDoParceiro } from './portal/HistoricoDoParceiro';
 import { brl, BuscaItem, LinhaItem, qtdBr, TabelaItens } from './ItensConsignacao';
 import { conclusaoDaConta, dataHoraBr, descricaoLinha, ehDia, htmlConta, htmlPosicao, htmlPrestacao, nomeDoPeriodo } from './relatorioConta';
 
@@ -710,6 +711,12 @@ const Consignacao: React.FC = () => {
         { key: 'conta', label: 'Conta com o parceiro', children: parceiro ? <ContaAba parceiro={parceiro} linhasCat={linhas} versao={versao} onMudou={mudou} /> : semParceiro },
         { key: 'prestacao', label: 'Prestação de contas', children: parceiro ? <PrestacaoAba parceiro={parceiro} versao={versao} /> : semParceiro },
         { key: 'posicao', label: 'Posição por dono', children: parceiro ? <PosicaoAba parceiro={parceiro} versao={versao} /> : semParceiro },
+        { key: 'historico', label: 'Histórico do parceiro', children: parceiro
+          ? <Flex vertical gap={8}>
+              <Text type="secondary">O que {parceiro.nome} mudou pelo acesso dele (Meus produtos): preço, custo, ajuste e contagem, com quem fez e o motivo.</Text>
+              <HistoricoDoParceiro chave={`${parceiro.id}-${versao}`} buscar={() => consignacaoApi.auditoria(parceiro.id)} />
+            </Flex>
+          : semParceiro },
       ]} />
       {parceiroDaTransferencia && (
         <MovimentoParceiroModal abrir={!!transferir} parceiro={parceiroDaTransferencia} linhasCat={linhas} inicial={transferir}

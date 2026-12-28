@@ -157,24 +157,40 @@ export const ajustarEstoqueParceiro = async (req: Request, res: Response) => {
   } catch (e) { return responderErro(res, e, 'Erro ao lançar o ajuste do parceiro.'); }
 };
 
+/** O que foi mudado nos produtos do parceiro pelo acesso dele (os últimos 300), para ele e para a loja. */
+const historicoDoParceiro = async (tenant: number, idParceiro: number) => {
+  const [rows]: any = await pool.execute(
+    `SELECT a.id_auditoria, a.acao, a.id_entidade, a.antes, a.depois, a.observacao, a.operador,
+            DATE_FORMAT(a.created_at, '%Y-%m-%d %H:%i') AS quando,
+            COALESCE(NULLIF(TRIM(cpd.sku_customizado), ''), ic.sku) AS sku, COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome
+     FROM sistema_auditoria a
+     LEFT JOIN itens_core ic ON ic.id_item = a.id_entidade AND ic.tenant_id = a.tenant_id
+     LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = a.id_entidade AND cpd.tenant_id = a.tenant_id
+     WHERE a.tenant_id = ? AND a.id_parceiro = ? AND a.entidade = 'ITEM'
+     ORDER BY a.id_auditoria DESC LIMIT 300`, [tenant, idParceiro]);
+  return (rows as any[]).map(r => ({
+    id: Number(r.id_auditoria), acao: r.acao, idItem: Number(r.id_entidade), sku: r.sku || null, nome: r.nome || null,
+    antes: r.antes, depois: r.depois, observacao: r.observacao || null, operador: r.operador, quando: r.quando,
+  }));
+};
+
 /** GET /api/estoque/consignacao/portal/auditoria → o que foi mudado nos produtos dele (os últimos 300). */
 export const auditoriaDoParceiro = async (req: Request, res: Response) => {
   try {
     const c = await contexto(req);
-    const [rows]: any = await pool.execute(
-      `SELECT a.id_auditoria, a.acao, a.id_entidade, a.antes, a.depois, a.observacao, a.operador,
-              DATE_FORMAT(a.created_at, '%Y-%m-%d %H:%i') AS quando,
-              COALESCE(NULLIF(TRIM(cpd.sku_customizado), ''), ic.sku) AS sku, COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome
-       FROM sistema_auditoria a
-       LEFT JOIN itens_core ic ON ic.id_item = a.id_entidade AND ic.tenant_id = a.tenant_id
-       LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = a.id_entidade AND cpd.tenant_id = a.tenant_id
-       WHERE a.tenant_id = ? AND a.id_parceiro = ? AND a.entidade = 'ITEM'
-       ORDER BY a.id_auditoria DESC LIMIT 300`, [c.tenant, c.idParceiro]);
-    return res.json((rows as any[]).map(r => ({
-      id: Number(r.id_auditoria), acao: r.acao, idItem: Number(r.id_entidade), sku: r.sku || null, nome: r.nome || null,
-      antes: r.antes, depois: r.depois, observacao: r.observacao || null, operador: r.operador, quando: r.quando,
-    })));
+    return res.json(await historicoDoParceiro(c.tenant, c.idParceiro));
   } catch (e) { return responderErro(res, e, 'Erro ao carregar a auditoria do parceiro.'); }
+};
+
+/** GET /api/estoque/consignacao/parceiros/:id/auditoria → a loja acompanha o que o parceiro mudou pelo acesso dele. */
+export const auditoriaParceiroNaLoja = async (req: Request, res: Response) => {
+  try {
+    const tenant = tenantDe(req);
+    const id = Number(req.params.id);
+    const [[p]]: any = await pool.execute(`SELECT 1 FROM estoque_consignacao_parceiros WHERE tenant_id = ? AND id_parceiro = ?`, [tenant, id]);
+    if (!p) throw new ErroConsignacao('Parceiro não encontrado.', 404);
+    return res.json(await historicoDoParceiro(tenant, id));
+  } catch (e) { return responderErro(res, e, 'Erro ao carregar o histórico do parceiro.'); }
 };
 
 /** GET /api/estoque/consignacao/portal/prestacao?mes= ou ?de=&ate= → a prestação de contas dele (a mesma da loja). */

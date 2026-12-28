@@ -11,12 +11,13 @@ import { CampoDinheiro, CampoQuantidade } from '../../../../shared/formularios/C
 import { usePaginacao, useTamanhoTabela } from '../../../../shared/core/tabelas/usePaginacao';
 import { imprimirHtml } from '../../../../shared/core/impressao/saida';
 import { lerConfiguracoes } from '../../../../shared/core/configuracoes/configuracoes';
-import { brl, brl4, brlOuTraco, pct } from '../../../../shared/utils/formatar';
+import { brl, brlOuTraco, pct } from '../../../../shared/utils/formatar';
 import type { PrestacaoContas } from '../consignacaoApi';
 import { dataHoraBr, htmlPrestacao } from '../relatorioConta';
 import { qtdBr } from '../ItensConsignacao';
 import { filtrarProdutos, ganhoPorUnidade, linhasDaContagem, recebePorUnidade, resumoDosProdutos } from './regrasMeusProdutos';
-import { LinhaAuditoria, portalApi, ProdutoDoParceiro, RespostaPortal, ROTULO_ACAO } from './portalApi';
+import { portalApi, ProdutoDoParceiro, RespostaPortal } from './portalApi';
+import { HistoricoDoParceiro } from './HistoricoDoParceiro';
 
 const { Text } = Typography;
 type Aba = 'PRODUTOS' | 'CONTAGEM' | 'PRESTACAO' | 'HISTORICO';
@@ -212,36 +213,6 @@ const Prestacao: React.FC = () => {
   );
 };
 
-// ------------------------------------------------------------------ histórico (auditoria)
-
-const Historico: React.FC = () => {
-  const [linhas, setLinhas] = useState<LinhaAuditoria[]>([]);
-  const [carregando, setCarregando] = useState(false);
-  const tamanho = useTamanhoTabela();
-  const paginacao = usePaginacao();
-  const carregar = useCallback(() => {
-    setCarregando(true);
-    portalApi.auditoria().then(setLinhas).catch(e => erroDe(e, 'Erro ao carregar o histórico.')).finally(() => setCarregando(false));
-  }, []);
-  useEffect(() => { carregar(); }, [carregar]);
-  const valor = (l: LinhaAuditoria, v: string | null) => (v === null ? '—' : l.acao === 'PRECO' ? brl(Number(v)) : l.acao === 'CUSTO' ? brl4(Number(v)) : qtdBr(Number(v)));
-  return (
-    <Card size="small" title={`Histórico · ${linhas.length} mudança(s)`} styles={{ body: { padding: 0 } }}
-      extra={<Tooltip title="Recarregar"><Button size="small" icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>}>
-      <Table<LinhaAuditoria> size={tamanho} rowKey="id" loading={carregando} dataSource={linhas} pagination={paginacao}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nada mudado ainda" /> }}
-        columns={[
-          { title: 'Quando', width: 130, render: (_, l) => dataHoraBr(l.quando) },
-          { title: 'O quê', width: 100, render: (_, l) => <Tag color={ROTULO_ACAO[l.acao].cor}>{ROTULO_ACAO[l.acao].rotulo}</Tag> },
-          { title: 'Item', render: (_, l) => <span><Text strong style={{ fontSize: 12 }}>{l.sku}</Text> {l.nome}</span> },
-          { title: 'Antes → depois', width: 170, render: (_, l) => <>{valor(l, l.antes)} → <b>{valor(l, l.depois)}</b></> },
-          { title: 'Quem', dataIndex: 'operador', width: 120 },
-          { title: 'Motivo', dataIndex: 'observacao', render: (v: string | null) => v || '' },
-        ]} />
-    </Card>
-  );
-};
-
 // ------------------------------------------------------------------ tela
 
 const MeusProdutos: React.FC = () => {
@@ -320,7 +291,7 @@ const MeusProdutos: React.FC = () => {
       )}
       {aba === 'CONTAGEM' && <Contagem itens={itens} onFeito={trocarItens} />}
       {aba === 'PRESTACAO' && <Prestacao />}
-      {aba === 'HISTORICO' && <Historico />}
+      {aba === 'HISTORICO' && <HistoricoDoParceiro buscar={portalApi.auditoria} />}
 
       <EditarProduto item={editando} comissaoPct={comissao} onFechar={() => setEditando(null)} onSalvo={l => { setEditando(null); trocarItens(l); }} />
       <AjustarProduto item={ajustando} onFechar={() => setAjustando(null)} onFeito={l => { setAjustando(null); trocarItens(l); }} />

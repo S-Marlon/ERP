@@ -230,9 +230,10 @@ ganha a comissão: se ele vende por 10 ou por 15, tanto faz para nós (decisão 
   Motivo obrigatório.
 - **Prestação de contas:** a mesma da loja, só para consulta, com impressão.
 - **Auditoria:** preço, custo, ajuste e contagem gravam em `sistema_auditoria` quem mudou, o antes e o depois; a aba
-  Histórico mostra.
-- **Falta (próximas partes):** entrada de NF pelo parceiro (o dono ainda não decidiu se ele aprova a nota sozinho),
-  cadastro de item novo e a auditoria do parceiro vista pelo ADM na tela de Consignação.
+  Histórico mostra. A loja vê o mesmo histórico na tela de Consignação, aba **Histórico do parceiro**
+  (`GET /api/estoque/consignacao/parceiros/:id/auditoria`, componente `portal/HistoricoDoParceiro.tsx`).
+- **Falta (próximas partes):** entrada de NF pelo parceiro (o dono ainda não decidiu se ele aprova a nota sozinho) e
+  cadastro de item novo.
 
 ## 4. Riscos e cuidados
 - **Fiscal (o maior risco):** o modelo errado pode gerar faturamento que não é nosso (limite do MEI) ou nota no CNPJ errado. O contador precisa definir isso antes da etapa 4 entrar em uso.
