@@ -6,6 +6,11 @@ export interface UsuarioResumo { id: number; nome: string; cargo: string; nivel:
 export interface UsuarioAtual { id: number; nome: string; cargo: string; empresa: number }
 export interface EmpresaResumo { id: number; nome: string; situacao: string; /** LOJA ou SERVICOS (shared/core/empresa/pacotes.ts) */ pacote?: string }
 
+/** Onde fica o usuário escolhido neste computador (localStorage, por empresa). */
+export const CHAVE_USUARIO_ATUAL = 'erp:usuario-atual';
+/** Nível do cargo ADM (o mesmo do backend). */
+export const NIVEL_ADM = 100;
+
 const json = (texto: string | null): unknown => { try { return texto ? JSON.parse(texto) : null; } catch { return null; } };
 
 export const lerUsuarioAtual = (texto: string | null): UsuarioAtual | null => {
@@ -40,6 +45,12 @@ export const conferirAtual = (atual: UsuarioAtual | null, lista: UsuarioResumo[]
   const u = lista.find(x => x.id === atual.id);
   if (!u || !u.ativo || u.empresa !== empresa) return null;
   return { id: u.id, nome: u.nome, cargo: u.cargo, empresa: u.empresa };
+};
+
+/** O escolhido é ADM? Só ele troca de empresa e cadastra usuários e empresas (o backend confere de novo). */
+export const ehAdm = (atual: UsuarioAtual | null, lista: UsuarioResumo[]) => {
+  const u = atual ? lista.find(x => x.id === atual.id) : undefined;
+  return Boolean(u && u.ativo && u.nivel >= NIVEL_ADM);
 };
 
 /** Escolher este usuário pede a senha? (o que já está escolhido neste computador não pede de novo) */

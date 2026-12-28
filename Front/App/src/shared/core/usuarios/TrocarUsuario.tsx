@@ -1,13 +1,14 @@
 // Troca do usuário e da empresa deste computador: seletor no cabeçalho e, no balcão, a pergunta "quem está vendendo?"
 // antes de vender. A lista vem da cópia guardada, então funciona sem internet. Usuário de outra empresa troca a empresa.
 // Usuário com senha (Configurações › Usuários) só é escolhido com ela, conferida no servidor; os outros, com um clique.
+// Só o ADM troca de empresa (e vê os usuários das outras empresas na lista); os outros veem só os da empresa aberta.
 import React, { useEffect, useState } from 'react';
 import { Button, Empty, Flex, Input, Modal, Popover, Typography } from 'antd';
 import { BankOutlined, CheckOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
 import { empresaAtual } from '../empresa/empresaAtual';
 import { useEstacao } from '../estacao/estacaoStore';
 import { pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
-import { usuarioStore, useUsuarios } from './usuarioStore';
+import { useEhAdm, usuarioStore, useUsuarios } from './usuarioStore';
 
 const { Text } = Typography;
 
@@ -85,13 +86,14 @@ const ListaParaEscolher: React.FC<{ onEscolher: (u: UsuarioResumo) => void; gran
 export const SeletorUsuario: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [aberto, setAberto] = useState(false);
   const { atual } = useUsuarios();
+  const adm = useEhAdm();
   const { escolher, janela } = useEscolherUsuario(u => usuarioStore.escolher(u));
   useEffect(() => { usuarioStore.garantirCarregado(); }, []);
   return (
     <>
       <Popover open={aberto} onOpenChange={setAberto} trigger="click" placement="bottomRight" title="Quem está usando?"
         content={<Flex vertical gap={6}>
-          <ListaParaEscolher onEscolher={u => { setAberto(false); escolher(u); }} />
+          <ListaParaEscolher soDaEmpresa={!adm} onEscolher={u => { setAberto(false); escolher(u); }} />
           {atual && <Button size="small" type="link" onClick={() => { usuarioStore.sair(); setAberto(false); }}>Sair (fica o nome do perfil)</Button>}
         </Flex>}>
         <span style={{ cursor: 'pointer' }} title="Trocar o usuário">{children}</span>
@@ -122,11 +124,16 @@ export const PerguntaQuemVende: React.FC = () => {
 export const SeletorEmpresa: React.FC<{ children: React.ReactNode; placement?: 'bottomRight' | 'bottomLeft' }> = ({ children, placement = 'bottomLeft' }) => {
   const [aberto, setAberto] = useState(false);
   const { empresas, lista } = useUsuarios();
+  const adm = useEhAdm();
   const aberta = empresaAtual().id;
   const ativas = empresas.filter(e => e.situacao !== 'INATIVA');
   return (
     <Popover open={aberto} onOpenChange={setAberto} trigger="click" placement={placement} title="Trocar de empresa"
-      content={<Flex vertical gap={4} style={{ minWidth: 240 }}>
+      content={!adm ? (
+        <Text type="secondary" style={{ display: 'block', maxWidth: 240 }}>
+          <LockOutlined /> Só o ADM troca de empresa. Escolha o ADM no topo (clique no nome do usuário) e volte aqui.
+        </Text>
+      ) : <Flex vertical gap={4} style={{ minWidth: 240 }}>
         {ativas.map(e => {
           const qtd = lista.filter(u => u.ativo && u.empresa === e.id).length;
           return (

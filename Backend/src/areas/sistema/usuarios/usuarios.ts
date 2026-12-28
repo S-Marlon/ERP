@@ -32,6 +32,11 @@ export const lerSenhaUsuario = (valor: unknown): string | null => {
   return senha;
 };
 
+/** Pode mexer em usuários e empresas? Só o ADM escolhido no computador; empresa ainda sem ADM ativo fica livre
+ *  (para cadastrar o primeiro). */
+export const podeAdministrar = (nivelDoUsuario: number | null, empresaTemAdm: boolean) =>
+  !empresaTemAdm || (nivelDoUsuario !== null && nivelDoUsuario >= NIVEL_ADM);
+
 export interface UsuarioComNivel { id: number; ativo: boolean; nivel: number }
 
 /**

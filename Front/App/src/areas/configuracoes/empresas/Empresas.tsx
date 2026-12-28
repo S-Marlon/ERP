@@ -8,7 +8,7 @@ import { CampoCpfCnpj } from '../../../shared/formularios/Campos';
 import { formatarDocumento, regraCnpj } from '../../../shared/formularios/documentos';
 import { PACOTES } from '../../../shared/core/empresa/pacotes';
 import { empresaAtual } from '../../../shared/core/empresa/empresaAtual';
-import { usuarioStore } from '../../../shared/core/usuarios/usuarioStore';
+import { useEhAdm, usuarioStore } from '../../../shared/core/usuarios/usuarioStore';
 import { useModulos } from '../../../modulos/modulosStore';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { EmpresaCadastro, empresasApi, RespostaEmpresas } from './empresasApi';
@@ -20,6 +20,7 @@ interface Formulario { nome: string; razaoSocial: string; cnpj: string; pacote: 
 const erro = (e: unknown, padrao: string) => message.error(e instanceof Error ? e.message : padrao);
 
 const Empresas: React.FC = () => {
+  const adm = useEhAdm();
   const [dados, setDados] = useState<RespostaEmpresas | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [editando, setEditando] = useState<EmpresaCadastro | 'nova' | null>(null);
@@ -79,12 +80,16 @@ const Empresas: React.FC = () => {
 
   return (
     <div style={{ padding: 16, maxWidth: 1200 }}>
+      {!adm && (
+        <Alert style={{ marginBottom: 12 }} type="info" showIcon message="Só o ADM cadastra e muda empresas"
+          description="Para cadastrar ou editar, escolha o ADM no topo (clique no nome do usuário)." />
+      )}
       <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
         <div>
           <Title level={3} style={{ margin: 0 }}><Space><BankOutlined />Empresas</Space></Title>
           <Text type="secondary">Empresas que usam o sistema no mesmo banco, cada uma com os seus dados. Para entrar numa delas, clique no nome da empresa no menu lateral.</Text>
         </div>
-        <Button type="primary" icon={<PlusOutlined />} disabled={!dados?.tabela} onClick={() => abrir('nova')}>Nova empresa</Button>
+        <Button type="primary" icon={<PlusOutlined />} disabled={!dados?.tabela || !adm} onClick={() => abrir('nova')}>Nova empresa</Button>
       </Space>
 
       {dados && !dados.tabela && (
@@ -109,8 +114,8 @@ const Empresas: React.FC = () => {
           { title: 'Situação', dataIndex: 'situacao', width: 100, render: (v: string) => <Tag color={v === 'ATIVA' ? 'green' : 'default'}>{v === 'ATIVA' ? 'Ativa' : 'Inativa'}</Tag> },
           { title: '', key: 'a', width: 200, render: (_, e) => (
             <Space>
-              <Button size="small" icon={<EditOutlined />} onClick={() => abrir(e)}>Editar</Button>
-              <Button size="small" icon={<UserAddOutlined />} onClick={() => { setAdmDe(e); formAdm.setFieldsValue({ nomeAdm: '' }); }}>ADM</Button>
+              <Button size="small" icon={<EditOutlined />} disabled={!adm} onClick={() => abrir(e)}>Editar</Button>
+              <Button size="small" icon={<UserAddOutlined />} disabled={!adm} onClick={() => { setAdmDe(e); formAdm.setFieldsValue({ nomeAdm: '' }); }}>ADM</Button>
             </Space>
           ) },
         ]} />

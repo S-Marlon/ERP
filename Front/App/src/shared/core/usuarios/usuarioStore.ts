@@ -4,9 +4,9 @@ import { useSyncExternalStore } from 'react';
 import { json, pedir } from '../../api/cliente';
 import { anotarNomeDaEmpresa, empresaAtual, trocarEmpresa } from '../empresa/empresaAtual';
 import { lerPacote, Pacote } from '../empresa/pacotes';
-import { conferirAtual, EmpresaResumo, lerListaEmpresas, lerListaUsuarios, lerUsuarioAtual, UsuarioAtual, UsuarioResumo } from './usuarios';
+import { CHAVE_USUARIO_ATUAL, conferirAtual, ehAdm, EmpresaResumo, lerListaEmpresas, lerListaUsuarios, lerUsuarioAtual, UsuarioAtual, UsuarioResumo } from './usuarios';
 
-const CHAVE_ATUAL = 'erp:usuario-atual';
+const CHAVE_ATUAL = CHAVE_USUARIO_ATUAL;
 const CHAVE_LISTA = 'erp:usuarios';
 const CHAVE_EMPRESAS = 'erp:empresas';
 
@@ -91,6 +91,12 @@ export const usuarioStore = {
     gravar(CHAVE_ATUAL, null);
     atualizar();
   },
+};
+
+/** O usuário escolhido é ADM? (troca de empresa, usuários e empresas só com ele) */
+export const useEhAdm = () => {
+  const { atual, lista } = useUsuarios();
+  return ehAdm(atual, lista);
 };
 
 /** Pacote da empresa aberta (vem da cópia da lista de empresas; sem ela, LOJA = como sempre foi). */

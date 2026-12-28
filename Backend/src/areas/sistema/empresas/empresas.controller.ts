@@ -7,6 +7,7 @@ import pool from '../../../infra/db';
 import { responderErro } from '../../../infra/erros';
 import { tenantDe } from '../../../infra/requisicao';
 import { limparNome, NIVEL_ADM } from '../usuarios/usuarios';
+import { exigirAdm } from '../usuarios/usuarios.controller';
 import { ErroEmpresa, lerEmpresa, podeInativar } from './empresas';
 
 interface UsuarioDaEmpresa { id: number; nome: string; cargo: string; nivel: number; ativo: boolean; temSenha: boolean }
@@ -89,6 +90,7 @@ export const listarEmpresas = async (_req: Request, res: Response) => {
 
 /** POST /api/sistema/empresas { nome, razaoSocial, cnpj, pacote, nomeAdm } — já nasce com os cargos e um ADM. */
 export const criarEmpresa = async (req: Request, res: Response) => {
+  try { await exigirAdm(req, 'cadastrar empresas'); } catch (e) { return responderErro(res, e, 'Erro ao cadastrar a empresa.'); }
   const conn: any = await pool.getConnection();
   try {
     const d = lerEmpresa({ ...req.body, situacao: 'ATIVA' });
@@ -114,6 +116,7 @@ export const criarEmpresa = async (req: Request, res: Response) => {
 export const salvarEmpresa = async (req: Request, res: Response) => {
   const id = Number(req.params.id);
   try {
+    await exigirAdm(req, 'mudar empresas');
     const d = lerEmpresa(req.body);
     const [[atual]]: any = await pool.execute(`SELECT situacao FROM sistema_empresas WHERE id_empresa = ?`, [id]);
     if (!atual) throw new ErroEmpresa('Empresa não encontrada.', 404);
@@ -133,6 +136,7 @@ export const salvarEmpresa = async (req: Request, res: Response) => {
 /** POST /api/sistema/empresas/:id/adm { nomeAdm } — mais um ADM (ou o primeiro) na empresa. */
 export const criarAdm = async (req: Request, res: Response) => {
   const id = Number(req.params.id);
+  try { await exigirAdm(req, 'criar ADM'); } catch (e) { return responderErro(res, e, 'Erro ao criar o ADM.'); }
   const conn: any = await pool.getConnection();
   try {
     const [[e]]: any = await conn.execute(`SELECT nome FROM sistema_empresas WHERE id_empresa = ?`, [id]);

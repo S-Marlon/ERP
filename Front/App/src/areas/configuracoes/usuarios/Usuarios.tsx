@@ -1,9 +1,10 @@
 // Configurações › Usuários: quem vende/opera, com o cargo. O nome escolhido no computador vai para o registro da venda.
 // A troca é livre, menos para quem tem senha (a troca pede a senha); o último ADM ativo não pode ser desativado nem rebaixado.
+// Só o ADM escolhido cadastra, edita e põe senha (o backend confere de novo).
 import React, { useEffect, useState } from 'react';
-import { Button, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { EditOutlined, LockOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons';
-import { CargoCadastro, RespostaUsuarios, UsuarioCadastro, usuarioStore, useUsuarios } from '../../../shared/core/usuarios/usuarioStore';
+import { CargoCadastro, RespostaUsuarios, useEhAdm, UsuarioCadastro, usuarioStore, useUsuarios } from '../../../shared/core/usuarios/usuarioStore';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { usuariosApi } from './usuariosApi';
 
@@ -22,6 +23,7 @@ const Usuarios: React.FC = () => {
   const [senhaDe, setSenhaDe] = useState<UsuarioCadastro | null>(null);
   const [formSenha] = Form.useForm<FormSenha>();
   const { atual } = useUsuarios();
+  const adm = useEhAdm();
   const paginacao = usePaginacao();
   const tamanho = useTamanhoTabela();
 
@@ -72,8 +74,12 @@ const Usuarios: React.FC = () => {
           <Title level={3} style={{ margin: 0 }}><Space><TeamOutlined />Usuários</Space></Title>
           <Text type="secondary">Quem vende e opera o sistema. Em cada computador, clique no nome no topo para trocar; o nome fica no registro da venda.</Text>
         </div>
-        <Button type="primary" icon={<PlusOutlined />} disabled={!dados} onClick={() => abrir('novo')}>Novo usuário</Button>
+        <Button type="primary" icon={<PlusOutlined />} disabled={!dados || !adm} onClick={() => abrir('novo')}>Novo usuário</Button>
       </Space>
+      {!adm && dados && (
+        <Alert style={{ marginTop: 12 }} type="info" showIcon message="Só o ADM cadastra e muda usuários"
+          description="Para cadastrar, editar ou pôr senha, escolha o ADM no topo (clique no nome do usuário)." />
+      )}
 
       <Table style={{ marginTop: 12 }} rowKey="id" size={tamanho} loading={carregando} dataSource={dados?.usuarios || []} pagination={paginacao}
         rowClassName={u => (u.ativo ? '' : 'linha-inativa')}
@@ -86,8 +92,8 @@ const Usuarios: React.FC = () => {
           {
             title: '', key: 'a', width: 180, render: (_, u) => (
               <Space size={4}>
-                <Button size="small" icon={<EditOutlined />} onClick={() => abrir(u)}>Editar</Button>
-                <Button size="small" icon={<LockOutlined />} onClick={() => abrirSenha(u)}>Senha</Button>
+                <Button size="small" icon={<EditOutlined />} disabled={!adm} onClick={() => abrir(u)}>Editar</Button>
+                <Button size="small" icon={<LockOutlined />} disabled={!adm} onClick={() => abrirSenha(u)}>Senha</Button>
               </Space>
             ),
           },
@@ -117,9 +123,10 @@ const Usuarios: React.FC = () => {
           <Button onClick={() => setSenhaDe(null)}>Cancelar</Button>
           <Button type="primary" loading={salvando} onClick={() => salvarSenha(false)}>Salvar senha</Button>
         </Space>}>
-        <Text type="secondary">Com senha, escolher este usuário no topo pede a senha. Sem senha, qualquer um troca com um clique.</Text>
+        <Text type="secondary">Com senha, escolher este usuário no topo pede a senha. Sem senha, qualquer um troca com um clique.
+          {senhaDe?.temSenha && senhaDe.id !== atual?.id && ' Como ADM, você troca a senha dele sem a atual.'}</Text>
         <Form form={formSenha} layout="vertical" style={{ marginTop: 12 }} onFinish={() => salvarSenha(false)}>
-          {senhaDe?.temSenha && (
+          {senhaDe?.temSenha && senhaDe.id === atual?.id && (
             <Form.Item name="senhaAtual" label="Senha atual" rules={[{ required: true, message: 'Informe a senha atual.' }]}>
               <Input.Password autoFocus autoComplete="current-password" />
             </Form.Item>

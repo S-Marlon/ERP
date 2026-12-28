@@ -3,9 +3,9 @@
 // escolhido com ela. Regras puras em usuarios.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
-import { tenantDe } from '../../../infra/requisicao';
+import { tenantDe, usuarioDe } from '../../../infra/requisicao';
 import { responderErro } from '../../../infra/erros';
-import { ErroUsuario, ficariaSemAdm, lerSenhaUsuario, lerUsuario } from './usuarios';
+import { ErroUsuario, ficariaSemAdm, lerSenhaUsuario, lerUsuario, NIVEL_ADM, podeAdministrar } from './usuarios';
 import { conferirSenha, gerarHashSenha } from '../../vendas/regras/regrasVenda';
 
 const DUPLICADO = 'Já existe um usuário com esse nome (o nome é o que aparece na venda; use sobrenome ou apelido).';
@@ -28,6 +28,22 @@ const listar = async (tenant: number) => {
   };
 };
 
+/** Trava de uso: só o ADM escolhido no computador (cabeçalho x-usuario-id) cadastra e muda usuários e empresas.
+ *  Devolve o id de quem pediu. */
+export const exigirAdm = async (req: Request, oQue = 'mexer nos usuários'): Promise<number | null> => {
+  const tenant = tenantDe(req);
+  const id = usuarioDe(req);
+  const [[r]]: any = await pool.execute(
+    `SELECT MAX(CASE WHEN u.id_usuario = ? THEN c.nivel END) AS nivel, SUM(c.nivel >= ?) AS adms
+     FROM sistema_usuarios u JOIN sistema_cargos c ON c.id_cargo = u.id_cargo
+     WHERE u.tenant_id = ? AND u.ativo = 1`, [id ?? 0, NIVEL_ADM, tenant]);
+  const nivel = r?.nivel === null || r?.nivel === undefined ? null : Number(r.nivel);
+  if (!podeAdministrar(nivel, Number(r?.adms) > 0)) {
+    throw new ErroUsuario(`Só o ADM pode ${oQue}: escolha o ADM no topo (clique no nome do usuário) e tente de novo.`, 403);
+  }
+  return id;
+};
+
 const cargoAtivo = async (tenant: number, idCargo: number) => {
   const [[c]]: any = await pool.execute(`SELECT nivel FROM sistema_cargos WHERE tenant_id = ? AND id_cargo = ? AND ativo = 1`, [tenant, idCargo]);
   if (!c) throw new ErroUsuario('Cargo não encontrado.', 404);
@@ -47,6 +63,7 @@ export const listarUsuarios = async (req: Request, res: Response) => {
 export const criarUsuario = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
   try {
+    await exigirAdm(req, 'cadastrar usuários');
     const d = lerUsuario(req.body);
     await cargoAtivo(tenant, d.idCargo);
     await pool.execute(`INSERT INTO sistema_usuarios (tenant_id, id_cargo, nome) VALUES (?, ?, ?)`, [tenant, d.idCargo, d.nome]);
@@ -61,6 +78,7 @@ export const salvarUsuario = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
   const id = Number(req.params.id);
   try {
+    await exigirAdm(req, 'mudar usuários');
     const d = lerUsuario(req.body);
     const ativo = req.body?.ativo === undefined ? true : Boolean(req.body.ativo);
     const nivel = await cargoAtivo(tenant, d.idCargo);
@@ -88,15 +106,16 @@ export const marcarUsoUsuario = async (req: Request, res: Response) => {
 };
 
 /** PUT /api/sistema/usuarios/:id/senha { senha, senhaAtual } — põe, troca ou tira (senha vazia) a senha do usuário.
- *  Quem já tem senha só muda com a atual. */
+ *  Só o ADM; a própria senha só muda com a atual (a de outro usuário o ADM troca sem ela, ex.: esqueceu). */
 export const definirSenhaUsuario = async (req: Request, res: Response) => {
   const tenant = tenantDe(req);
   const id = Number(req.params.id);
   try {
+    const quem = await exigirAdm(req, 'mudar senhas');
     const nova = lerSenhaUsuario(req.body?.senha);
     const [[u]]: any = await pool.execute(`SELECT senha_hash FROM sistema_usuarios WHERE tenant_id = ? AND id_usuario = ?`, [tenant, id]);
     if (!u) throw new ErroUsuario('Usuário não encontrado.', 404);
-    if (u.senha_hash && !conferirSenha(String(req.body?.senhaAtual ?? ''), u.senha_hash)) {
+    if (u.senha_hash && quem === id && !conferirSenha(String(req.body?.senhaAtual ?? ''), u.senha_hash)) {
       throw new ErroUsuario('A senha atual não confere.', 403);
     }
     await pool.execute(`UPDATE sistema_usuarios SET senha_hash = ? WHERE tenant_id = ? AND id_usuario = ?`,

@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { ErroUsuario, ficariaSemAdm, limparNome, lerSenhaUsuario, lerUsuario } from './usuarios';
+import { ErroUsuario, ficariaSemAdm, limparNome, lerSenhaUsuario, lerUsuario, podeAdministrar } from './usuarios';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const erro = (f: () => unknown, trecho: string) => {
@@ -31,4 +31,11 @@ teste('senha do usuário: vazia tira, curta ou longa recusa', () => {
   assert.strictEqual(lerSenhaUsuario('12345'), '12345');
   erro(() => lerSenhaUsuario('123'), 'pelo menos 4');
   erro(() => lerSenhaUsuario('x'.repeat(61)), 'no máximo 60');
+});
+
+teste('só o ADM escolhido mexe em usuários e empresas (empresa sem ADM fica livre)', () => {
+  assert.strictEqual(podeAdministrar(100, true), true);
+  assert.strictEqual(podeAdministrar(80, true), false);
+  assert.strictEqual(podeAdministrar(null, true), false);
+  assert.strictEqual(podeAdministrar(null, false), true);
 });

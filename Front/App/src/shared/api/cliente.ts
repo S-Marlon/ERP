@@ -4,6 +4,7 @@
 import { API_URL } from './config';
 import { cabecalhoDaEmpresa } from '../core/empresa/empresa';
 import { empresaAtual } from '../core/empresa/empresaAtual';
+import { CHAVE_USUARIO_ATUAL, lerUsuarioAtual } from '../core/usuarios/usuarios';
 
 /** Erro de uma chamada ao backend: mensagem para o operador, status HTTP (0 = sem conexão) e detalhes do backend. */
 export class ErroApi extends Error {
@@ -21,9 +22,17 @@ export type CriarErro = (mensagem: string, status: number, detalhes: any, corpo:
 
 const urlCompleta = (url: string) => (/^https?:\/\//.test(url) ? url : `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`);
 
-/** A empresa vai no cabeçalho de toda chamada (a Atimang, empresa 1, não manda nada: igual a antes). */
+/** Usuário escolhido neste computador (só se for da empresa aberta), para as travas do backend (ex.: só o ADM cadastra). */
+const cabecalhoDoUsuario = (): Record<string, string> => {
+  try {
+    const u = lerUsuarioAtual(localStorage.getItem(CHAVE_USUARIO_ATUAL));
+    return u && u.empresa === empresaAtual().id ? { 'x-usuario-id': String(u.id) } : {};
+  } catch { return {}; }
+};
+
+/** A empresa e o usuário vão no cabeçalho de toda chamada (a Atimang, empresa 1, não manda a empresa: igual a antes). */
 const comEmpresa = (init?: RequestInit): RequestInit | undefined => {
-  const extra = cabecalhoDaEmpresa(empresaAtual().id);
+  const extra = { ...cabecalhoDaEmpresa(empresaAtual().id), ...cabecalhoDoUsuario() };
   if (!Object.keys(extra).length) return init;
   const headers = new Headers(init?.headers);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);

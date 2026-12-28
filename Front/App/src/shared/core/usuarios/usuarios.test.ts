@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { conferirAtual, lerListaUsuarios, lerUsuarioAtual, nomeDoOperador, pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
+import { conferirAtual, ehAdm, lerListaUsuarios, lerUsuarioAtual, nomeDoOperador, pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
 
 const t = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const lista: UsuarioResumo[] = [
@@ -56,4 +56,15 @@ t('usuário com senha pede a senha ao ser escolhido (menos o que já está escol
   assert.equal(pedeSenha({ ...adm, temSenha: false }, null), false);
   assert.equal(lerListaUsuarios('[{"id":1,"nome":"ADM","temSenha":true}]')[0].temSenha, true);
   assert.equal(lerListaUsuarios('[{"id":1,"nome":"ADM"}]')[0].temSenha, false);
+});
+
+t('ADM: só o escolhido com cargo ADM ativo', () => {
+  const l: UsuarioResumo[] = [
+    { id: 1, nome: 'ADM', cargo: 'ADM', nivel: 100, ativo: true, empresa: 1 },
+    { id: 2, nome: 'Maria', cargo: 'Vendedor', nivel: 40, ativo: true, empresa: 1 },
+  ];
+  assert.equal(ehAdm({ id: 1, nome: 'ADM', cargo: 'ADM', empresa: 1 }, l), true);
+  assert.equal(ehAdm({ id: 2, nome: 'Maria', cargo: 'Vendedor', empresa: 1 }, l), false);
+  assert.equal(ehAdm(null, l), false);
+  assert.equal(ehAdm({ id: 9, nome: 'X', cargo: 'ADM', empresa: 1 }, l), false);
 });

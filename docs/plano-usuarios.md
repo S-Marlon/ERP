@@ -31,8 +31,13 @@ script SQL (fluxo de sempre) e a implementação em etapas.
   Fica em `sistema_usuarios.senha_hash` (scrypt, a mesma função da senha de autorização).
 - Usuário com senha (cadeado na lista do topo) só é escolhido com ela, conferida no servidor
   (`POST /api/sistema/usuarios/:id/conferir-senha`); sem internet não dá para escolhê-lo. Os outros trocam com um clique.
-- É uma trava de uso, não um login: o backend continua aberto, a troca de empresa e o cadastro de usuários seguem livres,
-  e "Sair" volta ao nome do perfil. Primeiro uso: ADM Mac e ADM JS com senha (pedido do dono, para dar um usuário à JS).
+- **Só o ADM** escolhido troca de empresa (os outros veem na lista só os usuários da empresa aberta), cadastra e muda
+  usuários, senhas e empresas. O front manda o usuário escolhido no cabeçalho `x-usuario-id` (`shared/api/cliente.ts`) e o
+  backend confere com `exigirAdm` (`areas/sistema/usuarios/usuarios.controller.ts`); empresa sem ADM ativo fica livre.
+  O ADM troca a senha de outro usuário sem a atual; a própria, só com a atual.
+- É uma trava de uso, não um login: o cabeçalho pode ser forjado por quem entende do assunto, e "Sair" volta ao nome do
+  perfil (que não é ADM). Em 2026-12-28 os três ADM (Atimang, Mac, JS) ficaram com senha; criados "Usuário JS" (Gerente)
+  e "Balcão" (Vendedor, para o balcão da Atimang).
 
 ## Ideia geral
 | Conceito | O que é |
