@@ -1,6 +1,6 @@
 import assert from 'assert';
-import type { ConfigProcesso } from './obrasApi';
-import { CAMPOS_DO_MODELO, camposDoModelo, comPadroes, espacoDasSecoes, htmlEmBranco, juntarPaginas, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao } from './documentosEmBranco';
+import type { ConfigProcesso, DocumentoObra } from './obrasApi';
+import { CAMPOS_DO_MODELO, camposDoModelo, comPadroes, espacoDasSecoes, htmlEmBranco, juntarPaginas, MODELOS_BRANCO, PADRAO_PROPOSTA, semImpressao, valoresAutorizacaoDaObra } from './documentosEmBranco';
 import { camposVazios, campoDe, destaquePrevia } from './camposKit';
 
 const teste = (nome: string, fn: () => void) => { fn(); console.log(`${nome}: ok`); };
@@ -118,4 +118,24 @@ teste('pré-visualização, destaque e impressão de vários', () => {
   assert.strictEqual(juntos.match(/<!doctype html>/g)?.length, 1);
   assert.ok(juntos.includes('page-break-before: always') && juntos.includes('Tabela de preços de referência'));
   assert.strictEqual(juntarPaginas([p]), p);
+});
+
+teste('autorização de serviço preenchida pela obra', () => {
+  const d = {
+    empresa,
+    obra: { idObra: 42, titulo: null, servicos: ['LIMPEZA', 'TROCA_BOMBA'], valorContratado: 1500, adicionais: [{ descricao: 'Cabo', valor: 120.5 }], formaPagamento: 'PIX em 2 vezes' },
+    cliente: { nome: 'Ana Souza', documento: '52998224725', rgIe: null, telefone: '11999990000', email: null, endereco: 'R. A, 10', bairro: 'Centro', cidade: 'Atibaia', uf: 'SP', cep: '12940000' },
+    poco: null,
+  } as unknown as DocumentoObra;
+  const v = valoresAutorizacaoDaObra(d, '2026-12-28');
+  assert.strictEqual(v.cliente_doc, '529.982.247-25');
+  assert.strictEqual(v.servico_valor, 1620.5);
+  assert.strictEqual(v.servico_descricao, 'Limpeza + Troca de bomba');
+  assert.strictEqual(v.obra_endereco, 'R. A, 10');
+  assert.strictEqual(v.obra_cidade, 'Atibaia/SP');
+  assert.strictEqual(v.ass_cidade, 'Atibaia');
+  const h = htmlEmBranco('SERVICO', empresa, null, v);
+  assert.ok(h.includes('Ana Souza') && h.includes('529.982.247-25') && /R\$\s1\.620,50/.test(h) && h.includes('PIX em 2 vezes'));
+  const sem = valoresAutorizacaoDaObra({ ...d, cliente: null } as DocumentoObra, '2026-12-28');
+  assert.strictEqual(sem.cliente_nome, null);
 });

@@ -4,7 +4,7 @@
 import type { Aditivo, CobrancaObra, DocumentoObra, ItemOrcamentoForm } from './obrasApi';
 import { brlOuTraco as brl } from '../../../shared/utils/formatar';
 
-const SERVICOS_TXT: Record<string, string> = {
+export const SERVICOS_TXT: Record<string, string> = {
   PERFURACAO: 'Perfuração', INSTALACAO: 'Instalação da bomba', LIMPEZA: 'Limpeza', MANUTENCAO: 'Manutenção', TROCA_BOMBA: 'Troca de bomba',
   TESTE_VAZAO: 'Teste de vazão', OUTRO: 'Outro',
 };

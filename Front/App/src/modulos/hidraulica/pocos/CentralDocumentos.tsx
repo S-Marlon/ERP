@@ -8,7 +8,7 @@ import KitVisita from './KitVisita';
 import RelatorioPocoPage from './RelatorioPocoPage';
 import { Aditivo, cobrancaApi, CobrancaObra, DocumentoObra, Obra, obrasApi, orcamentoApi, processoApi, SITUACOES_OBRA, urlArquivo } from './obrasApi';
 import { htmlAditivo, htmlAdesivo, htmlContrato, htmlContratoInterno, htmlLaudo, htmlOrcamento } from './documentosPocos';
-import { semImpressao } from './documentosEmBranco';
+import { htmlEmBranco, semImpressao, valoresAutorizacaoDaObra } from './documentosEmBranco';
 import { abrirObra, navPocos, useNavPocos } from './navPocos';
 import { ListaEtapas } from './uiPocos';
 import { AbasNaFaixa, SobeAteAFaixa, useFaixaEstreita } from './faixaPocos';
@@ -33,6 +33,9 @@ const documentosDaObra = (d: DocumentoObra, aditivos: Aditivo[], cob: CobrancaOb
   const concluida = o.situacao === 'CONCLUIDA';
   return [
     { chave: 'ORCAMENTO', titulo: 'Orçamento', descricao: 'Itens, valores, pagamento, prazo, garantia e condições gerais.', html: () => htmlOrcamento(d, logo, hoje) },
+    { chave: 'SERVICO', titulo: 'Autorização de serviço', descricao: 'Uma folha para o cliente assinar (duas vias): dados dele, serviço, valor e pagamento; o que faltar sai em linha para preencher.',
+      aviso: d.cliente?.documento ? undefined : 'cliente sem CPF/CNPJ no cadastro (sai em linha para preencher)',
+      html: () => htmlEmBranco('SERVICO', d.empresa, logo, valoresAutorizacaoDaObra(d, hoje)) },
     { chave: 'INTERNO', titulo: 'Contrato interno', descricao: 'Controle da empresa: dados fiscais do cliente, valores combinados e pagamentos (escrito ou informal).',
       aviso: o.situacao === 'ORCAMENTO' ? 'ainda é orçamento' : !o.formaContrato ? 'forma do contrato não registrada' : undefined,
       html: () => htmlContratoInterno(d, cob, logo, hoje) },

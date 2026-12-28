@@ -2,11 +2,12 @@
 // autorização de metragem adicional), em branco ou já preenchidos com o que o vendedor souber (o resto sai em linha para
 // preencher à mão). Usam o logo, os dados da empresa e o modelo de contrato da configuração. Os campos ficam em
 // camposKit.ts. Funções puras: devolvem a página HTML (a mesma montagem dos documentos da obra).
-import type { ConfigProcesso } from './obrasApi';
+import type { ConfigProcesso, DocumentoObra } from './obrasApi';
+import { formatarCep, formatarDocumento, formatarTelefone } from '../../../shared/formularios/documentos';
 import { ITENS_PRONTOS } from './obrasApi';
 import {
   blocoAssinaturas, brl, cabecalho, celula, CONDICOES_ORCAMENTO, escapar, listaCondicoes, modeloEmHtml, MODELO_CONTRATO_PADRAO, pagina,
-  qualificacaoEmpresa, RODAPE_PAGINAS, RODAPE_VISTO, valorPorExtenso,
+  qualificacaoEmpresa, RODAPE_PAGINAS, RODAPE_VISTO, SERVICOS_TXT, valorPorExtenso,
 } from './documentosPocos';
 import { aplicarCampos, K, ValoresKit } from './camposKit';
 
@@ -290,6 +291,28 @@ const servico = (e: ConfigProcesso, logo: string | null) => pagina('Autorizaçã
   <p>Feito em duas vias de igual teor, uma para cada parte.</p>
   ${localData()}
   ${blocoAssinaturas([{ nome: K('nome_assinatura'), papel: 'Cliente · nome e assinatura' }, { nome: escapar(e.empresaNome || ''), papel: 'Empresa' }])}`);
+
+/**
+ * A autorização de serviço preenchida com a obra (documentos da obra): cliente, local, serviço, valor (contratado +
+ * adicionais aprovados) e pagamento. O que a obra não tem sai em linha para preencher à mão.
+ */
+export const valoresAutorizacaoDaObra = (d: DocumentoObra, hoje: string): ValoresKit => {
+  const c = d.cliente, o = d.obra, p = d.poco;
+  const cidadeUf = (cidade?: string | null, uf?: string | null) => (cidade ? `${cidade}${uf ? `/${uf}` : ''}` : null);
+  const centavos = Math.round((o.valorContratado || 0) * 100) + o.adicionais.reduce((t, a) => t + Math.round(a.valor * 100), 0);
+  return {
+    doc_numero: String(o.idObra), doc_data: hoje,
+    cliente_nome: c?.nome || null, cliente_doc: c?.documento ? formatarDocumento(c.documento) : null, cliente_rg: c?.rgIe || null,
+    cliente_tel: c?.telefone ? formatarTelefone(c.telefone) : null, cliente_email: c?.email || null,
+    // o cadastro guarda o número junto com a rua
+    cliente_endereco: c?.endereco || null, cliente_num: c?.endereco ? '—' : null, cliente_bairro: c?.bairro || null,
+    cliente_cidade: c?.cidade || null, cliente_uf: c?.uf || null, cliente_cep: c?.cep ? formatarCep(c.cep) : null,
+    obra_endereco: p?.endereco || c?.endereco || null, obra_cidade: cidadeUf(p?.cidade, p?.uf) || cidadeUf(c?.cidade, c?.uf),
+    servico_descricao: o.titulo || o.servicos.map(x => SERVICOS_TXT[x] || x).join(' + ') || null,
+    servico_valor: centavos ? centavos / 100 : null, servico_pagamento: o.formaPagamento || null,
+    ass_cidade: d.empresa.foroCidade || c?.cidade || null, ass_data: hoje,
+  };
+};
 
 /** Tabela com linhas em branco para anotar à mão (as leituras do teste de vazão). */
 const tabelaMao = (titulo: string, colunas: string[], linhas: number) => `<table class="itens mao">
