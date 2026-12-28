@@ -9,7 +9,8 @@ export class ErroUsuario extends Error {
 /** Nível do ADM: tem tudo e não pode ficar sem nenhum usuário ativo. */
 export const NIVEL_ADM = 100;
 
-export interface DadosUsuario { nome: string; idCargo: number }
+/** idParceiro: usuário de um parceiro de consignação (entra no acesso do parceiro, só com os produtos dele). */
+export interface DadosUsuario { nome: string; idCargo: number; idParceiro: number | null }
 
 /** Nome como vai para o registro da venda: sem espaços sobrando, até 60 letras (tamanho das colunas "operador"). */
 export const limparNome = (nome: unknown) => String(nome ?? '').replace(/\s+/g, ' ').trim();
@@ -20,7 +21,8 @@ export const lerUsuario = (corpo: any): DadosUsuario => {
   if (nome.length > 60) throw new ErroUsuario('O nome pode ter no máximo 60 letras (é o que vai no registro da venda).');
   const idCargo = Number(corpo?.idCargo);
   if (!Number.isInteger(idCargo) || idCargo <= 0) throw new ErroUsuario('Escolha o cargo do usuário.');
-  return { nome, idCargo };
+  const idParceiro = Number(corpo?.idParceiro) > 0 ? Number(corpo.idParceiro) : null;
+  return { nome, idCargo, idParceiro };
 };
 
 /** Senha do usuário (para escolhê-lo no computador): vazia = tira a senha; senão, de 4 a 60 caracteres. */

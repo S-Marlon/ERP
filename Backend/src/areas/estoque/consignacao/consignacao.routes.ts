@@ -3,6 +3,7 @@ import {
   atualizarParceiro, buscarItens, contaDoParceiro, prestacaoDeContas, criarParceiro, estornarAcerto, posicaoPorDono, registrarAcerto, definirDonoLinha, devolverAoParceiro, estoqueDoParceiro, listarLinhas,
   listarParceiros, listarTrocas, receberMercadoria, registrarTroca, trocaSugerida,
 } from './consignacao.controller';
+import { ajustarEstoqueParceiro, auditoriaDoParceiro, meusProdutos, prestacaoDoParceiro, salvarPrecosParceiro } from './portal.controller';
 
 // Consignação: mercadoria do parceiro na nossa prateleira. Montado em /api/estoque/consignacao.
 const router = Router();
@@ -24,5 +25,12 @@ router.post('/parceiros/:id/acertos', registrarAcerto);
 router.put('/acertos/:idAcerto/estornar', estornarAcerto);
 router.get('/posicao', posicaoPorDono);
 router.get('/parceiros/:id/prestacao', prestacaoDeContas);
+
+// Acesso do parceiro (usuário ligado a um parceiro): só os produtos dele
+router.get('/portal', meusProdutos);
+router.post('/portal/precos', salvarPrecosParceiro);
+router.post('/portal/ajustes', ajustarEstoqueParceiro);
+router.get('/portal/auditoria', auditoriaDoParceiro);
+router.get('/portal/prestacao', prestacaoDoParceiro);
 
 export default router;

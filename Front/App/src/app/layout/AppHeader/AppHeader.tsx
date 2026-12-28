@@ -16,7 +16,8 @@ import { ListaTrabalhoBotao } from "../../../shared/core/listaTrabalho/ListaTrab
 import { MENU_CONFIGURACOES, MENU_PRINCIPAL, tituloDaRota } from "../menuRotas";
 import { telaLiberada } from "../../../shared/core/estacao/estacao";
 import { useEstacao } from "../../../shared/core/estacao/estacaoStore";
-import { usePacote, useUsuarios } from "../../../shared/core/usuarios/usuarioStore";
+import { usePacote, useParceiroDoUsuario, useUsuarios } from "../../../shared/core/usuarios/usuarioStore";
+import { ROTA_DO_PARCEIRO } from "../../../shared/core/usuarios/usuarios";
 import { telaNoPacote } from "../../../shared/core/empresa/pacotes";
 import { SeletorUsuario } from "../../../shared/core/usuarios/TrocarUsuario";
 import styles from "./AppHeader.module.css";
@@ -98,14 +99,17 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, onThemeToggle, isDarkMode 
   // Computador de balcão: a busca só oferece as telas que ele mostra
   const { telas } = useEstacao();
   const pacote = usePacote();
+  // Usuário de parceiro: a busca só oferece o acesso dele
+  const idParceiro = useParceiroDoUsuario();
   const opcoes = useMemo(() => {
     const termo = semAcento(busca.trim());
+    if (idParceiro) return [{ value: ROTA_DO_PARCEIRO, label: 'Meus produtos' }];
     return TELAS
       .filter(t => telaLiberada(t.rota, telas) && telaNoPacote(t.rota, pacote))
       .filter(t => !termo || semAcento(t.rotulo).includes(termo))
       .slice(0, 12)
       .map(t => ({ value: t.rota, label: t.rotulo }));
-  }, [busca, telas, pacote]);
+  }, [busca, telas, pacote, idParceiro]);
 
   const getUserInitials = (name: string) => name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase();
   const corIcone = isDarkMode ? "#fff" : "#595959";

@@ -7,8 +7,8 @@ import { Button, Empty, Flex, Input, Modal, Popover, Typography } from 'antd';
 import { BankOutlined, CheckOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
 import { empresaAtual } from '../empresa/empresaAtual';
 import { useEstacao } from '../estacao/estacaoStore';
-import { pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
-import { useEhAdm, usuarioStore, useUsuarios } from './usuarioStore';
+import { pedeSenha, podeTrocarPara, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
+import { useEhAdm, useParceiroDoUsuario, usuarioStore, useUsuarios } from './usuarioStore';
 
 const { Text } = Typography;
 
@@ -60,8 +60,9 @@ const useEscolherUsuario = (aoEscolher: (u: UsuarioResumo) => void) => {
  *  `soDaEmpresa` mostra só os da empresa aberta (balcão). */
 const ListaParaEscolher: React.FC<{ onEscolher: (u: UsuarioResumo) => void; grande?: boolean; soDaEmpresa?: boolean }> = ({ onEscolher, grande, soDaEmpresa }) => {
   const { atual, lista, empresas } = useUsuarios();
+  const parceiro = useParceiroDoUsuario();
   const aberta = empresaAtual().id;
-  const grupos = usuariosPorEmpresa(empresas, lista).filter(g => !soDaEmpresa || g.empresa.id === aberta);
+  const grupos = usuariosPorEmpresa(empresas, lista.filter(u => podeTrocarPara(u, parceiro))).filter(g => !soDaEmpresa || g.empresa.id === aberta);
   const varias = grupos.length > 1;
   if (!grupos.some(g => g.usuarios.length)) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum usuário cadastrado (Configurações › Usuários)." />;
   return (
@@ -87,6 +88,7 @@ export const SeletorUsuario: React.FC<{ children: React.ReactNode }> = ({ childr
   const [aberto, setAberto] = useState(false);
   const { atual } = useUsuarios();
   const adm = useEhAdm();
+  const parceiro = useParceiroDoUsuario();
   const { escolher, janela } = useEscolherUsuario(u => usuarioStore.escolher(u));
   useEffect(() => { usuarioStore.garantirCarregado(); }, []);
   return (
@@ -94,7 +96,7 @@ export const SeletorUsuario: React.FC<{ children: React.ReactNode }> = ({ childr
       <Popover open={aberto} onOpenChange={setAberto} trigger="click" placement="bottomRight" title="Quem está usando?"
         content={<Flex vertical gap={6}>
           <ListaParaEscolher soDaEmpresa={!adm} onEscolher={u => { setAberto(false); escolher(u); }} />
-          {atual && <Button size="small" type="link" onClick={() => { usuarioStore.sair(); setAberto(false); }}>Sair (fica o nome do perfil)</Button>}
+          {atual && !parceiro && <Button size="small" type="link" onClick={() => { usuarioStore.sair(); setAberto(false); }}>Sair (fica o nome do perfil)</Button>}
         </Flex>}>
         <span style={{ cursor: 'pointer' }} title="Trocar o usuário">{children}</span>
       </Popover>

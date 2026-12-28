@@ -44,6 +44,9 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
   `id_origem` = obra) e os recebimentos são as baixas delas; o cliente da obra é uma pessoa (`pessoas_*`, ligada por
   `id_pessoa`) e a tabela do módulo guarda os dados de contrato. Ver `modulos/hidraulica/pocos/parcelasObra.ts`.
   Materiais, equipe e estoque continuam do próprio módulo (não usar o estoque da loja). Ver `docs/plano-obras-pocos.md`.
+- **Acesso do parceiro de consignação:** usuário ligado a um parceiro (`sistema_usuarios.id_parceiro`) só usa Meus produtos
+  (`/parceiro`, `estoque/consignacao/portal.controller.ts`); `areas/sistema/usuarios/travaDoParceiro.ts` fecha o resto no
+  servidor. Rota nova que o parceiro precise usar entra em `acessoDoParceiro.ts`. Toda mudança dele vai para `sistema_auditoria`.
 - **Integração com canais (ML) é de mão dupla:** o que o canal calcula (frete, tarifa, "você recebe") o ERP **lê do canal**
   para o anúncio publicado; a conta própria do ERP é só para o que ainda não está lá. Regra de custo do canal fica numa função
   pura com teste e a data em que foi conferida com o painel. Ver `docs/incidentes/2026-10-16-frete-ml-divergente.md`.

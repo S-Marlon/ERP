@@ -307,14 +307,32 @@ export const salvarParametros = async (req: Request, res: Response) => {
  * Tudo numa transação; os movimentos do mesmo lançamento compartilham o id_origem (número do lote).
  */
 export const lancarAjustes = async (req: Request, res: Response) => {
-  const tenant = tenantDe(req);
-  const origem = String(req.body?.origem || 'AJUSTE_MANUAL').toUpperCase() as OrigemAjuste;
-  const motivo = String(req.body?.motivo || '').trim();
-  const itens = Array.isArray(req.body?.itens) ? req.body.itens : [];
-  const deposito = depositoOuPadrao(req.body?.deposito);
-
   const connection = await pool.getConnection();
   try {
+    await connection.beginTransaction();
+    const r = await executarAjustes(connection, tenantDe(req), req.body);
+    await connection.commit();
+    return res.status(201).json({
+      success: true, lote: r.lote, documento: r.documento, deposito: r.deposito,
+      lancados: r.resultados.filter(x => x.lancado).length,
+      semDiferenca: r.resultados.filter(x => !x.lancado).length,
+      itens: r.resultados,
+    });
+  } catch (error: any) {
+    await connection.rollback().catch(() => undefined);
+    return responderErro(res, error, 'Erro ao lançar o ajuste de estoque.');
+  } finally {
+    connection.release();
+  }
+};
+
+/** Lança o ajuste dentro da transação de quem chama (a tela de ajuste e o acesso do parceiro). */
+export const executarAjustes = async (connection: any, tenant: number, corpo: any) => {
+  const origem = String(corpo?.origem || 'AJUSTE_MANUAL').toUpperCase() as OrigemAjuste;
+  const motivo = String(corpo?.motivo || '').trim();
+  const itens = Array.isArray(corpo?.itens) ? corpo.itens : [];
+  const deposito = depositoOuPadrao(corpo?.deposito);
+  {
     if (!ORIGENS_AJUSTE.includes(origem)) throw new ErroAjuste('Origem de ajuste inválida.');
     if (origem === 'CONSUMO_INTERNO' && itens.some((i: any) => String(i.tipo).toUpperCase() !== 'SAIDA')) {
       throw new ErroAjuste('Consumo interno é sempre uma saída.');
@@ -335,7 +353,6 @@ export const lancarAjustes = async (req: Request, res: Response) => {
     const ids = [...new Set(pedidos.map(p => p.idItem))].sort((a, b) => a - b);
     if (ids.length !== pedidos.length) throw new ErroAjuste('O mesmo item aparece mais de uma vez no ajuste.');
 
-    await connection.beginTransaction();
 
     const marcadores = ids.map(() => '?').join(',');
     const [itemRows] = await connection.execute(
@@ -414,21 +431,7 @@ export const lancarAjustes = async (req: Request, res: Response) => {
       });
     }
 
-    await connection.commit();
-    return res.status(201).json({
-      success: true,
-      lote,
-      documento,
-      deposito,
-      lancados: resultados.filter(r => r.lancado).length,
-      semDiferenca: resultados.filter(r => !r.lancado).length,
-      itens: resultados,
-    });
-  } catch (error: any) {
-    await connection.rollback().catch(() => undefined);
-    return responderErro(res, error, 'Erro ao lançar o ajuste de estoque.');
-  } finally {
-    connection.release();
+    return { lote, documento, deposito, resultados };
   }
 };
 

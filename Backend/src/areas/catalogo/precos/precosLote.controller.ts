@@ -38,6 +38,20 @@ export const salvarPrecosLote = async (req: Request, res: Response) => {
   const connection: any = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    const r = await aplicarPrecosLote(connection, tenant, pedidos);
+    await connection.commit();
+    return res.json(r);
+  } catch (error: any) {
+    await connection.rollback();
+    return responderErro(res, error, 'Erro ao gravar os preços.');
+  } finally {
+    connection.release();
+  }
+};
+
+/** Grava os preços dentro da transação de quem chama (a lista de precificação e o acesso do parceiro). */
+export const aplicarPrecosLote = async (connection: any, tenant: number, pedidos: PedidoPreco[]) => {
+  {
     const taxa = await carregarTaxaPreco(connection, tenant);
     const temColuna = await temTaxaEmbutida(connection);
     const resultados: Array<{ idItem: number; ok: boolean; erro?: string; faixas?: number }> = [];
@@ -137,12 +151,6 @@ export const salvarPrecosLote = async (req: Request, res: Response) => {
       resultados.push({ idItem: pedido.idItem, ok: true, faixas: plano.faixas.length + (plano.criarVarejoBase ? 1 : 0) });
     }
 
-    await connection.commit();
-    return res.json({ resultados, atualizados: resultados.filter(r => r.ok).length, taxaPercentual: taxa.percentual });
-  } catch (error: any) {
-    await connection.rollback();
-    return responderErro(res, error, 'Erro ao gravar os preços.');
-  } finally {
-    connection.release();
+    return { resultados, atualizados: resultados.filter(r => r.ok).length, taxaPercentual: taxa.percentual };
   }
 };

@@ -9,7 +9,8 @@ const erro = (f: () => unknown, trecho: string) => {
 
 teste('nome limpo e dados do usuário conferidos', () => {
   assert.strictEqual(limparNome('  João   da  Silva '), 'João da Silva');
-  assert.deepStrictEqual(lerUsuario({ nome: ' Ana ', idCargo: '6' }), { nome: 'Ana', idCargo: 6 });
+  assert.deepStrictEqual(lerUsuario({ nome: ' Ana ', idCargo: '6' }), { nome: 'Ana', idCargo: 6, idParceiro: null });
+  assert.deepStrictEqual(lerUsuario({ nome: 'JS', idCargo: 6, idParceiro: '4' }), { nome: 'JS', idCargo: 6, idParceiro: 4 });
   erro(() => lerUsuario({ nome: 'A', idCargo: 1 }), 'pelo menos 2');
   erro(() => lerUsuario({ nome: 'x'.repeat(61), idCargo: 1 }), 'no máximo 60');
   erro(() => lerUsuario({ nome: 'Ana' }), 'cargo');

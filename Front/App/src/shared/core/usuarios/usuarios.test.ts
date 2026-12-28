@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { conferirAtual, ehAdm, lerListaUsuarios, lerUsuarioAtual, nomeDoOperador, pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
+import { conferirAtual, ehAdm, lerListaUsuarios, parceiroDoAtual, podeTrocarPara, lerUsuarioAtual, nomeDoOperador, pedeSenha, precisaEscolher, UsuarioResumo, usuariosPorEmpresa } from './usuarios';
 
 const t = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const lista: UsuarioResumo[] = [
@@ -67,4 +67,21 @@ t('ADM: só o escolhido com cargo ADM ativo', () => {
   assert.equal(ehAdm({ id: 2, nome: 'Maria', cargo: 'Vendedor', empresa: 1 }, l), false);
   assert.equal(ehAdm(null, l), false);
   assert.equal(ehAdm({ id: 9, nome: 'X', cargo: 'ADM', empresa: 1 }, l), false);
+});
+
+t('usuário de parceiro: o escolhido ligado a um parceiro entra no acesso dele', () => {
+  const l = lerListaUsuarios('[{"id":1,"nome":"ADM","ativo":true},{"id":7,"nome":"JS","ativo":true,"idParceiro":4},{"id":8,"nome":"Velho","ativo":false,"idParceiro":4}]');
+  assert.equal(parceiroDoAtual({ id: 7, nome: 'JS', cargo: '', empresa: 1 }, l), 4);
+  assert.equal(parceiroDoAtual({ id: 1, nome: 'ADM', cargo: '', empresa: 1 }, l), null);
+  assert.equal(parceiroDoAtual({ id: 8, nome: 'Velho', cargo: '', empresa: 1 }, l), null);
+  assert.equal(parceiroDoAtual(null, l), null);
+});
+
+t('acesso do parceiro: troca só para o mesmo parceiro ou para quem tem senha', () => {
+  const base: UsuarioResumo = { id: 1, nome: 'X', cargo: '', nivel: 40, ativo: true, empresa: 1 };
+  assert.equal(podeTrocarPara({ ...base, idParceiro: 4 }, 4), true);
+  assert.equal(podeTrocarPara({ ...base, temSenha: true, nivel: 100 }, 4), true);
+  assert.equal(podeTrocarPara(base, 4), false);
+  assert.equal(podeTrocarPara({ ...base, idParceiro: 5 }, 4), false);
+  assert.equal(podeTrocarPara(base, null), true);
 });

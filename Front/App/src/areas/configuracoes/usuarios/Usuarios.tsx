@@ -7,11 +7,12 @@ import { EditOutlined, LockOutlined, PlusOutlined, TeamOutlined } from '@ant-des
 import { CargoCadastro, RespostaUsuarios, useEhAdm, UsuarioCadastro, usuarioStore, useUsuarios } from '../../../shared/core/usuarios/usuarioStore';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { usuariosApi } from './usuariosApi';
+import { consignacaoApi, Parceiro } from '../../estoque/consignacao/consignacaoApi';
 
 const { Text, Title } = Typography;
 const dataHora = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}` : '—');
 
-interface Formulario { nome: string; idCargo: number; ativo: boolean }
+interface Formulario { nome: string; idCargo: number; idParceiro: number | null; ativo: boolean }
 interface FormSenha { senhaAtual?: string; senha?: string; confirmar?: string }
 
 const Usuarios: React.FC = () => {
@@ -32,19 +33,24 @@ const Usuarios: React.FC = () => {
     try { setDados(await usuarioStore.recarregar()); } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao carregar os usuários.'); } finally { setCarregando(false); }
   };
   useEffect(() => { carregar(); }, []);
+  // Parceiros de consignação da empresa (para o usuário do parceiro); sem parceiro, o campo não aparece
+  const [parceiros, setParceiros] = useState<Parceiro[]>([]);
+  useEffect(() => { consignacaoApi.parceiros().then(setParceiros).catch(() => setParceiros([])); }, []);
+  const nomeDoParceiro = (id: number | null | undefined) => (id ? parceiros.find(p => p.id === id)?.nome || `Parceiro ${id}` : null);
 
   const abrir = (u: UsuarioCadastro | 'novo') => {
     setEditando(u);
     const vendedor = dados?.cargos.find(c => c.nome === 'Vendedor');
-    form.setFieldsValue(u === 'novo' ? { nome: '', idCargo: vendedor?.id, ativo: true } : { nome: u.nome, idCargo: u.idCargo, ativo: u.ativo });
+    form.setFieldsValue(u === 'novo' ? { nome: '', idCargo: vendedor?.id, idParceiro: null, ativo: true }
+      : { nome: u.nome, idCargo: u.idCargo, idParceiro: u.idParceiro ?? null, ativo: u.ativo });
   };
 
   const salvar = async () => {
     const v = await form.validateFields();
     setSalvando(true);
     try {
-      const r = editando === 'novo' ? await usuariosApi.criar({ nome: v.nome, idCargo: v.idCargo })
-        : await usuariosApi.salvar((editando as UsuarioCadastro).id, { nome: v.nome, idCargo: v.idCargo, ativo: v.ativo });
+      const r = editando === 'novo' ? await usuariosApi.criar({ nome: v.nome, idCargo: v.idCargo, idParceiro: v.idParceiro ?? null })
+        : await usuariosApi.salvar((editando as UsuarioCadastro).id, { nome: v.nome, idCargo: v.idCargo, idParceiro: v.idParceiro ?? null, ativo: v.ativo });
       message.success(editando === 'novo' ? 'Usuário cadastrado.' : 'Usuário salvo.');
       setEditando(null);
       setDados(r);
@@ -85,7 +91,7 @@ const Usuarios: React.FC = () => {
         rowClassName={u => (u.ativo ? '' : 'linha-inativa')}
         columns={[
           { title: 'Nome', dataIndex: 'nome', render: (v: string, u) => <Space>{v}{atual?.id === u.id && <Tag color="blue">neste computador</Tag>}</Space> },
-          { title: 'Cargo', dataIndex: 'cargo', width: 160 },
+          { title: 'Cargo', dataIndex: 'cargo', width: 200, render: (v: string, u) => <>{v}{u.idParceiro && <Tag color="purple" style={{ marginLeft: 6 }}>acesso de {nomeDoParceiro(u.idParceiro)}</Tag>}</> },
           { title: 'Senha', dataIndex: 'temSenha', width: 110, render: (v: boolean) => (v ? <Tag icon={<LockOutlined />} color="gold">pede senha</Tag> : <Text type="secondary">livre</Text>) },
           { title: 'Situação', dataIndex: 'ativo', width: 110, render: (v: boolean) => <Tag color={v ? 'green' : 'default'}>{v ? 'Ativo' : 'Inativo'}</Tag> },
           { title: 'Último uso', dataIndex: 'ultimoUso', width: 150, render: (v: string | null) => dataHora(v) },
@@ -109,6 +115,12 @@ const Usuarios: React.FC = () => {
           <Form.Item name="idCargo" label="Cargo" rules={[{ required: true, message: 'Escolha o cargo.' }]}>
             <Select options={cargos.map(c => ({ value: c.id, label: c.nome }))} />
           </Form.Item>
+          {parceiros.length > 0 && (
+            <Form.Item name="idParceiro" label="Parceiro de consignação"
+              extra="Usuário de um parceiro só vê os produtos dele (Meus produtos): preço, custo, ajuste e contagem, com histórico. O resto da loja fica fechado.">
+              <Select allowClear placeholder="Nenhum (usuário da loja)" options={parceiros.map(p => ({ value: p.id, label: p.nome }))} />
+            </Form.Item>
+          )}
           {editando !== 'novo' && (
             <Form.Item name="ativo" label="Ativo" valuePropName="checked" extra="Inativo some da lista de troca, mas continua nas vendas antigas.">
               <Switch />

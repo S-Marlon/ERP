@@ -29,7 +29,9 @@ import { JanelaLiberar } from "../../../shared/core/estacao/LiberarEstacao";
 import { MarcaDaEmpresa } from "./MarcaDaEmpresa";
 import { useTema } from "../../../shared/core/tema/TemaDaEmpresa";
 import { filtrarMenuDoPacote } from "../../../shared/core/empresa/pacotes";
-import { usePacote } from "../../../shared/core/usuarios/usuarioStore";
+import { usePacote, useParceiroDoUsuario } from "../../../shared/core/usuarios/usuarioStore";
+import { ROTA_DO_PARCEIRO } from "../../../shared/core/usuarios/usuarios";
+import { ShoppingOutlined } from "@ant-design/icons";
 
 const { Text } = Typography;
 
@@ -84,7 +86,11 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
   const estacao = useEstacao();
   // Empresa sem loja (pacote SERVICOS): sem vendas, catálogo, estoque e compras
   const pacote = usePacote();
-  const menu = useMemo(() => filtrarMenu(filtrarMenuDoPacote(menuComModulos(MENU_PRINCIPAL, ativos), pacote), estacao.telas), [ativos, estacao.telas, pacote]);
+  // Usuário de parceiro de consignação: o menu é só o acesso dele
+  const idParceiro = useParceiroDoUsuario();
+  const menu = useMemo(() => (idParceiro
+    ? [{ key: ROTA_DO_PARCEIRO, label: 'Meus produtos', icon: <ShoppingOutlined /> }] as ItemMenu[]
+    : filtrarMenu(filtrarMenuDoPacote(menuComModulos(MENU_PRINCIPAL, ativos), pacote), estacao.telas)), [ativos, estacao.telas, pacote, idParceiro]);
   const [liberar, setLiberar] = useState(false);
   const ehBalcao = estacao.config.perfil === 'BALCAO';
   const ate = estacao.liberadoAte ? new Date(estacao.liberadoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -120,7 +126,7 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
   };
 
   // Configurações (no balcão, só o que ele mostra)
-  const ve = (rota: string) => telaLiberada(rota, estacao.telas);
+  const ve = (rota: string) => !idParceiro && telaLiberada(rota, estacao.telas);
   const configContent = (
     <Flex vertical gap={4} style={{ width: 230, padding: 4 }}>
       <Button type="text" icon={<UserOutlined />} style={{ justifyContent: 'flex-start' }} onClick={() => irPara('/configuracoes/perfil')}>Meu Perfil</Button>

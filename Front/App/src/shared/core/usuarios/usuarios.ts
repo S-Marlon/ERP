@@ -2,7 +2,8 @@
 // do caixa etc. Troca com um clique; usuário com senha (o ADM, por exemplo) só com ela. Store em usuarioStore.ts.
 
 /** empresa: o tenant do usuário (a troca de usuário leva junto a empresa dele); sem ela, a 1. */
-export interface UsuarioResumo { id: number; nome: string; cargo: string; nivel: number; ativo: boolean; empresa: number; /** escolher pede a senha */ temSenha?: boolean }
+export interface UsuarioResumo { id: number; nome: string; cargo: string; nivel: number; ativo: boolean; empresa: number; /** escolher pede a senha */ temSenha?: boolean;
+  /** usuário de um parceiro de consignação: entra no acesso do parceiro (só os produtos dele) */ idParceiro?: number | null }
 export interface UsuarioAtual { id: number; nome: string; cargo: string; empresa: number }
 export interface EmpresaResumo { id: number; nome: string; situacao: string; /** LOJA ou SERVICOS (shared/core/empresa/pacotes.ts) */ pacote?: string }
 
@@ -23,7 +24,8 @@ export const lerListaUsuarios = (texto: string | null): UsuarioResumo[] => {
   const l = json(texto);
   if (!Array.isArray(l)) return [];
   return l.filter((u: any) => u && Number(u.id) > 0 && typeof u.nome === 'string')
-    .map((u: any) => ({ id: Number(u.id), nome: u.nome, cargo: String(u.cargo ?? ''), nivel: Number(u.nivel) || 0, ativo: Boolean(u.ativo), empresa: Number(u.empresa) > 0 ? Number(u.empresa) : 1, temSenha: Boolean(u.temSenha) }));
+    .map((u: any) => ({ id: Number(u.id), nome: u.nome, cargo: String(u.cargo ?? ''), nivel: Number(u.nivel) || 0, ativo: Boolean(u.ativo), empresa: Number(u.empresa) > 0 ? Number(u.empresa) : 1, temSenha: Boolean(u.temSenha),
+      idParceiro: Number(u.idParceiro) > 0 ? Number(u.idParceiro) : null }));
 };
 
 export const lerListaEmpresas = (texto: string | null): EmpresaResumo[] => {
@@ -52,6 +54,20 @@ export const ehAdm = (atual: UsuarioAtual | null, lista: UsuarioResumo[]) => {
   const u = atual ? lista.find(x => x.id === atual.id) : undefined;
   return Boolean(u && u.ativo && u.nivel >= NIVEL_ADM);
 };
+
+/** Rota do acesso do parceiro (Meus produtos): o usuário de parceiro só vê esta tela. */
+export const ROTA_DO_PARCEIRO = '/parceiro';
+
+/** Parceiro do usuário escolhido (null = usuário da loja ou ninguém escolhido). */
+export const parceiroDoAtual = (atual: UsuarioAtual | null, lista: UsuarioResumo[]): number | null => {
+  const u = atual ? lista.find(x => x.id === atual.id) : undefined;
+  return u?.ativo && u.idParceiro ? u.idParceiro : null;
+};
+
+/** No acesso do parceiro, para quem dá para trocar: só os usuários do mesmo parceiro e os que têm senha (o ADM).
+ *  Assim o parceiro não sai para um usuário da loja sem senha. Fora do acesso, para qualquer um. */
+export const podeTrocarPara = (u: UsuarioResumo, parceiroAtual: number | null) =>
+  !parceiroAtual || Boolean(u.temSenha) || u.idParceiro === parceiroAtual;
 
 /** Escolher este usuário pede a senha? (o que já está escolhido neste computador não pede de novo) */
 export const pedeSenha = (u: UsuarioResumo, atual: UsuarioAtual | null) => Boolean(u.temSenha) && atual?.id !== u.id;

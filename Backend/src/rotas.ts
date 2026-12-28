@@ -23,9 +23,13 @@ import { resultadoDosMeses } from './areas/financeiro/resultado/resultadoMes.con
 import modulosRoutes from './modulos/registro';
 import { Router, Request, Response } from 'express';
 import pool from './infra/db';
+import { travaDoParceiro } from './areas/sistema/usuarios/travaDoParceiro';
 
 
 const router = express.Router();
+
+// Usuário de parceiro de consignação: só o acesso dele (Meus produtos); o resto da loja fica fechado (acessoDoParceiro.ts)
+router.use(travaDoParceiro);
 
 // Saúde: o PDV pergunta a cada pouco se o servidor alcança o banco (remoto); sem banco, ele entra no modo offline.
 router.get('/saude', async (_req: Request, res: Response) => {

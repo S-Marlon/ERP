@@ -215,6 +215,25 @@ Cada etapa pode ser usada sozinha antes da próxima. Cada uma terá o seu script
 
 ---
 
+### Etapa 8: Acesso do parceiro (feita em 2026-12-28, 1ª parte)
+O parceiro cuida sozinho dos produtos dele, que continuam na nossa prateleira e são vendidos no nosso balcão. A loja só
+ganha a comissão: se ele vende por 10 ou por 15, tanto faz para nós (decisão do dono).
+- **Usuário do parceiro:** em Configurações › Usuários, o ADM liga um usuário a um parceiro (`sistema_usuarios.id_parceiro`).
+  Escolhido no computador, o sistema mostra só **Meus produtos** (`/parceiro`). O servidor fecha o resto da loja para ele
+  (`travaDoParceiro.ts`: não grava nada fora do acesso; não lê vendas, financeiro, compras, notas nem os outros parceiros).
+  Na troca de usuário, ele só vê os usuários do mesmo parceiro e os que têm senha, e não tem "Sair".
+- **Produtos dele:** a linha é dele (marcada no item ou pela categoria) ou ele tem saldo no item.
+- **Preço:** ele define o preço de venda. A gravação é a precificação de sempre, com o custo da loja = **repasse**
+  (preço × (1 − comissão)); assim a margem da loja nesses itens é sempre a comissão.
+- **Custo de compra:** o dele (`estoque_consignacao_saldos.custo_medio`), só para ele ver quanto sobra.
+- **Ajuste e contagem:** entrada, saída ou contagem (quantidade na prateleira) pelo ajuste de sempre, que divide por dono.
+  Motivo obrigatório.
+- **Prestação de contas:** a mesma da loja, só para consulta, com impressão.
+- **Auditoria:** preço, custo, ajuste e contagem gravam em `sistema_auditoria` quem mudou, o antes e o depois; a aba
+  Histórico mostra.
+- **Falta (próximas partes):** entrada de NF pelo parceiro (o dono ainda não decidiu se ele aprova a nota sozinho),
+  cadastro de item novo e a auditoria do parceiro vista pelo ADM na tela de Consignação.
+
 ## 4. Riscos e cuidados
 - **Fiscal (o maior risco):** o modelo errado pode gerar faturamento que não é nosso (limite do MEI) ou nota no CNPJ errado. O contador precisa definir isso antes da etapa 4 entrar em uso.
 - **Sem dono, é nosso:** tudo o que existe hoje continua sendo "loja própria" sem nenhuma mudança. Não há migração de dados.

@@ -3,7 +3,8 @@ import { json, pedir } from '../../../shared/api/cliente';
 import type { RespostaUsuarios } from '../../../shared/core/usuarios/usuarioStore';
 
 const API = '/api/sistema/usuarios';
-export interface DadosUsuario { nome: string; idCargo: number; ativo?: boolean }
+/** idParceiro: usuário de um parceiro de consignação (só o acesso dele, Meus produtos); null = usuário da loja. */
+export interface DadosUsuario { nome: string; idCargo: number; idParceiro: number | null; ativo?: boolean }
 
 export const usuariosApi = {
   criar: (d: DadosUsuario) => pedir<RespostaUsuarios>(API, json('POST', d), 'Erro ao cadastrar o usuário.'),

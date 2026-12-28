@@ -7,13 +7,14 @@ import { tenantDe, usuarioDe } from '../../../infra/requisicao';
 import { responderErro } from '../../../infra/erros';
 import { ErroUsuario, ficariaSemAdm, lerSenhaUsuario, lerUsuario, NIVEL_ADM, podeAdministrar } from './usuarios';
 import { conferirSenha, gerarHashSenha } from '../../vendas/regras/regrasVenda';
+import { esquecerParceiroDoUsuario } from './travaDoParceiro';
 
 const DUPLICADO = 'Já existe um usuário com esse nome (o nome é o que aparece na venda; use sobrenome ou apelido).';
 
 const listar = async (tenant: number) => {
   const [[usuarios], [cargos]]: any = await Promise.all([
     pool.execute(
-      `SELECT u.id_usuario, u.nome, u.id_cargo, c.nome AS cargo, c.nivel, u.ativo, u.senha_hash IS NOT NULL AS tem_senha,
+      `SELECT u.id_usuario, u.nome, u.id_cargo, c.nome AS cargo, c.nivel, u.ativo, u.senha_hash IS NOT NULL AS tem_senha, u.id_parceiro,
               DATE_FORMAT(u.ultimo_uso, '%Y-%m-%d %H:%i') AS ultimo_uso
        FROM sistema_usuarios u JOIN sistema_cargos c ON c.id_cargo = u.id_cargo
        WHERE u.tenant_id = ? ORDER BY u.ativo DESC, u.nome`, [tenant]),
@@ -22,7 +23,7 @@ const listar = async (tenant: number) => {
   return {
     usuarios: (usuarios as any[]).map(u => ({
       id: Number(u.id_usuario), nome: u.nome, idCargo: Number(u.id_cargo), cargo: u.cargo, nivel: Number(u.nivel),
-      ativo: Boolean(u.ativo), temSenha: Boolean(u.tem_senha), ultimoUso: u.ultimo_uso || null,
+      ativo: Boolean(u.ativo), temSenha: Boolean(u.tem_senha), idParceiro: u.id_parceiro ? Number(u.id_parceiro) : null, ultimoUso: u.ultimo_uso || null,
     })),
     cargos: (cargos as any[]).map(c => ({ id: Number(c.id_cargo), nome: c.nome, nivel: Number(c.nivel), ativo: Boolean(c.ativo) })),
   };
@@ -42,6 +43,13 @@ export const exigirAdm = async (req: Request, oQue = 'mexer nos usuários'): Pro
     throw new ErroUsuario(`Só o ADM pode ${oQue}: escolha o ADM no topo (clique no nome do usuário) e tente de novo.`, 403);
   }
   return id;
+};
+
+/** Parceiro de consignação da empresa (para ligar um usuário a ele). */
+const parceiroDaEmpresa = async (tenant: number, idParceiro: number | null) => {
+  if (!idParceiro) return;
+  const [[p]]: any = await pool.execute(`SELECT 1 FROM estoque_consignacao_parceiros WHERE tenant_id = ? AND id_parceiro = ?`, [tenant, idParceiro]);
+  if (!p) throw new ErroUsuario('Parceiro de consignação não encontrado nesta empresa.', 404);
 };
 
 const cargoAtivo = async (tenant: number, idCargo: number) => {
@@ -66,7 +74,8 @@ export const criarUsuario = async (req: Request, res: Response) => {
     await exigirAdm(req, 'cadastrar usuários');
     const d = lerUsuario(req.body);
     await cargoAtivo(tenant, d.idCargo);
-    await pool.execute(`INSERT INTO sistema_usuarios (tenant_id, id_cargo, nome) VALUES (?, ?, ?)`, [tenant, d.idCargo, d.nome]);
+    await parceiroDaEmpresa(tenant, d.idParceiro);
+    await pool.execute(`INSERT INTO sistema_usuarios (tenant_id, id_cargo, id_parceiro, nome) VALUES (?, ?, ?, ?)`, [tenant, d.idCargo, d.idParceiro, d.nome]);
     return res.status(201).json(await listar(tenant));
   } catch (e) {
     return responderErro(res, e, 'Erro ao cadastrar o usuário.', { duplicado: DUPLICADO });
@@ -82,13 +91,15 @@ export const salvarUsuario = async (req: Request, res: Response) => {
     const d = lerUsuario(req.body);
     const ativo = req.body?.ativo === undefined ? true : Boolean(req.body.ativo);
     const nivel = await cargoAtivo(tenant, d.idCargo);
+    await parceiroDaEmpresa(tenant, d.idParceiro);
     const { usuarios } = await listar(tenant);
     if (!usuarios.some(u => u.id === id)) throw new ErroUsuario('Usuário não encontrado.', 404);
     if (ficariaSemAdm(usuarios, { id, ativo, nivel })) {
       throw new ErroUsuario('Este é o último ADM ativo: cadastre ou ative outro ADM antes (a loja não pode ficar sem ADM).', 409);
     }
-    await pool.execute(`UPDATE sistema_usuarios SET nome = ?, id_cargo = ?, ativo = ? WHERE tenant_id = ? AND id_usuario = ?`,
-      [d.nome, d.idCargo, ativo ? 1 : 0, tenant, id]);
+    await pool.execute(`UPDATE sistema_usuarios SET nome = ?, id_cargo = ?, id_parceiro = ?, ativo = ? WHERE tenant_id = ? AND id_usuario = ?`,
+      [d.nome, d.idCargo, d.idParceiro, ativo ? 1 : 0, tenant, id]);
+    esquecerParceiroDoUsuario(id);
     return res.json(await listar(tenant));
   } catch (e) {
     return responderErro(res, e, 'Erro ao salvar o usuário.', { duplicado: DUPLICADO });

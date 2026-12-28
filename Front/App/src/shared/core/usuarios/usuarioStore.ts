@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { json, pedir } from '../../api/cliente';
 import { anotarNomeDaEmpresa, empresaAtual, trocarEmpresa } from '../empresa/empresaAtual';
 import { lerPacote, Pacote } from '../empresa/pacotes';
-import { CHAVE_USUARIO_ATUAL, conferirAtual, ehAdm, EmpresaResumo, lerListaEmpresas, lerListaUsuarios, lerUsuarioAtual, UsuarioAtual, UsuarioResumo } from './usuarios';
+import { CHAVE_USUARIO_ATUAL, conferirAtual, ehAdm, parceiroDoAtual, EmpresaResumo, lerListaEmpresas, lerListaUsuarios, lerUsuarioAtual, UsuarioAtual, UsuarioResumo } from './usuarios';
 
 const CHAVE_ATUAL = CHAVE_USUARIO_ATUAL;
 const CHAVE_LISTA = 'erp:usuarios';
@@ -97,6 +97,12 @@ export const usuarioStore = {
 export const useEhAdm = () => {
   const { atual, lista } = useUsuarios();
   return ehAdm(atual, lista);
+};
+
+/** Parceiro de consignação do usuário escolhido (null = usuário da loja): com ele, só o acesso do parceiro. */
+export const useParceiroDoUsuario = () => {
+  const { atual, lista } = useUsuarios();
+  return parceiroDoAtual(atual, lista);
 };
 
 /** Pacote da empresa aberta (vem da cópia da lista de empresas; sem ela, LOJA = como sempre foi). */

@@ -25,7 +25,8 @@ import { TelaEscondida } from '../shared/core/estacao/LiberarEstacao';
 import { useTema } from '../shared/core/tema/TemaDaEmpresa';
 import { telaInicialDoPacote, telaNoPacote } from '../shared/core/empresa/pacotes';
 import { TelaForaDoPacote } from '../shared/core/empresa/TelaForaDoPacote';
-import { usePacote } from '../shared/core/usuarios/usuarioStore';
+import { usePacote, useParceiroDoUsuario } from '../shared/core/usuarios/usuarioStore';
+import { ROTA_DO_PARCEIRO } from '../shared/core/usuarios/usuarios';
 
 // Cada tela é um pedaço separado do pacote, baixado só quando o operador abre a tela (a primeira abertura fica
 // rápida). Tela nova do núcleo entra aqui; os módulos plugáveis já fazem o mesmo em registroModulos.tsx.
@@ -43,6 +44,7 @@ const EsteComputador = tela(() => import('../areas/configuracoes/EsteComputador'
 const BackupBanco = tela(() => import('../areas/configuracoes/backup/BackupBanco'));
 const Empresas = tela(() => import('../areas/configuracoes/empresas/Empresas'));
 const Usuarios = tela(() => import('../areas/configuracoes/usuarios/Usuarios'));
+const MeusProdutos = tela(() => import('../areas/estoque/consignacao/portal/MeusProdutos'));
 const SaldoEstoque = tela(() => import('../areas/estoque/saldo/SaldoEstoque'));
 const Movimentacoes = tela(() => import('../areas/estoque/movimentacoes/Movimentacoes'));
 const Etiquetagem = tela(() => import('../areas/estoque/etiquetagem/Etiquetagem'));
@@ -118,6 +120,8 @@ export default function AppLayout() {
   const pacote = usePacote();
   const foraDoPacote = !telaNoPacote(location.pathname, pacote);
   const inicialDoPacote = telaInicialDoPacote(pacote, [...modulosAtivos]);
+  // Usuário de parceiro de consignação: só o acesso dele (Meus produtos); o servidor também fecha o resto
+  const idParceiro = useParceiroDoUsuario();
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const toggleSidebar = () => {
@@ -175,12 +179,17 @@ export default function AppLayout() {
           )}
         </Header>
         {/* Painéis do caixa fora do PDV (no PDV ficam no cabeçalho) */}
-        {!isPDV && pacote === 'LOJA' && <CaixaPaineis />}
+        {!isPDV && pacote === 'LOJA' && !idParceiro && <CaixaPaineis />}
         
         <Panel isDarkMode={isDarkMode}  
           >
           <Suspense fallback={<div style={{ padding: 24, color: '#999' }}>Carregando…</div>}>
-          {foraDoPacote ? (
+          {idParceiro ? (
+            <Routes>
+              <Route path={ROTA_DO_PARCEIRO} element={<MeusProdutos />} />
+              <Route path="*" element={<Navigate to={ROTA_DO_PARCEIRO} replace />} />
+            </Routes>
+          ) : foraDoPacote ? (
             location.pathname === '/'
               ? (modulosCarregados ? <Navigate to={inicialDoPacote} replace /> : <div style={{ padding: 24, color: '#999' }}>Carregando…</div>)
               : <TelaForaDoPacote inicial={inicialDoPacote} />
