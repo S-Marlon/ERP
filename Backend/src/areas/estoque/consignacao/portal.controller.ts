@@ -49,7 +49,7 @@ const SELECT_ITENS = `
          COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome, um.sigla AS unidade,
          COALESCE(f.categoria_id, cpd.categoria_id) AS id_categoria, cat.nome AS categoria,
          cpd.preco_venda, cpd.custo_gerencial, COALESCE(es.quantidade_atual, 0) AS total,
-         COALESCE(cs.quantidade, 0) AS dele, cs.custo_medio AS custo_compra
+         COALESCE(cs.quantidade, 0) AS dele, cs.custo_medio AS custo_compra, NULLIF(TRIM(f.imagem), '') AS foto_familia
   FROM itens_core ic
   LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
   LEFT JOIN comercial_familias f ON f.id = cpd.familia_id AND f.tenant_id = ic.tenant_id
@@ -59,17 +59,31 @@ const SELECT_ITENS = `
   LEFT JOIN estoque_consignacao_saldos cs ON cs.tenant_id = ic.tenant_id AND cs.id_item = ic.id_item AND cs.deposito = '${DEPOSITO}' AND cs.id_parceiro = ?
   WHERE ic.tenant_id = ? AND ic.tipo_recurso <> 'SERVICO'`;
 
+/** Foto de cada item, como no PDV: a principal, senão a primeira da galeria (sem foto própria, a da família). */
+const fotosDosItens = async (conn: any, tenant: number, ids: number[]) => {
+  const fotos = new Map<number, string>();
+  if (!ids.length) return fotos;
+  const [rows]: any = await conn.query(
+    `SELECT id_item, url_anexo FROM itens_anexos
+     WHERE tenant_id = ? AND id_item IN (?) AND tipo_anexo IN ('IMAGEM_PRINCIPAL', 'FOTO_GALERIA')
+     ORDER BY id_item, tipo_anexo = 'IMAGEM_PRINCIPAL' DESC, ordem`, [tenant, ids]);
+  for (const r of rows) if (!fotos.has(Number(r.id_item)) && r.url_anexo) fotos.set(Number(r.id_item), r.url_anexo);
+  return fotos;
+};
+
 /** Os produtos do parceiro: a linha é dele (marcado no item ou pela categoria) ou ele tem saldo no item. */
 const itensDoParceiro = async (conn: any, tenant: number, idParceiro: number, ids?: number[]) => {
   const filtro = ids?.length ? ` AND ic.id_item IN (${ids.map(() => '?').join(',')})` : '';
   const [rows]: any = await conn.execute(`${SELECT_ITENS}${filtro} ORDER BY nome`, [idParceiro, tenant, ...(ids || [])]);
   const donos = await donosDosItens(conn, tenant, rows.map((r: any) => ({ idItem: Number(r.id_item), idCategoria: r.id_categoria ? Number(r.id_categoria) : null })));
-  return (rows as any[])
-    .filter(r => {
-      const d = donos.get(Number(r.id_item));
-      return d?.dono?.idParceiro === idParceiro || (d?.partes || []).some(p => p.idParceiro === idParceiro && p.quantidade > 0);
-    })
+  const dele = (rows as any[]).filter(r => {
+    const d = donos.get(Number(r.id_item));
+    return d?.dono?.idParceiro === idParceiro || (d?.partes || []).some(p => p.idParceiro === idParceiro && p.quantidade > 0);
+  });
+  const fotos = await fotosDosItens(conn, tenant, dele.map(r => Number(r.id_item)));
+  return dele
     .map(r => ({
+      foto: fotos.get(Number(r.id_item)) || r.foto_familia || null,
       idItem: Number(r.id_item), sku: r.sku, nome: r.nome, unidade: r.unidade || 'un', categoria: r.categoria || null,
       preco: r.preco_venda === null ? null : n(r.preco_venda), repasse: r.custo_gerencial === null ? null : n(r.custo_gerencial),
       custoCompra: r.custo_compra === null ? null : n(r.custo_compra), quantidade: n(r.dele), naPrateleira: n(r.total),

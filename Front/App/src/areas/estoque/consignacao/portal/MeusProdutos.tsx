@@ -3,8 +3,8 @@
 // comissão da loja e repasse). Só o usuário ligado a um parceiro abre esta tela; tudo que muda vai para o histórico
 // (auditoria). Regras puras em regrasMeusProdutos.ts; servidor em Backend/src/areas/estoque/consignacao/portal.controller.ts.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, DatePicker, Empty, Flex, Input, Modal, Radio, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
-import { EditOutlined, PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
+import { Button, Card, DatePicker, Empty, Flex, Image, Input, Modal, Radio, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { EditOutlined, PictureOutlined, PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { NumeroTela, Tela, Nota } from '../../../../shared/components/tela/Tela';
 import { CampoDinheiro, CampoQuantidade } from '../../../../shared/formularios/CamposNumero';
@@ -268,6 +268,10 @@ const MeusProdutos: React.FC = () => {
             <Table<ProdutoDoParceiro> size={tamanho} rowKey="idItem" loading={carregando} dataSource={visiveis} pagination={paginacao} scroll={{ x: 900 }}
               locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum produto" /> }}
               columns={[
+                // foto como na loja (a do item, senão a da família); clicar amplia
+                { key: 'foto', width: 52, render: (_, i) => (i.foto
+                  ? <Image src={i.foto} alt={i.nome} width={38} height={38} style={{ objectFit: 'cover', borderRadius: 6 }} />
+                  : <div style={{ width: 38, height: 38, borderRadius: 6, background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#bfbfbf' }}><PictureOutlined /></div>) },
                 { title: 'SKU', dataIndex: 'sku', width: 170, render: (v: string) => <Text strong style={{ fontSize: 12 }}>{v}</Text> },
                 { title: 'Produto', render: (_, i) => <>{i.nome}{i.categoria && <div><Text type="secondary" style={{ fontSize: 11 }}>{i.categoria}</Text></div>}</> },
                 { title: 'Quantidade', width: 110, align: 'right', render: (_, i) => <Text type={i.quantidade < 0 ? 'danger' : undefined}>{qtdBr(i.quantidade)} {i.unidade}</Text> },

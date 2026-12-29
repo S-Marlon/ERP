@@ -10,6 +10,8 @@ export interface ParceiroDoPortal { id: number; nome: string; comissaoPct: numbe
 export interface ProdutoDoParceiro {
   idItem: number; sku: string; nome: string; unidade: string; categoria: string | null;
   preco: number | null; repasse: number | null; custoCompra: number | null; quantidade: number; naPrateleira: number;
+  /** Foto do item (ou da família), como no PDV da loja. */
+  foto: string | null;
 }
 export interface RespostaPortal { parceiro: ParceiroDoPortal; operador: string; itens: ProdutoDoParceiro[] }
 export type AcaoAuditoria = 'PRECO' | 'CUSTO' | 'AJUSTE' | 'CONTAGEM';
