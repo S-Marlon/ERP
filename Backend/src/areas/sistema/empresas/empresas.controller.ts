@@ -16,6 +16,8 @@ interface UsuarioDaEmpresa { id: number; nome: string; cargo: string; nivel: num
 interface Empresa {
   id: number; nome: string; razaoSocial: string | null; cnpj: string | null; situacao: string; pacote: string;
   modulos: string[]; usuarios: UsuarioDaEmpresa[];
+  /** A empresa é parceira de consignação numa loja do ERP: os usuários dela cuidam dos itens dela lá (Produtos consignados). */
+  consignadoEm?: { idLoja: number; loja: string; idParceiro: number } | null;
 }
 
 const DUPLICADO = 'Já existe uma empresa com esse nome.';
@@ -57,6 +59,16 @@ const listar = async (): Promise<{ empresas: Empresa[]; tabela: boolean }> => {
     porId.get(Number(u.tenant_id))?.usuarios.push({ id: Number(u.id_usuario), nome: u.nome, cargo: u.cargo, nivel: Number(u.nivel), acesso: lerAcesso(u.acesso), ativo: Boolean(u.ativo), temSenha: Boolean(u.tem_senha), idParceiro: u.id_parceiro ? Number(u.id_parceiro) : null });
   }
   for (const m of modulos) porId.get(Number(m.tenant_id))?.modulos.push(m.codigo);
+  // empresa que é parceira de consignação numa loja (sem a coluna, script ainda não rodado: nenhuma)
+  try {
+    const [ligadas]: any = await pool.query(
+      `SELECT id_empresa_parceira, tenant_id, MIN(id_parceiro) AS id_parceiro FROM estoque_consignacao_parceiros
+       WHERE id_empresa_parceira IS NOT NULL AND ativo = 1 GROUP BY id_empresa_parceira, tenant_id`);
+    for (const l of ligadas) {
+      const e = porId.get(Number(l.id_empresa_parceira));
+      if (e && !e.consignadoEm) e.consignadoEm = { idLoja: Number(l.tenant_id), loja: porId.get(Number(l.tenant_id))?.nome || `Empresa ${l.tenant_id}`, idParceiro: Number(l.id_parceiro) };
+    }
+  } catch (e: any) { if (e?.code !== 'ER_BAD_FIELD_ERROR' && e?.code !== 'ER_NO_SUCH_TABLE') throw e; }
   return { empresas, tabela };
 };
 

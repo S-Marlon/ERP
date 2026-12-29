@@ -232,6 +232,10 @@ ganha a comissão: se ele vende por 10 ou por 15, tanto faz para nós (decisão 
 - **Auditoria:** preço, custo, ajuste e contagem gravam em `sistema_auditoria` quem mudou, o antes e o depois; a aba
   Histórico mostra. A loja vê o mesmo histórico na tela de Consignação, aba **Histórico do parceiro**
   (`GET /api/estoque/consignacao/parceiros/:id/auditoria`, componente `portal/HistoricoDoParceiro.tsx`).
+- **Pela empresa do parceiro (2026-12-29):** o parceiro que também é empresa do ERP fica ligado a ela
+  (`estoque_consignacao_parceiros.id_empresa_parceira`; JS Poços (jurandir) → empresa 3). Todos os usuários ativos da empresa
+  dele veem "Produtos consignados" no menu e usam a mesma tela, com os dados da loja (o `contexto` do portal troca o tenant) e
+  o nome deles na auditoria. Assim a JS não entra na Atimang; o usuário "JS Poços" da Atimang deixa de ser preciso.
 - **Falta (próximas partes):** entrada de NF pelo parceiro (o dono ainda não decidiu se ele aprova a nota sozinho) e
   cadastro de item novo.
 

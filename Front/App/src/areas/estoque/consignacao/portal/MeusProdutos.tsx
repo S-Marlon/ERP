@@ -18,6 +18,7 @@ import { qtdBr } from '../ItensConsignacao';
 import { filtrarProdutos, ganhoPorUnidade, linhasDaContagem, recebePorUnidade, resumoDosProdutos } from './regrasMeusProdutos';
 import { portalApi, ProdutoDoParceiro, RespostaPortal } from './portalApi';
 import { HistoricoDoParceiro } from './HistoricoDoParceiro';
+import { useConsignadoDaEmpresa } from '../../../../shared/core/usuarios/usuarioStore';
 
 const { Text } = Typography;
 type Aba = 'PRODUTOS' | 'CONTAGEM' | 'PRESTACAO' | 'HISTORICO';
@@ -216,6 +217,8 @@ const Prestacao: React.FC = () => {
 // ------------------------------------------------------------------ tela
 
 const MeusProdutos: React.FC = () => {
+  // aberta pela empresa parceira (ex.: JS Poços): o nome da loja onde os itens estão
+  const consignado = useConsignadoDaEmpresa();
   const [dados, setDados] = useState<RespostaPortal | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [aba, setAba] = useState<Aba>('PRODUTOS');
@@ -245,8 +248,8 @@ const MeusProdutos: React.FC = () => {
   ];
 
   return (
-    <Tela semGrupo titulo={`Meus produtos${dados ? ` · ${dados.parceiro.nome}` : ''}`}
-      subtitulo="Seus produtos na prateleira da loja: você define o preço e cuida da quantidade. A loja fica com a comissão de cada venda. Tudo que você muda fica no histórico."
+    <Tela semGrupo titulo={`${consignado ? 'Produtos consignados' : 'Meus produtos'}${dados ? ` · ${dados.parceiro.nome}` : ''}`}
+      subtitulo={`Seus produtos na prateleira ${consignado ? `da ${consignado.loja}` : 'da loja'}: você define o preço e cuida da quantidade. A loja fica com a comissão de cada venda. Tudo que você muda fica no histórico.`}
       acoes={<Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>}
       abas={{ valor: aba, onChange: setAba, opcoes: [
         { valor: 'PRODUTOS', rotulo: 'Produtos' }, { valor: 'CONTAGEM', rotulo: 'Contagem' },

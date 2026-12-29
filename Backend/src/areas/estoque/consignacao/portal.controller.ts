@@ -19,17 +19,29 @@ import { prestacaoDeContas } from './consignacao.controller';
 const DEPOSITO = 'VENDA';
 const n = (v: unknown) => Number(v) || 0;
 
-/** Quem está usando e de qual parceiro (só o usuário de um parceiro entra aqui). */
+/**
+ * Quem está usando e de qual parceiro. Dois caminhos: (1) o usuário da loja ligado a um parceiro (sistema_usuarios.id_parceiro);
+ * (2) qualquer usuário ativo da empresa do próprio parceiro no ERP (estoque_consignacao_parceiros.id_empresa_parceira, ex.: a
+ * JS Poços), que cuida dos itens dele de dentro da empresa dele, sem entrar na loja. Os dados são sempre os da loja
+ * (`tenant`); o usuário e o operador são os de quem pediu.
+ */
 const contexto = async (req: Request) => {
-  const tenant = tenantDe(req);
-  const idParceiro = await parceiroDoUsuario(req);
+  const tenantPedido = tenantDe(req);
+  const idUsuario = usuarioDe(req);
+  let tenant = tenantPedido;
+  let idParceiro = await parceiroDoUsuario(req);
+  if (!idParceiro && idUsuario) {
+    const [[ligado]]: any = await pool.execute(
+      `SELECT tenant_id, id_parceiro FROM estoque_consignacao_parceiros WHERE id_empresa_parceira = ? AND ativo = 1 ORDER BY id_parceiro LIMIT 1`, [tenantPedido]);
+    if (ligado) { tenant = Number(ligado.tenant_id); idParceiro = Number(ligado.id_parceiro); }
+  }
   if (!idParceiro) throw new ErroConsignacao('Este acesso é do parceiro: escolha no topo o usuário do parceiro.', 403);
+  const [[u]]: any = await pool.execute(`SELECT nome FROM sistema_usuarios WHERE id_usuario = ? AND tenant_id = ? AND ativo = 1`, [idUsuario, tenantPedido]);
+  if (!u) throw new ErroConsignacao('Escolha no topo quem está usando (clique no nome do usuário).', 403);
   const [[p]]: any = await pool.execute(
     `SELECT id_parceiro, nome, comissao_pct FROM estoque_consignacao_parceiros WHERE tenant_id = ? AND id_parceiro = ? AND ativo = 1`, [tenant, idParceiro]);
   if (!p) throw new ErroConsignacao('Parceiro não encontrado ou desativado.', 404);
-  const idUsuario = usuarioDe(req);
-  const [[u]]: any = await pool.execute(`SELECT nome FROM sistema_usuarios WHERE id_usuario = ? AND tenant_id = ?`, [idUsuario, tenant]);
-  return { tenant, idParceiro, idUsuario, operador: String(u?.nome || 'Parceiro'), parceiro: { id: idParceiro, nome: String(p.nome), comissaoPct: n(p.comissao_pct) } };
+  return { tenant, idParceiro, idUsuario, operador: String(u.nome).slice(0, 60), parceiro: { id: idParceiro, nome: String(p.nome), comissaoPct: n(p.comissao_pct) } };
 };
 
 const SELECT_ITENS = `
@@ -198,6 +210,7 @@ export const prestacaoDoParceiro = async (req: Request, res: Response) => {
   try {
     const c = await contexto(req);
     req.params.id = String(c.idParceiro);
+    req.headers['x-tenant-id'] = String(c.tenant); // pedido da empresa do parceiro: a prestação é a da loja
     return prestacaoDeContas(req, res);
   } catch (e) { return responderErro(res, e, 'Erro ao carregar a prestação de contas.'); }
 };

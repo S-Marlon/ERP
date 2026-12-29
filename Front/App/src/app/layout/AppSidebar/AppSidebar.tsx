@@ -29,7 +29,7 @@ import { JanelaLiberar } from "../../../shared/core/estacao/LiberarEstacao";
 import { MarcaDaEmpresa } from "./MarcaDaEmpresa";
 import { useTema } from "../../../shared/core/tema/TemaDaEmpresa";
 import { filtrarMenuDoPacote } from "../../../shared/core/empresa/pacotes";
-import { usePacote, useParceiroDoUsuario, useSoPdv } from "../../../shared/core/usuarios/usuarioStore";
+import { useConsignadoDaEmpresa, usePacote, useParceiroDoUsuario, useSoPdv } from "../../../shared/core/usuarios/usuarioStore";
 import { useTelasVisiveis } from "../../../shared/core/estacao/telasVisiveis";
 import { ROTA_DO_PARCEIRO } from "../../../shared/core/usuarios/usuarios";
 import { ShoppingOutlined } from "@ant-design/icons";
@@ -92,9 +92,14 @@ export default function AppSidebar({ isOpen, toggleSidebar }: SidebarProps) {
   const pacote = usePacote();
   // Usuário de parceiro de consignação: o menu é só o acesso dele
   const idParceiro = useParceiroDoUsuario();
-  const menu = useMemo(() => (idParceiro
-    ? [{ key: ROTA_DO_PARCEIRO, label: 'Meus produtos', icon: <ShoppingOutlined /> }] as ItemMenu[]
-    : filtrarMenu(filtrarMenuDoPacote(menuComModulos(MENU_PRINCIPAL, ativos), pacote), telas)), [ativos, telas, pacote, idParceiro]);
+  // Empresa parceira de consignação numa loja (ex.: JS Poços na Atimang): ganha "Produtos consignados" (os itens dela lá)
+  const consignado = useConsignadoDaEmpresa();
+  const menu = useMemo(() => {
+    if (idParceiro) return [{ key: ROTA_DO_PARCEIRO, label: 'Meus produtos', icon: <ShoppingOutlined /> }] as ItemMenu[];
+    const base = filtrarMenu(filtrarMenuDoPacote(menuComModulos(MENU_PRINCIPAL, ativos), pacote), telas);
+    return consignado && !soPdv && telas === null
+      ? [...base, { key: ROTA_DO_PARCEIRO, label: 'Produtos consignados', icon: <ShoppingOutlined /> } as ItemMenu] : base;
+  }, [ativos, telas, pacote, idParceiro, consignado, soPdv]);
   const [liberar, setLiberar] = useState(false);
   const ehBalcao = estacao.config.perfil === 'BALCAO' && !soPdv;
   const ate = estacao.liberadoAte ? new Date(estacao.liberadoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';

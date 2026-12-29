@@ -43,7 +43,7 @@ let carregou = false;
  *  outra empresa sai). */
 const carregarEmpresas = async () => {
   const r = await pedir<RespostaEmpresas>('/api/sistema/empresas', undefined, 'Erro ao carregar as empresas.');
-  const empresas: EmpresaResumo[] = r.empresas.map(e => ({ id: e.id, nome: e.nome, situacao: e.situacao, pacote: e.pacote ?? 'LOJA' }));
+  const empresas: EmpresaResumo[] = r.empresas.map(e => ({ id: e.id, nome: e.nome, situacao: e.situacao, pacote: e.pacote ?? 'LOJA', consignadoEm: e.consignadoEm ?? null }));
   const lista: UsuarioResumo[] = r.empresas.flatMap(e => e.usuarios.map(u => ({ ...u, empresa: e.id })));
   gravar(CHAVE_EMPRESAS, JSON.stringify(empresas));
   gravar(CHAVE_LISTA, JSON.stringify(lista));
@@ -110,6 +110,12 @@ export const useParceiroDoUsuario = () => {
 export const useSoPdv = () => {
   const { atual, lista } = useUsuarios();
   return soPdvDoAtual(atual, lista);
+};
+
+/** A empresa aberta é parceira de consignação numa loja? (menu "Produtos consignados"; o servidor confere de novo) */
+export const useConsignadoDaEmpresa = () => {
+  const { empresas } = useUsuarios();
+  return empresas.find(e => e.id === empresaAtual().id)?.consignadoEm ?? null;
 };
 
 /** Pacote da empresa aberta (vem da cópia da lista de empresas; sem ela, LOJA = como sempre foi). */

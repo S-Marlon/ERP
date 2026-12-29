@@ -200,6 +200,8 @@ export default function AppLayout() {
           ) : (
           <Routes>
             <Route path="/" element={<CentralDoDia />} />
+            {/* empresa parceira de consignação (ex.: JS Poços): os itens dela na loja; o servidor recusa quem não é */}
+            <Route path={ROTA_DO_PARCEIRO} element={<MeusProdutos />} />
             <Route path="/pedidos" element={<Pedidos />} />
 
             <Route path="/financeiro" element={<FinanceiroContasReceber />} />

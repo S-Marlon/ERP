@@ -47,6 +47,8 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
 - **Acesso do parceiro de consignação:** usuário ligado a um parceiro (`sistema_usuarios.id_parceiro`) só usa Meus produtos
   (`/parceiro`, `estoque/consignacao/portal.controller.ts`); `areas/sistema/usuarios/travaDoParceiro.ts` fecha o resto no
   servidor. Rota nova que o parceiro precise usar entra em `acessoDoParceiro.ts`. Toda mudança dele vai para `sistema_auditoria`.
+  Parceiro que também é empresa do ERP (`estoque_consignacao_parceiros.id_empresa_parceira`, ex.: JS Poços): todos os usuários
+  dela abrem a mesma tela de dentro da empresa deles (menu "Produtos consignados"), com os dados da loja, sem entrar nela.
 - **Cargo só PDV e caixa** (`sistema_cargos.acesso = 'PDV'`, marcado em Configurações › Usuários › Cargos): o usuário dele vê só
   o PDV em qualquer computador e o servidor recusa o resto (`areas/sistema/usuarios/acessoDoPdv.ts`, na mesma trava do parceiro).
   Chamada nova que o PDV ou o painel do caixa passe a fazer (gravação, ou leitura de financeiro/compras/fiscal) entra em `acessoDoPdv.ts`.

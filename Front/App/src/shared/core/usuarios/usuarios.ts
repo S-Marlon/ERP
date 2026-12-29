@@ -7,7 +7,10 @@ export interface UsuarioResumo { id: number; nome: string; cargo: string; nivel:
   /** acesso do cargo: PDV = só o PDV e o caixa (o servidor também fecha o resto) */ acesso?: AcessoCargo }
 export type AcessoCargo = 'COMPLETO' | 'PDV';
 export interface UsuarioAtual { id: number; nome: string; cargo: string; empresa: number }
-export interface EmpresaResumo { id: number; nome: string; situacao: string; /** LOJA ou SERVICOS (shared/core/empresa/pacotes.ts) */ pacote?: string }
+export interface EmpresaResumo { id: number; nome: string; situacao: string; /** LOJA ou SERVICOS (shared/core/empresa/pacotes.ts) */ pacote?: string;
+  /** a empresa é parceira de consignação numa loja do ERP: os usuários dela cuidam dos itens dela lá (Produtos consignados) */
+  consignadoEm?: ConsignadoEm | null }
+export interface ConsignadoEm { idLoja: number; loja: string; idParceiro: number }
 
 /** Onde fica o usuário escolhido neste computador (localStorage, por empresa). */
 export const CHAVE_USUARIO_ATUAL = 'erp:usuario-atual';
@@ -33,7 +36,9 @@ export const lerListaUsuarios = (texto: string | null): UsuarioResumo[] => {
 export const lerListaEmpresas = (texto: string | null): EmpresaResumo[] => {
   const l = json(texto);
   if (!Array.isArray(l)) return [];
-  return l.filter((e: any) => e && Number(e.id) > 0).map((e: any) => ({ id: Number(e.id), nome: String(e.nome ?? ''), situacao: String(e.situacao ?? 'ATIVA'), pacote: String(e.pacote ?? 'LOJA') }));
+  return l.filter((e: any) => e && Number(e.id) > 0).map((e: any) => ({ id: Number(e.id), nome: String(e.nome ?? ''), situacao: String(e.situacao ?? 'ATIVA'), pacote: String(e.pacote ?? 'LOJA'),
+    consignadoEm: e.consignadoEm && Number(e.consignadoEm.idLoja) > 0
+      ? { idLoja: Number(e.consignadoEm.idLoja), loja: String(e.consignadoEm.loja ?? ''), idParceiro: Number(e.consignadoEm.idParceiro) } : null }));
 };
 
 /** Nome gravado como operador: o usuário escolhido; sem ele, o nome do perfil; sem nada, ADM. */
@@ -57,7 +62,8 @@ export const ehAdm = (atual: UsuarioAtual | null, lista: UsuarioResumo[]) => {
   return Boolean(u && u.ativo && u.nivel >= NIVEL_ADM);
 };
 
-/** Rota do acesso do parceiro (Meus produtos): o usuário de parceiro só vê esta tela. */
+/** Rota do acesso do parceiro (Meus produtos): o usuário de parceiro só vê esta tela; a empresa parceira (consignadoEm)
+ *  também abre por ela, como "Produtos consignados". */
 export const ROTA_DO_PARCEIRO = '/parceiro';
 
 /** Parceiro do usuário escolhido (null = usuário da loja ou ninguém escolhido). */
