@@ -4,7 +4,7 @@
 // (auditoria). Regras puras em regrasMeusProdutos.ts; servidor em Backend/src/areas/estoque/consignacao/portal.controller.ts.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, DatePicker, Empty, Flex, Image, Input, Modal, Radio, Space, Switch, Table, Tag, Tooltip, Typography, message } from 'antd';
-import { EditOutlined, PictureOutlined, PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
+import { CameraOutlined, EditOutlined, PictureOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { NumeroTela, Tela, Nota } from '../../../../shared/components/tela/Tela';
 import { CampoDinheiro, CampoQuantidade } from '../../../../shared/formularios/CamposNumero';
@@ -18,6 +18,7 @@ import { qtdBr } from '../ItensConsignacao';
 import { filtrarProdutos, ganhoPorUnidade, linhasDaContagem, recebePorUnidade, resumoDosProdutos } from './regrasMeusProdutos';
 import { portalApi, ProdutoDoParceiro, RespostaPortal } from './portalApi';
 import { HistoricoDoParceiro } from './HistoricoDoParceiro';
+import { DadosProduto, NovoProduto } from './CadastroProduto';
 import { useConsignadoDaEmpresa } from '../../../../shared/core/usuarios/usuarioStore';
 
 const { Text } = Typography;
@@ -226,6 +227,8 @@ const MeusProdutos: React.FC = () => {
   const [soComSaldo, setSoComSaldo] = useState(false);
   const [editando, setEditando] = useState<ProdutoDoParceiro | null>(null);
   const [ajustando, setAjustando] = useState<ProdutoDoParceiro | null>(null);
+  const [dadosDe, setDadosDe] = useState<ProdutoDoParceiro | null>(null);
+  const [novo, setNovo] = useState(false);
   const paginacao = usePaginacao();
   const tamanho = useTamanhoTabela();
 
@@ -250,7 +253,10 @@ const MeusProdutos: React.FC = () => {
   return (
     <Tela semGrupo titulo={`${consignado ? 'Produtos consignados' : 'Meus produtos'}${dados ? ` · ${dados.parceiro.nome}` : ''}`}
       subtitulo={`Seus produtos na prateleira ${consignado ? `da ${consignado.loja}` : 'da loja'}: você define o preço e cuida da quantidade. A loja fica com a comissão de cada venda. Tudo que você muda fica no histórico.`}
-      acoes={<Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>}
+      acoes={<Space>
+        <Button type="primary" icon={<PlusOutlined />} disabled={!dados} onClick={() => setNovo(true)}>Novo produto</Button>
+        <Tooltip title="Recarregar"><Button icon={<ReloadOutlined />} loading={carregando} onClick={carregar} /></Tooltip>
+      </Space>}
       abas={{ valor: aba, onChange: setAba, opcoes: [
         { valor: 'PRODUTOS', rotulo: 'Produtos' }, { valor: 'CONTAGEM', rotulo: 'Contagem' },
         { valor: 'PRESTACAO', rotulo: 'Prestação de contas' }, { valor: 'HISTORICO', rotulo: 'Histórico' },
@@ -285,8 +291,9 @@ const MeusProdutos: React.FC = () => {
                   },
                 },
                 {
-                  title: '', width: 90, render: (_, i) => (
+                  title: '', width: 124, render: (_, i) => (
                     <Space size={4}>
+                      <Tooltip title="Nome, categoria e foto"><Button size="small" icon={<CameraOutlined />} onClick={() => setDadosDe(i)} /></Tooltip>
                       <Tooltip title="Preço e custo"><Button size="small" icon={<EditOutlined />} onClick={() => setEditando(i)} /></Tooltip>
                       <Tooltip title="Entrada ou saída"><Button size="small" icon={<SwapOutlined />} onClick={() => setAjustando(i)} /></Tooltip>
                     </Space>
@@ -301,6 +308,9 @@ const MeusProdutos: React.FC = () => {
       {aba === 'HISTORICO' && <HistoricoDoParceiro buscar={portalApi.auditoria} />}
 
       <EditarProduto item={editando} comissaoPct={comissao} onFechar={() => setEditando(null)} onSalvo={l => { setEditando(null); trocarItens(l); }} />
+      <NovoProduto aberto={novo} comissaoPct={comissao} onFechar={() => setNovo(false)}
+        onCriado={(l, sku) => { setNovo(false); trocarItens(l); setBusca(sku); }} />
+      <DadosProduto item={dadosDe} onFechar={() => setDadosDe(null)} onSalvo={l => { setDadosDe(null); trocarItens(l); }} onFoto={carregar} />
       <AjustarProduto item={ajustando} onFechar={() => setAjustando(null)} onFeito={l => { setAjustando(null); trocarItens(l); }} />
     </Tela>
   );

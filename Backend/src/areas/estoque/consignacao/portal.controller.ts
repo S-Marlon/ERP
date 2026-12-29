@@ -1,6 +1,7 @@
 // Acesso do parceiro de consignação (Meus produtos): o usuário ligado a um parceiro (sistema_usuarios.id_parceiro) vê e
 // cuida só dos produtos dele na nossa prateleira: preço de venda, custo de compra dele, ajuste e contagem, e a
-// prestação de contas (vendas, comissão e repasse). Tudo que muda vai para a auditoria. Regras puras em portal.ts;
+// prestação de contas (vendas, comissão e repasse), o cadastro de item novo (nome, categoria, unidade, preço, custo e a
+// quantidade que trouxe), o nome/categoria e a foto dos itens dele. Tudo que muda vai para a auditoria. Regras puras em portal.ts;
 // a trava que fecha o resto da loja para ele está em areas/sistema/usuarios/travaDoParceiro.ts.
 import { Request, Response } from 'express';
 import pool from '../../../infra/db';
@@ -13,7 +14,9 @@ import { parceiroDoUsuario } from '../../sistema/usuarios/travaDoParceiro';
 import { LinhaAuditoria, registrarAuditoria } from '../../sistema/auditoria/auditoria';
 import { donosDosItens } from './consignacaoBanco';
 import { ErroConsignacao } from './consignacao';
-import { itensDeOutroDono, lerAjustesParceiro, lerPrecosParceiro, repasseDoPreco } from './portal';
+import { itensDeOutroDono, lerAjustesParceiro, lerDadosItemParceiro, lerItemNovoParceiro, lerPrecosParceiro, proximoSkuParceiro, repasseDoPreco } from './portal';
+import { skuSequencial } from '../../compras/staging/penteFino';
+import { enviarArquivoAnexo } from '../../catalogo/produtos/produtoDetalhe.controller';
 import { prestacaoDeContas } from './consignacao.controller';
 
 const DEPOSITO = 'VENDA';
@@ -85,6 +88,7 @@ const itensDoParceiro = async (conn: any, tenant: number, idParceiro: number, id
     .map(r => ({
       foto: fotos.get(Number(r.id_item)) || r.foto_familia || null,
       idItem: Number(r.id_item), sku: r.sku, nome: r.nome, unidade: r.unidade || 'un', categoria: r.categoria || null,
+      idCategoria: r.id_categoria ? Number(r.id_categoria) : null,
       preco: r.preco_venda === null ? null : n(r.preco_venda), repasse: r.custo_gerencial === null ? null : n(r.custo_gerencial),
       custoCompra: r.custo_compra === null ? null : n(r.custo_compra), quantidade: n(r.dele), naPrateleira: n(r.total),
     }));
@@ -228,3 +232,166 @@ export const prestacaoDoParceiro = async (req: Request, res: Response) => {
     return prestacaoDeContas(req, res);
   } catch (e) { return responderErro(res, e, 'Erro ao carregar a prestação de contas.'); }
 };
+
+// ------------------------------------------------------------------ cadastro e dados dos itens pelo parceiro
+/** Categorias da loja com o caminho (ex.: "Hidráulica › Bombas"), para o parceiro escolher onde o item aparece no PDV. */
+const categoriasDaLoja = async (tenant: number) => {
+  const [rows]: any = await pool.execute(`SELECT id, nome, categoria_pai_id FROM comercial_categorias WHERE tenant_id = ? AND ativa = 1`, [tenant]);
+  const porId = new Map<number, any>((rows as any[]).map(r => [Number(r.id), r]));
+  const caminho = (id: number): string => {
+    const nomes: string[] = [];
+    for (let c = porId.get(id), passos = 0; c && passos < 10; c = c.categoria_pai_id ? porId.get(Number(c.categoria_pai_id)) : undefined, passos++) {
+      nomes.unshift(String(c.nome));
+    }
+    return nomes.join(' › ');
+  };
+  return (rows as any[]).map(r => ({ id: Number(r.id), nome: caminho(Number(r.id)) })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+};
+
+const categoriaValida = async (conn: any, tenant: number, idCategoria: number | null) => {
+  if (!idCategoria) return;
+  const [[c]]: any = await conn.execute(`SELECT 1 FROM comercial_categorias WHERE tenant_id = ? AND id = ? AND ativa = 1`, [tenant, idCategoria]);
+  if (!c) throw new ErroConsignacao('Categoria não encontrada.', 404);
+};
+
+/** GET /api/estoque/consignacao/portal/cadastro → { unidades, categorias, categoriaPadrao, proximoSku } */
+export const cadastroDoParceiro = async (req: Request, res: Response) => {
+  try {
+    const c = await contexto(req);
+    const [[unidades], [padrao], categorias, itens] = await Promise.all([
+      pool.execute(`SELECT id_unidade, sigla, descricao FROM itens_unidades_medida WHERE tenant_id = ? AND ativa = 1 ORDER BY sigla`, [c.tenant]) as any,
+      pool.execute(`SELECT id_categoria FROM estoque_consignacao_categorias WHERE tenant_id = ? AND id_parceiro = ? ORDER BY id_categoria LIMIT 1`, [c.tenant, c.idParceiro]) as any,
+      categoriasDaLoja(c.tenant),
+      itensDoParceiro(pool, c.tenant, c.idParceiro),
+    ]);
+    return res.json({
+      unidades: (unidades as any[]).map(u => ({ id: Number(u.id_unidade), sigla: u.sigla, descricao: u.descricao })),
+      categorias, categoriaPadrao: padrao[0] ? Number(padrao[0].id_categoria) : null,
+      proximoSku: proximoSkuParceiro(itens.map(i => i.sku), c.parceiro.nome),
+    });
+  } catch (e) { return responderErro(res, e, 'Erro ao carregar o cadastro do parceiro.'); }
+};
+
+/**
+ * POST /api/estoque/consignacao/portal/itens { nome, idCategoria, idUnidade, preco?, custoCompra?, quantidade? }
+ * Item novo do parceiro no catálogo da loja: SKU na sequência dos dele (ex.: JS-215), marcado como dele, aparece no PDV.
+ * Preço pela precificação de sempre (custo da loja = repasse); a quantidade entra como ajuste de entrada (parte dele).
+ */
+export const criarItemParceiro = async (req: Request, res: Response) => {
+  try {
+    const c = await contexto(req);
+    const d = lerItemNovoParceiro(req.body);
+    const criado = await comTransacao(async conn => {
+      await categoriaValida(conn, c.tenant, d.idCategoria);
+      const [[u]]: any = await conn.execute(`SELECT 1 FROM itens_unidades_medida WHERE tenant_id = ? AND id_unidade = ? AND ativa = 1`, [c.tenant, d.idUnidade]);
+      if (!u) throw new ErroConsignacao('Unidade não encontrada.', 404);
+      const [[padrao]]: any = await conn.execute(
+        `SELECT id_categoria FROM estoque_consignacao_categorias WHERE tenant_id = ? AND id_parceiro = ? ORDER BY id_categoria LIMIT 1`, [c.tenant, c.idParceiro]);
+      const idCategoria = d.idCategoria ?? (padrao ? Number(padrao.id_categoria) : null);
+      // SKU: a sequência dos itens dele, sem repetir nenhum SKU da loja
+      const dele = await itensDoParceiro(conn, c.tenant, c.idParceiro);
+      const prefixo = proximoSkuParceiro(dele.map(i => i.sku), c.parceiro.nome).split('-')[0];
+      const [usados]: any = await conn.execute(
+        `SELECT sku_customizado FROM comercial_produtos_dados WHERE tenant_id = ? AND sku_customizado LIKE ?`, [c.tenant, `${prefixo}-%`]);
+      const sku = proximoSkuParceiro(dele.map(i => i.sku), c.parceiro.nome, new Set((usados as any[]).map(x => String(x.sku_customizado).toUpperCase())));
+
+      const [ins]: any = await conn.execute(
+        `INSERT INTO itens_core (tenant_id, sku, nome_item, tipo_recurso, status, id_unidade) VALUES (?, ?, ?, 'PRODUTO', 'ATIVO', ?)`,
+        [c.tenant, `TMP-PARC-${Date.now()}`, d.nome, d.idUnidade]);
+      const idItem = Number(ins.insertId);
+      await conn.execute(`UPDATE itens_core SET sku = ? WHERE id_item = ?`, [skuSequencial('IT', idItem), idItem]);
+      await conn.execute(
+        `INSERT INTO comercial_produtos_dados (tenant_id, id_item, sku_customizado, nome_comercial, categoria_id, exibir_no_pdv, descricao_comercial)
+         VALUES (?, ?, ?, ?, ?, 1, ?)`,
+        [c.tenant, idItem, sku, d.nome, idCategoria, `Cadastrado por ${c.parceiro.nome}`.slice(0, 255)]);
+      await conn.execute(`INSERT INTO estoque_consignacao_itens (tenant_id, id_item, id_parceiro, operador) VALUES (?, ?, ?, ?)`,
+        [c.tenant, idItem, c.idParceiro, c.operador]);
+
+      const base = { tenant: c.tenant, idUsuario: c.idUsuario, operador: c.operador, idParceiro: c.idParceiro };
+      const auditoria: LinhaAuditoria[] = [{ ...base, acao: 'CADASTRO', idEntidade: idItem, antes: null, depois: `${sku} · ${d.nome}` }];
+      if (d.preco !== null) {
+        const gravado = await aplicarPrecosLote(conn, c.tenant, [{
+          idItem, preco: d.preco, custo: repasseDoPreco(d.preco, c.parceiro.comissaoPct), markup: null, unidade: null,
+        }]);
+        const falhou = gravado.resultados.find(x => !x.ok);
+        if (falhou) throw new ErroConsignacao(`Preço: ${falhou.erro}`);
+        auditoria.push({ ...base, acao: 'PRECO', idEntidade: idItem, antes: null, depois: d.preco });
+      }
+      if (d.quantidade > 0) {
+        // contagem (de 0 para a quantidade): a sobra entra em nome do dono da linha, o parceiro (uma entrada simples
+        // em item sem saldo dele iria para a loja)
+        const feito = await executarAjustes(conn, c.tenant, {
+          origem: 'INVENTARIO', deposito: DEPOSITO, motivo: `Item novo cadastrado pelo parceiro · ${c.operador}`,
+          itens: [{ idItem, tipo: 'CONTAGEM', quantidade: d.quantidade }],
+        });
+        auditoria.push({ ...base, acao: 'AJUSTE', idEntidade: idItem, antes: 0, depois: d.quantidade, observacao: `Item novo · ${feito.documento}` });
+      }
+      if (d.custoCompra !== null) {
+        await conn.execute(
+          `INSERT INTO estoque_consignacao_saldos (tenant_id, id_item, deposito, id_parceiro, quantidade, custo_medio) VALUES (?, ?, ?, ?, 0, ?)
+           ON DUPLICATE KEY UPDATE custo_medio = VALUES(custo_medio)`, [c.tenant, idItem, DEPOSITO, c.idParceiro, f4(d.custoCompra)]);
+        auditoria.push({ ...base, acao: 'CUSTO', idEntidade: idItem, antes: null, depois: d.custoCompra });
+      }
+      await registrarAuditoria(conn, auditoria);
+      return { idItem, sku };
+    });
+    return res.status(201).json({ ...criado, itens: await itensDoParceiro(pool, c.tenant, c.idParceiro) });
+  } catch (e) { return responderErro(res, e, 'Erro ao cadastrar o item do parceiro.', { duplicado: 'Já existe um item com esse SKU. Tente de novo.' }); }
+};
+
+/** PUT /api/estoque/consignacao/portal/itens/:id { nome, idCategoria } — o nome (como aparece no PDV) e a categoria. */
+export const salvarDadosItemParceiro = async (req: Request, res: Response) => {
+  try {
+    const c = await contexto(req);
+    const idItem = Number(req.params.id);
+    const d = lerDadosItemParceiro(req.body);
+    await comTransacao(async conn => {
+      await soDoParceiro(conn, c.tenant, c.idParceiro, [idItem]);
+      await categoriaValida(conn, c.tenant, d.idCategoria);
+      const [[antes]]: any = await conn.execute(
+        `SELECT COALESCE(NULLIF(TRIM(cpd.nome_comercial), ''), ic.nome_item) AS nome, cpd.categoria_id
+         FROM itens_core ic LEFT JOIN comercial_produtos_dados cpd ON cpd.id_item = ic.id_item AND cpd.tenant_id = ic.tenant_id
+         WHERE ic.tenant_id = ? AND ic.id_item = ?`, [c.tenant, idItem]);
+      await conn.execute(
+        `INSERT INTO comercial_produtos_dados (tenant_id, id_item, nome_comercial, categoria_id) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE nome_comercial = VALUES(nome_comercial), categoria_id = VALUES(categoria_id)`,
+        [c.tenant, idItem, d.nome, d.idCategoria]);
+      const base = { tenant: c.tenant, idUsuario: c.idUsuario, operador: c.operador, idParceiro: c.idParceiro, idEntidade: idItem };
+      const linhas: LinhaAuditoria[] = [];
+      if (antes?.nome !== d.nome) linhas.push({ ...base, acao: 'DADOS', antes: antes?.nome ?? null, depois: d.nome, observacao: 'Nome' });
+      const catAntes = antes?.categoria_id ? Number(antes.categoria_id) : null;
+      if (catAntes !== d.idCategoria) {
+        // no histórico vai o nome da categoria (o id não diz nada a quem lê)
+        const [nomes]: any = await conn.query(`SELECT id, nome FROM comercial_categorias WHERE tenant_id = ? AND id IN (?)`, [c.tenant, [catAntes ?? 0, d.idCategoria ?? 0]]);
+        const nomeDe = (id: number | null) => (id ? (nomes as any[]).find(x => Number(x.id) === id)?.nome ?? `Categoria ${id}` : null);
+        linhas.push({ ...base, acao: 'DADOS', antes: nomeDe(catAntes), depois: nomeDe(d.idCategoria), observacao: 'Categoria' });
+      }
+      await registrarAuditoria(conn, linhas);
+    });
+    return res.json({ itens: await itensDoParceiro(pool, c.tenant, c.idParceiro) });
+  } catch (e) { return responderErro(res, e, 'Erro ao salvar os dados do item.'); }
+};
+
+/**
+ * POST /api/estoque/consignacao/portal/itens/:id/foto { nome, conteudo (base64) } — foto principal do item dele, pelo
+ * mesmo envio do catálogo (a anterior vai para a galeria). Vai para a auditoria.
+ */
+export const enviarFotoItemParceiro = async (req: Request, res: Response) => {
+  try {
+    const c = await contexto(req);
+    const idItem = Number(req.params.id);
+    await soDoParceiro(pool, c.tenant, c.idParceiro, [idItem]);
+    const nome = String(req.body?.nome || 'foto').slice(0, 120);
+    req.params.id_item = String(idItem);
+    req.headers['x-tenant-id'] = String(c.tenant); // a foto é do item da loja
+    req.body = { nome: req.body?.nome, conteudo: req.body?.conteudo, tipo: 'IMAGEM_PRINCIPAL' };
+    await enviarArquivoAnexo(req, res);
+    // só registra se a foto foi gravada (o envio do catálogo já respondeu)
+    if (res.statusCode < 400) {
+      await registrarAuditoria(pool, [{ tenant: c.tenant, idUsuario: c.idUsuario, operador: c.operador, idParceiro: c.idParceiro,
+        acao: 'FOTO', idEntidade: idItem, antes: null, depois: nome }]).catch(e => console.error('Auditoria da foto do parceiro', e));
+    }
+    return;
+  } catch (e) { return responderErro(res, e, 'Erro ao enviar a foto do item.'); }
+};
+

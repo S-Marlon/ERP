@@ -236,8 +236,13 @@ ganha a comissão: se ele vende por 10 ou por 15, tanto faz para nós (decisão 
   (`estoque_consignacao_parceiros.id_empresa_parceira`; JS Poços (jurandir) → empresa 3). Todos os usuários ativos da empresa
   dele veem "Produtos consignados" no menu e usam a mesma tela, com os dados da loja (o `contexto` do portal troca o tenant) e
   o nome deles na auditoria. Assim a JS não entra na Atimang; o usuário "JS Poços" da Atimang deixa de ser preciso.
-- **Falta (próximas partes):** entrada de NF pelo parceiro (o dono ainda não decidiu se ele aprova a nota sozinho) e
-  cadastro de item novo.
+- **Item novo e dados do item (2026-12-29):** botão "Novo produto": nome, categoria (padrão: a da linha dele), unidade,
+  preço, custo de compra e a quantidade que trouxe. Vai para o catálogo da loja com o SKU na sequência dos dele
+  (`proximoSkuParceiro`: JS-214 → JS-215), marcado como dele (`estoque_consignacao_itens`) e no PDV; a quantidade entra
+  como contagem de 0 (a sobra vai para a parte do dono da linha). Na linha de cada produto, "Nome, categoria e foto": muda o
+  nome e a categoria e envia a foto principal (o envio do catálogo; a anterior vai para a galeria). Auditoria: CADASTRO,
+  DADOS (nome/categoria, com os nomes) e FOTO.
+- **Falta (próximas partes):** entrada de NF pelo parceiro (o dono ainda não decidiu se ele aprova a nota sozinho).
 
 ## 4. Riscos e cuidados
 - **Fiscal (o maior risco):** o modelo errado pode gerar faturamento que não é nosso (limite do MEI) ou nota no CNPJ errado. O contador precisa definir isso antes da etapa 4 entrar em uso.

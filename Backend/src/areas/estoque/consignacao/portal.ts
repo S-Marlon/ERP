@@ -63,3 +63,61 @@ export const lerAjustesParceiro = (corpo: any): { motivo: string; contagem: bool
 
 /** Só os produtos dele: devolve os ids que não são do parceiro (para recusar o pedido inteiro). */
 export const itensDeOutroDono = (ids: number[], doParceiro: Set<number>) => ids.filter(id => !doParceiro.has(id));
+
+// ------------------------------------------------------------------ cadastro e dados dos itens pelo parceiro
+export interface ItemNovoParceiro {
+  nome: string; idCategoria: number | null; idUnidade: number;
+  preco: number | null; custoCompra: number | null; quantidade: number;
+}
+export interface DadosItemParceiro { nome: string; idCategoria: number | null }
+
+const limparTexto = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const idOuNulo = (v: unknown) => { const x = Number(v); return Number.isInteger(x) && x > 0 ? x : null; };
+
+/** Nome e categoria (o que o parceiro muda num item dele). */
+export const lerDadosItemParceiro = (corpo: any): DadosItemParceiro => {
+  const nome = limparTexto(corpo?.nome, 255);
+  if (nome.length < 3) throw new ErroConsignacao('Informe o nome do produto (pelo menos 3 letras).');
+  return { nome, idCategoria: idOuNulo(corpo?.idCategoria) };
+};
+
+/** Item novo: nome e unidade obrigatórios; preço, custo e quantidade de entrada opcionais. */
+export const lerItemNovoParceiro = (corpo: any): ItemNovoParceiro => {
+  const dados = lerDadosItemParceiro(corpo);
+  const idUnidade = idOuNulo(corpo?.idUnidade);
+  if (!idUnidade) throw new ErroConsignacao('Escolha a unidade (UN, MT, CX...).');
+  const preco = numero(corpo?.preco);
+  const custoCompra = numero(corpo?.custoCompra);
+  const quantidade = numero(corpo?.quantidade) ?? 0;
+  if (preco !== null && !(preco > 0)) throw new ErroConsignacao('O preço de venda precisa ser maior que zero.');
+  if (custoCompra !== null && !(custoCompra >= 0)) throw new ErroConsignacao('O custo de compra não pode ser negativo.');
+  if (!(quantidade >= 0)) throw new ErroConsignacao('A quantidade de entrada não pode ser negativa.');
+  return {
+    ...dados, idUnidade, preco: preco === null ? null : r2(preco),
+    custoCompra: custoCompra === null ? null : Math.round(custoCompra * 10000) / 10000, quantidade,
+  };
+};
+
+/**
+ * SKU do item novo, na sequência dos itens dele: o prefixo mais usado nos SKUs "LETRAS-número" dos produtos dele
+ * (ex.: JS-214 → JS-215, com o mesmo tanto de dígitos); sem nenhum, as iniciais do nome do parceiro.
+ */
+export const proximoSkuParceiro = (skusDoParceiro: string[], nomeParceiro: string, skusUsados: Set<string> = new Set()): string => {
+  const conta = new Map<string, { n: number; maior: number; digitos: number }>();
+  for (const s of skusDoParceiro) {
+    const m = /^([A-Z]{1,6})-(\d{1,6})$/.exec(String(s || '').trim().toUpperCase());
+    if (!m) continue;
+    const c = conta.get(m[1]) || { n: 0, maior: 0, digitos: 3 };
+    c.n++; c.maior = Math.max(c.maior, Number(m[2])); c.digitos = Math.max(c.digitos, m[2].length);
+    conta.set(m[1], c);
+  }
+  const melhor = [...conta.entries()].sort((a, b) => b[1].n - a[1].n)[0];
+  const iniciais = nomeParceiro.normalize('NFD').replace(/[^A-Za-z\s]/g, '').split(/\s+/).filter(Boolean)
+    .map(p => p[0]).join('').toUpperCase().slice(0, 3) || 'PAR';
+  const prefixo = melhor ? melhor[0] : iniciais;
+  const digitos = melhor ? melhor[1].digitos : 3;
+  let numeroSku = (melhor ? melhor[1].maior : 0) + 1;
+  let sku = `${prefixo}-${String(numeroSku).padStart(digitos, '0')}`;
+  while (skusUsados.has(sku)) sku = `${prefixo}-${String(++numeroSku).padStart(digitos, '0')}`;
+  return sku;
+};

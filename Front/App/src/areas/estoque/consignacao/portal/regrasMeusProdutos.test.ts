@@ -4,7 +4,7 @@ import type { ProdutoDoParceiro } from './portalApi';
 
 const t = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const item = (x: Partial<ProdutoDoParceiro>): ProdutoDoParceiro => ({
-  idItem: 1, sku: 'JS-001', nome: 'Bomba', unidade: 'un', categoria: 'Bombas', preco: 100, repasse: 92, custoCompra: 60, quantidade: 2, naPrateleira: 2, foto: null, ...x,
+  idItem: 1, sku: 'JS-001', nome: 'Bomba', unidade: 'un', categoria: 'Bombas', idCategoria: null, preco: 100, repasse: 92, custoCompra: 60, quantidade: 2, naPrateleira: 2, foto: null, ...x,
 });
 
 t('meus produtos: recebe e ganha por unidade', () => {

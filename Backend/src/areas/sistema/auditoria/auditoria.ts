@@ -3,7 +3,8 @@
 // Os textos respeitam o tamanho das colunas (MySQL sem STRICT corta em silêncio).
 type Conn = { execute: (sql: string, params?: any[]) => Promise<any> };
 
-export type AcaoAuditoria = 'PRECO' | 'CUSTO' | 'AJUSTE' | 'CONTAGEM';
+/** CADASTRO = item novo; DADOS = nome ou categoria; FOTO = foto principal (acao é varchar(20)). */
+export type AcaoAuditoria = 'PRECO' | 'CUSTO' | 'AJUSTE' | 'CONTAGEM' | 'CADASTRO' | 'DADOS' | 'FOTO';
 
 export interface LinhaAuditoria {
   tenant: number; idUsuario: number | null; operador: string; idParceiro: number | null;

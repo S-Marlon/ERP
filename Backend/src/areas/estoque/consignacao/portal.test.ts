@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { itensDeOutroDono, lerAjustesParceiro, lerPrecosParceiro, repasseDoPreco } from './portal';
+import { itensDeOutroDono, lerAjustesParceiro, lerDadosItemParceiro, lerItemNovoParceiro, lerPrecosParceiro, proximoSkuParceiro, repasseDoPreco } from './portal';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const erro = (f: () => unknown, trecho: string) => {
@@ -36,4 +36,22 @@ teste('parceiro: ajuste e contagem pedem motivo; contagem aceita zero', () => {
 teste('parceiro: só os produtos dele', () => {
   assert.deepStrictEqual(itensDeOutroDono([1, 2, 3], new Set([1, 3])), [2]);
   assert.deepStrictEqual(itensDeOutroDono([1], new Set([1])), []);
+});
+
+teste('parceiro: SKU do item novo segue a sequência dele', () => {
+  assert.strictEqual(proximoSkuParceiro(['JS-001', 'JS-214', 'VRV-BRASF-32', 'JS-009'], 'JS Poços'), 'JS-215');
+  assert.strictEqual(proximoSkuParceiro(['JS-099'], 'JS Poços', new Set(['JS-100'])), 'JS-101');
+  assert.strictEqual(proximoSkuParceiro([], 'Bombas Silva Ltda'), 'BSL-001');
+  assert.strictEqual(proximoSkuParceiro(['AB-0007'], 'X'), 'AB-0008', 'mantém os dígitos');
+});
+
+teste('parceiro: item novo e dados do item', () => {
+  const i = lerItemNovoParceiro({ nome: '  Bomba   submersa 1cv ', idUnidade: 1, preco: '1500', custoCompra: 900.123456, quantidade: 2 });
+  assert.deepStrictEqual(i, { nome: 'Bomba submersa 1cv', idCategoria: null, idUnidade: 1, preco: 1500, custoCompra: 900.1235, quantidade: 2 });
+  assert.strictEqual(lerItemNovoParceiro({ nome: 'Tubo', idUnidade: 8 }).quantidade, 0);
+  erro(() => lerItemNovoParceiro({ nome: 'Tubo' }), 'unidade');
+  erro(() => lerItemNovoParceiro({ nome: 'Tubo', idUnidade: 1, preco: 0 }), 'maior que zero');
+  erro(() => lerItemNovoParceiro({ nome: 'Tubo', idUnidade: 1, quantidade: -1 }), 'negativa');
+  erro(() => lerDadosItemParceiro({ nome: 'ab' }), 'nome');
+  assert.strictEqual(lerDadosItemParceiro({ nome: 'Tubo', idCategoria: '55' }).idCategoria, 55);
 });
