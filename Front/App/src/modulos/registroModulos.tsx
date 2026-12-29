@@ -5,6 +5,8 @@ import React, { lazy } from 'react';
 import type { ItemMenu } from '../app/layout/menuRotas';
 import type { MappingPayload } from '../areas/compras/entradaNf/itens/ProductMappingModal';
 import { itensMenuPocos } from './hidraulica/pocos/secoesPocos';
+import { AimOutlined, CarOutlined, ShopOutlined, ToolOutlined } from '@ant-design/icons';
+import type { CartaoInicio } from '../areas/inicio/kitCartaoInicio';
 
 const MontagensPagina = lazy(() => import('./hidraulica/montagens/MontagensPagina'));
 const MontagemPdv = lazy(() => import('./hidraulica/montagens/MontagemPdv'));
@@ -17,6 +19,11 @@ const ObrasPocosPagina = lazy(() => import('./hidraulica/pocos/ObrasPocosPagina'
 const FinanceiroPocos = lazy(() => import('./hidraulica/pocos/FinanceiroPocos'));
 const MercadoLivrePage = lazy(() => import('./ecommerce/mercadolivre/MercadoLivrePage'));
 const FrotaPagina = lazy(() => import('./logistica/frota/FrotaPagina'));
+// Cartões da tela Início (carregam só quando o Início mostra)
+const CartaoInicioPocos = lazy(() => import('./hidraulica/pocos/CartaoInicioPocos'));
+const CartaoInicioFrota = lazy(() => import('./logistica/frota/CartaoInicioFrota'));
+const CartaoInicioMontagens = lazy(() => import('./hidraulica/montagens/CartaoInicioMontagens'));
+const CartaoInicioMercadoLivre = lazy(() => import('./ecommerce/mercadolivre/CartaoInicioMercadoLivre'));
 
 /** O que o PDV entrega a um botão de módulo (o módulo não acessa o carrinho de outro jeito). */
 export interface PdvExtensaoProps {
@@ -74,6 +81,7 @@ export interface ModuloFront {
   entradaNf?: Array<React.ComponentType<EntradaNfExtensaoProps>>; // botões na conferência da nota de entrada
   pdvRealce?: () => Promise<RealcePdv>;                    // ordem e etiqueta dos produtos na lista do PDV
   relatorios?: Array<{ categoria: string; titulo: string; descricao: string; path: string }>; // atalhos na Central de Relatórios
+  inicio?: CartaoInicio[];                                 // cartões na tela Início (o usuário escolhe, ordena e destaca)
 }
 
 export const MODULOS_FRONT: ModuloFront[] = [
@@ -82,6 +90,8 @@ export const MODULOS_FRONT: ModuloFront[] = [
     menu: [{ grupo: 'grp:vendas', itens: [{ key: '/modulos/hidraulica/montagens', label: 'Montagens (OS)' }] }],
     rotas: [{ path: '/modulos/hidraulica/montagens', element: <MontagensPagina /> }],
     pdv: [MontagemPdv],
+    inicio: [{ id: 'MONTAGENS', titulo: 'Montagens (OS)', descricao: 'OS em andamento, prontas para entregar e com a previsão vencida.',
+      icone: <ToolOutlined />, rota: '/modulos/hidraulica/montagens', ordem: 40, tamanho: 'NORMAL', Componente: CartaoInicioMontagens }],
   },
   {
     codigo: 'TRANSMISSAO_ROLAMENTOS',
@@ -114,15 +124,22 @@ export const MODULOS_FRONT: ModuloFront[] = [
       categoria: 'Serviços técnicos e obras', titulo: 'Poços artesianos',
       descricao: 'Relatório técnico completo, cobrança da obra, teste de vazão, garantia e formulário de campo.', path: '/modulos/hidraulica/pocos',
     }],
+    // nas empresas de poços abre em destaque, no topo do Início
+    inicio: [{ id: 'POCOS', titulo: 'Poços artesianos', descricao: 'O que resolver hoje nas obras, agenda do dia, contatos e cobrança.',
+      icone: <AimOutlined />, rota: '/modulos/hidraulica/pocos', ordem: 5, tamanho: 'DESTAQUE', Componente: CartaoInicioPocos }],
   },  {
     codigo: 'ECOMMERCE_MERCADOLIVRE',
     menu: [{ grupo: 'grp:ecommerce', itens: [{ key: '/ecommerce', label: 'Mercado Livre' }] }],
     rotas: [{ path: '/ecommerce', element: <MercadoLivrePage /> }],
+    inicio: [{ id: 'MERCADO_LIVRE', titulo: 'Mercado Livre', descricao: 'Pedidos que pedem atenção e o resultado dos últimos 7 dias.',
+      icone: <ShopOutlined />, rota: '/ecommerce', ordem: 45, tamanho: 'NORMAL', Componente: CartaoInicioMercadoLivre }],
   },
   {
     codigo: 'LOGISTICA_FROTA',
     menu: [{ grupo: 'grp:frota', itens: [{ key: '/modulos/logistica/frota', label: 'Gestor de frotas' }] }],
     rotas: [{ path: '/modulos/logistica/frota', element: <FrotaPagina /> }],
+    inicio: [{ id: 'FROTA', titulo: 'Frota', descricao: 'Veículos em uso, em manutenção e parados.',
+      icone: <CarOutlined />, rota: '/modulos/logistica/frota', ordem: 40, tamanho: 'NORMAL', Componente: CartaoInicioFrota }],
   },
 ];
 
@@ -146,3 +163,5 @@ export const realcesPdv = (ativos: Set<string>) => MODULOS_FRONT.filter(m => ati
 export const extensoesEntradaNf = (ativos: Set<string>) => MODULOS_FRONT.filter(m => ativos.has(m.codigo)).flatMap(m => m.entradaNf || []);
 
 export const relatoriosDosModulos = (ativos: Set<string>) => MODULOS_FRONT.filter(m => ativos.has(m.codigo)).flatMap(m => m.relatorios || []);
+
+export const cartoesInicioDosModulos = (ativos: Set<string>) => MODULOS_FRONT.filter(m => ativos.has(m.codigo)).flatMap(m => m.inicio || []);

@@ -192,7 +192,7 @@ Gradual: o dono ainda vai mexer na infraestrutura antes de integrar as empresas 
    **Menu, rotas e tela inicial feitos em 2026-12-23:** coluna `sistema_empresas.pacote` (LOJA = tudo; SERVICOS =
    sem vendas/PDV, catálogo, estoque, compras, Início da loja, fundos de reposição e faturamento). Regra em
    `Front/App/src/shared/core/empresa/pacotes.ts` (com teste): esconde do menu e da busca de telas, bloqueia a rota
-   digitada e abre na central de poços (ou no painel financeiro, sem o módulo). Os módulos continuam por
+   digitada e abre no Início (desde 2026-12-29, com o cartão Poços em destaque; ver `docs/plano-inicio.md`). Os módulos continuam por
    `sistema_modulos`. Como no Balcão, é só no front: a trava no backend vem com as permissões.
    Falta: soltar as ligações do Financeiro com o PDV (ex.: Contas a Receber abre venda e caixa).
 5. **Arquivos, navegador e certificado por empresa** (certificado em `Backend/certificado/<tenant>/`, senha cifrada por

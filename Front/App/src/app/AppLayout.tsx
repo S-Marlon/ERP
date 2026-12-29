@@ -9,7 +9,7 @@ import PDVHeader from './layout/AppHeader/PDVHeader';
 import Panel from './layout/AppContent/panel';
 
 // Tela inicial (carrega junto, sem espera)
-import CentralDoDia from "../areas/inicio/CentralDoDia";
+import Inicio from "../areas/inicio/Inicio";
 
 // Caixa, taxa e módulos (usados pelo próprio layout)
 import { CaixaPaineis } from '../areas/vendas/caixa/CaixaPainel';
@@ -23,7 +23,7 @@ import { telaInicialDoBalcao, telaLiberada } from '../shared/core/estacao/estaca
 import { useTelasVisiveis } from '../shared/core/estacao/telasVisiveis';
 import { TelaEscondida } from '../shared/core/estacao/LiberarEstacao';
 import { useTema } from '../shared/core/tema/TemaDaEmpresa';
-import { telaInicialDoPacote, telaNoPacote } from '../shared/core/empresa/pacotes';
+import { telaNoPacote } from '../shared/core/empresa/pacotes';
 import { TelaForaDoPacote } from '../shared/core/empresa/TelaForaDoPacote';
 import { usePacote, useParceiroDoUsuario, useSoPdv } from '../shared/core/usuarios/usuarioStore';
 import { ROTA_DO_PARCEIRO } from '../shared/core/usuarios/usuarios';
@@ -34,6 +34,7 @@ function tela<M extends Record<string, any>>(carregar: () => Promise<M>, nome: k
   return lazy(async () => ({ default: (await carregar())[nome] as ComponentType }));
 }
 const Estoque = tela(() => import('../areas/estoque/Estoque'));
+const CentralDoDia = tela(() => import('../areas/inicio/CentralDoDia'));
 const AjudaSuporte = tela(() => import('../areas/configuracoes/Configuracoes'), 'AjudaSuporte');
 const CentralNotificacoes = tela(() => import('../areas/configuracoes/Configuracoes'), 'CentralNotificacoes');
 const DadosDaEmpresa = tela(() => import('../areas/configuracoes/Configuracoes'), 'DadosDaEmpresa');
@@ -111,17 +112,16 @@ export default function AppLayout() {
   // Taxa da maquininha embutida no preço: usada pelas contas de preço do catálogo e da entrada de NF
   useEffect(() => { carregarTaxaPreco(); }, []);
   // Módulos plugáveis ligados nesta loja (rotas e menu)
-  const { ativos: modulosAtivos, carregado: modulosCarregados } = useModulos();
+  const { ativos: modulosAtivos } = useModulos();
   const isPDV = location.pathname.startsWith("/vendas/pdv");
   // Computador de balcão: tela fora das marcadas não abre (o Início leva à primeira tela liberada, de preferência o PDV).
   // Cargo só PDV: em qualquer computador, só o PDV (com o painel do caixa); o servidor também fecha o resto.
   const telas = useTelasVisiveis();
   const soPdv = useSoPdv();
   const escondida = telas !== null && !telaLiberada(itemDaRota(location.pathname)?.item.key ?? null, telas);
-  // Empresa sem loja (pacote SERVICOS): telas da loja não abrem e o Início leva à central dela
+  // Empresa sem loja (pacote SERVICOS): telas da loja não abrem (o Início é de todas as empresas)
   const pacote = usePacote();
   const foraDoPacote = !telaNoPacote(location.pathname, pacote);
-  const inicialDoPacote = telaInicialDoPacote(pacote, [...modulosAtivos]);
   // Usuário de parceiro de consignação: só o acesso dele (Meus produtos); o servidor também fecha o resto
   const idParceiro = useParceiroDoUsuario();
 
@@ -192,14 +192,13 @@ export default function AppLayout() {
               <Route path="*" element={<Navigate to={ROTA_DO_PARCEIRO} replace />} />
             </Routes>
           ) : foraDoPacote ? (
-            location.pathname === '/'
-              ? (modulosCarregados ? <Navigate to={inicialDoPacote} replace /> : <div style={{ padding: 24, color: '#999' }}>Carregando…</div>)
-              : <TelaForaDoPacote inicial={inicialDoPacote} />
+            <TelaForaDoPacote inicial="/" />
           ) : escondida ? (
             location.pathname === '/' || soPdv ? <Navigate to={telaInicialDoBalcao(telas!)} replace /> : <TelaEscondida />
           ) : (
           <Routes>
-            <Route path="/" element={<CentralDoDia />} />
+            <Route path="/" element={<Inicio />} />
+            <Route path="/inicio/tarefas" element={<CentralDoDia />} />
             {/* empresa parceira de consignação (ex.: JS Poços): os itens dela na loja; o servidor recusa quem não é */}
             <Route path={ROTA_DO_PARCEIRO} element={<MeusProdutos />} />
             <Route path="/pedidos" element={<Pedidos />} />

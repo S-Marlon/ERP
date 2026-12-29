@@ -62,3 +62,14 @@ export const dataPorExtenso = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export const saudacao = (hora = new Date().getHours()) => (hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite');
+
+// ------------------------------------------------------------------ tela Início personalizável (sistema_inicio_layouts)
+/** salvaNoBanco false = o script do banco ainda não foi rodado (a tela usa o padrão e não guarda). */
+export interface RespostaLayoutInicio { usuario: unknown; empresa: unknown; salvaNoBanco: boolean }
+const LAYOUT = `${API_URL}/api/sistema/inicio/layout`;
+export const layoutInicioApi = {
+  carregar: () => pedirApi<RespostaLayoutInicio>(LAYOUT, undefined, 'Erro ao carregar o Início.'),
+  salvar: (layout: unknown) => pedirApi<{ ok: true }>(LAYOUT, json('PUT', { layout, operador: operadorAtual() }), 'Erro ao guardar o Início.'),
+  salvarDaEmpresa: (layout: unknown) => pedirApi<{ ok: true }>(`${LAYOUT}/empresa`, json('PUT', { layout, operador: operadorAtual() }), 'Erro ao guardar o Início da empresa.'),
+  voltarAoPadrao: () => pedirApi<{ ok: true }>(LAYOUT, json('DELETE'), 'Erro ao voltar o Início ao padrão.'),
+};

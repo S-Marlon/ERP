@@ -1,4 +1,4 @@
-// Página inicial: a central do dia. O que está atrasado, o que é para hoje, o que vence na semana e sugestões para girar
+// Central do dia (tela completa das "Tarefas do dia" do Início, em /inicio/tarefas). O que está atrasado, o que é para hoje, o que vence na semana e sugestões para girar
 // o estoque e melhorar o lucro, tudo calculado dos dados (nota começada, inventário a contar, contas, pedidos, preços,
 // curva ABC...), mais os lembretes do operador. Cada tarefa leva direto à tela que resolve; a automática some sozinha
 // quando resolvida e pode ser adiada; o lembrete é marcado como feito.

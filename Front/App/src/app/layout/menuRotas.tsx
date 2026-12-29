@@ -17,7 +17,7 @@ export interface ItemMenu {
 }
 
 export const MENU_PRINCIPAL: ItemMenu[] = [
-  { key: '/', icon: <HomeOutlined />, label: 'Início' },
+  { key: '/', icon: <HomeOutlined />, label: 'Início', tambem: ['/inicio/tarefas'] },
   {
     key: 'grp:vendas', icon: <ShopTwoTone />, label: 'Vendas', rota: '/vendas',
     children: [

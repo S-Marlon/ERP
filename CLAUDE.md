@@ -38,7 +38,7 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
   o operador vê o SKU customizado.
 - **Módulo plugável** liga/desliga por loja e não pode quebrar nada desligado. O núcleo nunca importa um módulo;
   o contato é só pelo registro (`Backend/src/modulos/registro.ts` e `Front/App/src/modulos/registroModulos.tsx`)
-  e pelos pontos de extensão (`pdv`, `entradaNf`, `pdvRealce` = ordem/etiqueta dos produtos na lista do PDV).
+  e pelos pontos de extensão (`pdv`, `entradaNf`, `pdvRealce` = ordem/etiqueta dos produtos na lista do PDV, `inicio` = cartões da tela Início).
 - **Módulo Obras de poços (`HIDRAULICA_POCOS`) usa o financeiro e as pessoas da empresa dele** (Mac/JS Poços; o
   isolamento é entre empresas, pelo tenant): as parcelas são contas a receber padrão (`origem = 'HIDRAULICA_POCOS'`,
   `id_origem` = obra) e os recebimentos são as baixas delas; o cliente da obra é uma pessoa (`pessoas_*`, ligada por
@@ -52,6 +52,9 @@ por essa conexão (commit/rollback viram no-op), chamar os controllers com `req/
 - **Cargo só PDV e caixa** (`sistema_cargos.acesso = 'PDV'`, marcado em Configurações › Usuários › Cargos): o usuário dele vê só
   o PDV em qualquer computador e o servidor recusa o resto (`areas/sistema/usuarios/acessoDoPdv.ts`, na mesma trava do parceiro).
   Chamada nova que o PDV ou o painel do caixa passe a fazer (gravação, ou leitura de financeiro/compras/fiscal) entra em `acessoDoPdv.ts`.
+- **Tela Início (`/`) personalizável, de todas as empresas:** cartões do núcleo (`areas/inicio/cartoesNucleo.tsx`) e dos módulos
+  (campo `inicio` no `registroModulos.tsx`); cada usuário escolhe, ordena e destaca, e o ADM grava o padrão da empresa
+  (`sistema_inicio_layouts`). Módulo novo com algo a avisar ganha um cartão. Ver `docs/plano-inicio.md`.
 - **Integração com canais (ML) é de mão dupla:** o que o canal calcula (frete, tarifa, "você recebe") o ERP **lê do canal**
   para o anúncio publicado; a conta própria do ERP é só para o que ainda não está lá. Regra de custo do canal fica numa função
   pura com teste e a data em que foi conferida com o painel. Ver `docs/incidentes/2026-10-16-frete-ml-divergente.md`.
@@ -163,7 +166,7 @@ docs/                      planos e decisões; docs/legado guarda material antig
 Arquivo novo vai para a área dele; o que é usado por várias áreas vai para `shared/` (front). Nomes de pasta em
 minúsculo/camelCase. Imports são relativos; o endereço do backend vem só de `shared/api/config.ts`.
 
-Planos e decisões: `docs/` (`plano-vendas.md`, `entrada-nf.md`, `plano-usuarios.md`). Auditoria de código: `docs/auditoria/`. Padrão das telas: `docs/conformidade/`. Relatórios de erro: `docs/incidentes/AAAA-MM-DD-assunto.md`.
+Planos e decisões: `docs/` (`plano-vendas.md`, `entrada-nf.md`, `plano-usuarios.md`, `plano-inicio.md`). Auditoria de código: `docs/auditoria/`. Padrão das telas: `docs/conformidade/`. Relatórios de erro: `docs/incidentes/AAAA-MM-DD-assunto.md`.
 
 ## Pendências conhecidas (não "consertar" sem combinar)
 - Tenant fixo em 1 (sem login).
