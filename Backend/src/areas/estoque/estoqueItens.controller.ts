@@ -310,7 +310,7 @@ export const lancarAjustes = async (req: Request, res: Response) => {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const r = await executarAjustes(connection, tenantDe(req), req.body);
+    const r = await executarAjustes(connection, tenantDe(req), { ...req.body, doParceiro: undefined }); // doParceiro só pelo acesso do parceiro
     await connection.commit();
     return res.status(201).json({
       success: true, lote: r.lote, documento: r.documento, deposito: r.deposito,
@@ -392,14 +392,16 @@ export const executarAjustes = async (connection: any, tenant: number, corpo: an
       }
       // Consignação: item com mercadoria de parceiro no depósito de venda divide a diferença entre nós e ele
       // (e contagem com sobra em item da linha de um parceiro: a sobra entra em nome dele)
-      if (deposito === 'VENDA' && ((await nossoNoDeposito(connection as any, tenant, p.idItem)).parceiros > 0
+      // Ajuste lançado pelo próprio parceiro (acesso dele): entrada e saída sempre na parte dele
+      const doParceiro = Number(corpo?.doParceiro) > 0 && p.tipo !== 'CONTAGEM' ? Number(corpo.doParceiro) : null;
+      if (deposito === 'VENDA' && (doParceiro || (await nossoNoDeposito(connection as any, tenant, p.idItem)).parceiros > 0
         || (p.tipo === 'CONTAGEM' && r.tipoMovimento === 'ENTRADA' && (await donoDaLinhaDoItem(connection as any, tenant, p.idItem)) !== null))) {
         await lancarAjusteComDono(connection as any, {
           tenant, idItem: p.idItem, deposito, tipo: r.tipoMovimento, origem, idOrigem: lote, documento, tipoRecurso: item.tipo_recurso || 'PRODUTO',
           quantidade: r.quantidade, custoUnitario: r.custoUnitario,
           recalcularCustoMedio: r.tipoMovimento === 'ENTRADA', registrarUltimoCusto: r.tipoMovimento === 'ENTRADA' && p.custoUnitario !== null && p.custoUnitario > 0,
           observacao: `${p.tipo === 'CONTAGEM' ? `Contagem ${r.saldoPosterior}` : p.tipo === 'ENTRADA' ? 'Entrada' : 'Saída'}: ${motivo}`.slice(0, 255),
-          contagem: p.tipo === 'CONTAGEM', somenteNosso: origem === 'CONSUMO_INTERNO',
+          contagem: p.tipo === 'CONTAGEM', somenteNosso: origem === 'CONSUMO_INTERNO', doParceiro,
         });
         resultados.push({ idItem: p.idItem, nome: item.nome, lancado: true, tipo: r.tipoMovimento, quantidade: r.quantidade, saldoAnterior: r.saldoAnterior, saldo: r.saldoPosterior });
         continue;

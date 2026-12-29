@@ -174,6 +174,7 @@ export const ajustarEstoqueParceiro = async (req: Request, res: Response) => {
       const feito = await executarAjustes(conn, c.tenant, {
         origem: d.contagem ? 'INVENTARIO' : 'AJUSTE_MANUAL', deposito: DEPOSITO,
         motivo: `${d.motivo} · parceiro: ${c.operador}`, itens: d.itens,
+        doParceiro: c.idParceiro, // entrada e saída na parte dele (a contagem já divide pelo dono da linha)
       });
       const linhas: LinhaAuditoria[] = feito.resultados.filter((x: any) => x.lancado).map((x: any) => ({
         tenant: c.tenant, idUsuario: c.idUsuario, operador: c.operador, idParceiro: c.idParceiro,

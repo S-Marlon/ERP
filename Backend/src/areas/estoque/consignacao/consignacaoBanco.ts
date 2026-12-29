@@ -37,21 +37,21 @@ export const partesNoBanco = async (conn: Conn, tenant: number, idItem: number, 
  * parceiro, divide a diferença entre nós e ele (dividirAjuste) e lança um movimento por dono; a parte dele acompanha.
  * Sem parceiro no item (ou outro depósito), é o lançamento de sempre. Retorna o id do primeiro movimento.
  */
-export const lancarAjusteComDono = async (conn: Conn, l: LancamentoEstoque & { contagem: boolean; somenteNosso?: boolean }) => {
+export const lancarAjusteComDono = async (conn: Conn, l: LancamentoEstoque & { contagem: boolean; somenteNosso?: boolean; doParceiro?: number | null }) => {
   if (l.deposito !== 'VENDA') return (await lancarMovimentoEstoque(conn, l)).idMovimento;
   const [parceiros]: any = await conn.execute(
     `SELECT id_parceiro, quantidade, custo_medio FROM estoque_consignacao_saldos
      WHERE tenant_id = ? AND id_item = ? AND deposito = ? AND quantidade > 0 ORDER BY id_parceiro FOR UPDATE`, [l.tenant, l.idItem, DEPOSITO]);
   // Sobra na contagem de item da linha de um parceiro: entra em nome dele (ex.: mercadoria do parceiro cadastrada sem estoque)
   const donoDaLinha = l.contagem && l.tipo === 'ENTRADA' ? await donoDaLinhaDoItem(conn, l.tenant, l.idItem) : null;
-  if (!parceiros.length && !donoDaLinha) return (await lancarMovimentoEstoque(conn, l)).idMovimento;
+  if (!parceiros.length && !donoDaLinha && !l.doParceiro) return (await lancarMovimentoEstoque(conn, l)).idMovimento;
   const [[saldo]]: any = await conn.execute(
     `SELECT quantidade_atual FROM estoque_saldos_itens WHERE tenant_id = ? AND id_item = ? AND deposito = ? FOR UPDATE`, [l.tenant, l.idItem, DEPOSITO]);
   const total = n(saldo?.quantidade_atual);
   const custoDe = new Map<number, number>(parceiros.map((x: any) => [Number(x.id_parceiro), n(x.custo_medio)]));
   const { acerto, pecas } = dividirAjuste({
     total, parceiros: parceiros.map((x: any) => ({ idParceiro: Number(x.id_parceiro), quantidade: n(x.quantidade) })),
-    tipo: l.tipo, quantidade: l.quantidade, contagem: l.contagem, somenteNosso: l.somenteNosso, donoDaLinha,
+    tipo: l.tipo, quantidade: l.quantidade, contagem: l.contagem, somenteNosso: l.somenteNosso, donoDaLinha, doParceiro: l.doParceiro,
   });
   // acerto: a parte do parceiro acima do físico sai dele (perda dele no relatório); o físico não muda
   for (const a of acerto) {

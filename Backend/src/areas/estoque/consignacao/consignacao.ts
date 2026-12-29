@@ -369,9 +369,20 @@ export const dividirAjuste = (p: {
   contagem: boolean; somenteNosso?: boolean;
   /** Parceiro dono da linha (marcado no item ou pela categoria): a sobra da contagem é dele, mesmo sem saldo dele ainda. */
   donoDaLinha?: number | null;
+  /** Entrada ou saída lançada pelo próprio parceiro (acesso dele): tudo na parte dele; a saída não passa do que é dele. */
+  doParceiro?: number | null;
 }) => {
   const parceiros = p.parceiros.filter(x => x.quantidade > 0).map(x => ({ ...x })).sort((a, b) => b.quantidade - a.quantidade);
   const acerto: Array<{ idParceiro: number; quantidade: number }> = [];
+  if (p.doParceiro && !p.contagem) {
+    const q = r4(p.quantidade);
+    if (q <= 0) return { acerto, pecas: [] as Array<{ idParceiro: number | null; quantidade: number }> };
+    const dele = r4(parceiros.find(x => x.idParceiro === p.doParceiro)?.quantidade || 0);
+    if (p.tipo === 'SAIDA' && q > dele + 0.0001) {
+      throw new ErroConsignacao(`Só ${dele} deste item é seu na prateleira: a saída não pode passar disso.`, 409);
+    }
+    return { acerto, pecas: [{ idParceiro: p.doParceiro as number | null, quantidade: q }] };
+  }
   if (p.contagem) {
     let excesso = r4(parceiros.reduce((a, x) => a + x.quantidade, 0) - Math.max(0, p.total));
     for (const x of parceiros) {

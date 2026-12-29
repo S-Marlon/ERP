@@ -226,8 +226,9 @@ ganha a comissão: se ele vende por 10 ou por 15, tanto faz para nós (decisão 
 - **Preço:** ele define o preço de venda. A gravação é a precificação de sempre, com o custo da loja = **repasse**
   (preço × (1 − comissão)); assim a margem da loja nesses itens é sempre a comissão.
 - **Custo de compra:** o dele (`estoque_consignacao_saldos.custo_medio`), só para ele ver quanto sobra.
-- **Ajuste e contagem:** entrada, saída ou contagem (quantidade na prateleira) pelo ajuste de sempre, que divide por dono.
-  Motivo obrigatório.
+- **Ajuste e contagem:** entrada, saída ou contagem (quantidade na prateleira) pelo ajuste de sempre. Motivo obrigatório.
+  Entrada e saída lançadas por ele vão sempre na parte dele (`doParceiro` em `dividirAjuste`, desde 2026-12-29; antes a
+  entrada ia para a loja e a saída tirava primeiro do nosso); a saída não passa do que é dele. A contagem divide pelo dono.
 - **Prestação de contas:** a mesma da loja, só para consulta, com impressão.
 - **Auditoria:** preço, custo, ajuste e contagem gravam em `sistema_auditoria` quem mudou, o antes e o depois; a aba
   Histórico mostra. A loja vê o mesmo histórico na tela de Consignação, aba **Histórico do parceiro**

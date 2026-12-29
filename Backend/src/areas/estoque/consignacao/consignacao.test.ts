@@ -206,3 +206,15 @@ teste('período da prestação: semana ou mês', () => {
   assert.deepStrictEqual(periodoDaPrestacao({}, '2026-12-17'), { inicio: '2026-12-01', fim: '2026-12-31', mes: '2026-12' });
   erro(() => periodoDaPrestacao({ inicio: '2026-12-20', fim: '2026-12-14' }, '2026-12-17'), 'antes do início');
 });
+
+teste('ajuste do próprio parceiro: entrada e saída só na parte dele', () => {
+  const parc = [{ idParceiro: 7, quantidade: 5 }, { idParceiro: 8, quantidade: 2 }];
+  // entrada: dele, mesmo com estoque nosso no item (antes ia para a loja)
+  assert.deepStrictEqual(dividirAjuste({ total: 10, parceiros: parc, tipo: 'ENTRADA', quantidade: 4, contagem: false, doParceiro: 7 }),
+    { acerto: [], pecas: [{ idParceiro: 7, quantidade: 4 }] });
+  // entrada de quem ainda não tem saldo no item
+  assert.deepStrictEqual(dividirAjuste({ total: 0, parceiros: [], tipo: 'ENTRADA', quantidade: 2, contagem: false, doParceiro: 9 }).pecas, [{ idParceiro: 9, quantidade: 2 }]);
+  // saída: da parte dele (antes saía primeiro do nosso)
+  assert.deepStrictEqual(dividirAjuste({ total: 10, parceiros: parc, tipo: 'SAIDA', quantidade: 3, contagem: false, doParceiro: 7 }).pecas, [{ idParceiro: 7, quantidade: 3 }]);
+  assert.throws(() => dividirAjuste({ total: 10, parceiros: parc, tipo: 'SAIDA', quantidade: 6, contagem: false, doParceiro: 7 }), /Só 5/);
+});
