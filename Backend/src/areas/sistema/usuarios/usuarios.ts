@@ -8,6 +8,9 @@ export class ErroUsuario extends Error {
 
 /** Nível do ADM: tem tudo e não pode ficar sem nenhum usuário ativo. */
 export const NIVEL_ADM = 100;
+/** Empresa do master (o dono do sistema): o ADM dela cadastra empresas e mexe nos usuários de todas (Configurações › Empresas). */
+export const EMPRESA_MASTER = 1;
+export const ehEmpresaMaster = (tenant: number) => tenant === EMPRESA_MASTER;
 
 /** idParceiro: usuário de um parceiro de consignação (entra no acesso do parceiro, só com os produtos dele). */
 export interface DadosUsuario { nome: string; idCargo: number; idParceiro: number | null }

@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 import pool from '../../../infra/db';
 import { tenantDe, usuarioDe } from '../../../infra/requisicao';
 import { responderErro } from '../../../infra/erros';
-import { ErroUsuario, ficariaSemAdm, lerAcessoDoCargo, lerSenhaUsuario, lerUsuario, NIVEL_ADM, podeAdministrar } from './usuarios';
+import { ehEmpresaMaster, ErroUsuario, ficariaSemAdm, lerAcessoDoCargo, lerSenhaUsuario, lerUsuario, NIVEL_ADM, podeAdministrar } from './usuarios';
 import { conferirSenha, gerarHashSenha } from '../../vendas/regras/regrasVenda';
 import { esquecerParceiroDoUsuario, esquecerTravas } from './travaDoParceiro';
 import { lerAcesso } from './acessoDoPdv';
@@ -46,6 +46,25 @@ export const exigirAdm = async (req: Request, oQue = 'mexer nos usuários'): Pro
   return id;
 };
 
+/** Trava do master: o ADM da empresa principal, escolhido estando nela (cadastro de empresas e usuários de todas). */
+export const exigirMaster = async (req: Request, oQue: string): Promise<number | null> => {
+  if (!ehEmpresaMaster(tenantDe(req))) {
+    throw new ErroUsuario(`Só o master (o ADM da empresa principal, estando nela) pode ${oQue}.`, 403);
+  }
+  return exigirAdm(req, oQue);
+};
+
+/** Em que empresa se mexe e quem pediu: dentro da empresa (/api/sistema/usuarios), o ADM dela; pela tela Empresas
+ *  (/api/sistema/empresas/:empresa/usuarios), o master, em qualquer empresa. */
+const alvo = async (req: Request, oQue: string): Promise<{ tenant: number; quem: number | null }> => {
+  if (req.params.empresa === undefined) return { tenant: tenantDe(req), quem: await exigirAdm(req, oQue) };
+  const quem = await exigirMaster(req, oQue);
+  const tenant = Number(req.params.empresa);
+  const [[e]]: any = await pool.execute(`SELECT 1 FROM sistema_empresas WHERE id_empresa = ?`, [tenant]);
+  if (!e) throw new ErroUsuario('Empresa não encontrada.', 404);
+  return { tenant, quem };
+};
+
 /** Parceiro de consignação da empresa (para ligar um usuário a ele). */
 const parceiroDaEmpresa = async (tenant: number, idParceiro: number | null) => {
   if (!idParceiro) return;
@@ -62,7 +81,7 @@ const cargoAtivo = async (tenant: number, idCargo: number) => {
 /** GET /api/sistema/usuarios → { usuarios, cargos } */
 export const listarUsuarios = async (req: Request, res: Response) => {
   try {
-    return res.json(await listar(tenantDe(req)));
+    return res.json(await listar(req.params.empresa === undefined ? tenantDe(req) : Number(req.params.empresa)));
   } catch (e) {
     return responderErro(res, e, 'Erro ao carregar os usuários.');
   }
@@ -70,9 +89,8 @@ export const listarUsuarios = async (req: Request, res: Response) => {
 
 /** POST /api/sistema/usuarios { nome, idCargo } */
 export const criarUsuario = async (req: Request, res: Response) => {
-  const tenant = tenantDe(req);
   try {
-    await exigirAdm(req, 'cadastrar usuários');
+    const { tenant } = await alvo(req, 'cadastrar usuários');
     const d = lerUsuario(req.body);
     await cargoAtivo(tenant, d.idCargo);
     await parceiroDaEmpresa(tenant, d.idParceiro);
@@ -85,10 +103,9 @@ export const criarUsuario = async (req: Request, res: Response) => {
 
 /** PUT /api/sistema/usuarios/:id { nome, idCargo, ativo } */
 export const salvarUsuario = async (req: Request, res: Response) => {
-  const tenant = tenantDe(req);
   const id = Number(req.params.id);
   try {
-    await exigirAdm(req, 'mudar usuários');
+    const { tenant } = await alvo(req, 'mudar usuários');
     const d = lerUsuario(req.body);
     const ativo = req.body?.ativo === undefined ? true : Boolean(req.body.ativo);
     const nivel = await cargoAtivo(tenant, d.idCargo);
@@ -120,10 +137,9 @@ export const marcarUsoUsuario = async (req: Request, res: Response) => {
 /** PUT /api/sistema/usuarios/:id/senha { senha, senhaAtual } — põe, troca ou tira (senha vazia) a senha do usuário.
  *  Só o ADM; a própria senha só muda com a atual (a de outro usuário o ADM troca sem ela, ex.: esqueceu). */
 export const definirSenhaUsuario = async (req: Request, res: Response) => {
-  const tenant = tenantDe(req);
   const id = Number(req.params.id);
   try {
-    const quem = await exigirAdm(req, 'mudar senhas');
+    const { tenant, quem } = await alvo(req, 'mudar senhas');
     const nova = lerSenhaUsuario(req.body?.senha);
     const [[u]]: any = await pool.execute(`SELECT senha_hash FROM sistema_usuarios WHERE tenant_id = ? AND id_usuario = ?`, [tenant, id]);
     if (!u) throw new ErroUsuario('Usuário não encontrado.', 404);
@@ -140,10 +156,9 @@ export const definirSenhaUsuario = async (req: Request, res: Response) => {
 
 /** PUT /api/sistema/usuarios/cargos/:id/acesso { acesso: COMPLETO | PDV } — só o ADM; o cargo ADM não fica só PDV. */
 export const salvarAcessoCargo = async (req: Request, res: Response) => {
-  const tenant = tenantDe(req);
   const id = Number(req.params.id);
   try {
-    await exigirAdm(req, 'mudar o acesso dos cargos');
+    const { tenant } = await alvo(req, 'mudar o acesso dos cargos');
     const [[c]]: any = await pool.execute(`SELECT nivel FROM sistema_cargos WHERE tenant_id = ? AND id_cargo = ?`, [tenant, id]);
     if (!c) throw new ErroUsuario('Cargo não encontrado.', 404);
     const acesso = lerAcessoDoCargo(req.body?.acesso, Number(c.nivel));

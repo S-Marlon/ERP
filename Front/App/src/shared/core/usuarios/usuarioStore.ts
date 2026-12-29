@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { json, pedir } from '../../api/cliente';
 import { anotarNomeDaEmpresa, empresaAtual, trocarEmpresa } from '../empresa/empresaAtual';
+import { EMPRESA_PADRAO } from '../empresa/empresa';
 import { lerPacote, Pacote } from '../empresa/pacotes';
 import { AcessoCargo, CHAVE_USUARIO_ATUAL, conferirAtual, ehAdm, parceiroDoAtual, soPdvDoAtual, EmpresaResumo, lerListaEmpresas, lerListaUsuarios, lerUsuarioAtual, UsuarioAtual, UsuarioResumo } from './usuarios';
 
@@ -98,6 +99,12 @@ export const usuarioStore = {
 export const useEhAdm = () => {
   const { atual, lista } = useUsuarios();
   return ehAdm(atual, lista);
+};
+
+/** Master: o ADM da empresa principal (1), estando nela. Cadastra empresas e mexe nos usuários de todas (o servidor confere). */
+export const useEhMaster = () => {
+  const adm = useEhAdm();
+  return adm && empresaAtual().id === EMPRESA_PADRAO;
 };
 
 /** Parceiro de consignação do usuário escolhido (null = usuário da loja): com ele, só o acesso do parceiro. */

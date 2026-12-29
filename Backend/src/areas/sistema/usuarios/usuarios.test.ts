@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { ErroUsuario, ficariaSemAdm, limparNome, lerAcessoDoCargo, lerSenhaUsuario, lerUsuario, podeAdministrar } from './usuarios';
+import { ehEmpresaMaster, ErroUsuario, ficariaSemAdm, limparNome, lerAcessoDoCargo, lerSenhaUsuario, lerUsuario, podeAdministrar } from './usuarios';
 
 const teste = (nome: string, f: () => void) => { f(); console.log(`${nome}: ok`); };
 const erro = (f: () => unknown, trecho: string) => {
@@ -46,4 +46,9 @@ teste('acesso do cargo: completo ou só PDV, nunca o ADM', () => {
   assert.strictEqual(lerAcessoDoCargo('completo', 100), 'COMPLETO');
   erro(() => lerAcessoDoCargo('PDV', 100), 'ADM');
   erro(() => lerAcessoDoCargo('X', 40), 'Escolha');
+});
+
+teste('master: só o ADM da empresa 1', () => {
+  assert.strictEqual(ehEmpresaMaster(1), true);
+  assert.strictEqual(ehEmpresaMaster(2), false);
 });

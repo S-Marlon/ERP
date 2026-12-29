@@ -2,12 +2,14 @@
 // A troca é livre, menos para quem tem senha (a troca pede a senha); o último ADM ativo não pode ser desativado nem rebaixado.
 // Só o ADM escolhido cadastra, edita e põe senha (o backend confere de novo). Cargo marcado "só PDV e caixa" deixa os
 // usuários dele só com o PDV, em qualquer computador (o servidor também fecha o resto).
-import React, { useEffect, useState } from 'react';
+// Com `empresa`, a mesma tela serve ao master na tela Empresas, para os usuários de qualquer empresa.
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { EditOutlined, LockOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons';
-import { CargoCadastro, RespostaUsuarios, useEhAdm, UsuarioCadastro, usuarioStore, useUsuarios } from '../../../shared/core/usuarios/usuarioStore';
+import { CargoCadastro, RespostaUsuarios, useEhAdm, useEhMaster, UsuarioCadastro, usuarioStore, useUsuarios } from '../../../shared/core/usuarios/usuarioStore';
+import { empresaAtual } from '../../../shared/core/empresa/empresaAtual';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
-import { usuariosApi } from './usuariosApi';
+import { usuariosApiDe } from './usuariosApi';
 import { consignacaoApi, Parceiro } from '../../estoque/consignacao/consignacaoApi';
 
 const { Text, Title } = Typography;
@@ -16,7 +18,11 @@ const dataHora = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/
 interface Formulario { nome: string; idCargo: number; idParceiro: number | null; ativo: boolean }
 interface FormSenha { senhaAtual?: string; senha?: string; confirmar?: string }
 
-const Usuarios: React.FC = () => {
+/** empresa: mexe nos usuários dessa empresa pela tela Empresas (só o master); sem ela, os da empresa aberta. */
+const Usuarios: React.FC<{ empresa?: { id: number; nome: string } }> = ({ empresa }) => {
+  const usuariosApi = useMemo(() => usuariosApiDe(empresa ? empresa.id : null), [empresa?.id]);
+  const outra = !!empresa && empresa.id !== empresaAtual().id;
+  const master = useEhMaster();
   const [dados, setDados] = useState<RespostaUsuarios | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [editando, setEditando] = useState<UsuarioCadastro | 'novo' | null>(null);
@@ -25,18 +31,22 @@ const Usuarios: React.FC = () => {
   const [senhaDe, setSenhaDe] = useState<UsuarioCadastro | null>(null);
   const [formSenha] = Form.useForm<FormSenha>();
   const { atual } = useUsuarios();
-  const adm = useEhAdm();
+  const admDaEmpresa = useEhAdm();
+  const adm = empresa ? master : admDaEmpresa;
   const paginacao = usePaginacao();
   const tamanho = useTamanhoTabela();
 
   const carregar = async () => {
     setCarregando(true);
-    try { setDados(await usuarioStore.recarregar()); } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao carregar os usuários.'); } finally { setCarregando(false); }
+    try { setDados(outra ? await usuariosApi.listar() : await usuarioStore.recarregar()); } catch (e) { message.error(e instanceof Error ? e.message : 'Erro ao carregar os usuários.'); } finally { setCarregando(false); }
   };
-  useEffect(() => { carregar(); }, []);
+  useEffect(() => { carregar(); }, [empresa?.id]);
   // Parceiros de consignação da empresa (para o usuário do parceiro); sem parceiro, o campo não aparece
   const [parceiros, setParceiros] = useState<Parceiro[]>([]);
-  useEffect(() => { consignacaoApi.parceiros().then(setParceiros).catch(() => setParceiros([])); }, []);
+  useEffect(() => {
+    if (outra) { setParceiros([]); return; } // parceiros são da empresa aberta
+    consignacaoApi.parceiros().then(setParceiros).catch(() => setParceiros([]));
+  }, [outra]);
   const nomeDoParceiro = (id: number | null | undefined) => (id ? parceiros.find(p => p.id === id)?.nome || `Parceiro ${id}` : null);
 
   const abrir = (u: UsuarioCadastro | 'novo') => {
@@ -51,7 +61,9 @@ const Usuarios: React.FC = () => {
     setSalvando(true);
     try {
       const r = editando === 'novo' ? await usuariosApi.criar({ nome: v.nome, idCargo: v.idCargo, idParceiro: v.idParceiro ?? null })
-        : await usuariosApi.salvar((editando as UsuarioCadastro).id, { nome: v.nome, idCargo: v.idCargo, idParceiro: v.idParceiro ?? null, ativo: v.ativo });
+        // sem o campo de parceiro na tela (outra empresa), mantém o parceiro que o usuário já tem
+        : await usuariosApi.salvar((editando as UsuarioCadastro).id, { nome: v.nome, idCargo: v.idCargo, ativo: v.ativo,
+          idParceiro: parceiros.length ? v.idParceiro ?? null : (editando as UsuarioCadastro).idParceiro ?? null });
       message.success(editando === 'novo' ? 'Usuário cadastrado.' : 'Usuário salvo.');
       setEditando(null);
       setDados(r);
@@ -86,17 +98,20 @@ const Usuarios: React.FC = () => {
 
   const cargos: CargoCadastro[] = dados?.cargos.filter(c => c.ativo) || [];
   return (
-    <div style={{ padding: 16, maxWidth: 1000 }}>
+    <div style={empresa ? undefined : { padding: 16, maxWidth: 1000 }}>
       <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
-        <div>
-          <Title level={3} style={{ margin: 0 }}><Space><TeamOutlined />Usuários</Space></Title>
-          <Text type="secondary">Quem vende e opera o sistema. Em cada computador, clique no nome no topo para trocar; o nome fica no registro da venda.</Text>
-        </div>
+        {empresa ? <Text type="secondary">Usuários de {empresa.nome}: as mesmas regras de Configurações › Usuários dentro dela.</Text> : (
+          <div>
+            <Title level={3} style={{ margin: 0 }}><Space><TeamOutlined />Usuários</Space></Title>
+            <Text type="secondary">Quem vende e opera o sistema. Em cada computador, clique no nome no topo para trocar; o nome fica no registro da venda.</Text>
+          </div>
+        )}
         <Button type="primary" icon={<PlusOutlined />} disabled={!dados || !adm} onClick={() => abrir('novo')}>Novo usuário</Button>
       </Space>
       {!adm && dados && (
-        <Alert style={{ marginTop: 12 }} type="info" showIcon message="Só o ADM cadastra e muda usuários"
-          description="Para cadastrar, editar ou pôr senha, escolha o ADM no topo (clique no nome do usuário)." />
+        <Alert style={{ marginTop: 12 }} type="info" showIcon message={empresa ? 'Só o master mexe nos usuários das empresas' : 'Só o ADM cadastra e muda usuários'}
+          description={empresa ? 'Entre na empresa principal e escolha o ADM dela no topo (clique no nome do usuário).'
+            : 'Para cadastrar, editar ou pôr senha, escolha o ADM no topo (clique no nome do usuário).'} />
       )}
 
       <Table style={{ marginTop: 12 }} rowKey="id" size={tamanho} loading={carregando} dataSource={dados?.usuarios || []} pagination={paginacao}

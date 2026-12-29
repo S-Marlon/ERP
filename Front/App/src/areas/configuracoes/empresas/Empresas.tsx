@@ -1,14 +1,16 @@
 // Configurações › Empresas (cadastro do master): as empresas que usam o sistema no mesmo banco, com o pacote (Loja ou
 // Serviços), a situação, os módulos ligados e os usuários de cada uma. Empresa nova já nasce com os cargos e um ADM.
-// Sem login ainda: qualquer um que abra a tela é tratado como master (docs/plano-empresas.md).
+// Gravar é só do master (o ADM da empresa 1, estando nela; o servidor confere). "Usuários" abre os usuários e cargos de
+// qualquer empresa, com as regras de Configurações › Usuários (docs/plano-empresas.md).
 import React, { useEffect, useState } from 'react';
-import { Alert, Button, Form, Input, Modal, Radio, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
-import { BankOutlined, EditOutlined, PlusOutlined, SwapOutlined, UserAddOutlined } from '@ant-design/icons';
+import { Alert, Button, Drawer, Form, Input, Modal, Radio, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { BankOutlined, EditOutlined, PlusOutlined, SwapOutlined, TeamOutlined, UserAddOutlined } from '@ant-design/icons';
 import { CampoCpfCnpj } from '../../../shared/formularios/Campos';
 import { formatarDocumento, regraCnpj } from '../../../shared/formularios/documentos';
 import { PACOTES } from '../../../shared/core/empresa/pacotes';
 import { empresaAtual } from '../../../shared/core/empresa/empresaAtual';
-import { useEhAdm, usuarioStore } from '../../../shared/core/usuarios/usuarioStore';
+import { useEhMaster, usuarioStore } from '../../../shared/core/usuarios/usuarioStore';
+import Usuarios from '../usuarios/Usuarios';
 import { useModulos } from '../../../modulos/modulosStore';
 import { usePaginacao, useTamanhoTabela } from '../../../shared/core/tabelas/usePaginacao';
 import { EmpresaCadastro, empresasApi, RespostaEmpresas } from './empresasApi';
@@ -20,7 +22,8 @@ interface Formulario { nome: string; razaoSocial: string; cnpj: string; pacote: 
 const erro = (e: unknown, padrao: string) => message.error(e instanceof Error ? e.message : padrao);
 
 const Empresas: React.FC = () => {
-  const adm = useEhAdm();
+  const adm = useEhMaster();
+  const [usuariosDe, setUsuariosDe] = useState<EmpresaCadastro | null>(null);
   const [dados, setDados] = useState<RespostaEmpresas | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [editando, setEditando] = useState<EmpresaCadastro | 'nova' | null>(null);
@@ -81,8 +84,8 @@ const Empresas: React.FC = () => {
   return (
     <div style={{ padding: 16, maxWidth: 1200 }}>
       {!adm && (
-        <Alert style={{ marginBottom: 12 }} type="info" showIcon message="Só o ADM cadastra e muda empresas"
-          description="Para cadastrar ou editar, escolha o ADM no topo (clique no nome do usuário)." />
+        <Alert style={{ marginBottom: 12 }} type="info" showIcon message="Só o master cadastra e muda empresas e os usuários delas"
+          description="O master é o ADM da empresa principal: entre nela e escolha o ADM no topo (clique no nome do usuário)." />
       )}
       <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
         <div>
@@ -112,8 +115,9 @@ const Empresas: React.FC = () => {
             return ativos.length ? <Text>{ativos.map(u => u.nome).join(', ')}</Text> : <Text type="warning">nenhum (crie o ADM)</Text>;
           } },
           { title: 'Situação', dataIndex: 'situacao', width: 100, render: (v: string) => <Tag color={v === 'ATIVA' ? 'green' : 'default'}>{v === 'ATIVA' ? 'Ativa' : 'Inativa'}</Tag> },
-          { title: '', key: 'a', width: 200, render: (_, e) => (
+          { title: '', key: 'a', width: 300, render: (_, e) => (
             <Space>
+              <Button size="small" icon={<TeamOutlined />} onClick={() => setUsuariosDe(e)}>Usuários</Button>
               <Button size="small" icon={<EditOutlined />} disabled={!adm} onClick={() => abrir(e)}>Editar</Button>
               <Button size="small" icon={<UserAddOutlined />} disabled={!adm} onClick={() => { setAdmDe(e); formAdm.setFieldsValue({ nomeAdm: '' }); }}>ADM</Button>
             </Space>
@@ -122,7 +126,7 @@ const Empresas: React.FC = () => {
       <style>{'.linha-inativa td { opacity: .5; }'}</style>
 
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
-        <SwapOutlined /> Módulos de cada empresa: entre nela e use Configurações › Módulos. Usuários e cargos: Configurações › Usuários, também dentro da empresa.
+        <SwapOutlined /> Módulos de cada empresa: entre nela e use Configurações › Módulos. Usuários, senhas e cargos de qualquer empresa: botão Usuários na linha dela.
       </Text>
 
       <Modal open={!!editando} title={editando === 'nova' ? 'Nova empresa' : 'Editar empresa'} okText="Salvar" cancelText="Cancelar"
@@ -153,6 +157,11 @@ const Empresas: React.FC = () => {
           )}
         </Form>
       </Modal>
+
+      <Drawer open={!!usuariosDe} onClose={() => { setUsuariosDe(null); carregar(); }} width={980} destroyOnHidden
+        title={<Space><TeamOutlined />Usuários de {usuariosDe?.nome}</Space>}>
+        {usuariosDe && <Usuarios empresa={{ id: usuariosDe.id, nome: usuariosDe.nome }} />}
+      </Drawer>
 
       <Modal open={!!admDe} title={`Novo ADM em ${admDe?.nome ?? ''}`} okText="Criar" cancelText="Cancelar"
         confirmLoading={salvando} onOk={salvarAdm} onCancel={() => setAdmDe(null)} forceRender>

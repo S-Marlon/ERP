@@ -48,6 +48,16 @@ script SQL (fluxo de sempre) e a implementação em etapas.
   caixa (venda, cancelamento, ajuste, devolução, orçamento/suspensa, cliente rápido, sinal, caixa, fiado na conta do cliente,
   senha de autorização) e fecha as leituras de gestão (financeiro, compras, fiscal, patrimônio, painéis, histórico de caixas).
 
+## Master: usuários de todas as empresas (feito em 2026-12-29, antes do login)
+- **Master = o ADM da empresa principal (1, Atimang), escolhido estando nela** (`exigirMaster` em
+  `Backend/src/areas/sistema/usuarios/usuarios.controller.ts`; `useEhMaster` no front).
+- Em Configurações › Empresas, o botão **Usuários** de cada empresa abre a mesma tela de Configurações › Usuários:
+  cadastrar, editar, desativar, pôr/trocar/tirar senha e o "só PDV e caixa" dos cargos, em qualquer empresa sem entrar nela.
+  Rotas `/api/sistema/empresas/:empresa/usuarios...` (as mesmas regras: último ADM, senha atual só para a própria).
+- Cadastrar/editar empresas e criar ADM passou a ser só do master (antes: o ADM de qualquer empresa).
+- Dentro de cada empresa, o ADM dela continua mexendo nos usuários dela em Configurações › Usuários.
+- O parceiro de consignação do usuário só se escolhe estando na empresa dele (a lista de parceiros é da empresa aberta).
+
 ## Ideia geral
 | Conceito | O que é |
 |---|---|
